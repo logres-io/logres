@@ -5,103 +5,93 @@ namespace Logres\Generated\Model;
 class EventTypeResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $aggregate;
+    public ?string $aggregate;
     /**
      * @var string|null
      */
-    protected $application;
+    public ?string $application;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $createdBy;
+    public ?string $createdBy;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $eventName;
+    public ?string $eventName;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $source;
+    public ?string $source;
     /**
      * @var list<SpecVersionResponse>|null
      */
-    protected $specVersions;
+    public ?array $specVersions;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var string|null
      */
-    protected $storageMode;
+    public ?string $storageMode;
     /**
      * @var string|null
      */
-    protected $subdomain;
+    public ?string $subdomain;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -109,17 +99,15 @@ class EventTypeResponse
      */
     public function getAggregate(): ?string
     {
-        return $this->aggregate;
+        return $this->aggregate ?? null;
     }
     /**
      * @param string|null $aggregate
-     *
-     * @return self
      */
     public function setAggregate(?string $aggregate): self
     {
-        $this->initialized['aggregate'] = true;
         $this->aggregate = $aggregate;
+
         return $this;
     }
     /**
@@ -127,17 +115,15 @@ class EventTypeResponse
      */
     public function getApplication(): ?string
     {
-        return $this->application;
+        return $this->application ?? null;
     }
     /**
      * @param string|null $application
-     *
-     * @return self
      */
     public function setApplication(?string $application): self
     {
-        $this->initialized['application'] = true;
         $this->application = $application;
+
         return $this;
     }
     /**
@@ -145,17 +131,15 @@ class EventTypeResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -163,17 +147,15 @@ class EventTypeResponse
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -181,17 +163,15 @@ class EventTypeResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -199,17 +179,15 @@ class EventTypeResponse
      */
     public function getCreatedBy(): ?string
     {
-        return $this->createdBy;
+        return $this->createdBy ?? null;
     }
     /**
      * @param string|null $createdBy
-     *
-     * @return self
      */
     public function setCreatedBy(?string $createdBy): self
     {
-        $this->initialized['createdBy'] = true;
         $this->createdBy = $createdBy;
+
         return $this;
     }
     /**
@@ -217,17 +195,15 @@ class EventTypeResponse
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -235,17 +211,15 @@ class EventTypeResponse
      */
     public function getEventName(): ?string
     {
-        return $this->eventName;
+        return $this->eventName ?? null;
     }
     /**
      * @param string|null $eventName
-     *
-     * @return self
      */
     public function setEventName(?string $eventName): self
     {
-        $this->initialized['eventName'] = true;
         $this->eventName = $eventName;
+
         return $this;
     }
     /**
@@ -253,17 +227,15 @@ class EventTypeResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -271,17 +243,15 @@ class EventTypeResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -289,17 +259,15 @@ class EventTypeResponse
      */
     public function getSource(): ?string
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
      * @param string|null $source
-     *
-     * @return self
      */
     public function setSource(?string $source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
@@ -307,17 +275,15 @@ class EventTypeResponse
      */
     public function getSpecVersions(): ?array
     {
-        return $this->specVersions;
+        return $this->specVersions ?? null;
     }
     /**
      * @param list<SpecVersionResponse>|null $specVersions
-     *
-     * @return self
      */
     public function setSpecVersions(?array $specVersions): self
     {
-        $this->initialized['specVersions'] = true;
         $this->specVersions = $specVersions;
+
         return $this;
     }
     /**
@@ -325,17 +291,15 @@ class EventTypeResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -343,17 +307,15 @@ class EventTypeResponse
      */
     public function getStorageMode(): ?string
     {
-        return $this->storageMode;
+        return $this->storageMode ?? null;
     }
     /**
      * @param string|null $storageMode
-     *
-     * @return self
      */
     public function setStorageMode(?string $storageMode): self
     {
-        $this->initialized['storageMode'] = true;
         $this->storageMode = $storageMode;
+
         return $this;
     }
     /**
@@ -361,17 +323,15 @@ class EventTypeResponse
      */
     public function getSubdomain(): ?string
     {
-        return $this->subdomain;
+        return $this->subdomain ?? null;
     }
     /**
      * @param string|null $subdomain
-     *
-     * @return self
      */
     public function setSubdomain(?string $subdomain): self
     {
-        $this->initialized['subdomain'] = true;
         $this->subdomain = $subdomain;
+
         return $this;
     }
     /**
@@ -379,17 +339,15 @@ class EventTypeResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

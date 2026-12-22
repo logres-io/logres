@@ -19,6 +19,7 @@ import (
 	principalops "github.com/logres-io/logres/internal/platform/principal/operations"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
 	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // stateForLoginAttemptIPUA builds a *State wired to the real (testpg)
@@ -38,8 +39,23 @@ func stateForLoginAttemptIPUA(t *testing.T) *State {
 	}
 }
 
-// newActivePrincipal creates an active USER principal (client_credentials
-// doesn't restrict principal type) with a unique email, returning its id.
+// newServicePrincipal creates an active SERVICE principal, the only kind
+// client_credentials signs in as, returning its id.
+func newServicePrincipal(t *testing.T) string {
+	t.Helper()
+	id, account := tsid.Generate(tsid.Principal), tsid.Generate(tsid.ServiceAccount)
+	_, err := testpg.Pool(t).Exec(t.Context(),
+		`INSERT INTO iam_service_accounts (id, code, name) VALUES ($1, $1, $1)`, account)
+	require.NoError(t, err)
+	_, err = testpg.Pool(t).Exec(t.Context(),
+		`INSERT INTO iam_principals (id, type, scope, name, service_account_id, active) VALUES ($1, 'SERVICE', 'ANCHOR', $1, $2, TRUE)`,
+		id, account)
+	require.NoError(t, err)
+	return id
+}
+
+// newActivePrincipal creates an active USER principal with a unique email,
+// returning its id.
 func newActivePrincipal(t *testing.T, email string) string {
 	t.Helper()
 	uow := testpg.NewUoW(t)
@@ -84,7 +100,7 @@ func doTokenRequestWithHeaders(t *testing.T, s *State, form url.Values, headers 
 // non-empty, exact values (not merely that a row exists) pins this.
 func TestTokenRecordsIPAndUserAgent_Success(t *testing.T) {
 	s := stateForLoginAttemptIPUA(t)
-	principalID := newActivePrincipal(t, "iprua-success@token.test")
+	principalID := newServicePrincipal(t)
 	clientID := "oac_iprua_success"
 	c := confidentialClient(t, s, clientID, principalID, "s3cr3t")
 	s.OAuthClients = fakeClientFinder{client: c}
@@ -117,7 +133,7 @@ func TestTokenRecordsIPAndUserAgent_Success(t *testing.T) {
 // old signature would pass this test's sibling but fail this one.
 func TestTokenRecordsIPAndUserAgent_Failure(t *testing.T) {
 	s := stateForLoginAttemptIPUA(t)
-	principalID := newActivePrincipal(t, "iprua-failure@token.test")
+	principalID := newServicePrincipal(t)
 	clientID := "oac_iprua_failure"
 	c := confidentialClient(t, s, clientID, principalID, "s3cr3t")
 	s.OAuthClients = fakeClientFinder{client: c}
@@ -149,7 +165,7 @@ func TestTokenRecordsIPAndUserAgent_Failure(t *testing.T) {
 // (skipping the RemoteAddr fallback) would store nil here.
 func TestTokenRecordsIP_NoForwardedFor(t *testing.T) {
 	s := stateForLoginAttemptIPUA(t)
-	principalID := newActivePrincipal(t, "iprua-noxff@token.test")
+	principalID := newServicePrincipal(t)
 	clientID := "oac_iprua_noxff"
 	c := confidentialClient(t, s, clientID, principalID, "s3cr3t")
 	s.OAuthClients = fakeClientFinder{client: c}

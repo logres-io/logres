@@ -5,83 +5,69 @@ namespace Logres\Generated\Model;
 class PutAliasResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var AliasResponse|null
      */
-    protected $alias;
+    public ?AliasResponse $alias;
     /**
      * @var WiringResponse|null
      */
-    protected $wiring;
+    public ?WiringResponse $wiring;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
      * @return AliasResponse|null
      */
-    public function getAlias(): ?AliasResponse
+    public function getAlias(): ?\Logres\Generated\Model\AliasResponse
     {
-        return $this->alias;
+        return $this->alias ?? null;
     }
     /**
      * @param AliasResponse|null $alias
-     *
-     * @return self
      */
-    public function setAlias(?AliasResponse $alias): self
+    public function setAlias(?\Logres\Generated\Model\AliasResponse $alias): self
     {
-        $this->initialized['alias'] = true;
         $this->alias = $alias;
+
         return $this;
     }
     /**
      * @return WiringResponse|null
      */
-    public function getWiring(): ?WiringResponse
+    public function getWiring(): ?\Logres\Generated\Model\WiringResponse
     {
-        return $this->wiring;
+        return $this->wiring ?? null;
     }
     /**
      * @param WiringResponse|null $wiring
-     *
-     * @return self
      */
-    public function setWiring(?WiringResponse $wiring): self
+    public function setWiring(?\Logres\Generated\Model\WiringResponse $wiring): self
     {
-        $this->initialized['wiring'] = true;
         $this->wiring = $wiring;
+
         return $this;
     }
 }

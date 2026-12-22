@@ -29,44 +29,47 @@ class RuntimeKindNormalizer implements DenormalizerInterface, NormalizerInterfac
     {
         $object = new \Logres\Generated\Model\RuntimeKind();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RuntimeKind::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
             unset($data['description']);
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
             unset($data['description']);
         }
         if (\array_key_exists('kind', $data) && $data['kind'] !== null) {
-            $object->setKind($data['kind']);
+            $object->kind = $data['kind'];
             unset($data['kind']);
         }
-        elseif (\array_key_exists('kind', $data) && $data['kind'] === null) {
-            $object->setKind(null);
+        elseif (\array_key_exists('kind', $data)) {
+            $object->kind = null;
             unset($data['kind']);
         }
         if (\array_key_exists('requiredPermission', $data) && $data['requiredPermission'] !== null) {
-            $object->setRequiredPermission($data['requiredPermission']);
+            $object->requiredPermission = $data['requiredPermission'];
             unset($data['requiredPermission']);
         }
-        elseif (\array_key_exists('requiredPermission', $data) && $data['requiredPermission'] === null) {
-            $object->setRequiredPermission(null);
+        elseif (\array_key_exists('requiredPermission', $data)) {
+            $object->requiredPermission = null;
             unset($data['requiredPermission']);
         }
         if (\array_key_exists('settings', $data) && $data['settings'] !== null) {
-            $object->setSettings($data['settings']);
+            $object->settings = $data['settings'];
             unset($data['settings']);
         }
-        elseif (\array_key_exists('settings', $data) && $data['settings'] === null) {
-            $object->setSettings(null);
+        elseif (\array_key_exists('settings', $data)) {
+            $object->settings = null;
             unset($data['settings']);
         }
         foreach ($data as $key => $value) {
@@ -79,15 +82,17 @@ class RuntimeKindNormalizer implements DenormalizerInterface, NormalizerInterfac
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        $dataArray['kind'] = $data->getKind();
-        if ($data->isInitialized('requiredPermission') && null !== $data->getRequiredPermission()) {
-            $dataArray['requiredPermission'] = $data->getRequiredPermission();
+        if (null !== ($data->kind ?? null)) {
+            $dataArray['kind'] = $data->kind;
         }
-        if ($data->isInitialized('settings') && null !== $data->getSettings()) {
-            $dataArray['settings'] = $data->getSettings();
+        if (array_key_exists('requiredPermission', get_object_vars($data)) && null !== ($data->requiredPermission ?? null)) {
+            $dataArray['requiredPermission'] = $data->requiredPermission;
+        }
+        if (array_key_exists('settings', get_object_vars($data)) && null !== ($data->settings ?? null)) {
+            $dataArray['settings'] = $data->settings;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

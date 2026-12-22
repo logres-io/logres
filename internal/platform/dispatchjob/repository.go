@@ -17,6 +17,7 @@ import (
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/deliveryhold"
 	"github.com/logres-io/logres/internal/platform/searchkey"
 	"github.com/logres-io/logres/internal/platform/shared/idtime"
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
@@ -1028,6 +1029,34 @@ func (r *Repository) Hold(ctx context.Context, id string, createdAt time.Time, s
 	}
 	_, err := r.lc.Hold(ctx, id, createdAt, scheduledFor)
 	return err
+}
+
+// ExpiresAt is when job expires, nil for never. A job its subscription's
+// maxAgeSeconds limits does not age while its subscription, connection or pool
+// holds it (deliveryhold); the holds are read only once the stored expiry has
+// passed. An expiry a job was created with is a deadline, held or not.
+func (r *Repository) ExpiresAt(ctx context.Context, job *DispatchJob, now time.Time) (*time.Time, error) {
+	if job.ExpiresAt == nil || now.Before(*job.ExpiresAt) || job.SubscriptionID == nil || *job.SubscriptionID == "" {
+		return job.ExpiresAt, nil
+	}
+	rows, err := r.q.DeliveryHoldsSince(ctx, dbq.DeliveryHoldsSinceParams{
+		Since:          &job.CreatedAt,
+		SubscriptionID: *job.SubscriptionID,
+		PoolID:         job.DispatchPoolID,
+		ConnectionID:   job.ConnectionID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read delivery holds: %w", err)
+	}
+	windows := make([]deliveryhold.Window, len(rows))
+	for i, h := range rows {
+		windows[i].Start = h.StartedAt
+		if h.EndedAt != nil {
+			windows[i].End = *h.EndedAt
+		}
+	}
+	at := deliveryhold.Expiry(job.CreatedAt, *job.ExpiresAt, now, windows)
+	return &at, nil
 }
 
 // Expire settles a live job the delivery callback reached after its

@@ -29,61 +29,73 @@ class ApplicationUserListNormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\ApplicationUserList();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ApplicationUserList::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('page', $data) && $data['page'] !== null) {
-            $object->setPage($data['page']);
+            $object->page = $data['page'];
         }
-        elseif (\array_key_exists('page', $data) && $data['page'] === null) {
-            $object->setPage(null);
+        elseif (\array_key_exists('page', $data)) {
+            $object->page = null;
         }
         if (\array_key_exists('pageSize', $data) && $data['pageSize'] !== null) {
-            $object->setPageSize($data['pageSize']);
+            $object->pageSize = $data['pageSize'];
         }
-        elseif (\array_key_exists('pageSize', $data) && $data['pageSize'] === null) {
-            $object->setPageSize(null);
+        elseif (\array_key_exists('pageSize', $data)) {
+            $object->pageSize = null;
         }
         if (\array_key_exists('total', $data) && $data['total'] !== null) {
-            $object->setTotal($data['total']);
+            $object->total = $data['total'];
         }
-        elseif (\array_key_exists('total', $data) && $data['total'] === null) {
-            $object->setTotal(null);
+        elseif (\array_key_exists('total', $data)) {
+            $object->total = null;
         }
         if (\array_key_exists('users', $data) && $data['users'] !== null) {
             $values = [];
             foreach ($data['users'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\ApplicationUser::class, 'json', $context);
             }
-            $object->setUsers($values);
+            $object->users = $values;
         }
-        elseif (\array_key_exists('users', $data) && $data['users'] === null) {
-            $object->setUsers(null);
+        elseif (\array_key_exists('users', $data)) {
+            $object->users = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['page'] = $data->getPage();
-        $dataArray['pageSize'] = $data->getPageSize();
-        $dataArray['total'] = $data->getTotal();
-        $values = [];
-        foreach ($data->getUsers() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->page ?? null)) {
+            $dataArray['page'] = $data->page;
         }
-        $dataArray['users'] = $values;
+        if (null !== ($data->pageSize ?? null)) {
+            $dataArray['pageSize'] = $data->pageSize;
+        }
+        if (null !== ($data->total ?? null)) {
+            $dataArray['total'] = $data->total;
+        }
+        if (null !== ($data->users ?? null)) {
+            $values = [];
+            foreach ($data->users as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['users'] = $values;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

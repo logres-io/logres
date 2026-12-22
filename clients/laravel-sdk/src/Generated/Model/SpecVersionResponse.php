@@ -5,63 +5,55 @@ namespace Logres\Generated\Model;
 class SpecVersionResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var mixed|null
      */
-    protected $schema;
+    public $schema;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var string|null
      */
-    protected $version;
+    public ?string $version;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return \DateTime|null
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getSchema()
     {
-        return $this->schema;
+        return $this->schema ?? null;
     }
     /**
-     * @param mixed $schema
-     *
-     * @return self
+     * @param mixed|null $schema
      */
     public function setSchema($schema): self
     {
-        $this->initialized['schema'] = true;
         $this->schema = $schema;
+
         return $this;
     }
     /**
@@ -69,17 +61,15 @@ class SpecVersionResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -87,17 +77,15 @@ class SpecVersionResponse
      */
     public function getVersion(): ?string
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param string|null $version
-     *
-     * @return self
      */
     public function setVersion(?string $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

@@ -5,187 +5,167 @@ namespace Logres\Generated\Model;
 class FieldPolicyMembers
 {
     /**
-     * @var array
+     * @var FieldPolicyBoolMember|null
      */
-    protected $initialized = [];
+    public ?FieldPolicyBoolMember $badgeOnlyLogin;
+    /**
+     * @var FieldPolicyIntMember|null
+     */
+    public ?FieldPolicyIntMember $personalIdleSecs;
+    /**
+     * @var FieldPolicyBoolMember|null
+     */
+    public ?FieldPolicyBoolMember $photosEnabled;
+    /**
+     * @var FieldPolicyBoolMember|null
+     */
+    public ?FieldPolicyBoolMember $requireEnrolledDevice;
+    /**
+     * @var FieldPolicyIntMember|null
+     */
+    public ?FieldPolicyIntMember $sharedIdleSecs;
+    /**
+     * @var FieldPolicyIntMember|null
+     */
+    public ?FieldPolicyIntMember $shiftMaxSecs;
+    /**
+     * @var FieldPolicyIntMember|null
+     */
+    public ?FieldPolicyIntMember $unenrolledIdleSecs;
+    /**
+     * @var FieldPolicyBoolMember|null
+     */
+    public ?FieldPolicyBoolMember $unlockKeysEnabled;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var FieldPolicyBoolMember|null
-     */
-    protected $badgeOnlyLogin;
-    /**
-     * @var FieldPolicyIntMember|null
-     */
-    protected $personalIdleSecs;
-    /**
-     * @var FieldPolicyBoolMember|null
-     */
-    protected $photosEnabled;
-    /**
-     * @var FieldPolicyBoolMember|null
-     */
-    protected $requireEnrolledDevice;
-    /**
-     * @var FieldPolicyIntMember|null
-     */
-    protected $sharedIdleSecs;
-    /**
-     * @var FieldPolicyIntMember|null
-     */
-    protected $shiftMaxSecs;
-    /**
-     * @var FieldPolicyIntMember|null
-     */
-    protected $unenrolledIdleSecs;
-    /**
-     * @var FieldPolicyBoolMember|null
-     */
-    protected $unlockKeysEnabled;
     /**
      * @return FieldPolicyBoolMember|null
      */
-    public function getBadgeOnlyLogin(): ?FieldPolicyBoolMember
+    public function getBadgeOnlyLogin(): ?\Logres\Generated\Model\FieldPolicyBoolMember
     {
-        return $this->badgeOnlyLogin;
+        return $this->badgeOnlyLogin ?? null;
     }
     /**
      * @param FieldPolicyBoolMember|null $badgeOnlyLogin
-     *
-     * @return self
      */
-    public function setBadgeOnlyLogin(?FieldPolicyBoolMember $badgeOnlyLogin): self
+    public function setBadgeOnlyLogin(?\Logres\Generated\Model\FieldPolicyBoolMember $badgeOnlyLogin): self
     {
-        $this->initialized['badgeOnlyLogin'] = true;
         $this->badgeOnlyLogin = $badgeOnlyLogin;
+
         return $this;
     }
     /**
      * @return FieldPolicyIntMember|null
      */
-    public function getPersonalIdleSecs(): ?FieldPolicyIntMember
+    public function getPersonalIdleSecs(): ?\Logres\Generated\Model\FieldPolicyIntMember
     {
-        return $this->personalIdleSecs;
+        return $this->personalIdleSecs ?? null;
     }
     /**
      * @param FieldPolicyIntMember|null $personalIdleSecs
-     *
-     * @return self
      */
-    public function setPersonalIdleSecs(?FieldPolicyIntMember $personalIdleSecs): self
+    public function setPersonalIdleSecs(?\Logres\Generated\Model\FieldPolicyIntMember $personalIdleSecs): self
     {
-        $this->initialized['personalIdleSecs'] = true;
         $this->personalIdleSecs = $personalIdleSecs;
+
         return $this;
     }
     /**
      * @return FieldPolicyBoolMember|null
      */
-    public function getPhotosEnabled(): ?FieldPolicyBoolMember
+    public function getPhotosEnabled(): ?\Logres\Generated\Model\FieldPolicyBoolMember
     {
-        return $this->photosEnabled;
+        return $this->photosEnabled ?? null;
     }
     /**
      * @param FieldPolicyBoolMember|null $photosEnabled
-     *
-     * @return self
      */
-    public function setPhotosEnabled(?FieldPolicyBoolMember $photosEnabled): self
+    public function setPhotosEnabled(?\Logres\Generated\Model\FieldPolicyBoolMember $photosEnabled): self
     {
-        $this->initialized['photosEnabled'] = true;
         $this->photosEnabled = $photosEnabled;
+
         return $this;
     }
     /**
      * @return FieldPolicyBoolMember|null
      */
-    public function getRequireEnrolledDevice(): ?FieldPolicyBoolMember
+    public function getRequireEnrolledDevice(): ?\Logres\Generated\Model\FieldPolicyBoolMember
     {
-        return $this->requireEnrolledDevice;
+        return $this->requireEnrolledDevice ?? null;
     }
     /**
      * @param FieldPolicyBoolMember|null $requireEnrolledDevice
-     *
-     * @return self
      */
-    public function setRequireEnrolledDevice(?FieldPolicyBoolMember $requireEnrolledDevice): self
+    public function setRequireEnrolledDevice(?\Logres\Generated\Model\FieldPolicyBoolMember $requireEnrolledDevice): self
     {
-        $this->initialized['requireEnrolledDevice'] = true;
         $this->requireEnrolledDevice = $requireEnrolledDevice;
+
         return $this;
     }
     /**
      * @return FieldPolicyIntMember|null
      */
-    public function getSharedIdleSecs(): ?FieldPolicyIntMember
+    public function getSharedIdleSecs(): ?\Logres\Generated\Model\FieldPolicyIntMember
     {
-        return $this->sharedIdleSecs;
+        return $this->sharedIdleSecs ?? null;
     }
     /**
      * @param FieldPolicyIntMember|null $sharedIdleSecs
-     *
-     * @return self
      */
-    public function setSharedIdleSecs(?FieldPolicyIntMember $sharedIdleSecs): self
+    public function setSharedIdleSecs(?\Logres\Generated\Model\FieldPolicyIntMember $sharedIdleSecs): self
     {
-        $this->initialized['sharedIdleSecs'] = true;
         $this->sharedIdleSecs = $sharedIdleSecs;
+
         return $this;
     }
     /**
      * @return FieldPolicyIntMember|null
      */
-    public function getShiftMaxSecs(): ?FieldPolicyIntMember
+    public function getShiftMaxSecs(): ?\Logres\Generated\Model\FieldPolicyIntMember
     {
-        return $this->shiftMaxSecs;
+        return $this->shiftMaxSecs ?? null;
     }
     /**
      * @param FieldPolicyIntMember|null $shiftMaxSecs
-     *
-     * @return self
      */
-    public function setShiftMaxSecs(?FieldPolicyIntMember $shiftMaxSecs): self
+    public function setShiftMaxSecs(?\Logres\Generated\Model\FieldPolicyIntMember $shiftMaxSecs): self
     {
-        $this->initialized['shiftMaxSecs'] = true;
         $this->shiftMaxSecs = $shiftMaxSecs;
+
         return $this;
     }
     /**
      * @return FieldPolicyIntMember|null
      */
-    public function getUnenrolledIdleSecs(): ?FieldPolicyIntMember
+    public function getUnenrolledIdleSecs(): ?\Logres\Generated\Model\FieldPolicyIntMember
     {
-        return $this->unenrolledIdleSecs;
+        return $this->unenrolledIdleSecs ?? null;
     }
     /**
      * @param FieldPolicyIntMember|null $unenrolledIdleSecs
-     *
-     * @return self
      */
-    public function setUnenrolledIdleSecs(?FieldPolicyIntMember $unenrolledIdleSecs): self
+    public function setUnenrolledIdleSecs(?\Logres\Generated\Model\FieldPolicyIntMember $unenrolledIdleSecs): self
     {
-        $this->initialized['unenrolledIdleSecs'] = true;
         $this->unenrolledIdleSecs = $unenrolledIdleSecs;
+
         return $this;
     }
     /**
      * @return FieldPolicyBoolMember|null
      */
-    public function getUnlockKeysEnabled(): ?FieldPolicyBoolMember
+    public function getUnlockKeysEnabled(): ?\Logres\Generated\Model\FieldPolicyBoolMember
     {
-        return $this->unlockKeysEnabled;
+        return $this->unlockKeysEnabled ?? null;
     }
     /**
      * @param FieldPolicyBoolMember|null $unlockKeysEnabled
-     *
-     * @return self
      */
-    public function setUnlockKeysEnabled(?FieldPolicyBoolMember $unlockKeysEnabled): self
+    public function setUnlockKeysEnabled(?\Logres\Generated\Model\FieldPolicyBoolMember $unlockKeysEnabled): self
     {
-        $this->initialized['unlockKeysEnabled'] = true;
         $this->unlockKeysEnabled = $unlockKeysEnabled;
+
         return $this;
     }
 }

@@ -29,84 +29,97 @@ class SetChangeNormalizer implements DenormalizerInterface, NormalizerInterface,
     {
         $object = new \Logres\Generated\Model\SetChange();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SetChange::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('action', $data) && $data['action'] !== null) {
-            $object->setAction($data['action']);
+            $object->action = $data['action'];
         }
-        elseif (\array_key_exists('action', $data) && $data['action'] === null) {
-            $object->setAction(null);
+        elseif (\array_key_exists('action', $data)) {
+            $object->action = null;
         }
         if (\array_key_exists('application', $data) && $data['application'] !== null) {
-            $object->setApplication($data['application']);
+            $object->application = $data['application'];
         }
-        elseif (\array_key_exists('application', $data) && $data['application'] === null) {
-            $object->setApplication(null);
+        elseif (\array_key_exists('application', $data)) {
+            $object->application = null;
         }
         if (\array_key_exists('changed', $data) && $data['changed'] !== null) {
             $values = [];
             foreach ($data['changed'] as $value) {
                 $values[] = $value;
             }
-            $object->setChanged($values);
+            $object->changed = $values;
         }
-        elseif (\array_key_exists('changed', $data) && $data['changed'] === null) {
-            $object->setChanged(null);
+        elseif (\array_key_exists('changed', $data)) {
+            $object->changed = null;
         }
         if (\array_key_exists('client', $data) && $data['client'] !== null) {
-            $object->setClient($data['client']);
+            $object->client = $data['client'];
         }
-        elseif (\array_key_exists('client', $data) && $data['client'] === null) {
-            $object->setClient(null);
+        elseif (\array_key_exists('client', $data)) {
+            $object->client = null;
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
         }
         if (\array_key_exists('ingestionId', $data) && $data['ingestionId'] !== null) {
-            $object->setIngestionId($data['ingestionId']);
+            $object->ingestionId = $data['ingestionId'];
         }
-        elseif (\array_key_exists('ingestionId', $data) && $data['ingestionId'] === null) {
-            $object->setIngestionId(null);
+        elseif (\array_key_exists('ingestionId', $data)) {
+            $object->ingestionId = null;
         }
         if (\array_key_exists('warnings', $data) && $data['warnings'] !== null) {
             $values_1 = [];
             foreach ($data['warnings'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setWarnings($values_1);
+            $object->warnings = $values_1;
         }
-        elseif (\array_key_exists('warnings', $data) && $data['warnings'] === null) {
-            $object->setWarnings(null);
+        elseif (\array_key_exists('warnings', $data)) {
+            $object->warnings = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['action'] = $data->getAction();
-        $dataArray['application'] = $data->getApplication();
-        $values = [];
-        foreach ($data->getChanged() as $value) {
-            $values[] = $value;
+        if (null !== ($data->action ?? null)) {
+            $dataArray['action'] = $data->action;
         }
-        $dataArray['changed'] = $values;
-        $dataArray['client'] = $data->getClient();
-        $dataArray['code'] = $data->getCode();
-        if ($data->isInitialized('ingestionId') && null !== $data->getIngestionId()) {
-            $dataArray['ingestionId'] = $data->getIngestionId();
+        if (null !== ($data->application ?? null)) {
+            $dataArray['application'] = $data->application;
         }
-        if ($data->isInitialized('warnings') && null !== $data->getWarnings()) {
+        if (null !== ($data->changed ?? null)) {
+            $values = [];
+            foreach ($data->changed as $value) {
+                $values[] = $value;
+            }
+            $dataArray['changed'] = $values;
+        }
+        if (null !== ($data->client ?? null)) {
+            $dataArray['client'] = $data->client;
+        }
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
+        }
+        if (array_key_exists('ingestionId', get_object_vars($data)) && null !== ($data->ingestionId ?? null)) {
+            $dataArray['ingestionId'] = $data->ingestionId;
+        }
+        if (array_key_exists('warnings', get_object_vars($data)) && null !== ($data->warnings ?? null)) {
             $values_1 = [];
-            foreach ($data->getWarnings() as $value_1) {
+            foreach ($data->warnings as $value_1) {
                 $values_1[] = $value_1;
             }
             $dataArray['warnings'] = $values_1;

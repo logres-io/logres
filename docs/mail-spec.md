@@ -184,9 +184,12 @@ with no callback to come.
 ### 5.1 The sender loop
 
 A loop on the stream processor's leader (`mail.Sender`, `FC_MAIL_SEND_INTERVAL`, default 1 second;
-woken at once by `pg_notify('fc_mail_ingested')` from the ingest transaction). Each pass claims up to
+woken at once by `pg_notify('fc_mail_ingested')` from the ingest transaction). Each pass first holds,
+in one statement and outside its batch, the due deliveries a pause covers (up to 10,000; more wait for
+the next pass), so a paused backlog never delays other mail. It then claims up to
 `FC_MAIL_SEND_BATCH` (default 100) deliveries with `status IN ('PENDING','HELD') AND next_attempt_at
-<= now`, oldest first, and decides them **one at a time**, each in its own transaction that takes a
+<= now` that have not expired, oldest first, and as many again that have (to drop them), and decides
+them **one at a time**, each in its own transaction that takes a
 transaction advisory lock on the delivery's client (the application's id for a mail with no client)
 and re-reads the delivery `FOR UPDATE`. One decision per client at a time, on every replica, so two
 decisions never both pass a count. The decided sends then go to the providers concurrently
@@ -198,7 +201,9 @@ A delivery's `expires_at` is the message's `expiresAt`, or 24 hours after ingest
 
 Then, in the contract's order; the first that stops a delivery decides it:
 
-1. **Paused** (5.5): `HELD`, `next_attempt_at` one minute on (a resume makes them due at once).
+1. **Paused** (5.5): `HELD`, `next_attempt_at` one hour on, or its expiry if sooner (a resume makes
+   them due at once). Holding takes a share lock on the pauses, so a resume waits for it and then
+   releases what it held.
 2. **Idempotency key:** decided at ingest (4.3).
 3. **Repeat protection** (5.3): `DROPPED` `REPEAT`.
 4. **Suppression list** (5.4): `DROPPED` `SUPPRESSED`.

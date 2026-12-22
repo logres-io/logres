@@ -8,51 +8,45 @@ class CreateInstallLinkRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $appKey;
+    /**
+     * @var string|null
+     */
+    public ?string $applicationCode;
+    /**
+     * @var string|null
+     */
+    public ?string $channel;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'appKey' => 'appKey', 'applicationCode' => 'applicationCode', 'channel' => 'channel'];
+    }
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $appKey;
-    /**
-     * @var string|null
-     */
-    protected $applicationCode;
-    /**
-     * @var string|null
-     */
-    protected $channel;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -60,17 +54,15 @@ class CreateInstallLinkRequest implements AdditionalPropertiesInterface
      */
     public function getAppKey(): ?string
     {
-        return $this->appKey;
+        return $this->appKey ?? null;
     }
     /**
      * @param string|null $appKey
-     *
-     * @return self
      */
     public function setAppKey(?string $appKey): self
     {
-        $this->initialized['appKey'] = true;
         $this->appKey = $appKey;
+
         return $this;
     }
     /**
@@ -78,17 +70,15 @@ class CreateInstallLinkRequest implements AdditionalPropertiesInterface
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -96,21 +86,15 @@ class CreateInstallLinkRequest implements AdditionalPropertiesInterface
      */
     public function getChannel(): ?string
     {
-        return $this->channel;
+        return $this->channel ?? null;
     }
     /**
      * @param string|null $channel
-     *
-     * @return self
      */
     public function setChannel(?string $channel): self
     {
-        $this->initialized['channel'] = true;
         $this->channel = $channel;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'appKey' => ['appKey', 'getAppKey', 'setAppKey'], 'applicationCode' => ['applicationCode', 'getApplicationCode', 'setApplicationCode'], 'channel' => ['channel', 'getChannel', 'setChannel']];
     }
 }

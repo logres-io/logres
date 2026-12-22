@@ -8,151 +8,127 @@ class SetMailLimitRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * DROP (the default) or HOLD until the window allows it
      *
      * @var string|null
      */
-    protected $action;
+    public ?string $action;
     /**
      * APPLICATION and SUBDOMAIN
      *
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * The client's id or identifier; absent: every client, each counted on its own
      *
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $level;
+    public ?string $level;
     /**
      * @var int|null
      */
-    protected $perDay;
+    public ?int $perDay;
     /**
      * @var int|null
      */
-    protected $perHour;
+    public ?int $perHour;
     /**
      * @var int|null
      */
-    protected $perMonth;
+    public ?int $perMonth;
     /**
      * SUBDOMAIN
      *
      * @var string|null
      */
-    protected $subdomain;
+    public ?string $subdomain;
     /**
      * TYPE
      *
      * @var string|null
      */
-    protected $typeCode;
+    public ?string $typeCode;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'action' => 'action', 'applicationCode' => 'applicationCode', 'clientId' => 'clientId', 'level' => 'level', 'perDay' => 'perDay', 'perHour' => 'perHour', 'perMonth' => 'perMonth', 'subdomain' => 'subdomain', 'typeCode' => 'typeCode'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * DROP (the default) or HOLD until the window allows it
-     *
      * @return string|null
      */
     public function getAction(): ?string
     {
-        return $this->action;
+        return $this->action ?? null;
     }
     /**
-     * DROP (the default) or HOLD until the window allows it
-     *
      * @param string|null $action
-     *
-     * @return self
      */
     public function setAction(?string $action): self
     {
-        $this->initialized['action'] = true;
         $this->action = $action;
+
         return $this;
     }
     /**
-     * APPLICATION and SUBDOMAIN
-     *
      * @return string|null
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
-     * APPLICATION and SUBDOMAIN
-     *
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
-     * The client's id or identifier; absent: every client, each counted on its own
-     *
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
-     * The client's id or identifier; absent: every client, each counted on its own
-     *
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -160,17 +136,15 @@ class SetMailLimitRequest implements AdditionalPropertiesInterface
      */
     public function getLevel(): ?string
     {
-        return $this->level;
+        return $this->level ?? null;
     }
     /**
      * @param string|null $level
-     *
-     * @return self
      */
     public function setLevel(?string $level): self
     {
-        $this->initialized['level'] = true;
         $this->level = $level;
+
         return $this;
     }
     /**
@@ -178,17 +152,15 @@ class SetMailLimitRequest implements AdditionalPropertiesInterface
      */
     public function getPerDay(): ?int
     {
-        return $this->perDay;
+        return $this->perDay ?? null;
     }
     /**
      * @param int|null $perDay
-     *
-     * @return self
      */
     public function setPerDay(?int $perDay): self
     {
-        $this->initialized['perDay'] = true;
         $this->perDay = $perDay;
+
         return $this;
     }
     /**
@@ -196,17 +168,15 @@ class SetMailLimitRequest implements AdditionalPropertiesInterface
      */
     public function getPerHour(): ?int
     {
-        return $this->perHour;
+        return $this->perHour ?? null;
     }
     /**
      * @param int|null $perHour
-     *
-     * @return self
      */
     public function setPerHour(?int $perHour): self
     {
-        $this->initialized['perHour'] = true;
         $this->perHour = $perHour;
+
         return $this;
     }
     /**
@@ -214,65 +184,47 @@ class SetMailLimitRequest implements AdditionalPropertiesInterface
      */
     public function getPerMonth(): ?int
     {
-        return $this->perMonth;
+        return $this->perMonth ?? null;
     }
     /**
      * @param int|null $perMonth
-     *
-     * @return self
      */
     public function setPerMonth(?int $perMonth): self
     {
-        $this->initialized['perMonth'] = true;
         $this->perMonth = $perMonth;
+
         return $this;
     }
     /**
-     * SUBDOMAIN
-     *
      * @return string|null
      */
     public function getSubdomain(): ?string
     {
-        return $this->subdomain;
+        return $this->subdomain ?? null;
     }
     /**
-     * SUBDOMAIN
-     *
      * @param string|null $subdomain
-     *
-     * @return self
      */
     public function setSubdomain(?string $subdomain): self
     {
-        $this->initialized['subdomain'] = true;
         $this->subdomain = $subdomain;
+
         return $this;
     }
     /**
-     * TYPE
-     *
      * @return string|null
      */
     public function getTypeCode(): ?string
     {
-        return $this->typeCode;
+        return $this->typeCode ?? null;
     }
     /**
-     * TYPE
-     *
      * @param string|null $typeCode
-     *
-     * @return self
      */
     public function setTypeCode(?string $typeCode): self
     {
-        $this->initialized['typeCode'] = true;
         $this->typeCode = $typeCode;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'action' => ['action', 'getAction', 'setAction'], 'applicationCode' => ['applicationCode', 'getApplicationCode', 'setApplicationCode'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'level' => ['level', 'getLevel', 'setLevel'], 'perDay' => ['perDay', 'getPerDay', 'setPerDay'], 'perHour' => ['perHour', 'getPerHour', 'setPerHour'], 'perMonth' => ['perMonth', 'getPerMonth', 'setPerMonth'], 'subdomain' => ['subdomain', 'getSubdomain', 'setSubdomain'], 'typeCode' => ['typeCode', 'getTypeCode', 'setTypeCode']];
     }
 }

@@ -8,59 +8,53 @@ class UpdateFlagRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var bool|null
      */
-    protected $clearDefaultOverride;
+    public ?bool $clearDefaultOverride;
     /**
      * @var mixed|null
      */
-    protected $defaultOverride;
+    public $defaultOverride;
     /**
      * @var bool|null
      */
-    protected $killed;
+    public ?bool $killed;
     /**
      * @var bool|null
      */
-    protected $rotateSalt;
+    public ?bool $rotateSalt;
     /**
      * @var list<RuleDTO>|null
      */
-    protected $rules;
+    public ?array $rules;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'clearDefaultOverride' => 'clearDefaultOverride', 'defaultOverride' => 'defaultOverride', 'killed' => 'killed', 'rotateSalt' => 'rotateSalt', 'rules' => 'rules'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -68,35 +62,31 @@ class UpdateFlagRequest implements AdditionalPropertiesInterface
      */
     public function getClearDefaultOverride(): ?bool
     {
-        return $this->clearDefaultOverride;
+        return $this->clearDefaultOverride ?? null;
     }
     /**
      * @param bool|null $clearDefaultOverride
-     *
-     * @return self
      */
     public function setClearDefaultOverride(?bool $clearDefaultOverride): self
     {
-        $this->initialized['clearDefaultOverride'] = true;
         $this->clearDefaultOverride = $clearDefaultOverride;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getDefaultOverride()
     {
-        return $this->defaultOverride;
+        return $this->defaultOverride ?? null;
     }
     /**
-     * @param mixed $defaultOverride
-     *
-     * @return self
+     * @param mixed|null $defaultOverride
      */
     public function setDefaultOverride($defaultOverride): self
     {
-        $this->initialized['defaultOverride'] = true;
         $this->defaultOverride = $defaultOverride;
+
         return $this;
     }
     /**
@@ -104,17 +94,15 @@ class UpdateFlagRequest implements AdditionalPropertiesInterface
      */
     public function getKilled(): ?bool
     {
-        return $this->killed;
+        return $this->killed ?? null;
     }
     /**
      * @param bool|null $killed
-     *
-     * @return self
      */
     public function setKilled(?bool $killed): self
     {
-        $this->initialized['killed'] = true;
         $this->killed = $killed;
+
         return $this;
     }
     /**
@@ -122,17 +110,15 @@ class UpdateFlagRequest implements AdditionalPropertiesInterface
      */
     public function getRotateSalt(): ?bool
     {
-        return $this->rotateSalt;
+        return $this->rotateSalt ?? null;
     }
     /**
      * @param bool|null $rotateSalt
-     *
-     * @return self
      */
     public function setRotateSalt(?bool $rotateSalt): self
     {
-        $this->initialized['rotateSalt'] = true;
         $this->rotateSalt = $rotateSalt;
+
         return $this;
     }
     /**
@@ -140,21 +126,15 @@ class UpdateFlagRequest implements AdditionalPropertiesInterface
      */
     public function getRules(): ?array
     {
-        return $this->rules;
+        return $this->rules ?? null;
     }
     /**
      * @param list<RuleDTO>|null $rules
-     *
-     * @return self
      */
     public function setRules(?array $rules): self
     {
-        $this->initialized['rules'] = true;
         $this->rules = $rules;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'clearDefaultOverride' => ['clearDefaultOverride', 'getClearDefaultOverride', 'setClearDefaultOverride'], 'defaultOverride' => ['defaultOverride', 'getDefaultOverride', 'setDefaultOverride'], 'killed' => ['killed', 'getKilled', 'setKilled'], 'rotateSalt' => ['rotateSalt', 'getRotateSalt', 'setRotateSalt'], 'rules' => ['rules', 'getRules', 'setRules']];
     }
 }

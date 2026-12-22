@@ -5,51 +5,41 @@ namespace Logres\Generated\Model;
 class ApplicationFlagListResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var list<FlagSummaryResponse>|null
      */
-    protected $items;
+    public ?array $items;
     /**
      * @var string|null
      */
-    protected $revision;
+    public ?string $revision;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -57,17 +47,15 @@ class ApplicationFlagListResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -75,17 +63,15 @@ class ApplicationFlagListResponse
      */
     public function getItems(): ?array
     {
-        return $this->items;
+        return $this->items ?? null;
     }
     /**
      * @param list<FlagSummaryResponse>|null $items
-     *
-     * @return self
      */
     public function setItems(?array $items): self
     {
-        $this->initialized['items'] = true;
         $this->items = $items;
+
         return $this;
     }
     /**
@@ -93,17 +79,15 @@ class ApplicationFlagListResponse
      */
     public function getRevision(): ?string
     {
-        return $this->revision;
+        return $this->revision ?? null;
     }
     /**
      * @param string|null $revision
-     *
-     * @return self
      */
     public function setRevision(?string $revision): self
     {
-        $this->initialized['revision'] = true;
         $this->revision = $revision;
+
         return $this;
     }
 }

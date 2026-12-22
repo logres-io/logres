@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +42,8 @@ import org.slf4j.LoggerFactory;
  * as one exchange whose body is the list of rows, each a JSON object of its columns. Only when
  * their dispatch jobs exist are the rows marked as read: the watermark is stored, or the status
  * column is updated. If that last step fails the rows are read again, so a job can be created
- * twice but a row is never skipped.
+ * twice but a row is not lost. A row that is too large or that the platform refuses is marked with
+ * the others and named in a failure notice ({@link IngestionRoute}); nothing else is skipped.
  *
  * <p>The driver must be on the classpath; PostgreSQL's is.
  */
@@ -107,7 +109,7 @@ final class DatabasePollEndpoint extends DefaultEndpoint {
   static final long MAX_POLL_BYTES = 256L * 1024 * 1024;
 
   /** The rows of one poll, what marks them as read, and each row's identity. */
-  private record Batch(List<String> rows, List<Object> keys, @Nullable String watermark, List<String> identities) {}
+  private record Batch(List<String> rows, List<Object> keys, @Nullable String watermark, List<@Nullable String> identities) {}
 
   private final class TablePoller extends ScheduledPollConsumer {
 
@@ -189,7 +191,8 @@ final class DatabasePollEndpoint extends DefaultEndpoint {
      * only where the column's value changes, so rows that share a value are never split between two
      * polls and the "greater than" of the next poll skips none of them; more than {@link
      * #MAX_TIED_ROWS} (or {@link #MAX_POLL_BYTES}) fail the poll. A row's identity is its watermark
-     * value and its place among the rows of that value.
+     * value and, when rows share that value, what the row holds: the database gives them in no fixed
+     * order, so a place among them could be another row's the next time they are read.
      */
     private Batch readPast(Connection connection, Track.Watermark watermark) throws Exception {
       String column = watermark.column();
@@ -208,9 +211,8 @@ final class DatabasePollEndpoint extends DefaultEndpoint {
           }
         }
         List<String> rows = new ArrayList<>();
-        List<String> identities = new ArrayList<>();
+        List<String> values = new ArrayList<>();
         @Nullable String last = null;
-        int tied = 0;
         long bytes = 0;
         try (ResultSet results = statement.executeQuery()) {
           int at = results.findColumn(column);
@@ -224,7 +226,6 @@ final class DatabasePollEndpoint extends DefaultEndpoint {
             if (rows.size() >= source.maxRows() && !same) {
               break;
             }
-            tied = same ? tied + 1 : 0;
             String row = json(results);
             bytes += row.length();
             if (rows.size() >= MAX_TIED_ROWS || bytes > MAX_POLL_BYTES) {
@@ -233,12 +234,31 @@ final class DatabasePollEndpoint extends DefaultEndpoint {
                       + column + " value " + value + ", and rows of one value are read in one poll; use a column whose values are finer");
             }
             rows.add(row);
-            identities.add(ingestionId + "|" + column + "=" + value + "/" + tied);
+            values.add(value);
             last = value;
           }
         }
-        return new Batch(rows, List.of(), last, identities);
+        return new Batch(rows, List.of(), last, identities(column, values, rows));
       }
+    }
+
+    private List<@Nullable String> identities(String column, List<String> values, List<String> rows) {
+      Map<String, Integer> sharing = new HashMap<>();
+      values.forEach(value -> sharing.merge(value, 1, Integer::sum));
+      // Rows that are alike in every column are interchangeable: they are counted.
+      Map<String, Integer> alike = new HashMap<>();
+      List<@Nullable String> identities = new ArrayList<>(rows.size());
+      for (int i = 0; i < rows.size(); i++) {
+        String identity = ingestionId + "|" + column + "=" + values.get(i) + "/";
+        if (sharing.getOrDefault(values.get(i), 1) == 1) {
+          identities.add(identity + 0);
+          continue;
+        }
+        identity += "#" + Identities.sha256(rows.get(i));
+        int before = alike.merge(identity, 1, Integer::sum) - 1;
+        identities.add(before == 0 ? identity : identity + "/" + before);
+      }
+      return identities;
     }
 
     private Batch readPending(Connection connection, Track.Status status) throws SQLException {
@@ -250,13 +270,13 @@ final class DatabasePollEndpoint extends DefaultEndpoint {
         bind(statement, 1, status.pending());
         List<String> rows = new ArrayList<>();
         List<Object> keys = new ArrayList<>();
-        List<String> identities = new ArrayList<>();
+        List<@Nullable String> identities = new ArrayList<>();
         try (ResultSet results = statement.executeQuery()) {
           while (results.next()) {
             rows.add(json(results));
             Object key = results.getObject(status.keyColumn());
             keys.add(key);
-            identities.add(ingestionId + "|" + status.keyColumn() + "=" + key);
+            identities.add(key == null ? null : ingestionId + "|" + status.keyColumn() + "=" + key);
           }
         }
         return new Batch(rows, keys, null, identities);

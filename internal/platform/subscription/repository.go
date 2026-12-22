@@ -14,6 +14,7 @@ import (
 	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/deliveryhold"
 	"github.com/logres-io/logres/internal/platform/shared/repocommon"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
@@ -328,6 +329,9 @@ func (r *Repository) Persist(ctx context.Context, s *Subscription, tx *usecasepg
 	}); err != nil {
 		return fmt.Errorf("subscription persist: %w", err)
 	}
+	if err := deliveryhold.Record(ctx, tx.Inner(), deliveryhold.Subscription, s.ID, s.Status != StatusActive); err != nil {
+		return err
+	}
 	if err := q.SubscriptionEventTypesClear(ctx, s.ID); err != nil {
 		return err
 	}
@@ -361,7 +365,10 @@ func (r *Repository) Delete(ctx context.Context, s *Subscription, tx *usecasepgx
 	q := r.q.WithTx(tx.Inner())
 	_ = q.SubscriptionEventTypesClear(ctx, s.ID)
 	_ = q.SubscriptionConfigsClear(ctx, s.ID)
-	return q.SubscriptionDelete(ctx, s.ID)
+	if err := q.SubscriptionDelete(ctx, s.ID); err != nil {
+		return err
+	}
+	return deliveryhold.Record(ctx, tx.Inner(), deliveryhold.Subscription, s.ID, false)
 }
 
 // ── private helpers ───────────────────────────────────────────────────────

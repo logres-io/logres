@@ -29,28 +29,31 @@ class SuspendClientRequestNormalizer implements DenormalizerInterface, Normalize
     {
         $object = new \Logres\Generated\Model\SuspendClientRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SuspendClientRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('reason', $data) && $data['reason'] !== null) {
-            $object->setReason($data['reason']);
+            $object->reason = $data['reason'];
             unset($data['reason']);
         }
-        elseif (\array_key_exists('reason', $data) && $data['reason'] === null) {
-            $object->setReason(null);
+        elseif (\array_key_exists('reason', $data)) {
+            $object->reason = null;
             unset($data['reason']);
         }
         foreach ($data as $key => $value) {
@@ -63,7 +66,9 @@ class SuspendClientRequestNormalizer implements DenormalizerInterface, Normalize
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['reason'] = $data->getReason();
+        if (null !== ($data->reason ?? null)) {
+            $dataArray['reason'] = $data->reason;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

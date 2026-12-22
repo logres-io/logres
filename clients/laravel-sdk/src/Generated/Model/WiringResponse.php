@@ -5,67 +5,57 @@ namespace Logres\Generated\Model;
 class WiringResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $dispatchPoolCode;
+    /**
+     * @var int|null
+     */
+    public ?int $schedulesCreated;
+    /**
+     * @var int|null
+     */
+    public ?int $schedulesDeleted;
+    /**
+     * @var int|null
+     */
+    public ?int $schedulesUpdated;
+    /**
+     * @var int|null
+     */
+    public ?int $subscriptionsCreated;
+    /**
+     * @var int|null
+     */
+    public ?int $subscriptionsDeleted;
+    /**
+     * @var int|null
+     */
+    public ?int $subscriptionsUpdated;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $dispatchPoolCode;
-    /**
-     * @var int|null
-     */
-    protected $schedulesCreated;
-    /**
-     * @var int|null
-     */
-    protected $schedulesDeleted;
-    /**
-     * @var int|null
-     */
-    protected $schedulesUpdated;
-    /**
-     * @var int|null
-     */
-    protected $subscriptionsCreated;
-    /**
-     * @var int|null
-     */
-    protected $subscriptionsDeleted;
-    /**
-     * @var int|null
-     */
-    protected $subscriptionsUpdated;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -73,17 +63,15 @@ class WiringResponse
      */
     public function getDispatchPoolCode(): ?string
     {
-        return $this->dispatchPoolCode;
+        return $this->dispatchPoolCode ?? null;
     }
     /**
      * @param string|null $dispatchPoolCode
-     *
-     * @return self
      */
     public function setDispatchPoolCode(?string $dispatchPoolCode): self
     {
-        $this->initialized['dispatchPoolCode'] = true;
         $this->dispatchPoolCode = $dispatchPoolCode;
+
         return $this;
     }
     /**
@@ -91,17 +79,15 @@ class WiringResponse
      */
     public function getSchedulesCreated(): ?int
     {
-        return $this->schedulesCreated;
+        return $this->schedulesCreated ?? null;
     }
     /**
      * @param int|null $schedulesCreated
-     *
-     * @return self
      */
     public function setSchedulesCreated(?int $schedulesCreated): self
     {
-        $this->initialized['schedulesCreated'] = true;
         $this->schedulesCreated = $schedulesCreated;
+
         return $this;
     }
     /**
@@ -109,17 +95,15 @@ class WiringResponse
      */
     public function getSchedulesDeleted(): ?int
     {
-        return $this->schedulesDeleted;
+        return $this->schedulesDeleted ?? null;
     }
     /**
      * @param int|null $schedulesDeleted
-     *
-     * @return self
      */
     public function setSchedulesDeleted(?int $schedulesDeleted): self
     {
-        $this->initialized['schedulesDeleted'] = true;
         $this->schedulesDeleted = $schedulesDeleted;
+
         return $this;
     }
     /**
@@ -127,17 +111,15 @@ class WiringResponse
      */
     public function getSchedulesUpdated(): ?int
     {
-        return $this->schedulesUpdated;
+        return $this->schedulesUpdated ?? null;
     }
     /**
      * @param int|null $schedulesUpdated
-     *
-     * @return self
      */
     public function setSchedulesUpdated(?int $schedulesUpdated): self
     {
-        $this->initialized['schedulesUpdated'] = true;
         $this->schedulesUpdated = $schedulesUpdated;
+
         return $this;
     }
     /**
@@ -145,17 +127,15 @@ class WiringResponse
      */
     public function getSubscriptionsCreated(): ?int
     {
-        return $this->subscriptionsCreated;
+        return $this->subscriptionsCreated ?? null;
     }
     /**
      * @param int|null $subscriptionsCreated
-     *
-     * @return self
      */
     public function setSubscriptionsCreated(?int $subscriptionsCreated): self
     {
-        $this->initialized['subscriptionsCreated'] = true;
         $this->subscriptionsCreated = $subscriptionsCreated;
+
         return $this;
     }
     /**
@@ -163,17 +143,15 @@ class WiringResponse
      */
     public function getSubscriptionsDeleted(): ?int
     {
-        return $this->subscriptionsDeleted;
+        return $this->subscriptionsDeleted ?? null;
     }
     /**
      * @param int|null $subscriptionsDeleted
-     *
-     * @return self
      */
     public function setSubscriptionsDeleted(?int $subscriptionsDeleted): self
     {
-        $this->initialized['subscriptionsDeleted'] = true;
         $this->subscriptionsDeleted = $subscriptionsDeleted;
+
         return $this;
     }
     /**
@@ -181,17 +159,15 @@ class WiringResponse
      */
     public function getSubscriptionsUpdated(): ?int
     {
-        return $this->subscriptionsUpdated;
+        return $this->subscriptionsUpdated ?? null;
     }
     /**
      * @param int|null $subscriptionsUpdated
-     *
-     * @return self
      */
     public function setSubscriptionsUpdated(?int $subscriptionsUpdated): self
     {
-        $this->initialized['subscriptionsUpdated'] = true;
         $this->subscriptionsUpdated = $subscriptionsUpdated;
+
         return $this;
     }
 }

@@ -8,103 +8,91 @@ class CreateApplicationRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Application code (lowercase, alphanumeric, hyphens)
      *
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var string|null
      */
-    protected $defaultBaseUrl;
+    public ?string $defaultBaseUrl;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $iconUrl;
+    public ?string $iconUrl;
     /**
      * Inline SVG logo content
      *
      * @var string|null
      */
-    protected $logo;
+    public ?string $logo;
     /**
      * @var string|null
      */
-    protected $logoMimeType;
+    public ?string $logoMimeType;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * APPLICATION or INTEGRATION
      *
      * @var string|null
      */
-    protected $type;
+    public ?string $type;
     /**
      * @var string|null
      */
-    protected $website;
+    public ?string $website;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'code' => 'code', 'defaultBaseUrl' => 'defaultBaseUrl', 'description' => 'description', 'iconUrl' => 'iconUrl', 'logo' => 'logo', 'logoMimeType' => 'logoMimeType', 'name' => 'name', 'type' => 'type', 'website' => 'website'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Application code (lowercase, alphanumeric, hyphens)
-     *
      * @return string|null
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
-     * Application code (lowercase, alphanumeric, hyphens)
-     *
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -112,17 +100,15 @@ class CreateApplicationRequest implements AdditionalPropertiesInterface
      */
     public function getDefaultBaseUrl(): ?string
     {
-        return $this->defaultBaseUrl;
+        return $this->defaultBaseUrl ?? null;
     }
     /**
      * @param string|null $defaultBaseUrl
-     *
-     * @return self
      */
     public function setDefaultBaseUrl(?string $defaultBaseUrl): self
     {
-        $this->initialized['defaultBaseUrl'] = true;
         $this->defaultBaseUrl = $defaultBaseUrl;
+
         return $this;
     }
     /**
@@ -130,17 +116,15 @@ class CreateApplicationRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -148,39 +132,31 @@ class CreateApplicationRequest implements AdditionalPropertiesInterface
      */
     public function getIconUrl(): ?string
     {
-        return $this->iconUrl;
+        return $this->iconUrl ?? null;
     }
     /**
      * @param string|null $iconUrl
-     *
-     * @return self
      */
     public function setIconUrl(?string $iconUrl): self
     {
-        $this->initialized['iconUrl'] = true;
         $this->iconUrl = $iconUrl;
+
         return $this;
     }
     /**
-     * Inline SVG logo content
-     *
      * @return string|null
      */
     public function getLogo(): ?string
     {
-        return $this->logo;
+        return $this->logo ?? null;
     }
     /**
-     * Inline SVG logo content
-     *
      * @param string|null $logo
-     *
-     * @return self
      */
     public function setLogo(?string $logo): self
     {
-        $this->initialized['logo'] = true;
         $this->logo = $logo;
+
         return $this;
     }
     /**
@@ -188,17 +164,15 @@ class CreateApplicationRequest implements AdditionalPropertiesInterface
      */
     public function getLogoMimeType(): ?string
     {
-        return $this->logoMimeType;
+        return $this->logoMimeType ?? null;
     }
     /**
      * @param string|null $logoMimeType
-     *
-     * @return self
      */
     public function setLogoMimeType(?string $logoMimeType): self
     {
-        $this->initialized['logoMimeType'] = true;
         $this->logoMimeType = $logoMimeType;
+
         return $this;
     }
     /**
@@ -206,39 +180,31 @@ class CreateApplicationRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * APPLICATION or INTEGRATION
-     *
      * @return string|null
      */
     public function getType(): ?string
     {
-        return $this->type;
+        return $this->type ?? null;
     }
     /**
-     * APPLICATION or INTEGRATION
-     *
      * @param string|null $type
-     *
-     * @return self
      */
     public function setType(?string $type): self
     {
-        $this->initialized['type'] = true;
         $this->type = $type;
+
         return $this;
     }
     /**
@@ -246,21 +212,15 @@ class CreateApplicationRequest implements AdditionalPropertiesInterface
      */
     public function getWebsite(): ?string
     {
-        return $this->website;
+        return $this->website ?? null;
     }
     /**
      * @param string|null $website
-     *
-     * @return self
      */
     public function setWebsite(?string $website): self
     {
-        $this->initialized['website'] = true;
         $this->website = $website;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'code' => ['code', 'getCode', 'setCode'], 'defaultBaseUrl' => ['defaultBaseUrl', 'getDefaultBaseUrl', 'setDefaultBaseUrl'], 'description' => ['description', 'getDescription', 'setDescription'], 'iconUrl' => ['iconUrl', 'getIconUrl', 'setIconUrl'], 'logo' => ['logo', 'getLogo', 'setLogo'], 'logoMimeType' => ['logoMimeType', 'getLogoMimeType', 'setLogoMimeType'], 'name' => ['name', 'getName', 'setName'], 'type' => ['type', 'getType', 'setType'], 'website' => ['website', 'getWebsite', 'setWebsite']];
     }
 }

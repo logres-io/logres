@@ -29,12 +29,15 @@ class SyncScheduledJobInputRequestNormalizer implements DenormalizerInterface, N
     {
         $object = new \Logres\Generated\Model\SyncScheduledJobInputRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncScheduledJobInputRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('concurrent', $data) && \is_int($data['concurrent'])) {
@@ -44,110 +47,116 @@ class SyncScheduledJobInputRequestNormalizer implements DenormalizerInterface, N
             $data['tracksCompletion'] = (bool) $data['tracksCompletion'];
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
         }
         if (\array_key_exists('concurrent', $data) && $data['concurrent'] !== null) {
-            $object->setConcurrent($data['concurrent']);
+            $object->concurrent = $data['concurrent'];
         }
-        elseif (\array_key_exists('concurrent', $data) && $data['concurrent'] === null) {
-            $object->setConcurrent(null);
+        elseif (\array_key_exists('concurrent', $data)) {
+            $object->concurrent = null;
         }
         if (\array_key_exists('crons', $data) && $data['crons'] !== null) {
             $values = [];
             foreach ($data['crons'] as $value) {
                 $values[] = $value;
             }
-            $object->setCrons($values);
+            $object->crons = $values;
         }
-        elseif (\array_key_exists('crons', $data) && $data['crons'] === null) {
-            $object->setCrons(null);
+        elseif (\array_key_exists('crons', $data)) {
+            $object->crons = null;
         }
         if (\array_key_exists('deliveryMaxAttempts', $data) && $data['deliveryMaxAttempts'] !== null) {
-            $object->setDeliveryMaxAttempts($data['deliveryMaxAttempts']);
+            $object->deliveryMaxAttempts = $data['deliveryMaxAttempts'];
         }
-        elseif (\array_key_exists('deliveryMaxAttempts', $data) && $data['deliveryMaxAttempts'] === null) {
-            $object->setDeliveryMaxAttempts(null);
+        elseif (\array_key_exists('deliveryMaxAttempts', $data)) {
+            $object->deliveryMaxAttempts = null;
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('payload', $data) && $data['payload'] !== null) {
-            $object->setPayload($data['payload']);
+            $object->payload = $data['payload'];
         }
-        elseif (\array_key_exists('payload', $data) && $data['payload'] === null) {
-            $object->setPayload(null);
+        elseif (\array_key_exists('payload', $data)) {
+            $object->payload = null;
         }
         if (\array_key_exists('targetUrl', $data) && $data['targetUrl'] !== null) {
-            $object->setTargetUrl($data['targetUrl']);
+            $object->targetUrl = $data['targetUrl'];
         }
-        elseif (\array_key_exists('targetUrl', $data) && $data['targetUrl'] === null) {
-            $object->setTargetUrl(null);
+        elseif (\array_key_exists('targetUrl', $data)) {
+            $object->targetUrl = null;
         }
         if (\array_key_exists('timeoutSeconds', $data) && $data['timeoutSeconds'] !== null) {
-            $object->setTimeoutSeconds($data['timeoutSeconds']);
+            $object->timeoutSeconds = $data['timeoutSeconds'];
         }
-        elseif (\array_key_exists('timeoutSeconds', $data) && $data['timeoutSeconds'] === null) {
-            $object->setTimeoutSeconds(null);
+        elseif (\array_key_exists('timeoutSeconds', $data)) {
+            $object->timeoutSeconds = null;
         }
         if (\array_key_exists('timezone', $data) && $data['timezone'] !== null) {
-            $object->setTimezone($data['timezone']);
+            $object->timezone = $data['timezone'];
         }
-        elseif (\array_key_exists('timezone', $data) && $data['timezone'] === null) {
-            $object->setTimezone(null);
+        elseif (\array_key_exists('timezone', $data)) {
+            $object->timezone = null;
         }
         if (\array_key_exists('tracksCompletion', $data) && $data['tracksCompletion'] !== null) {
-            $object->setTracksCompletion($data['tracksCompletion']);
+            $object->tracksCompletion = $data['tracksCompletion'];
         }
-        elseif (\array_key_exists('tracksCompletion', $data) && $data['tracksCompletion'] === null) {
-            $object->setTracksCompletion(null);
+        elseif (\array_key_exists('tracksCompletion', $data)) {
+            $object->tracksCompletion = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['code'] = $data->getCode();
-        if ($data->isInitialized('concurrent') && null !== $data->getConcurrent()) {
-            $dataArray['concurrent'] = $data->getConcurrent();
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
         }
-        $values = [];
-        foreach ($data->getCrons() as $value) {
-            $values[] = $value;
+        if (array_key_exists('concurrent', get_object_vars($data)) && null !== ($data->concurrent ?? null)) {
+            $dataArray['concurrent'] = $data->concurrent;
         }
-        $dataArray['crons'] = $values;
-        if ($data->isInitialized('deliveryMaxAttempts') && null !== $data->getDeliveryMaxAttempts()) {
-            $dataArray['deliveryMaxAttempts'] = $data->getDeliveryMaxAttempts();
+        if (null !== ($data->crons ?? null)) {
+            $values = [];
+            foreach ($data->crons as $value) {
+                $values[] = $value;
+            }
+            $dataArray['crons'] = $values;
         }
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (array_key_exists('deliveryMaxAttempts', get_object_vars($data)) && null !== ($data->deliveryMaxAttempts ?? null)) {
+            $dataArray['deliveryMaxAttempts'] = $data->deliveryMaxAttempts;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('payload') && null !== $data->getPayload()) {
-            $dataArray['payload'] = $data->getPayload();
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        if ($data->isInitialized('targetUrl') && null !== $data->getTargetUrl()) {
-            $dataArray['targetUrl'] = $data->getTargetUrl();
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
         }
-        if ($data->isInitialized('timeoutSeconds') && null !== $data->getTimeoutSeconds()) {
-            $dataArray['timeoutSeconds'] = $data->getTimeoutSeconds();
+        if (array_key_exists('payload', get_object_vars($data)) && null !== ($data->payload ?? null)) {
+            $dataArray['payload'] = $data->payload;
         }
-        if ($data->isInitialized('timezone') && null !== $data->getTimezone()) {
-            $dataArray['timezone'] = $data->getTimezone();
+        if (array_key_exists('targetUrl', get_object_vars($data)) && null !== ($data->targetUrl ?? null)) {
+            $dataArray['targetUrl'] = $data->targetUrl;
         }
-        if ($data->isInitialized('tracksCompletion') && null !== $data->getTracksCompletion()) {
-            $dataArray['tracksCompletion'] = $data->getTracksCompletion();
+        if (array_key_exists('timeoutSeconds', get_object_vars($data)) && null !== ($data->timeoutSeconds ?? null)) {
+            $dataArray['timeoutSeconds'] = $data->timeoutSeconds;
+        }
+        if (array_key_exists('timezone', get_object_vars($data)) && null !== ($data->timezone ?? null)) {
+            $dataArray['timezone'] = $data->timezone;
+        }
+        if (array_key_exists('tracksCompletion', get_object_vars($data)) && null !== ($data->tracksCompletion ?? null)) {
+            $dataArray['tracksCompletion'] = $data->tracksCompletion;
         }
         return $dataArray;
     }

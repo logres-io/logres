@@ -5,117 +5,107 @@ namespace Logres\Generated\Model;
 class OffboardingResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var \DateTime|null
      */
-    protected $announcedAt;
+    public ?\DateTime $announcedAt;
     /**
      * The operator who announced it
      *
      * @var string|null
      */
-    protected $announcedBy;
+    public ?string $announcedBy;
     /**
      * The application's code; absent when the application no longer exists
      *
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * @var \DateTime|null
      */
-    protected $cancelledAt;
+    public ?\DateTime $cancelledAt;
     /**
      * @var string|null
      */
-    protected $cancelledBy;
+    public ?string $cancelledBy;
     /**
      * @var \DateTime|null
      */
-    protected $claimedAt;
+    public ?\DateTime $claimedAt;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * When the platform removed the entitlement and the application's values for the client
      *
      * @var \DateTime|null
      */
-    protected $entitlementRemovedAt;
+    public ?\DateTime $entitlementRemovedAt;
     /**
      * The offboarding's id (cof_...)
      *
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var \DateTime|null
      */
-    protected $keyDestroyedAt;
+    public ?\DateTime $keyDestroyedAt;
     /**
      * @var \DateTime|null
      */
-    protected $noCopyAfter;
+    public ?\DateTime $noCopyAfter;
     /**
      * By when the application must have destroyed the client's data and key
      *
      * @var \DateTime|null
      */
-    protected $offboardDate;
+    public ?\DateTime $offboardDate;
     /**
      * @var \DateTime|null
      */
-    protected $purgeStartedAt;
+    public ?\DateTime $purgeStartedAt;
     /**
      * @var \DateTime|null
      */
-    protected $purgedAt;
+    public ?\DateTime $purgedAt;
     /**
      * @var \DateTime|null
      */
-    protected $reportedAt;
+    public ?\DateTime $reportedAt;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -123,61 +113,47 @@ class OffboardingResponse
      */
     public function getAnnouncedAt(): ?\DateTime
     {
-        return $this->announcedAt;
+        return $this->announcedAt ?? null;
     }
     /**
      * @param \DateTime|null $announcedAt
-     *
-     * @return self
      */
     public function setAnnouncedAt(?\DateTime $announcedAt): self
     {
-        $this->initialized['announcedAt'] = true;
         $this->announcedAt = $announcedAt;
+
         return $this;
     }
     /**
-     * The operator who announced it
-     *
      * @return string|null
      */
     public function getAnnouncedBy(): ?string
     {
-        return $this->announcedBy;
+        return $this->announcedBy ?? null;
     }
     /**
-     * The operator who announced it
-     *
      * @param string|null $announcedBy
-     *
-     * @return self
      */
     public function setAnnouncedBy(?string $announcedBy): self
     {
-        $this->initialized['announcedBy'] = true;
         $this->announcedBy = $announcedBy;
+
         return $this;
     }
     /**
-     * The application's code; absent when the application no longer exists
-     *
      * @return string|null
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
-     * The application's code; absent when the application no longer exists
-     *
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -185,17 +161,15 @@ class OffboardingResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -203,17 +177,15 @@ class OffboardingResponse
      */
     public function getCancelledAt(): ?\DateTime
     {
-        return $this->cancelledAt;
+        return $this->cancelledAt ?? null;
     }
     /**
      * @param \DateTime|null $cancelledAt
-     *
-     * @return self
      */
     public function setCancelledAt(?\DateTime $cancelledAt): self
     {
-        $this->initialized['cancelledAt'] = true;
         $this->cancelledAt = $cancelledAt;
+
         return $this;
     }
     /**
@@ -221,17 +193,15 @@ class OffboardingResponse
      */
     public function getCancelledBy(): ?string
     {
-        return $this->cancelledBy;
+        return $this->cancelledBy ?? null;
     }
     /**
      * @param string|null $cancelledBy
-     *
-     * @return self
      */
     public function setCancelledBy(?string $cancelledBy): self
     {
-        $this->initialized['cancelledBy'] = true;
         $this->cancelledBy = $cancelledBy;
+
         return $this;
     }
     /**
@@ -239,17 +209,15 @@ class OffboardingResponse
      */
     public function getClaimedAt(): ?\DateTime
     {
-        return $this->claimedAt;
+        return $this->claimedAt ?? null;
     }
     /**
      * @param \DateTime|null $claimedAt
-     *
-     * @return self
      */
     public function setClaimedAt(?\DateTime $claimedAt): self
     {
-        $this->initialized['claimedAt'] = true;
         $this->claimedAt = $claimedAt;
+
         return $this;
     }
     /**
@@ -257,61 +225,47 @@ class OffboardingResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
-     * When the platform removed the entitlement and the application's values for the client
-     *
      * @return \DateTime|null
      */
     public function getEntitlementRemovedAt(): ?\DateTime
     {
-        return $this->entitlementRemovedAt;
+        return $this->entitlementRemovedAt ?? null;
     }
     /**
-     * When the platform removed the entitlement and the application's values for the client
-     *
      * @param \DateTime|null $entitlementRemovedAt
-     *
-     * @return self
      */
     public function setEntitlementRemovedAt(?\DateTime $entitlementRemovedAt): self
     {
-        $this->initialized['entitlementRemovedAt'] = true;
         $this->entitlementRemovedAt = $entitlementRemovedAt;
+
         return $this;
     }
     /**
-     * The offboarding's id (cof_...)
-     *
      * @return string|null
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
-     * The offboarding's id (cof_...)
-     *
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -319,17 +273,15 @@ class OffboardingResponse
      */
     public function getKeyDestroyedAt(): ?\DateTime
     {
-        return $this->keyDestroyedAt;
+        return $this->keyDestroyedAt ?? null;
     }
     /**
      * @param \DateTime|null $keyDestroyedAt
-     *
-     * @return self
      */
     public function setKeyDestroyedAt(?\DateTime $keyDestroyedAt): self
     {
-        $this->initialized['keyDestroyedAt'] = true;
         $this->keyDestroyedAt = $keyDestroyedAt;
+
         return $this;
     }
     /**
@@ -337,39 +289,31 @@ class OffboardingResponse
      */
     public function getNoCopyAfter(): ?\DateTime
     {
-        return $this->noCopyAfter;
+        return $this->noCopyAfter ?? null;
     }
     /**
      * @param \DateTime|null $noCopyAfter
-     *
-     * @return self
      */
     public function setNoCopyAfter(?\DateTime $noCopyAfter): self
     {
-        $this->initialized['noCopyAfter'] = true;
         $this->noCopyAfter = $noCopyAfter;
+
         return $this;
     }
     /**
-     * By when the application must have destroyed the client's data and key
-     *
      * @return \DateTime|null
      */
     public function getOffboardDate(): ?\DateTime
     {
-        return $this->offboardDate;
+        return $this->offboardDate ?? null;
     }
     /**
-     * By when the application must have destroyed the client's data and key
-     *
      * @param \DateTime|null $offboardDate
-     *
-     * @return self
      */
     public function setOffboardDate(?\DateTime $offboardDate): self
     {
-        $this->initialized['offboardDate'] = true;
         $this->offboardDate = $offboardDate;
+
         return $this;
     }
     /**
@@ -377,17 +321,15 @@ class OffboardingResponse
      */
     public function getPurgeStartedAt(): ?\DateTime
     {
-        return $this->purgeStartedAt;
+        return $this->purgeStartedAt ?? null;
     }
     /**
      * @param \DateTime|null $purgeStartedAt
-     *
-     * @return self
      */
     public function setPurgeStartedAt(?\DateTime $purgeStartedAt): self
     {
-        $this->initialized['purgeStartedAt'] = true;
         $this->purgeStartedAt = $purgeStartedAt;
+
         return $this;
     }
     /**
@@ -395,17 +337,15 @@ class OffboardingResponse
      */
     public function getPurgedAt(): ?\DateTime
     {
-        return $this->purgedAt;
+        return $this->purgedAt ?? null;
     }
     /**
      * @param \DateTime|null $purgedAt
-     *
-     * @return self
      */
     public function setPurgedAt(?\DateTime $purgedAt): self
     {
-        $this->initialized['purgedAt'] = true;
         $this->purgedAt = $purgedAt;
+
         return $this;
     }
     /**
@@ -413,17 +353,15 @@ class OffboardingResponse
      */
     public function getReportedAt(): ?\DateTime
     {
-        return $this->reportedAt;
+        return $this->reportedAt ?? null;
     }
     /**
      * @param \DateTime|null $reportedAt
-     *
-     * @return self
      */
     public function setReportedAt(?\DateTime $reportedAt): self
     {
-        $this->initialized['reportedAt'] = true;
         $this->reportedAt = $reportedAt;
+
         return $this;
     }
     /**
@@ -431,17 +369,15 @@ class OffboardingResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
 }

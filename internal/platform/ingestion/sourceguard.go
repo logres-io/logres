@@ -154,7 +154,10 @@ func (v *checker) addresses(def Definition) {
 		}
 	}
 	if p, ok := def.Source.(DatabasePoll); ok {
-		if prop := unsafeJDBCProperty(p.JDBCURL); prop != "" {
+		if prop := jdbcPropertyIn(p.JDBCURL, redirectingJDBCProperties); prop != "" {
+			v.add("source.jdbcUrl", "INVALID", "may not set "+prop+": it names the server somewhere else than the URL's host, where it is not checked")
+		}
+		if prop := jdbcPropertyIn(p.JDBCURL, unsafeJDBCProperties); prop != "" {
 			v.add("source.jdbcUrl", "INVALID", "may not set "+prop+": it makes the driver load code or read or write files on the runtime")
 		}
 	}
@@ -213,6 +216,11 @@ func jdbcHosts(raw string) ([]string, string) {
 				hosts = append(hosts, h)
 			}
 		}
+	} else if pg, ok := strings.CutPrefix(rest, "postgresql:"); ok {
+		var reason string
+		if hosts, reason = postgresHosts(pg, unreadable); reason != "" {
+			return nil, reason
+		}
 	} else {
 		_, after, found := strings.Cut(rest, "//")
 		if !found {
@@ -235,14 +243,51 @@ func jdbcHosts(raw string) ([]string, string) {
 				}
 			}
 		}
-		for _, m := range jdbcHostProperty.FindAllStringSubmatch(after, -1) {
-			hosts = append(hosts, m[1])
-		}
+		hosts = append(hosts, jdbcHostValues(after)...)
 	}
 	if len(hosts) == 0 {
 		return nil, unreadable
 	}
 	return hosts, ""
+}
+
+// jdbcHostValues are the hosts that host and serverName properties name, each
+// of a comma-separated list on its own.
+func jdbcHostValues(s string) []string {
+	var hosts []string
+	for _, m := range jdbcHostProperty.FindAllStringSubmatch(s, -1) {
+		hosts = append(hosts, strings.Split(m[1], ",")...)
+	}
+	return hosts
+}
+
+// postgresHosts reads the hosts of what follows jdbc:postgresql: as pgjdbc
+// does: the URL ends at the first '?', the authority at the '/' after //, and
+// every comma-separated address counts, whatever characters it holds. An
+// address with no host is the driver's default, localhost, so it is refused.
+func postgresHosts(rest, unreadable string) ([]string, string) {
+	server, query, _ := strings.Cut(rest, "?")
+	authority, found := strings.CutPrefix(server, "//")
+	if !found {
+		return nil, unreadable
+	}
+	authority, _, _ = strings.Cut(authority, "/")
+	var hosts []string
+	for part := range strings.SplitSeq(authority, ",") {
+		h := hostOf(part)
+		if !strings.HasPrefix(part, "[") {
+			// The port follows the last ':', and a ';' is part of the name.
+			h = part
+			if i := strings.LastIndexByte(h, ':'); i >= 0 {
+				h = h[:i]
+			}
+		}
+		if strings.TrimSpace(h) == "" {
+			return nil, unreadable
+		}
+		hosts = append(hosts, h)
+	}
+	return append(hosts, jdbcHostValues("?"+query)...), ""
 }
 
 // hostOf is the host of host[:port][...], an IPv6 address in brackets kept
@@ -267,18 +312,30 @@ func hostOf(s string) string {
 // of them.
 var unsafeJDBCProperties = []string{
 	"socketfactory", "socketfactoryarg", "sslfactory", "sslfactoryarg", "sslhostnameverifier",
-	"sslpasswordcallback", "authenticationpluginclassname", "loggerfile", "allowloadlocalinfile",
+	"sslpasswordcallback", "authenticationpluginclassname", "loggerfile", "xmlfactoryfactory",
+	"connectexecutor", "connectexecutorarg", "allowloadlocalinfile",
 	"allowloadlocalinfileinpath", "allowurlinlocalinfile", "autodeserialize", "queryinterceptors",
 	"statementinterceptors", "exceptioninterceptors", "connectionlifecycleinterceptors", "init",
 }
 
-var jdbcProperty = regexp.MustCompile(`[;?&(]\s*([A-Za-z][A-Za-z0-9_.]*)\s*=`)
+// redirectingJDBCProperties are pgjdbc properties that replace the URL's
+// host or port: PGHOST and PGPORT themselves, and service, which reads them
+// from a file on the runtime.
+var redirectingJDBCProperties = []string{"pghost", "pgport", "service"}
 
-// unsafeJDBCProperty names the first unsafe property the URL sets, "" for none.
-func unsafeJDBCProperty(raw string) string {
+// jdbcProperty is a property the URL sets, with or without a value.
+var jdbcProperty = regexp.MustCompile(`[;?&(]\s*([^=;?&()\s]+)`)
+
+// jdbcPropertyIn names the first property the URL sets that is one of names
+// (lower case), in any case and percent-encoded or not; "" for none.
+func jdbcPropertyIn(raw string, names []string) string {
 	for _, m := range jdbcProperty.FindAllStringSubmatch(raw, -1) {
-		if slices.Contains(unsafeJDBCProperties, strings.ToLower(m[1])) {
-			return m[1]
+		name := m[1]
+		if decoded, err := url.PathUnescape(name); err == nil {
+			name = strings.TrimSpace(decoded)
+		}
+		if slices.Contains(names, strings.ToLower(name)) {
+			return name
 		}
 	}
 	return ""

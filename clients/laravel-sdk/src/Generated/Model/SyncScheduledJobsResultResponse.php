@@ -5,55 +5,45 @@ namespace Logres\Generated\Model;
 class SyncScheduledJobsResultResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $applicationCode;
+    /**
+     * @var list<string>|null
+     */
+    public ?array $archived;
+    /**
+     * @var list<string>|null
+     */
+    public ?array $created;
+    /**
+     * @var list<string>|null
+     */
+    public ?array $updated;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $applicationCode;
-    /**
-     * @var list<string>|null
-     */
-    protected $archived;
-    /**
-     * @var list<string>|null
-     */
-    protected $created;
-    /**
-     * @var list<string>|null
-     */
-    protected $updated;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -61,17 +51,15 @@ class SyncScheduledJobsResultResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -79,17 +67,15 @@ class SyncScheduledJobsResultResponse
      */
     public function getArchived(): ?array
     {
-        return $this->archived;
+        return $this->archived ?? null;
     }
     /**
      * @param list<string>|null $archived
-     *
-     * @return self
      */
     public function setArchived(?array $archived): self
     {
-        $this->initialized['archived'] = true;
         $this->archived = $archived;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class SyncScheduledJobsResultResponse
      */
     public function getCreated(): ?array
     {
-        return $this->created;
+        return $this->created ?? null;
     }
     /**
      * @param list<string>|null $created
-     *
-     * @return self
      */
     public function setCreated(?array $created): self
     {
-        $this->initialized['created'] = true;
         $this->created = $created;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class SyncScheduledJobsResultResponse
      */
     public function getUpdated(): ?array
     {
-        return $this->updated;
+        return $this->updated ?? null;
     }
     /**
      * @param list<string>|null $updated
-     *
-     * @return self
      */
     public function setUpdated(?array $updated): self
     {
-        $this->initialized['updated'] = true;
         $this->updated = $updated;
+
         return $this;
     }
 }

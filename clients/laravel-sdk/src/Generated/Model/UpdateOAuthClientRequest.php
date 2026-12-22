@@ -8,117 +8,105 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Algorithm that signs access tokens issued to this client: RS256 or ML-DSA-65. Empty string resets to the platform default; omitted keeps the current value. Choose ML-DSA-65 only when every service that verifies this client's access tokens can verify ML-DSA-65.
      *
      * @var string|null
      */
-    protected $accessTokenSignedResponseAlg;
+    public ?string $accessTokenSignedResponseAlg;
     /**
      * @var list<string>|null
      */
-    protected $allowedOrigins;
+    public ?array $allowedOrigins;
     /**
      * @var bool|null
      */
-    protected $apiAccess;
+    public ?bool $apiAccess;
     /**
      * @var list<string>|null
      */
-    protected $applicationIds;
+    public ?array $applicationIds;
     /**
      * @var string|null
      */
-    protected $clientName;
+    public ?string $clientName;
     /**
      * @var list<string>|null
      */
-    protected $defaultScopes;
+    public ?array $defaultScopes;
     /**
      * @var list<string>|null
      */
-    protected $grantTypes;
+    public ?array $grantTypes;
     /**
      * Algorithm that signs ID tokens issued to this client: RS256, EdDSA or ML-DSA-65. Empty string resets to the default (RS256); omitted keeps the current value.
      *
      * @var string|null
      */
-    protected $idTokenSignedResponseAlg;
+    public ?string $idTokenSignedResponseAlg;
     /**
      * @var bool|null
      */
-    protected $pkceRequired;
+    public ?bool $pkceRequired;
     /**
      * @var string|null
      */
-    protected $portalAppId;
+    public ?string $portalAppId;
     /**
      * @var string|null
      */
-    protected $portalClientId;
+    public ?string $portalClientId;
     /**
      * @var list<string>|null
      */
-    protected $postLogoutRedirectUris;
+    public ?array $postLogoutRedirectUris;
     /**
      * @var list<string>|null
      */
-    protected $redirectUris;
+    public ?array $redirectUris;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'accessTokenSignedResponseAlg' => 'accessTokenSignedResponseAlg', 'allowedOrigins' => 'allowedOrigins', 'apiAccess' => 'apiAccess', 'applicationIds' => 'applicationIds', 'clientName' => 'clientName', 'defaultScopes' => 'defaultScopes', 'grantTypes' => 'grantTypes', 'idTokenSignedResponseAlg' => 'idTokenSignedResponseAlg', 'pkceRequired' => 'pkceRequired', 'portalAppId' => 'portalAppId', 'portalClientId' => 'portalClientId', 'postLogoutRedirectUris' => 'postLogoutRedirectUris', 'redirectUris' => 'redirectUris'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Algorithm that signs access tokens issued to this client: RS256 or ML-DSA-65. Empty string resets to the platform default; omitted keeps the current value. Choose ML-DSA-65 only when every service that verifies this client's access tokens can verify ML-DSA-65.
-     *
      * @return string|null
      */
     public function getAccessTokenSignedResponseAlg(): ?string
     {
-        return $this->accessTokenSignedResponseAlg;
+        return $this->accessTokenSignedResponseAlg ?? null;
     }
     /**
-     * Algorithm that signs access tokens issued to this client: RS256 or ML-DSA-65. Empty string resets to the platform default; omitted keeps the current value. Choose ML-DSA-65 only when every service that verifies this client's access tokens can verify ML-DSA-65.
-     *
      * @param string|null $accessTokenSignedResponseAlg
-     *
-     * @return self
      */
     public function setAccessTokenSignedResponseAlg(?string $accessTokenSignedResponseAlg): self
     {
-        $this->initialized['accessTokenSignedResponseAlg'] = true;
         $this->accessTokenSignedResponseAlg = $accessTokenSignedResponseAlg;
+
         return $this;
     }
     /**
@@ -126,17 +114,15 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getAllowedOrigins(): ?array
     {
-        return $this->allowedOrigins;
+        return $this->allowedOrigins ?? null;
     }
     /**
      * @param list<string>|null $allowedOrigins
-     *
-     * @return self
      */
     public function setAllowedOrigins(?array $allowedOrigins): self
     {
-        $this->initialized['allowedOrigins'] = true;
         $this->allowedOrigins = $allowedOrigins;
+
         return $this;
     }
     /**
@@ -144,17 +130,15 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getApiAccess(): ?bool
     {
-        return $this->apiAccess;
+        return $this->apiAccess ?? null;
     }
     /**
      * @param bool|null $apiAccess
-     *
-     * @return self
      */
     public function setApiAccess(?bool $apiAccess): self
     {
-        $this->initialized['apiAccess'] = true;
         $this->apiAccess = $apiAccess;
+
         return $this;
     }
     /**
@@ -162,17 +146,15 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getApplicationIds(): ?array
     {
-        return $this->applicationIds;
+        return $this->applicationIds ?? null;
     }
     /**
      * @param list<string>|null $applicationIds
-     *
-     * @return self
      */
     public function setApplicationIds(?array $applicationIds): self
     {
-        $this->initialized['applicationIds'] = true;
         $this->applicationIds = $applicationIds;
+
         return $this;
     }
     /**
@@ -180,17 +162,15 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getClientName(): ?string
     {
-        return $this->clientName;
+        return $this->clientName ?? null;
     }
     /**
      * @param string|null $clientName
-     *
-     * @return self
      */
     public function setClientName(?string $clientName): self
     {
-        $this->initialized['clientName'] = true;
         $this->clientName = $clientName;
+
         return $this;
     }
     /**
@@ -198,17 +178,15 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getDefaultScopes(): ?array
     {
-        return $this->defaultScopes;
+        return $this->defaultScopes ?? null;
     }
     /**
      * @param list<string>|null $defaultScopes
-     *
-     * @return self
      */
     public function setDefaultScopes(?array $defaultScopes): self
     {
-        $this->initialized['defaultScopes'] = true;
         $this->defaultScopes = $defaultScopes;
+
         return $this;
     }
     /**
@@ -216,39 +194,31 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getGrantTypes(): ?array
     {
-        return $this->grantTypes;
+        return $this->grantTypes ?? null;
     }
     /**
      * @param list<string>|null $grantTypes
-     *
-     * @return self
      */
     public function setGrantTypes(?array $grantTypes): self
     {
-        $this->initialized['grantTypes'] = true;
         $this->grantTypes = $grantTypes;
+
         return $this;
     }
     /**
-     * Algorithm that signs ID tokens issued to this client: RS256, EdDSA or ML-DSA-65. Empty string resets to the default (RS256); omitted keeps the current value.
-     *
      * @return string|null
      */
     public function getIdTokenSignedResponseAlg(): ?string
     {
-        return $this->idTokenSignedResponseAlg;
+        return $this->idTokenSignedResponseAlg ?? null;
     }
     /**
-     * Algorithm that signs ID tokens issued to this client: RS256, EdDSA or ML-DSA-65. Empty string resets to the default (RS256); omitted keeps the current value.
-     *
      * @param string|null $idTokenSignedResponseAlg
-     *
-     * @return self
      */
     public function setIdTokenSignedResponseAlg(?string $idTokenSignedResponseAlg): self
     {
-        $this->initialized['idTokenSignedResponseAlg'] = true;
         $this->idTokenSignedResponseAlg = $idTokenSignedResponseAlg;
+
         return $this;
     }
     /**
@@ -256,17 +226,15 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getPkceRequired(): ?bool
     {
-        return $this->pkceRequired;
+        return $this->pkceRequired ?? null;
     }
     /**
      * @param bool|null $pkceRequired
-     *
-     * @return self
      */
     public function setPkceRequired(?bool $pkceRequired): self
     {
-        $this->initialized['pkceRequired'] = true;
         $this->pkceRequired = $pkceRequired;
+
         return $this;
     }
     /**
@@ -274,17 +242,15 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getPortalAppId(): ?string
     {
-        return $this->portalAppId;
+        return $this->portalAppId ?? null;
     }
     /**
      * @param string|null $portalAppId
-     *
-     * @return self
      */
     public function setPortalAppId(?string $portalAppId): self
     {
-        $this->initialized['portalAppId'] = true;
         $this->portalAppId = $portalAppId;
+
         return $this;
     }
     /**
@@ -292,17 +258,15 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getPortalClientId(): ?string
     {
-        return $this->portalClientId;
+        return $this->portalClientId ?? null;
     }
     /**
      * @param string|null $portalClientId
-     *
-     * @return self
      */
     public function setPortalClientId(?string $portalClientId): self
     {
-        $this->initialized['portalClientId'] = true;
         $this->portalClientId = $portalClientId;
+
         return $this;
     }
     /**
@@ -310,17 +274,15 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getPostLogoutRedirectUris(): ?array
     {
-        return $this->postLogoutRedirectUris;
+        return $this->postLogoutRedirectUris ?? null;
     }
     /**
      * @param list<string>|null $postLogoutRedirectUris
-     *
-     * @return self
      */
     public function setPostLogoutRedirectUris(?array $postLogoutRedirectUris): self
     {
-        $this->initialized['postLogoutRedirectUris'] = true;
         $this->postLogoutRedirectUris = $postLogoutRedirectUris;
+
         return $this;
     }
     /**
@@ -328,21 +290,15 @@ class UpdateOAuthClientRequest implements AdditionalPropertiesInterface
      */
     public function getRedirectUris(): ?array
     {
-        return $this->redirectUris;
+        return $this->redirectUris ?? null;
     }
     /**
      * @param list<string>|null $redirectUris
-     *
-     * @return self
      */
     public function setRedirectUris(?array $redirectUris): self
     {
-        $this->initialized['redirectUris'] = true;
         $this->redirectUris = $redirectUris;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'accessTokenSignedResponseAlg' => ['accessTokenSignedResponseAlg', 'getAccessTokenSignedResponseAlg', 'setAccessTokenSignedResponseAlg'], 'allowedOrigins' => ['allowedOrigins', 'getAllowedOrigins', 'setAllowedOrigins'], 'apiAccess' => ['apiAccess', 'getApiAccess', 'setApiAccess'], 'applicationIds' => ['applicationIds', 'getApplicationIds', 'setApplicationIds'], 'clientName' => ['clientName', 'getClientName', 'setClientName'], 'defaultScopes' => ['defaultScopes', 'getDefaultScopes', 'setDefaultScopes'], 'grantTypes' => ['grantTypes', 'getGrantTypes', 'setGrantTypes'], 'idTokenSignedResponseAlg' => ['idTokenSignedResponseAlg', 'getIdTokenSignedResponseAlg', 'setIdTokenSignedResponseAlg'], 'pkceRequired' => ['pkceRequired', 'getPkceRequired', 'setPkceRequired'], 'portalAppId' => ['portalAppId', 'getPortalAppId', 'setPortalAppId'], 'portalClientId' => ['portalClientId', 'getPortalClientId', 'setPortalClientId'], 'postLogoutRedirectUris' => ['postLogoutRedirectUris', 'getPostLogoutRedirectUris', 'setPostLogoutRedirectUris'], 'redirectUris' => ['redirectUris', 'getRedirectUris', 'setRedirectUris']];
     }
 }

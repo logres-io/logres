@@ -29,12 +29,15 @@ class FieldUnlockKeyAttestationNormalizer implements DenormalizerInterface, Norm
     {
         $object = new \Logres\Generated\Model\FieldUnlockKeyAttestation();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\FieldUnlockKeyAttestation::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('authPerUse', $data) && \is_int($data['authPerUse'])) {
@@ -53,39 +56,39 @@ class FieldUnlockKeyAttestationNormalizer implements DenormalizerInterface, Norm
             $data['signP256'] = (bool) $data['signP256'];
         }
         if (\array_key_exists('attestationSecurityLevel', $data) && $data['attestationSecurityLevel'] !== null) {
-            $object->setAttestationSecurityLevel($data['attestationSecurityLevel']);
+            $object->attestationSecurityLevel = $data['attestationSecurityLevel'];
         }
-        elseif (\array_key_exists('attestationSecurityLevel', $data) && $data['attestationSecurityLevel'] === null) {
-            $object->setAttestationSecurityLevel(null);
+        elseif (\array_key_exists('attestationSecurityLevel', $data)) {
+            $object->attestationSecurityLevel = null;
         }
         if (\array_key_exists('attestationVersion', $data) && $data['attestationVersion'] !== null) {
-            $object->setAttestationVersion($data['attestationVersion']);
+            $object->attestationVersion = $data['attestationVersion'];
         }
-        elseif (\array_key_exists('attestationVersion', $data) && $data['attestationVersion'] === null) {
-            $object->setAttestationVersion(null);
+        elseif (\array_key_exists('attestationVersion', $data)) {
+            $object->attestationVersion = null;
         }
         if (\array_key_exists('authPerUse', $data) && $data['authPerUse'] !== null) {
-            $object->setAuthPerUse($data['authPerUse']);
+            $object->authPerUse = $data['authPerUse'];
         }
-        elseif (\array_key_exists('authPerUse', $data) && $data['authPerUse'] === null) {
-            $object->setAuthPerUse(null);
+        elseif (\array_key_exists('authPerUse', $data)) {
+            $object->authPerUse = null;
         }
         if (\array_key_exists('biometricOnly', $data) && $data['biometricOnly'] !== null) {
-            $object->setBiometricOnly($data['biometricOnly']);
+            $object->biometricOnly = $data['biometricOnly'];
         }
-        elseif (\array_key_exists('biometricOnly', $data) && $data['biometricOnly'] === null) {
-            $object->setBiometricOnly(null);
+        elseif (\array_key_exists('biometricOnly', $data)) {
+            $object->biometricOnly = null;
         }
         if (\array_key_exists('challengeMatches', $data) && $data['challengeMatches'] !== null) {
-            $object->setChallengeMatches($data['challengeMatches']);
+            $object->challengeMatches = $data['challengeMatches'];
         }
-        elseif (\array_key_exists('challengeMatches', $data) && $data['challengeMatches'] === null) {
-            $object->setChallengeMatches(null);
+        elseif (\array_key_exists('challengeMatches', $data)) {
+            $object->challengeMatches = null;
         }
         if (\array_key_exists('checkedAt', $data) && $data['checkedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['checkedAt']);
             if (false === $date) {
-                if (is_string($data['checkedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['checkedAt'])) {
+                if (is_string($data['checkedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['checkedAt'])) {
                     try {
                         $date = new \DateTime($data['checkedAt']);
                     } catch (\Exception) {
@@ -95,119 +98,133 @@ class FieldUnlockKeyAttestationNormalizer implements DenormalizerInterface, Norm
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['checkedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCheckedAt($date);
+            $object->checkedAt = $date;
         }
-        elseif (\array_key_exists('checkedAt', $data) && $data['checkedAt'] === null) {
-            $object->setCheckedAt(null);
+        elseif (\array_key_exists('checkedAt', $data)) {
+            $object->checkedAt = null;
         }
         if (\array_key_exists('dates', $data) && $data['dates'] !== null) {
-            $object->setDates($data['dates']);
+            $object->dates = $data['dates'];
         }
-        elseif (\array_key_exists('dates', $data) && $data['dates'] === null) {
-            $object->setDates(null);
+        elseif (\array_key_exists('dates', $data)) {
+            $object->dates = null;
         }
         if (\array_key_exists('datesProblem', $data) && $data['datesProblem'] !== null) {
-            $object->setDatesProblem($data['datesProblem']);
+            $object->datesProblem = $data['datesProblem'];
         }
-        elseif (\array_key_exists('datesProblem', $data) && $data['datesProblem'] === null) {
-            $object->setDatesProblem(null);
+        elseif (\array_key_exists('datesProblem', $data)) {
+            $object->datesProblem = null;
         }
         if (\array_key_exists('format', $data) && $data['format'] !== null) {
-            $object->setFormat($data['format']);
+            $object->format = $data['format'];
         }
-        elseif (\array_key_exists('format', $data) && $data['format'] === null) {
-            $object->setFormat(null);
+        elseif (\array_key_exists('format', $data)) {
+            $object->format = null;
         }
         if (\array_key_exists('meetsRequirement', $data) && $data['meetsRequirement'] !== null) {
-            $object->setMeetsRequirement($data['meetsRequirement']);
+            $object->meetsRequirement = $data['meetsRequirement'];
         }
-        elseif (\array_key_exists('meetsRequirement', $data) && $data['meetsRequirement'] === null) {
-            $object->setMeetsRequirement(null);
+        elseif (\array_key_exists('meetsRequirement', $data)) {
+            $object->meetsRequirement = null;
         }
         if (\array_key_exists('problem', $data) && $data['problem'] !== null) {
-            $object->setProblem($data['problem']);
+            $object->problem = $data['problem'];
         }
-        elseif (\array_key_exists('problem', $data) && $data['problem'] === null) {
-            $object->setProblem(null);
+        elseif (\array_key_exists('problem', $data)) {
+            $object->problem = null;
         }
         if (\array_key_exists('provisioning', $data) && $data['provisioning'] !== null) {
-            $object->setProvisioning($data['provisioning']);
+            $object->provisioning = $data['provisioning'];
         }
-        elseif (\array_key_exists('provisioning', $data) && $data['provisioning'] === null) {
-            $object->setProvisioning(null);
+        elseif (\array_key_exists('provisioning', $data)) {
+            $object->provisioning = null;
         }
         if (\array_key_exists('revocation', $data) && $data['revocation'] !== null) {
-            $object->setRevocation($data['revocation']);
+            $object->revocation = $data['revocation'];
         }
-        elseif (\array_key_exists('revocation', $data) && $data['revocation'] === null) {
-            $object->setRevocation(null);
+        elseif (\array_key_exists('revocation', $data)) {
+            $object->revocation = null;
         }
         if (\array_key_exists('rootFingerprint', $data) && $data['rootFingerprint'] !== null) {
-            $object->setRootFingerprint($data['rootFingerprint']);
+            $object->rootFingerprint = $data['rootFingerprint'];
         }
-        elseif (\array_key_exists('rootFingerprint', $data) && $data['rootFingerprint'] === null) {
-            $object->setRootFingerprint(null);
+        elseif (\array_key_exists('rootFingerprint', $data)) {
+            $object->rootFingerprint = null;
         }
         if (\array_key_exists('securityLevel', $data) && $data['securityLevel'] !== null) {
-            $object->setSecurityLevel($data['securityLevel']);
+            $object->securityLevel = $data['securityLevel'];
         }
-        elseif (\array_key_exists('securityLevel', $data) && $data['securityLevel'] === null) {
-            $object->setSecurityLevel(null);
+        elseif (\array_key_exists('securityLevel', $data)) {
+            $object->securityLevel = null;
         }
         if (\array_key_exists('signP256', $data) && $data['signP256'] !== null) {
-            $object->setSignP256($data['signP256']);
+            $object->signP256 = $data['signP256'];
         }
-        elseif (\array_key_exists('signP256', $data) && $data['signP256'] === null) {
-            $object->setSignP256(null);
+        elseif (\array_key_exists('signP256', $data)) {
+            $object->signP256 = null;
         }
         if (\array_key_exists('verdict', $data) && $data['verdict'] !== null) {
-            $object->setVerdict($data['verdict']);
+            $object->verdict = $data['verdict'];
         }
-        elseif (\array_key_exists('verdict', $data) && $data['verdict'] === null) {
-            $object->setVerdict(null);
+        elseif (\array_key_exists('verdict', $data)) {
+            $object->verdict = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('attestationSecurityLevel') && null !== $data->getAttestationSecurityLevel()) {
-            $dataArray['attestationSecurityLevel'] = $data->getAttestationSecurityLevel();
+        if (array_key_exists('attestationSecurityLevel', get_object_vars($data)) && null !== ($data->attestationSecurityLevel ?? null)) {
+            $dataArray['attestationSecurityLevel'] = $data->attestationSecurityLevel;
         }
-        if ($data->isInitialized('attestationVersion') && null !== $data->getAttestationVersion()) {
-            $dataArray['attestationVersion'] = $data->getAttestationVersion();
+        if (array_key_exists('attestationVersion', get_object_vars($data)) && null !== ($data->attestationVersion ?? null)) {
+            $dataArray['attestationVersion'] = $data->attestationVersion;
         }
-        $dataArray['authPerUse'] = $data->getAuthPerUse();
-        $dataArray['biometricOnly'] = $data->getBiometricOnly();
-        $dataArray['challengeMatches'] = $data->getChallengeMatches();
-        if ($data->isInitialized('checkedAt') && null !== $data->getCheckedAt()) {
-            $dataArray['checkedAt'] = $data->getCheckedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->authPerUse ?? null)) {
+            $dataArray['authPerUse'] = $data->authPerUse;
         }
-        if ($data->isInitialized('dates') && null !== $data->getDates()) {
-            $dataArray['dates'] = $data->getDates();
+        if (null !== ($data->biometricOnly ?? null)) {
+            $dataArray['biometricOnly'] = $data->biometricOnly;
         }
-        if ($data->isInitialized('datesProblem') && null !== $data->getDatesProblem()) {
-            $dataArray['datesProblem'] = $data->getDatesProblem();
+        if (null !== ($data->challengeMatches ?? null)) {
+            $dataArray['challengeMatches'] = $data->challengeMatches;
         }
-        $dataArray['format'] = $data->getFormat();
-        $dataArray['meetsRequirement'] = $data->getMeetsRequirement();
-        if ($data->isInitialized('problem') && null !== $data->getProblem()) {
-            $dataArray['problem'] = $data->getProblem();
+        if (array_key_exists('checkedAt', get_object_vars($data)) && null !== ($data->checkedAt ?? null)) {
+            $dataArray['checkedAt'] = $data->checkedAt->format('000000' === $data->checkedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('provisioning') && null !== $data->getProvisioning()) {
-            $dataArray['provisioning'] = $data->getProvisioning();
+        if (array_key_exists('dates', get_object_vars($data)) && null !== ($data->dates ?? null)) {
+            $dataArray['dates'] = $data->dates;
         }
-        if ($data->isInitialized('revocation') && null !== $data->getRevocation()) {
-            $dataArray['revocation'] = $data->getRevocation();
+        if (array_key_exists('datesProblem', get_object_vars($data)) && null !== ($data->datesProblem ?? null)) {
+            $dataArray['datesProblem'] = $data->datesProblem;
         }
-        if ($data->isInitialized('rootFingerprint') && null !== $data->getRootFingerprint()) {
-            $dataArray['rootFingerprint'] = $data->getRootFingerprint();
+        if (null !== ($data->format ?? null)) {
+            $dataArray['format'] = $data->format;
         }
-        if ($data->isInitialized('securityLevel') && null !== $data->getSecurityLevel()) {
-            $dataArray['securityLevel'] = $data->getSecurityLevel();
+        if (null !== ($data->meetsRequirement ?? null)) {
+            $dataArray['meetsRequirement'] = $data->meetsRequirement;
         }
-        $dataArray['signP256'] = $data->getSignP256();
-        $dataArray['verdict'] = $data->getVerdict();
+        if (array_key_exists('problem', get_object_vars($data)) && null !== ($data->problem ?? null)) {
+            $dataArray['problem'] = $data->problem;
+        }
+        if (array_key_exists('provisioning', get_object_vars($data)) && null !== ($data->provisioning ?? null)) {
+            $dataArray['provisioning'] = $data->provisioning;
+        }
+        if (array_key_exists('revocation', get_object_vars($data)) && null !== ($data->revocation ?? null)) {
+            $dataArray['revocation'] = $data->revocation;
+        }
+        if (array_key_exists('rootFingerprint', get_object_vars($data)) && null !== ($data->rootFingerprint ?? null)) {
+            $dataArray['rootFingerprint'] = $data->rootFingerprint;
+        }
+        if (array_key_exists('securityLevel', get_object_vars($data)) && null !== ($data->securityLevel ?? null)) {
+            $dataArray['securityLevel'] = $data->securityLevel;
+        }
+        if (null !== ($data->signP256 ?? null)) {
+            $dataArray['signP256'] = $data->signP256;
+        }
+        if (null !== ($data->verdict ?? null)) {
+            $dataArray['verdict'] = $data->verdict;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

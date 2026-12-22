@@ -5,7 +5,7 @@ package io.flowcatalyst.ingestor.runtime;
  * the payload. Nothing transient failed: the payload is rejected (moved to {@code .rejected} on
  * file/object sources, or answered {@code 401 SIGNATURE_INVALID} on HTTP sources).
  */
-final class SignatureRejectedException extends Exception {
+class SignatureRejectedException extends Exception {
 
   private static final long serialVersionUID = 1L;
 

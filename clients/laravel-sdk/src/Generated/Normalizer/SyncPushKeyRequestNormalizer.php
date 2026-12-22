@@ -29,65 +29,76 @@ class SyncPushKeyRequestNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\SyncPushKeyRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncPushKeyRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('alg', $data) && $data['alg'] !== null) {
-            $object->setAlg($data['alg']);
+            $object->alg = $data['alg'];
         }
-        elseif (\array_key_exists('alg', $data) && $data['alg'] === null) {
-            $object->setAlg(null);
+        elseif (\array_key_exists('alg', $data)) {
+            $object->alg = null;
         }
         if (\array_key_exists('crv', $data) && $data['crv'] !== null) {
-            $object->setCrv($data['crv']);
+            $object->crv = $data['crv'];
         }
-        elseif (\array_key_exists('crv', $data) && $data['crv'] === null) {
-            $object->setCrv(null);
+        elseif (\array_key_exists('crv', $data)) {
+            $object->crv = null;
         }
         if (\array_key_exists('kid', $data) && $data['kid'] !== null) {
-            $object->setKid($data['kid']);
+            $object->kid = $data['kid'];
         }
-        elseif (\array_key_exists('kid', $data) && $data['kid'] === null) {
-            $object->setKid(null);
+        elseif (\array_key_exists('kid', $data)) {
+            $object->kid = null;
         }
         if (\array_key_exists('kty', $data) && $data['kty'] !== null) {
-            $object->setKty($data['kty']);
+            $object->kty = $data['kty'];
         }
-        elseif (\array_key_exists('kty', $data) && $data['kty'] === null) {
-            $object->setKty(null);
+        elseif (\array_key_exists('kty', $data)) {
+            $object->kty = null;
         }
         if (\array_key_exists('use', $data) && $data['use'] !== null) {
-            $object->setUse($data['use']);
+            $object->use = $data['use'];
         }
-        elseif (\array_key_exists('use', $data) && $data['use'] === null) {
-            $object->setUse(null);
+        elseif (\array_key_exists('use', $data)) {
+            $object->use = null;
         }
         if (\array_key_exists('x', $data) && $data['x'] !== null) {
-            $object->setX($data['x']);
+            $object->x = $data['x'];
         }
-        elseif (\array_key_exists('x', $data) && $data['x'] === null) {
-            $object->setX(null);
+        elseif (\array_key_exists('x', $data)) {
+            $object->x = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('alg') && null !== $data->getAlg()) {
-            $dataArray['alg'] = $data->getAlg();
+        if (array_key_exists('alg', get_object_vars($data)) && null !== ($data->alg ?? null)) {
+            $dataArray['alg'] = $data->alg;
         }
-        $dataArray['crv'] = $data->getCrv();
-        $dataArray['kid'] = $data->getKid();
-        $dataArray['kty'] = $data->getKty();
-        if ($data->isInitialized('use') && null !== $data->getUse()) {
-            $dataArray['use'] = $data->getUse();
+        if (null !== ($data->crv ?? null)) {
+            $dataArray['crv'] = $data->crv;
         }
-        $dataArray['x'] = $data->getX();
+        if (null !== ($data->kid ?? null)) {
+            $dataArray['kid'] = $data->kid;
+        }
+        if (null !== ($data->kty ?? null)) {
+            $dataArray['kty'] = $data->kty;
+        }
+        if (array_key_exists('use', get_object_vars($data)) && null !== ($data->use ?? null)) {
+            $dataArray['use'] = $data->use;
+        }
+        if (null !== ($data->x ?? null)) {
+            $dataArray['x'] = $data->x;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

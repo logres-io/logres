@@ -5,71 +5,65 @@ namespace Logres\Generated\Model;
 class AppInstallLinkResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $appKey;
     /**
      * @var string|null
      */
-    protected $appKey;
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationId;
     /**
      * @var string|null
      */
-    protected $applicationId;
-    /**
-     * @var string|null
-     */
-    protected $channel;
+    public ?string $channel;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $createdBy;
+    public ?string $createdBy;
     /**
      * 1 when created; one more at every replacement
      *
      * @var int|null
      */
-    protected $generation;
+    public ?int $generation;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var string|null
      */
-    protected $updatedBy;
+    public ?string $updatedBy;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAppKey(): ?string
     {
-        return $this->appKey;
+        return $this->appKey ?? null;
     }
     /**
      * @param string|null $appKey
-     *
-     * @return self
      */
     public function setAppKey(?string $appKey): self
     {
-        $this->initialized['appKey'] = true;
         $this->appKey = $appKey;
+
         return $this;
     }
     /**
@@ -77,17 +71,15 @@ class AppInstallLinkResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -95,17 +87,15 @@ class AppInstallLinkResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -113,17 +103,15 @@ class AppInstallLinkResponse
      */
     public function getChannel(): ?string
     {
-        return $this->channel;
+        return $this->channel ?? null;
     }
     /**
      * @param string|null $channel
-     *
-     * @return self
      */
     public function setChannel(?string $channel): self
     {
-        $this->initialized['channel'] = true;
         $this->channel = $channel;
+
         return $this;
     }
     /**
@@ -131,17 +119,15 @@ class AppInstallLinkResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -149,39 +135,31 @@ class AppInstallLinkResponse
      */
     public function getCreatedBy(): ?string
     {
-        return $this->createdBy;
+        return $this->createdBy ?? null;
     }
     /**
      * @param string|null $createdBy
-     *
-     * @return self
      */
     public function setCreatedBy(?string $createdBy): self
     {
-        $this->initialized['createdBy'] = true;
         $this->createdBy = $createdBy;
+
         return $this;
     }
     /**
-     * 1 when created; one more at every replacement
-     *
      * @return int|null
      */
     public function getGeneration(): ?int
     {
-        return $this->generation;
+        return $this->generation ?? null;
     }
     /**
-     * 1 when created; one more at every replacement
-     *
      * @param int|null $generation
-     *
-     * @return self
      */
     public function setGeneration(?int $generation): self
     {
-        $this->initialized['generation'] = true;
         $this->generation = $generation;
+
         return $this;
     }
     /**
@@ -189,17 +167,15 @@ class AppInstallLinkResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -207,17 +183,15 @@ class AppInstallLinkResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -225,17 +199,15 @@ class AppInstallLinkResponse
      */
     public function getUpdatedBy(): ?string
     {
-        return $this->updatedBy;
+        return $this->updatedBy ?? null;
     }
     /**
      * @param string|null $updatedBy
-     *
-     * @return self
      */
     public function setUpdatedBy(?string $updatedBy): self
     {
-        $this->initialized['updatedBy'] = true;
         $this->updatedBy = $updatedBy;
+
         return $this;
     }
 }

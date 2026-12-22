@@ -5,49 +5,43 @@ namespace Logres\Generated\Model;
 class SyncRoleInputRequest
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var bool|null
      */
-    protected $clientManaged;
+    public ?bool $clientManaged;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $displayName;
+    public ?string $displayName;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var list<string>|null
      */
-    protected $permissions;
+    public ?array $permissions;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return bool|null
      */
     public function getClientManaged(): ?bool
     {
-        return $this->clientManaged;
+        return $this->clientManaged ?? null;
     }
     /**
      * @param bool|null $clientManaged
-     *
-     * @return self
      */
     public function setClientManaged(?bool $clientManaged): self
     {
-        $this->initialized['clientManaged'] = true;
         $this->clientManaged = $clientManaged;
+
         return $this;
     }
     /**
@@ -55,17 +49,15 @@ class SyncRoleInputRequest
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -73,17 +65,15 @@ class SyncRoleInputRequest
      */
     public function getDisplayName(): ?string
     {
-        return $this->displayName;
+        return $this->displayName ?? null;
     }
     /**
      * @param string|null $displayName
-     *
-     * @return self
      */
     public function setDisplayName(?string $displayName): self
     {
-        $this->initialized['displayName'] = true;
         $this->displayName = $displayName;
+
         return $this;
     }
     /**
@@ -91,17 +81,15 @@ class SyncRoleInputRequest
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -109,17 +97,15 @@ class SyncRoleInputRequest
      */
     public function getPermissions(): ?array
     {
-        return $this->permissions;
+        return $this->permissions ?? null;
     }
     /**
      * @param list<string>|null $permissions
-     *
-     * @return self
      */
     public function setPermissions(?array $permissions): self
     {
-        $this->initialized['permissions'] = true;
         $this->permissions = $permissions;
+
         return $this;
     }
 }

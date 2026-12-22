@@ -29,44 +29,47 @@ class TestAnswerNormalizer implements DenormalizerInterface, NormalizerInterface
     {
         $object = new \Logres\Generated\Model\TestAnswer();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\TestAnswer::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('excerpt', $data) && $data['excerpt'] !== null) {
-            $object->setExcerpt($data['excerpt']);
+            $object->excerpt = $data['excerpt'];
             unset($data['excerpt']);
         }
-        elseif (\array_key_exists('excerpt', $data) && $data['excerpt'] === null) {
-            $object->setExcerpt(null);
+        elseif (\array_key_exists('excerpt', $data)) {
+            $object->excerpt = null;
             unset($data['excerpt']);
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
             unset($data['id']);
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
             unset($data['id']);
         }
         if (\array_key_exists('outcome', $data) && $data['outcome'] !== null) {
-            $object->setOutcome($data['outcome']);
+            $object->outcome = $data['outcome'];
             unset($data['outcome']);
         }
-        elseif (\array_key_exists('outcome', $data) && $data['outcome'] === null) {
-            $object->setOutcome(null);
+        elseif (\array_key_exists('outcome', $data)) {
+            $object->outcome = null;
             unset($data['outcome']);
         }
         if (\array_key_exists('records', $data) && $data['records'] !== null) {
-            $object->setRecords($data['records']);
+            $object->records = $data['records'];
             unset($data['records']);
         }
-        elseif (\array_key_exists('records', $data) && $data['records'] === null) {
-            $object->setRecords(null);
+        elseif (\array_key_exists('records', $data)) {
+            $object->records = null;
             unset($data['records']);
         }
         if (\array_key_exists('steps', $data) && $data['steps'] !== null) {
@@ -74,11 +77,11 @@ class TestAnswerNormalizer implements DenormalizerInterface, NormalizerInterface
             foreach ($data['steps'] as $value) {
                 $values[] = $value;
             }
-            $object->setSteps($values);
+            $object->steps = $values;
             unset($data['steps']);
         }
-        elseif (\array_key_exists('steps', $data) && $data['steps'] === null) {
-            $object->setSteps(null);
+        elseif (\array_key_exists('steps', $data)) {
+            $object->steps = null;
             unset($data['steps']);
         }
         foreach ($data as $key => $value_1) {
@@ -91,19 +94,25 @@ class TestAnswerNormalizer implements DenormalizerInterface, NormalizerInterface
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('excerpt') && null !== $data->getExcerpt()) {
-            $dataArray['excerpt'] = $data->getExcerpt();
+        if (array_key_exists('excerpt', get_object_vars($data)) && null !== ($data->excerpt ?? null)) {
+            $dataArray['excerpt'] = $data->excerpt;
         }
-        $dataArray['id'] = $data->getId();
-        $dataArray['outcome'] = $data->getOutcome();
-        if ($data->isInitialized('records') && null !== $data->getRecords()) {
-            $dataArray['records'] = $data->getRecords();
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
         }
-        $values = [];
-        foreach ($data->getSteps() as $value) {
-            $values[] = $value;
+        if (null !== ($data->outcome ?? null)) {
+            $dataArray['outcome'] = $data->outcome;
         }
-        $dataArray['steps'] = $values;
+        if (array_key_exists('records', get_object_vars($data)) && null !== ($data->records ?? null)) {
+            $dataArray['records'] = $data->records;
+        }
+        if (null !== ($data->steps ?? null)) {
+            $values = [];
+            foreach ($data->steps as $value) {
+                $values[] = $value;
+            }
+            $dataArray['steps'] = $values;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_1;

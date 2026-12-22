@@ -29,48 +29,59 @@ class ApplicationServiceAccountCredentialsNormalizer implements DenormalizerInte
     {
         $object = new \Logres\Generated\Model\ApplicationServiceAccountCredentials();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ApplicationServiceAccountCredentials::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('oauthClient', $data) && $data['oauthClient'] !== null) {
-            $object->setOauthClient($this->denormalizer->denormalize($data['oauthClient'], \Logres\Generated\Model\ApplicationOAuthClientCredentials::class, 'json', $context));
+            $object->oauthClient = $this->denormalizer->denormalize($data['oauthClient'], \Logres\Generated\Model\ApplicationOAuthClientCredentials::class, 'json', $context);
         }
-        elseif (\array_key_exists('oauthClient', $data) && $data['oauthClient'] === null) {
-            $object->setOauthClient(null);
+        elseif (\array_key_exists('oauthClient', $data)) {
+            $object->oauthClient = null;
         }
         if (\array_key_exists('principalId', $data) && $data['principalId'] !== null) {
-            $object->setPrincipalId($data['principalId']);
+            $object->principalId = $data['principalId'];
         }
-        elseif (\array_key_exists('principalId', $data) && $data['principalId'] === null) {
-            $object->setPrincipalId(null);
+        elseif (\array_key_exists('principalId', $data)) {
+            $object->principalId = null;
         }
         if (\array_key_exists('webhook', $data) && $data['webhook'] !== null) {
-            $object->setWebhook($this->denormalizer->denormalize($data['webhook'], \Logres\Generated\Model\ServiceAccountWebhookSecrets::class, 'json', $context));
+            $object->webhook = $this->denormalizer->denormalize($data['webhook'], \Logres\Generated\Model\ServiceAccountWebhookSecrets::class, 'json', $context);
         }
-        elseif (\array_key_exists('webhook', $data) && $data['webhook'] === null) {
-            $object->setWebhook(null);
+        elseif (\array_key_exists('webhook', $data)) {
+            $object->webhook = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['name'] = $data->getName();
-        $dataArray['oauthClient'] = $data->getOauthClient() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getOauthClient(), 'json', $context));
-        $dataArray['principalId'] = $data->getPrincipalId();
-        if ($data->isInitialized('webhook') && null !== $data->getWebhook()) {
-            $dataArray['webhook'] = $data->getWebhook() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWebhook(), 'json', $context));
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (null !== ($data->oauthClient ?? null)) {
+            $normalized = $this->normalizer->normalize($data->oauthClient, 'json', $context);
+            $dataArray['oauthClient'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+        }
+        if (null !== ($data->principalId ?? null)) {
+            $dataArray['principalId'] = $data->principalId;
+        }
+        if (array_key_exists('webhook', get_object_vars($data)) && null !== ($data->webhook ?? null)) {
+            $normalized_1 = $this->normalizer->normalize($data->webhook, 'json', $context);
+            $dataArray['webhook'] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
         }
         return $dataArray;
     }

@@ -242,8 +242,18 @@ func (s *State) refuseStaleSSODeveloper(w http.ResponseWriter, r *http.Request, 
 	if p.UserIdentity == nil {
 		return false
 	}
-	ssoManaged := p.ExternalIdentity != nil ||
-		emaildomainmapping.ManagedByOIDC(r.Context(), s.Mappings, s.IdentityProviders, p.UserIdentity.Email)
+	ssoManaged := p.ExternalIdentity != nil
+	if !ssoManaged {
+		managed, err := emaildomainmapping.ManagedByOIDC(r.Context(), s.Mappings, s.IdentityProviders, p.UserIdentity.Email)
+		if err != nil {
+			slog.Warn("developer credential: sign-in method lookup failed", "principal", p.ID, "err", err)
+			if s.DeveloperCredentialSSOMaxAge > 0 {
+				writeOAuthError(w, http.StatusInternalServerError, "server_error", "")
+				return true
+			}
+		}
+		ssoManaged = managed
+	}
 	if !ssoManaged {
 		return false
 	}
@@ -987,6 +997,13 @@ func (s *State) handleAuthorizationCodeGrant(w http.ResponseWriter, r *http.Requ
 	// below makes the same check).
 	if !p.Active {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "Account is not active")
+		return
+	}
+	// Nor may one issued before the principal's sessions were cut off (a
+	// password reset, a sign-out everywhere): the refresh family it would
+	// start postdates the cut-off, so nothing later would refuse it.
+	if !p.SessionValidAt(code.CreatedAt) {
+		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "Session has been invalidated")
 		return
 	}
 

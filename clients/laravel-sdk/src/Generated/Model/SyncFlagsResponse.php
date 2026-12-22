@@ -5,63 +5,53 @@ namespace Logres\Generated\Model;
 class SyncFlagsResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var int|null
      */
-    protected $created;
+    public ?int $created;
     /**
      * @var int|null
      */
-    protected $orphaned;
+    public ?int $orphaned;
     /**
      * @var string|null
      */
-    protected $revision;
+    public ?string $revision;
     /**
      * @var list<string>|null
      */
-    protected $syncedKeys;
+    public ?array $syncedKeys;
     /**
      * @var int|null
      */
-    protected $updated;
+    public ?int $updated;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -69,17 +59,15 @@ class SyncFlagsResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -87,17 +75,15 @@ class SyncFlagsResponse
      */
     public function getCreated(): ?int
     {
-        return $this->created;
+        return $this->created ?? null;
     }
     /**
      * @param int|null $created
-     *
-     * @return self
      */
     public function setCreated(?int $created): self
     {
-        $this->initialized['created'] = true;
         $this->created = $created;
+
         return $this;
     }
     /**
@@ -105,17 +91,15 @@ class SyncFlagsResponse
      */
     public function getOrphaned(): ?int
     {
-        return $this->orphaned;
+        return $this->orphaned ?? null;
     }
     /**
      * @param int|null $orphaned
-     *
-     * @return self
      */
     public function setOrphaned(?int $orphaned): self
     {
-        $this->initialized['orphaned'] = true;
         $this->orphaned = $orphaned;
+
         return $this;
     }
     /**
@@ -123,17 +107,15 @@ class SyncFlagsResponse
      */
     public function getRevision(): ?string
     {
-        return $this->revision;
+        return $this->revision ?? null;
     }
     /**
      * @param string|null $revision
-     *
-     * @return self
      */
     public function setRevision(?string $revision): self
     {
-        $this->initialized['revision'] = true;
         $this->revision = $revision;
+
         return $this;
     }
     /**
@@ -141,17 +123,15 @@ class SyncFlagsResponse
      */
     public function getSyncedKeys(): ?array
     {
-        return $this->syncedKeys;
+        return $this->syncedKeys ?? null;
     }
     /**
      * @param list<string>|null $syncedKeys
-     *
-     * @return self
      */
     public function setSyncedKeys(?array $syncedKeys): self
     {
-        $this->initialized['syncedKeys'] = true;
         $this->syncedKeys = $syncedKeys;
+
         return $this;
     }
     /**
@@ -159,17 +139,15 @@ class SyncFlagsResponse
      */
     public function getUpdated(): ?int
     {
-        return $this->updated;
+        return $this->updated ?? null;
     }
     /**
      * @param int|null $updated
-     *
-     * @return self
      */
     public function setUpdated(?int $updated): self
     {
-        $this->initialized['updated'] = true;
         $this->updated = $updated;
+
         return $this;
     }
 }

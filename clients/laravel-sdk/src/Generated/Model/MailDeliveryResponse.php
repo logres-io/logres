@@ -5,101 +5,95 @@ namespace Logres\Generated\Model;
 class MailDeliveryResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var int|null
      */
-    protected $attempts;
+    public ?int $attempts;
     /**
      * @var \DateTime|null
      */
-    protected $bouncedAt;
+    public ?\DateTime $bouncedAt;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var \DateTime|null
      */
-    protected $deliveredAt;
+    public ?\DateTime $deliveredAt;
     /**
      * @var \DateTime|null
      */
-    protected $droppedAt;
+    public ?\DateTime $droppedAt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $lastError;
+    public ?string $lastError;
     /**
      * @var string|null
      */
-    protected $messageId;
+    public ?string $messageId;
     /**
      * @var string|null
      */
-    protected $provider;
+    public ?string $provider;
     /**
      * @var string|null
      */
-    protected $reason;
+    public ?string $reason;
     /**
      * @var string|null
      */
-    protected $recipient;
+    public ?string $recipient;
     /**
      * @var string|null
      */
-    protected $reference;
+    public ?string $reference;
     /**
      * @var string|null
      */
-    protected $role;
+    public ?string $role;
     /**
      * @var \DateTime|null
      */
-    protected $sentAt;
+    public ?\DateTime $sentAt;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var string|null
      */
-    protected $subject;
+    public ?string $subject;
     /**
      * @var string|null
      */
-    protected $type;
+    public ?string $type;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return int|null
      */
     public function getAttempts(): ?int
     {
-        return $this->attempts;
+        return $this->attempts ?? null;
     }
     /**
      * @param int|null $attempts
-     *
-     * @return self
      */
     public function setAttempts(?int $attempts): self
     {
-        $this->initialized['attempts'] = true;
         $this->attempts = $attempts;
+
         return $this;
     }
     /**
@@ -107,17 +101,15 @@ class MailDeliveryResponse
      */
     public function getBouncedAt(): ?\DateTime
     {
-        return $this->bouncedAt;
+        return $this->bouncedAt ?? null;
     }
     /**
      * @param \DateTime|null $bouncedAt
-     *
-     * @return self
      */
     public function setBouncedAt(?\DateTime $bouncedAt): self
     {
-        $this->initialized['bouncedAt'] = true;
         $this->bouncedAt = $bouncedAt;
+
         return $this;
     }
     /**
@@ -125,17 +117,15 @@ class MailDeliveryResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -143,17 +133,15 @@ class MailDeliveryResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -161,17 +149,15 @@ class MailDeliveryResponse
      */
     public function getDeliveredAt(): ?\DateTime
     {
-        return $this->deliveredAt;
+        return $this->deliveredAt ?? null;
     }
     /**
      * @param \DateTime|null $deliveredAt
-     *
-     * @return self
      */
     public function setDeliveredAt(?\DateTime $deliveredAt): self
     {
-        $this->initialized['deliveredAt'] = true;
         $this->deliveredAt = $deliveredAt;
+
         return $this;
     }
     /**
@@ -179,17 +165,15 @@ class MailDeliveryResponse
      */
     public function getDroppedAt(): ?\DateTime
     {
-        return $this->droppedAt;
+        return $this->droppedAt ?? null;
     }
     /**
      * @param \DateTime|null $droppedAt
-     *
-     * @return self
      */
     public function setDroppedAt(?\DateTime $droppedAt): self
     {
-        $this->initialized['droppedAt'] = true;
         $this->droppedAt = $droppedAt;
+
         return $this;
     }
     /**
@@ -197,17 +181,15 @@ class MailDeliveryResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -215,17 +197,15 @@ class MailDeliveryResponse
      */
     public function getLastError(): ?string
     {
-        return $this->lastError;
+        return $this->lastError ?? null;
     }
     /**
      * @param string|null $lastError
-     *
-     * @return self
      */
     public function setLastError(?string $lastError): self
     {
-        $this->initialized['lastError'] = true;
         $this->lastError = $lastError;
+
         return $this;
     }
     /**
@@ -233,17 +213,15 @@ class MailDeliveryResponse
      */
     public function getMessageId(): ?string
     {
-        return $this->messageId;
+        return $this->messageId ?? null;
     }
     /**
      * @param string|null $messageId
-     *
-     * @return self
      */
     public function setMessageId(?string $messageId): self
     {
-        $this->initialized['messageId'] = true;
         $this->messageId = $messageId;
+
         return $this;
     }
     /**
@@ -251,17 +229,15 @@ class MailDeliveryResponse
      */
     public function getProvider(): ?string
     {
-        return $this->provider;
+        return $this->provider ?? null;
     }
     /**
      * @param string|null $provider
-     *
-     * @return self
      */
     public function setProvider(?string $provider): self
     {
-        $this->initialized['provider'] = true;
         $this->provider = $provider;
+
         return $this;
     }
     /**
@@ -269,17 +245,15 @@ class MailDeliveryResponse
      */
     public function getReason(): ?string
     {
-        return $this->reason;
+        return $this->reason ?? null;
     }
     /**
      * @param string|null $reason
-     *
-     * @return self
      */
     public function setReason(?string $reason): self
     {
-        $this->initialized['reason'] = true;
         $this->reason = $reason;
+
         return $this;
     }
     /**
@@ -287,17 +261,15 @@ class MailDeliveryResponse
      */
     public function getRecipient(): ?string
     {
-        return $this->recipient;
+        return $this->recipient ?? null;
     }
     /**
      * @param string|null $recipient
-     *
-     * @return self
      */
     public function setRecipient(?string $recipient): self
     {
-        $this->initialized['recipient'] = true;
         $this->recipient = $recipient;
+
         return $this;
     }
     /**
@@ -305,17 +277,15 @@ class MailDeliveryResponse
      */
     public function getReference(): ?string
     {
-        return $this->reference;
+        return $this->reference ?? null;
     }
     /**
      * @param string|null $reference
-     *
-     * @return self
      */
     public function setReference(?string $reference): self
     {
-        $this->initialized['reference'] = true;
         $this->reference = $reference;
+
         return $this;
     }
     /**
@@ -323,17 +293,15 @@ class MailDeliveryResponse
      */
     public function getRole(): ?string
     {
-        return $this->role;
+        return $this->role ?? null;
     }
     /**
      * @param string|null $role
-     *
-     * @return self
      */
     public function setRole(?string $role): self
     {
-        $this->initialized['role'] = true;
         $this->role = $role;
+
         return $this;
     }
     /**
@@ -341,17 +309,15 @@ class MailDeliveryResponse
      */
     public function getSentAt(): ?\DateTime
     {
-        return $this->sentAt;
+        return $this->sentAt ?? null;
     }
     /**
      * @param \DateTime|null $sentAt
-     *
-     * @return self
      */
     public function setSentAt(?\DateTime $sentAt): self
     {
-        $this->initialized['sentAt'] = true;
         $this->sentAt = $sentAt;
+
         return $this;
     }
     /**
@@ -359,17 +325,15 @@ class MailDeliveryResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -377,17 +341,15 @@ class MailDeliveryResponse
      */
     public function getSubject(): ?string
     {
-        return $this->subject;
+        return $this->subject ?? null;
     }
     /**
      * @param string|null $subject
-     *
-     * @return self
      */
     public function setSubject(?string $subject): self
     {
-        $this->initialized['subject'] = true;
         $this->subject = $subject;
+
         return $this;
     }
     /**
@@ -395,17 +357,15 @@ class MailDeliveryResponse
      */
     public function getType(): ?string
     {
-        return $this->type;
+        return $this->type ?? null;
     }
     /**
      * @param string|null $type
-     *
-     * @return self
      */
     public function setType(?string $type): self
     {
-        $this->initialized['type'] = true;
         $this->type = $type;
+
         return $this;
     }
 }

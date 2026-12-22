@@ -29,63 +29,66 @@ class PushSettingsNormalizer implements DenormalizerInterface, NormalizerInterfa
     {
         $object = new \Logres\Generated\Model\PushSettings();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\PushSettings::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('paused', $data) && \is_int($data['paused'])) {
             $data['paused'] = (bool) $data['paused'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('maxDataBytes', $data) && $data['maxDataBytes'] !== null) {
-            $object->setMaxDataBytes($data['maxDataBytes']);
+            $object->maxDataBytes = $data['maxDataBytes'];
             unset($data['maxDataBytes']);
         }
-        elseif (\array_key_exists('maxDataBytes', $data) && $data['maxDataBytes'] === null) {
-            $object->setMaxDataBytes(null);
+        elseif (\array_key_exists('maxDataBytes', $data)) {
+            $object->maxDataBytes = null;
             unset($data['maxDataBytes']);
         }
         if (\array_key_exists('maxStreams', $data) && $data['maxStreams'] !== null) {
-            $object->setMaxStreams($data['maxStreams']);
+            $object->maxStreams = $data['maxStreams'];
             unset($data['maxStreams']);
         }
-        elseif (\array_key_exists('maxStreams', $data) && $data['maxStreams'] === null) {
-            $object->setMaxStreams(null);
+        elseif (\array_key_exists('maxStreams', $data)) {
+            $object->maxStreams = null;
             unset($data['maxStreams']);
         }
         if (\array_key_exists('paused', $data) && $data['paused'] !== null) {
-            $object->setPaused($data['paused']);
+            $object->paused = $data['paused'];
             unset($data['paused']);
         }
-        elseif (\array_key_exists('paused', $data) && $data['paused'] === null) {
-            $object->setPaused(null);
+        elseif (\array_key_exists('paused', $data)) {
+            $object->paused = null;
             unset($data['paused']);
         }
         if (\array_key_exists('publishBurst', $data) && $data['publishBurst'] !== null) {
-            $object->setPublishBurst($data['publishBurst']);
+            $object->publishBurst = $data['publishBurst'];
             unset($data['publishBurst']);
         }
-        elseif (\array_key_exists('publishBurst', $data) && $data['publishBurst'] === null) {
-            $object->setPublishBurst(null);
+        elseif (\array_key_exists('publishBurst', $data)) {
+            $object->publishBurst = null;
             unset($data['publishBurst']);
         }
         if (\array_key_exists('publishRate', $data) && $data['publishRate'] !== null) {
-            $object->setPublishRate($data['publishRate']);
+            $object->publishRate = $data['publishRate'];
             unset($data['publishRate']);
         }
-        elseif (\array_key_exists('publishRate', $data) && $data['publishRate'] === null) {
-            $object->setPublishRate(null);
+        elseif (\array_key_exists('publishRate', $data)) {
+            $object->publishRate = null;
             unset($data['publishRate']);
         }
         foreach ($data as $key => $value) {
@@ -98,18 +101,20 @@ class PushSettingsNormalizer implements DenormalizerInterface, NormalizerInterfa
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('maxDataBytes') && null !== $data->getMaxDataBytes()) {
-            $dataArray['maxDataBytes'] = $data->getMaxDataBytes();
+        if (array_key_exists('maxDataBytes', get_object_vars($data)) && null !== ($data->maxDataBytes ?? null)) {
+            $dataArray['maxDataBytes'] = $data->maxDataBytes;
         }
-        if ($data->isInitialized('maxStreams') && null !== $data->getMaxStreams()) {
-            $dataArray['maxStreams'] = $data->getMaxStreams();
+        if (array_key_exists('maxStreams', get_object_vars($data)) && null !== ($data->maxStreams ?? null)) {
+            $dataArray['maxStreams'] = $data->maxStreams;
         }
-        $dataArray['paused'] = $data->getPaused();
-        if ($data->isInitialized('publishBurst') && null !== $data->getPublishBurst()) {
-            $dataArray['publishBurst'] = $data->getPublishBurst();
+        if (null !== ($data->paused ?? null)) {
+            $dataArray['paused'] = $data->paused;
         }
-        if ($data->isInitialized('publishRate') && null !== $data->getPublishRate()) {
-            $dataArray['publishRate'] = $data->getPublishRate();
+        if (array_key_exists('publishBurst', get_object_vars($data)) && null !== ($data->publishBurst ?? null)) {
+            $dataArray['publishBurst'] = $data->publishBurst;
+        }
+        if (array_key_exists('publishRate', get_object_vars($data)) && null !== ($data->publishRate ?? null)) {
+            $dataArray['publishRate'] = $data->publishRate;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

@@ -29,47 +29,50 @@ class EnableTraceRequestNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\EnableTraceRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\EnableTraceRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('indefinite', $data) && \is_int($data['indefinite'])) {
             $data['indefinite'] = (bool) $data['indefinite'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('indefinite', $data) && $data['indefinite'] !== null) {
-            $object->setIndefinite($data['indefinite']);
+            $object->indefinite = $data['indefinite'];
             unset($data['indefinite']);
         }
-        elseif (\array_key_exists('indefinite', $data) && $data['indefinite'] === null) {
-            $object->setIndefinite(null);
+        elseif (\array_key_exists('indefinite', $data)) {
+            $object->indefinite = null;
             unset($data['indefinite']);
         }
         if (\array_key_exists('minutes', $data) && $data['minutes'] !== null) {
-            $object->setMinutes($data['minutes']);
+            $object->minutes = $data['minutes'];
             unset($data['minutes']);
         }
-        elseif (\array_key_exists('minutes', $data) && $data['minutes'] === null) {
-            $object->setMinutes(null);
+        elseif (\array_key_exists('minutes', $data)) {
+            $object->minutes = null;
             unset($data['minutes']);
         }
         if (\array_key_exists('sampleRate', $data) && $data['sampleRate'] !== null) {
-            $object->setSampleRate($data['sampleRate']);
+            $object->sampleRate = $data['sampleRate'];
             unset($data['sampleRate']);
         }
-        elseif (\array_key_exists('sampleRate', $data) && $data['sampleRate'] === null) {
-            $object->setSampleRate(null);
+        elseif (\array_key_exists('sampleRate', $data)) {
+            $object->sampleRate = null;
             unset($data['sampleRate']);
         }
         foreach ($data as $key => $value) {
@@ -82,14 +85,14 @@ class EnableTraceRequestNormalizer implements DenormalizerInterface, NormalizerI
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('indefinite') && null !== $data->getIndefinite()) {
-            $dataArray['indefinite'] = $data->getIndefinite();
+        if (array_key_exists('indefinite', get_object_vars($data)) && null !== ($data->indefinite ?? null)) {
+            $dataArray['indefinite'] = $data->indefinite;
         }
-        if ($data->isInitialized('minutes') && null !== $data->getMinutes()) {
-            $dataArray['minutes'] = $data->getMinutes();
+        if (array_key_exists('minutes', get_object_vars($data)) && null !== ($data->minutes ?? null)) {
+            $dataArray['minutes'] = $data->minutes;
         }
-        if ($data->isInitialized('sampleRate') && null !== $data->getSampleRate()) {
-            $dataArray['sampleRate'] = $data->getSampleRate();
+        if (array_key_exists('sampleRate', get_object_vars($data)) && null !== ($data->sampleRate ?? null)) {
+            $dataArray['sampleRate'] = $data->sampleRate;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

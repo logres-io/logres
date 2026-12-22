@@ -28,6 +28,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import org.apache.camel.CamelContext;
+import org.apache.camel.Exchange;
+import org.apache.camel.impl.DefaultCamelContext;
+import java.time.InstantSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -307,6 +311,46 @@ class PlatformApiTest {
     answer = "{\"error\":\"LEASE_NOT_HELD\",\"message\":\"no\"}";
     assertThatThrownBy(() -> api.create(ingestion, two)).hasMessageContaining("LEASE_NOT_HELD");
     assertThat(seen).hasSize(3);
+  }
+
+  @Test
+  void aRecordThePayloadStoreCouldNotTakeIsKeptByTheSourceAndNotRejected() throws Exception {
+    answer =
+        "{\"created\":1,\"results\":[{\"index\":0,\"id\":\"djb_1\"},"
+            + "{\"index\":1,\"error\":\"PAYLOAD_STORE_UNAVAILABLE: send it again later\"}]}";
+
+    // With keys the batch is sent again at once; without them the accepted record would be made again.
+    Exchange keyed = routed("file-1");
+    assertThat(keyed.getException()).hasStackTraceContaining("PAYLOAD_STORE_UNAVAILABLE");
+    assertThat(keyed.getProperty(IngestionRoute.REJECTED)).isNull();
+    assertThat(seen).hasSize(IngestionRoute.ATTEMPTS);
+
+    seen.clear();
+    Exchange unkeyed = routed(null);
+    assertThat(unkeyed.isFailed()).isTrue();
+    assertThat(unkeyed.getProperty(IngestionRoute.REJECTED)).isNull();
+    assertThat(seen).hasSize(1);
+  }
+
+  /** Two CSV lines through an ingestion's route with this client as its sink. */
+  private Exchange routed(String identity) throws Exception {
+    Ingestion lines =
+        SourceHarness.ingestion("ing_1", 1, ingestion.source(), new Split.Csv(false), SourceHarness.target(Target.Mode.IMMEDIATE, 10), false);
+    try (CamelContext camel = new DefaultCamelContext()) {
+      camel.addRoutes(
+          new IngestionRoute(
+              lines, (context, i) -> context.getEndpoint("direct:in"), api, new ExchangeCounters(InstantSource.system())));
+      camel.start();
+      return camel.createProducerTemplate()
+          .send(
+              "direct:in",
+              e -> {
+                e.getMessage().setBody("a\nb");
+                if (identity != null) {
+                  e.setProperty(IngestionRoute.IDENTITY, identity);
+                }
+              });
+    }
   }
 
   @Test

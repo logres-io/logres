@@ -273,20 +273,27 @@ func rowToEDM(row dbq.TntEmailDomainMapping) (*EmailDomainMapping, error) {
 // provider: such an account authenticates at its identity provider, and the
 // platform's own credentials (password, passkey) are closed for it. It is the
 // one domain -> OIDC-provider lookup the password login, change-password and
-// passkey paths share. A missing mapping or provider, a lookup error, or a nil
-// repository all read as "not managed".
-func ManagedByOIDC(ctx context.Context, mappings *Repository, idps *identityprovider.Repository, email string) bool {
+// passkey paths share. A missing mapping or provider, or a nil repository,
+// reads as "not managed". A lookup that FAILS is an error, never "not
+// managed": a caller gating a credential on the answer must refuse.
+func ManagedByOIDC(ctx context.Context, mappings *Repository, idps *identityprovider.Repository, email string) (bool, error) {
 	if mappings == nil || idps == nil {
-		return false
+		return false, nil
 	}
 	at := strings.IndexByte(email, '@')
 	if at < 0 || at >= len(email)-1 {
-		return false
+		return false, nil
 	}
 	edm, err := mappings.FindByEmailDomain(ctx, email[at+1:])
-	if err != nil || edm == nil {
-		return false
+	if err != nil {
+		return false, fmt.Errorf("sso domain lookup: %w", err)
+	}
+	if edm == nil {
+		return false, nil
 	}
 	idp, err := idps.FindByID(ctx, edm.IdentityProviderID)
-	return err == nil && idp != nil && idp.Type == identityprovider.TypeOIDC
+	if err != nil {
+		return false, fmt.Errorf("sso identity provider lookup: %w", err)
+	}
+	return idp != nil && idp.Type == identityprovider.TypeOIDC, nil
 }

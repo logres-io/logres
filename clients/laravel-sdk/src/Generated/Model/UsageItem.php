@@ -8,211 +8,165 @@ class UsageItem implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * The client's identifier (or its clt_ id); the caller must reach it and the meter's application serve it
      *
      * @var string|null
      */
-    protected $clientCode;
+    public ?string $clientCode;
     /**
      * 1 to 100 characters
      *
      * @var string|null
      */
-    protected $correlationId;
+    public ?string $correlationId;
     /**
      * The entry's id, 1 to 64 characters [0-9A-Za-z_-]: an item whose id and occurredAt the application already sent is answered DUPLICATE and counted once
      *
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * A synced meter of the caller's application, {application}:{subdomain}:{aggregate}:{meter}
      *
      * @var string|null
      */
-    protected $meter;
+    public ?string $meter;
     /**
      * RFC 3339; decides the UTC hour, day and month the usage is counted in
      *
      * @var string|null
      */
-    protected $occurredAt;
+    public ?string $occurredAt;
     /**
      * A JSON integer from 1 to 1000000000000
      *
      * @var mixed|null
      */
-    protected $quantity;
+    public $quantity;
     /**
      * Optional, at most 200 characters: the id of the thing the usage is for, never personal data
      *
      * @var string|null
      */
-    protected $reference;
+    public ?string $reference;
+    public function definedProperties(): array
+    {
+        return ['clientCode' => 'clientCode', 'correlationId' => 'correlationId', 'id' => 'id', 'meter' => 'meter', 'occurredAt' => 'occurredAt', 'quantity' => 'quantity', 'reference' => 'reference'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * The client's identifier (or its clt_ id); the caller must reach it and the meter's application serve it
-     *
      * @return string|null
      */
     public function getClientCode(): ?string
     {
-        return $this->clientCode;
+        return $this->clientCode ?? null;
     }
     /**
-     * The client's identifier (or its clt_ id); the caller must reach it and the meter's application serve it
-     *
      * @param string|null $clientCode
-     *
-     * @return self
      */
     public function setClientCode(?string $clientCode): self
     {
-        $this->initialized['clientCode'] = true;
         $this->clientCode = $clientCode;
+
         return $this;
     }
     /**
-     * 1 to 100 characters
-     *
      * @return string|null
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
-     * 1 to 100 characters
-     *
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
-     * The entry's id, 1 to 64 characters [0-9A-Za-z_-]: an item whose id and occurredAt the application already sent is answered DUPLICATE and counted once
-     *
      * @return string|null
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
-     * The entry's id, 1 to 64 characters [0-9A-Za-z_-]: an item whose id and occurredAt the application already sent is answered DUPLICATE and counted once
-     *
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
-     * A synced meter of the caller's application, {application}:{subdomain}:{aggregate}:{meter}
-     *
      * @return string|null
      */
     public function getMeter(): ?string
     {
-        return $this->meter;
+        return $this->meter ?? null;
     }
     /**
-     * A synced meter of the caller's application, {application}:{subdomain}:{aggregate}:{meter}
-     *
      * @param string|null $meter
-     *
-     * @return self
      */
     public function setMeter(?string $meter): self
     {
-        $this->initialized['meter'] = true;
         $this->meter = $meter;
+
         return $this;
     }
     /**
-     * RFC 3339; decides the UTC hour, day and month the usage is counted in
-     *
      * @return string|null
      */
     public function getOccurredAt(): ?string
     {
-        return $this->occurredAt;
+        return $this->occurredAt ?? null;
     }
     /**
-     * RFC 3339; decides the UTC hour, day and month the usage is counted in
-     *
      * @param string|null $occurredAt
-     *
-     * @return self
      */
     public function setOccurredAt(?string $occurredAt): self
     {
-        $this->initialized['occurredAt'] = true;
         $this->occurredAt = $occurredAt;
+
         return $this;
     }
     /**
-     * A JSON integer from 1 to 1000000000000
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getQuantity()
     {
-        return $this->quantity;
+        return $this->quantity ?? null;
     }
     /**
-     * A JSON integer from 1 to 1000000000000
-     *
-     * @param mixed $quantity
-     *
-     * @return self
+     * @param mixed|null $quantity
      */
     public function setQuantity($quantity): self
     {
-        $this->initialized['quantity'] = true;
         $this->quantity = $quantity;
+
         return $this;
     }
     /**
-     * Optional, at most 200 characters: the id of the thing the usage is for, never personal data
-     *
      * @return string|null
      */
     public function getReference(): ?string
     {
-        return $this->reference;
+        return $this->reference ?? null;
     }
     /**
-     * Optional, at most 200 characters: the id of the thing the usage is for, never personal data
-     *
      * @param string|null $reference
-     *
-     * @return self
      */
     public function setReference(?string $reference): self
     {
-        $this->initialized['reference'] = true;
         $this->reference = $reference;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['clientCode' => ['clientCode', 'getClientCode', 'setClientCode'], 'correlationId' => ['correlationId', 'getCorrelationId', 'setCorrelationId'], 'id' => ['id', 'getId', 'setId'], 'meter' => ['meter', 'getMeter', 'setMeter'], 'occurredAt' => ['occurredAt', 'getOccurredAt', 'setOccurredAt'], 'quantity' => ['quantity', 'getQuantity', 'setQuantity'], 'reference' => ['reference', 'getReference', 'setReference']];
     }
 }

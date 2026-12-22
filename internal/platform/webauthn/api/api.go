@@ -93,12 +93,18 @@ const tag = "webauthn"
 // ssoManaged reports whether p's credentials live with a federated identity
 // provider (a linked external identity, or an email domain mapped to an OIDC
 // provider): the same rule change-password applies.
-func (s *State) ssoManaged(ctx context.Context, p *principal.Principal) bool {
+func (s *State) ssoManaged(ctx context.Context, p *principal.Principal) (bool, error) {
 	if p.ExternalIdentity != nil {
-		return true
+		return true, nil
 	}
-	return p.UserIdentity != nil &&
-		emaildomainmapping.ManagedByOIDC(ctx, s.Mappings, s.IdentityProviders, p.UserIdentity.Email)
+	if p.UserIdentity == nil {
+		return false, nil
+	}
+	managed, err := emaildomainmapping.ManagedByOIDC(ctx, s.Mappings, s.IdentityProviders, p.UserIdentity.Email)
+	if err != nil {
+		return false, usecase.Internal("REPO", "sign-in method lookup failed", err)
+	}
+	return managed, nil
 }
 
 // errSSOManaged is the refusal a passkey registration gets for an SSO-managed user.
@@ -142,7 +148,9 @@ func (s *State) registerBegin(ctx context.Context, in *registerBeginInput) (*reg
 	if err != nil || p == nil {
 		return nil, httperror.NotFound("Principal", ac.PrincipalID)
 	}
-	if s.ssoManaged(ctx, p) {
+	if managed, err := s.ssoManaged(ctx, p); err != nil {
+		return nil, err
+	} else if managed {
 		return nil, errSSOManaged()
 	}
 	email := ""
@@ -200,8 +208,16 @@ func (s *State) registerComplete(ctx context.Context, in *registerCompleteInput)
 		return nil, usecase.Authorization("UNAUTHENTICATED", "authentication required")
 	}
 
-	if cur, ferr := s.Principals.FindByID(ctx, ids.PrincipalID(ac.PrincipalID)); ferr == nil && cur != nil && s.ssoManaged(ctx, cur) {
-		return nil, errSSOManaged()
+	cur, ferr := s.Principals.FindByID(ctx, ids.PrincipalID(ac.PrincipalID))
+	if ferr != nil {
+		return nil, usecase.Internal("REPO", "principal lookup failed", ferr)
+	}
+	if cur != nil {
+		if managed, err := s.ssoManaged(ctx, cur); err != nil {
+			return nil, err
+		} else if managed {
+			return nil, errSSOManaged()
+		}
 	}
 
 	// A passkey must carry a non-empty name so the owner can tell their
@@ -283,7 +299,17 @@ func (s *State) authenticateBegin(ctx context.Context, in *authenticateBeginInpu
 	// An SSO-managed account authenticates at its identity provider: answer
 	// exactly as for an unknown email, so this endpoint does not reveal which
 	// emails are SSO-managed.
-	if p == nil || !p.Active || s.ssoManaged(ctx, p) {
+	closed := p == nil || !p.Active
+	if !closed {
+		managed, err := s.ssoManaged(ctx, p)
+		if err != nil {
+			// The decoy here too: an error for known emails only would reveal
+			// them, and no assertion can come of it.
+			slog.WarnContext(ctx, "webauthn: sign-in method lookup failed", "principal", p.ID, "err", err)
+		}
+		closed = managed || err != nil
+	}
+	if closed {
 		return &authenticateBeginOutput{Body: AuthenticateBeginResponse{StateID: newUUID(), Options: decoyChallenge(s.Service.RPID(), in.Body.Email)}}, nil
 	}
 	creds, err := s.Service.Credentials().LibraryCredentialsByPrincipal(ctx, string(p.ID))
@@ -366,7 +392,12 @@ func (s *State) authenticateComplete(ctx context.Context, in *authenticateComple
 		return nil, invalidCredentialsErr()
 	}
 	p, err := s.Principals.FindByID(ctx, ids.PrincipalID(*consumed.PrincipalID))
-	if err != nil || p == nil || !p.Active || s.ssoManaged(ctx, p) {
+	if err != nil || p == nil || !p.Active {
+		return nil, invalidCredentialsErr()
+	}
+	if managed, err := s.ssoManaged(ctx, p); err != nil {
+		return nil, err
+	} else if managed {
 		return nil, invalidCredentialsErr()
 	}
 	creds, err := s.Service.Credentials().LibraryCredentialsByPrincipal(ctx, string(p.ID))

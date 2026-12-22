@@ -99,7 +99,8 @@ own hostname. A sibling subdomain of the platform is fine; the same hostname is 
 ## Managing portal users
 
 The generated client carries the full admin surface. Get it with `FlowCatalyst::generated()`; calls
-use the service account.
+use the service account. From the next SDK release an error status throws the operation's
+`Generated\Exception\…DefaultException` rather than returning an `ErrorModel`.
 
 ```php
 use FlowCatalyst\Facades\FlowCatalyst;

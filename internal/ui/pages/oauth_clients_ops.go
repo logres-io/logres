@@ -69,9 +69,8 @@ type OAuthClientOps struct {
 	SigningAlgs platformauth.SigningAlgs
 }
 
-// Create runs CreateOAuthClient and collects the plaintext secret the use
-// case stashed for this client.
-func (o OAuthClientOps) Create(ctx context.Context, cmd authops.CreateOAuthClientCommand) (IssuedOAuthClient, error) {
+// linkedPrincipalDeps are what the linked-principal checks read.
+func (o OAuthClientOps) linkedPrincipalDeps() (authapi.PrincipalFinder, role.PermissionsOf) {
 	principals := o.Principals
 	if principals == nil && o.Repo != nil && o.Repo.Pool() != nil {
 		principals = principal.NewRepository(o.Repo.Pool())
@@ -80,10 +79,16 @@ func (o OAuthClientOps) Create(ctx context.Context, cmd authops.CreateOAuthClien
 	if roles == nil && o.Repo != nil && o.Repo.Pool() != nil {
 		roles = role.NewRepository(o.Repo.Pool())
 	}
-	var rolePerms role.PermissionsOf
-	if roles != nil {
-		rolePerms = role.PermissionsFrom(roles)
+	if roles == nil {
+		return principals, nil
 	}
+	return principals, role.PermissionsFrom(roles)
+}
+
+// Create runs CreateOAuthClient and collects the plaintext secret the use
+// case stashed for this client.
+func (o OAuthClientOps) Create(ctx context.Context, cmd authops.CreateOAuthClientCommand) (IssuedOAuthClient, error) {
+	principals, rolePerms := o.linkedPrincipalDeps()
 	if err := authapi.ValidateLinkedPrincipal(ctx, principals, rolePerms, cmd.PrincipalID); err != nil {
 		return IssuedOAuthClient{}, err
 	}
@@ -128,6 +133,10 @@ func (o OAuthClientOps) Delete(ctx context.Context, id string) error {
 // Rotate runs RotateOAuthClientSecret. The plaintext is collected only after
 // the commit: a failed rotation discloses nothing.
 func (o OAuthClientOps) Rotate(ctx context.Context, id string, graceSeconds *int64) (RotatedOAuthSecret, error) {
+	principals, rolePerms := o.linkedPrincipalDeps()
+	if err := authapi.RequireRotatable(ctx, o.Repo, principals, rolePerms, id); err != nil {
+		return RotatedOAuthSecret{}, err
+	}
 	event, err := usecaseop.Run(ctx, o.UoW, authops.RotateOAuthClientSecret(o.Repo),
 		authops.RotateOAuthClientSecretCommand{ID: id, GraceSeconds: graceSeconds}, auth.NewExecutionContext(ctx))
 	if err != nil {

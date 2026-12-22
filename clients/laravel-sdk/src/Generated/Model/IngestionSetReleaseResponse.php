@@ -5,47 +5,37 @@ namespace Logres\Generated\Model;
 class IngestionSetReleaseResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var int|null
      */
-    protected $released;
+    public ?int $released;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -53,17 +43,15 @@ class IngestionSetReleaseResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -71,17 +59,15 @@ class IngestionSetReleaseResponse
      */
     public function getReleased(): ?int
     {
-        return $this->released;
+        return $this->released ?? null;
     }
     /**
      * @param int|null $released
-     *
-     * @return self
      */
     public function setReleased(?int $released): self
     {
-        $this->initialized['released'] = true;
         $this->released = $released;
+
         return $this;
     }
 }

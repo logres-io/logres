@@ -50,8 +50,12 @@ const (
 	DefaultRecipientPerDay  = 100
 	IngestKeyRetention      = 7 * 24 * time.Hour
 	SendLease               = 5 * time.Minute
-	PausedRecheck           = time.Minute
-	SurgeWindow             = 5 * time.Minute
+	// PausedRecheck is when a paused delivery is looked at again should nothing release it: a
+	// resume makes it due at once.
+	PausedRecheck = time.Hour
+	SurgeWindow   = 5 * time.Minute
+	// pausedPerPass is how many due deliveries one pass holds for pauses, apart from its batch.
+	pausedPerPass = 10_000
 )
 
 // WithDefaults fills unset fields.

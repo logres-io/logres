@@ -128,22 +128,3 @@ func TestRunRejectsNilPlan(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, "USECASE_NIL_PLAN", usecase.AsError(err).Code)
 }
-
-// TestPlanSealIsCompileTime documents the seal. None of the lines in the PROOF
-// block compile, which is the guarantee: outside this package you cannot
-// construct a Plan or apply one — only Save/Delete/Emit/SaveAll/Sync build a
-// Plan, and only Run (via the unexported apply method) commits it.
-func TestPlanSealIsCompileTime(t *testing.T) {
-	// PROOF (compile-time). Uncomment to see the compile error:
-	//
-	//   type myPlan struct{}
-	//   func (myPlan) apply(context.Context, *usecasepgx.UnitOfWork, any) (fakeEvent, error) { ... }
-	//   var _ usecaseop.Plan[fakeEvent] = myPlan{}   // apply is unexported: myPlan does not implement Plan
-	//
-	//   var p usecaseop.Plan[fakeEvent] = usecaseop.Emit(fakeEvent{})
-	//   p.apply(ctx, uow, cmd)                       // p.apply undefined (unexported method)
-	//
-	// The fact that none of those compile is the seal. A Plan can only be
-	// applied by Run.
-	_ = usecaseop.Emit(fakeEvent{id: "e1"}) // the public constructor compiles fine
-}

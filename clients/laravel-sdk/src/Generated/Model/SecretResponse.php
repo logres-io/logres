@@ -5,65 +5,55 @@ namespace Logres\Generated\Model;
 class SecretResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $property;
+    public ?string $property;
     /**
      * @var string|null
      */
-    protected $section;
+    public ?string $section;
     /**
      * The value's version: it changes whenever the secret is set. Use it to detect rotation.
      *
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var string|null
      */
-    protected $value;
+    public ?string $value;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -71,17 +61,15 @@ class SecretResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -89,17 +77,15 @@ class SecretResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -107,17 +93,15 @@ class SecretResponse
      */
     public function getProperty(): ?string
     {
-        return $this->property;
+        return $this->property ?? null;
     }
     /**
      * @param string|null $property
-     *
-     * @return self
      */
     public function setProperty(?string $property): self
     {
-        $this->initialized['property'] = true;
         $this->property = $property;
+
         return $this;
     }
     /**
@@ -125,39 +109,31 @@ class SecretResponse
      */
     public function getSection(): ?string
     {
-        return $this->section;
+        return $this->section ?? null;
     }
     /**
      * @param string|null $section
-     *
-     * @return self
      */
     public function setSection(?string $section): self
     {
-        $this->initialized['section'] = true;
         $this->section = $section;
+
         return $this;
     }
     /**
-     * The value's version: it changes whenever the secret is set. Use it to detect rotation.
-     *
      * @return \DateTime|null
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
-     * The value's version: it changes whenever the secret is set. Use it to detect rotation.
-     *
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -165,17 +141,15 @@ class SecretResponse
      */
     public function getValue(): ?string
     {
-        return $this->value;
+        return $this->value ?? null;
     }
     /**
      * @param string|null $value
-     *
-     * @return self
      */
     public function setValue(?string $value): self
     {
-        $this->initialized['value'] = true;
         $this->value = $value;
+
         return $this;
     }
 }

@@ -4,6 +4,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.flowcatalyst.ingestor.contract.JobRecord;
+import io.flowcatalyst.ingestor.contract.JobResult;
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.Source;
 import io.flowcatalyst.ingestor.contract.Split;
@@ -12,9 +13,12 @@ import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.time.InstantSource;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import org.apache.camel.CamelContext;
 import org.apache.camel.Endpoint;
@@ -34,6 +38,14 @@ final class SourceHarness implements AutoCloseable {
   volatile boolean platformDown;
   /** The platform is not taking jobs and the runtime knows it (R2): a batch fails at once, without retries. */
   volatile boolean platformHeld;
+  /** How long a route waits for a detached signature; set before the ingestion is reconciled. */
+  volatile Duration signatureWait = IngestionRoute.DEFAULT_SIGNATURE_WAIT;
+  volatile SignatureVerifier verifier = SignatureVerifier.unconfigured();
+  /**
+   * What the platform answers a batch with instead of taking it, or null. A refusal that names records
+   * takes the others.
+   */
+  volatile Function<List<JobRecord>, Exception> refuses = jobs -> null;
 
   SourceHarness(Secrets secrets, URI awsEndpoint) {
     this(secrets, awsEndpoint, Pacing.system(), UnaryOperator.identity());
@@ -54,6 +66,15 @@ final class SourceHarness implements AutoCloseable {
           if (platformDown) {
             throw new IOException("platform unavailable");
           }
+          Exception refusal = refuses.apply(jobs);
+          if (refusal != null) {
+            if (refusal instanceof RejectedException rejected && !rejected.records().isEmpty()) {
+              List<JobRecord> taken = new ArrayList<>(jobs);
+              rejected.records().stream().map(JobResult::index).sorted(Comparator.reverseOrder()).forEach(i -> taken.remove((int) i));
+              batches.add(taken);
+            }
+            throw refusal;
+          }
           batches.add(jobs);
         };
     CamelSourceEndpoints real = new CamelSourceEndpoints(secrets, state, awsEndpoint);
@@ -71,7 +92,13 @@ final class SourceHarness implements AutoCloseable {
         };
     reconciler =
         new Reconciler(
-            camel, ingestion -> new IngestionRoute(ingestion, endpoints, sink, counters, health, TraceWindows.disabled(), pacing), health);
+            camel,
+            ingestion ->
+                new IngestionRoute(
+                        ingestion, endpoints, sink, counters, health, TraceWindows.disabled(), pacing,
+                        (i, payload, signature, filename) -> verifier.verify(i, payload, signature, filename))
+                    .signatureWaiting(signatureWait),
+            health);
   }
 
   /** The secrets of client {@code acme}, by name; no other client has any. */

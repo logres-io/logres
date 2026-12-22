@@ -5,37 +5,31 @@ namespace Logres\Generated\Model;
 class ServiceAccountWebhookSecrets
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $authToken;
+    /**
+     * @var string|null
+     */
+    public ?string $signingSecret;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $authToken;
-    /**
-     * @var string|null
-     */
-    protected $signingSecret;
     /**
      * @return string|null
      */
     public function getAuthToken(): ?string
     {
-        return $this->authToken;
+        return $this->authToken ?? null;
     }
     /**
      * @param string|null $authToken
-     *
-     * @return self
      */
     public function setAuthToken(?string $authToken): self
     {
-        $this->initialized['authToken'] = true;
         $this->authToken = $authToken;
+
         return $this;
     }
     /**
@@ -43,17 +37,15 @@ class ServiceAccountWebhookSecrets
      */
     public function getSigningSecret(): ?string
     {
-        return $this->signingSecret;
+        return $this->signingSecret ?? null;
     }
     /**
      * @param string|null $signingSecret
-     *
-     * @return self
      */
     public function setSigningSecret(?string $signingSecret): self
     {
-        $this->initialized['signingSecret'] = true;
         $this->signingSecret = $signingSecret;
+
         return $this;
     }
 }

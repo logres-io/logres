@@ -5,63 +5,55 @@ namespace Logres\Generated\Model;
 class ApplicationServiceAccountCredentials
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var ApplicationOAuthClientCredentials|null
      */
-    protected $oauthClient;
+    public ?ApplicationOAuthClientCredentials $oauthClient;
     /**
      * @var string|null
      */
-    protected $principalId;
+    public ?string $principalId;
     /**
      * @var ServiceAccountWebhookSecrets|null
      */
-    protected $webhook;
+    public ?ServiceAccountWebhookSecrets $webhook;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
      * @return ApplicationOAuthClientCredentials|null
      */
-    public function getOauthClient(): ?ApplicationOAuthClientCredentials
+    public function getOauthClient(): ?\Logres\Generated\Model\ApplicationOAuthClientCredentials
     {
-        return $this->oauthClient;
+        return $this->oauthClient ?? null;
     }
     /**
      * @param ApplicationOAuthClientCredentials|null $oauthClient
-     *
-     * @return self
      */
-    public function setOauthClient(?ApplicationOAuthClientCredentials $oauthClient): self
+    public function setOauthClient(?\Logres\Generated\Model\ApplicationOAuthClientCredentials $oauthClient): self
     {
-        $this->initialized['oauthClient'] = true;
         $this->oauthClient = $oauthClient;
+
         return $this;
     }
     /**
@@ -69,35 +61,31 @@ class ApplicationServiceAccountCredentials
      */
     public function getPrincipalId(): ?string
     {
-        return $this->principalId;
+        return $this->principalId ?? null;
     }
     /**
      * @param string|null $principalId
-     *
-     * @return self
      */
     public function setPrincipalId(?string $principalId): self
     {
-        $this->initialized['principalId'] = true;
         $this->principalId = $principalId;
+
         return $this;
     }
     /**
      * @return ServiceAccountWebhookSecrets|null
      */
-    public function getWebhook(): ?ServiceAccountWebhookSecrets
+    public function getWebhook(): ?\Logres\Generated\Model\ServiceAccountWebhookSecrets
     {
-        return $this->webhook;
+        return $this->webhook ?? null;
     }
     /**
      * @param ServiceAccountWebhookSecrets|null $webhook
-     *
-     * @return self
      */
-    public function setWebhook(?ServiceAccountWebhookSecrets $webhook): self
+    public function setWebhook(?\Logres\Generated\Model\ServiceAccountWebhookSecrets $webhook): self
     {
-        $this->initialized['webhook'] = true;
         $this->webhook = $webhook;
+
         return $this;
     }
 }

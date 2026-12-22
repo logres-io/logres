@@ -5,61 +5,49 @@ namespace Logres\Generated\Model;
 class SyncSubscriptionEventTypeRequest
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $eventTypeCode;
+    public ?string $eventTypeCode;
     /**
      * Not supported. Must be absent or empty; a non-empty filter is refused with 400 FILTER_NOT_SUPPORTED (filters were never applied: a binding receives every event of its type).
      *
      * @var string|null
      */
-    protected $filter;
+    public ?string $filter;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getEventTypeCode(): ?string
     {
-        return $this->eventTypeCode;
+        return $this->eventTypeCode ?? null;
     }
     /**
      * @param string|null $eventTypeCode
-     *
-     * @return self
      */
     public function setEventTypeCode(?string $eventTypeCode): self
     {
-        $this->initialized['eventTypeCode'] = true;
         $this->eventTypeCode = $eventTypeCode;
+
         return $this;
     }
     /**
-     * Not supported. Must be absent or empty; a non-empty filter is refused with 400 FILTER_NOT_SUPPORTED (filters were never applied: a binding receives every event of its type).
-     *
      * @return string|null
      */
     public function getFilter(): ?string
     {
-        return $this->filter;
+        return $this->filter ?? null;
     }
     /**
-     * Not supported. Must be absent or empty; a non-empty filter is refused with 400 FILTER_NOT_SUPPORTED (filters were never applied: a binding receives every event of its type).
-     *
      * @param string|null $filter
-     *
-     * @return self
      */
     public function setFilter(?string $filter): self
     {
-        $this->initialized['filter'] = true;
         $this->filter = $filter;
+
         return $this;
     }
 }

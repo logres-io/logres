@@ -29,30 +29,33 @@ class FieldWorkerSignInResponseNormalizer implements DenormalizerInterface, Norm
     {
         $object = new \Logres\Generated\Model\FieldWorkerSignInResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\FieldWorkerSignInResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('actorId', $data) && $data['actorId'] !== null) {
-            $object->setActorId($data['actorId']);
+            $object->actorId = $data['actorId'];
         }
-        elseif (\array_key_exists('actorId', $data) && $data['actorId'] === null) {
-            $object->setActorId(null);
+        elseif (\array_key_exists('actorId', $data)) {
+            $object->actorId = null;
         }
         if (\array_key_exists('appCode', $data) && $data['appCode'] !== null) {
-            $object->setAppCode($data['appCode']);
+            $object->appCode = $data['appCode'];
         }
-        elseif (\array_key_exists('appCode', $data) && $data['appCode'] === null) {
-            $object->setAppCode(null);
+        elseif (\array_key_exists('appCode', $data)) {
+            $object->appCode = null;
         }
         if (\array_key_exists('attemptedAt', $data) && $data['attemptedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['attemptedAt']);
             if (false === $date) {
-                if (is_string($data['attemptedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['attemptedAt'])) {
+                if (is_string($data['attemptedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['attemptedAt'])) {
                     try {
                         $date = new \DateTime($data['attemptedAt']);
                     } catch (\Exception) {
@@ -62,71 +65,79 @@ class FieldWorkerSignInResponseNormalizer implements DenormalizerInterface, Norm
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['attemptedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setAttemptedAt($date);
+            $object->attemptedAt = $date;
         }
-        elseif (\array_key_exists('attemptedAt', $data) && $data['attemptedAt'] === null) {
-            $object->setAttemptedAt(null);
+        elseif (\array_key_exists('attemptedAt', $data)) {
+            $object->attemptedAt = null;
         }
         if (\array_key_exists('authMethod', $data) && $data['authMethod'] !== null) {
-            $object->setAuthMethod($data['authMethod']);
+            $object->authMethod = $data['authMethod'];
         }
-        elseif (\array_key_exists('authMethod', $data) && $data['authMethod'] === null) {
-            $object->setAuthMethod(null);
+        elseif (\array_key_exists('authMethod', $data)) {
+            $object->authMethod = null;
         }
         if (\array_key_exists('deviceId', $data) && $data['deviceId'] !== null) {
-            $object->setDeviceId($data['deviceId']);
+            $object->deviceId = $data['deviceId'];
         }
-        elseif (\array_key_exists('deviceId', $data) && $data['deviceId'] === null) {
-            $object->setDeviceId(null);
+        elseif (\array_key_exists('deviceId', $data)) {
+            $object->deviceId = null;
         }
         if (\array_key_exists('failureReason', $data) && $data['failureReason'] !== null) {
-            $object->setFailureReason($data['failureReason']);
+            $object->failureReason = $data['failureReason'];
         }
-        elseif (\array_key_exists('failureReason', $data) && $data['failureReason'] === null) {
-            $object->setFailureReason(null);
+        elseif (\array_key_exists('failureReason', $data)) {
+            $object->failureReason = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('ipAddress', $data) && $data['ipAddress'] !== null) {
-            $object->setIpAddress($data['ipAddress']);
+            $object->ipAddress = $data['ipAddress'];
         }
-        elseif (\array_key_exists('ipAddress', $data) && $data['ipAddress'] === null) {
-            $object->setIpAddress(null);
+        elseif (\array_key_exists('ipAddress', $data)) {
+            $object->ipAddress = null;
         }
         if (\array_key_exists('outcome', $data) && $data['outcome'] !== null) {
-            $object->setOutcome($data['outcome']);
+            $object->outcome = $data['outcome'];
         }
-        elseif (\array_key_exists('outcome', $data) && $data['outcome'] === null) {
-            $object->setOutcome(null);
+        elseif (\array_key_exists('outcome', $data)) {
+            $object->outcome = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('actorId') && null !== $data->getActorId()) {
-            $dataArray['actorId'] = $data->getActorId();
+        if (array_key_exists('actorId', get_object_vars($data)) && null !== ($data->actorId ?? null)) {
+            $dataArray['actorId'] = $data->actorId;
         }
-        if ($data->isInitialized('appCode') && null !== $data->getAppCode()) {
-            $dataArray['appCode'] = $data->getAppCode();
+        if (array_key_exists('appCode', get_object_vars($data)) && null !== ($data->appCode ?? null)) {
+            $dataArray['appCode'] = $data->appCode;
         }
-        $dataArray['attemptedAt'] = $data->getAttemptedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['authMethod'] = $data->getAuthMethod();
-        if ($data->isInitialized('deviceId') && null !== $data->getDeviceId()) {
-            $dataArray['deviceId'] = $data->getDeviceId();
+        if (null !== ($data->attemptedAt ?? null)) {
+            $dataArray['attemptedAt'] = $data->attemptedAt->format('000000' === $data->attemptedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('failureReason') && null !== $data->getFailureReason()) {
-            $dataArray['failureReason'] = $data->getFailureReason();
+        if (null !== ($data->authMethod ?? null)) {
+            $dataArray['authMethod'] = $data->authMethod;
         }
-        $dataArray['id'] = $data->getId();
-        if ($data->isInitialized('ipAddress') && null !== $data->getIpAddress()) {
-            $dataArray['ipAddress'] = $data->getIpAddress();
+        if (array_key_exists('deviceId', get_object_vars($data)) && null !== ($data->deviceId ?? null)) {
+            $dataArray['deviceId'] = $data->deviceId;
         }
-        $dataArray['outcome'] = $data->getOutcome();
+        if (array_key_exists('failureReason', get_object_vars($data)) && null !== ($data->failureReason ?? null)) {
+            $dataArray['failureReason'] = $data->failureReason;
+        }
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (array_key_exists('ipAddress', get_object_vars($data)) && null !== ($data->ipAddress ?? null)) {
+            $dataArray['ipAddress'] = $data->ipAddress;
+        }
+        if (null !== ($data->outcome ?? null)) {
+            $dataArray['outcome'] = $data->outcome;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

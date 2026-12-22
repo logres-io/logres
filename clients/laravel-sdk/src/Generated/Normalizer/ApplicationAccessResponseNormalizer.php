@@ -29,40 +29,49 @@ class ApplicationAccessResponseNormalizer implements DenormalizerInterface, Norm
     {
         $object = new \Logres\Generated\Model\ApplicationAccessResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ApplicationAccessResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
         }
         if (\array_key_exists('applicationId', $data) && $data['applicationId'] !== null) {
-            $object->setApplicationId($data['applicationId']);
+            $object->applicationId = $data['applicationId'];
         }
-        elseif (\array_key_exists('applicationId', $data) && $data['applicationId'] === null) {
-            $object->setApplicationId(null);
+        elseif (\array_key_exists('applicationId', $data)) {
+            $object->applicationId = null;
         }
         if (\array_key_exists('applicationName', $data) && $data['applicationName'] !== null) {
-            $object->setApplicationName($data['applicationName']);
+            $object->applicationName = $data['applicationName'];
         }
-        elseif (\array_key_exists('applicationName', $data) && $data['applicationName'] === null) {
-            $object->setApplicationName(null);
+        elseif (\array_key_exists('applicationName', $data)) {
+            $object->applicationName = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['applicationCode'] = $data->getApplicationCode();
-        $dataArray['applicationId'] = $data->getApplicationId();
-        $dataArray['applicationName'] = $data->getApplicationName();
+        if (null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
+        }
+        if (null !== ($data->applicationId ?? null)) {
+            $dataArray['applicationId'] = $data->applicationId;
+        }
+        if (null !== ($data->applicationName ?? null)) {
+            $dataArray['applicationName'] = $data->applicationName;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

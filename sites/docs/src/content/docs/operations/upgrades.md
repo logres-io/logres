@@ -79,9 +79,10 @@ flowchart LR
   X --> S[Upgrade SDKs and applications, one at a time]
 ```
 
-1. **One platform process first.** Migrations run when a database-backed process starts and take no
-   lock across processes, so let a single process apply them (`migrations applied` in its log) before
-   the rest start.
+1. **One platform process first.** Migrations run when a database-backed process starts. A database
+   lock lets one process apply them while the others wait, but none of them answers `/health` until
+   it is done, so let a single process finish (`migrations applied` in its log) before the rest start.
+   See [health checks and migrations](/operations/database/#migrations).
 2. **The API tier next**, because everything else talks to it and it accepts older callers.
 3. **Then the worker tier** (scheduler, stream processor, scheduled jobs, outbox). With standby, roll
    the standby first, then the leader; leadership moves once.

@@ -5,53 +5,43 @@ namespace Logres\Generated\Model;
 class IngestionFailureListResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<IngestionFailureResponse>|null
      */
-    protected $failures;
+    public ?array $failures;
     /**
      * @var bool|null
      */
-    protected $hasMore;
+    public ?bool $hasMore;
     /**
      * Pass as after to read the next page; absent on the last
      *
      * @var string|null
      */
-    protected $nextCursor;
+    public ?string $nextCursor;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -59,17 +49,15 @@ class IngestionFailureListResponse
      */
     public function getFailures(): ?array
     {
-        return $this->failures;
+        return $this->failures ?? null;
     }
     /**
      * @param list<IngestionFailureResponse>|null $failures
-     *
-     * @return self
      */
     public function setFailures(?array $failures): self
     {
-        $this->initialized['failures'] = true;
         $this->failures = $failures;
+
         return $this;
     }
     /**
@@ -77,39 +65,31 @@ class IngestionFailureListResponse
      */
     public function getHasMore(): ?bool
     {
-        return $this->hasMore;
+        return $this->hasMore ?? null;
     }
     /**
      * @param bool|null $hasMore
-     *
-     * @return self
      */
     public function setHasMore(?bool $hasMore): self
     {
-        $this->initialized['hasMore'] = true;
         $this->hasMore = $hasMore;
+
         return $this;
     }
     /**
-     * Pass as after to read the next page; absent on the last
-     *
      * @return string|null
      */
     public function getNextCursor(): ?string
     {
-        return $this->nextCursor;
+        return $this->nextCursor ?? null;
     }
     /**
-     * Pass as after to read the next page; absent on the last
-     *
      * @param string|null $nextCursor
-     *
-     * @return self
      */
     public function setNextCursor(?string $nextCursor): self
     {
-        $this->initialized['nextCursor'] = true;
         $this->nextCursor = $nextCursor;
+
         return $this;
     }
 }

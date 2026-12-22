@@ -5,71 +5,63 @@ namespace Logres\Generated\Model;
 class Version
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var int|null
      */
-    protected $abi;
+    public ?int $abi;
     /**
      * @var mixed|null
      */
-    protected $describe;
+    public $describe;
     /**
      * @var string|null
      */
-    protected $digest;
+    public ?string $digest;
     /**
      * @var int|null
      */
-    protected $number;
+    public ?int $number;
     /**
      * @var list<string>|null
      */
-    protected $roles;
+    public ?array $roles;
     /**
      * @var string|null
      */
-    protected $runtime;
+    public ?string $runtime;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return int|null
      */
     public function getAbi(): ?int
     {
-        return $this->abi;
+        return $this->abi ?? null;
     }
     /**
      * @param int|null $abi
-     *
-     * @return self
      */
     public function setAbi(?int $abi): self
     {
-        $this->initialized['abi'] = true;
         $this->abi = $abi;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getDescribe()
     {
-        return $this->describe;
+        return $this->describe ?? null;
     }
     /**
-     * @param mixed $describe
-     *
-     * @return self
+     * @param mixed|null $describe
      */
     public function setDescribe($describe): self
     {
-        $this->initialized['describe'] = true;
         $this->describe = $describe;
+
         return $this;
     }
     /**
@@ -77,17 +69,15 @@ class Version
      */
     public function getDigest(): ?string
     {
-        return $this->digest;
+        return $this->digest ?? null;
     }
     /**
      * @param string|null $digest
-     *
-     * @return self
      */
     public function setDigest(?string $digest): self
     {
-        $this->initialized['digest'] = true;
         $this->digest = $digest;
+
         return $this;
     }
     /**
@@ -95,17 +85,15 @@ class Version
      */
     public function getNumber(): ?int
     {
-        return $this->number;
+        return $this->number ?? null;
     }
     /**
      * @param int|null $number
-     *
-     * @return self
      */
     public function setNumber(?int $number): self
     {
-        $this->initialized['number'] = true;
         $this->number = $number;
+
         return $this;
     }
     /**
@@ -113,17 +101,15 @@ class Version
      */
     public function getRoles(): ?array
     {
-        return $this->roles;
+        return $this->roles ?? null;
     }
     /**
      * @param list<string>|null $roles
-     *
-     * @return self
      */
     public function setRoles(?array $roles): self
     {
-        $this->initialized['roles'] = true;
         $this->roles = $roles;
+
         return $this;
     }
     /**
@@ -131,17 +117,15 @@ class Version
      */
     public function getRuntime(): ?string
     {
-        return $this->runtime;
+        return $this->runtime ?? null;
     }
     /**
      * @param string|null $runtime
-     *
-     * @return self
      */
     public function setRuntime(?string $runtime): self
     {
-        $this->initialized['runtime'] = true;
         $this->runtime = $runtime;
+
         return $this;
     }
 }

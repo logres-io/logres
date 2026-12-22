@@ -29,36 +29,39 @@ class RotateOAuthClientSecretResponseNormalizer implements DenormalizerInterface
     {
         $object = new \Logres\Generated\Model\RotateOAuthClientSecretResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RotateOAuthClientSecretResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('clientSecret', $data) && $data['clientSecret'] !== null) {
-            $object->setClientSecret($data['clientSecret']);
+            $object->clientSecret = $data['clientSecret'];
         }
-        elseif (\array_key_exists('clientSecret', $data) && $data['clientSecret'] === null) {
-            $object->setClientSecret(null);
+        elseif (\array_key_exists('clientSecret', $data)) {
+            $object->clientSecret = null;
         }
         if (\array_key_exists('previousSecretExpiresAt', $data) && $data['previousSecretExpiresAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['previousSecretExpiresAt']);
             if (false === $date) {
-                if (is_string($data['previousSecretExpiresAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['previousSecretExpiresAt'])) {
+                if (is_string($data['previousSecretExpiresAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['previousSecretExpiresAt'])) {
                     try {
                         $date = new \DateTime($data['previousSecretExpiresAt']);
                     } catch (\Exception) {
@@ -68,22 +71,24 @@ class RotateOAuthClientSecretResponseNormalizer implements DenormalizerInterface
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['previousSecretExpiresAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setPreviousSecretExpiresAt($date);
+            $object->previousSecretExpiresAt = $date;
         }
-        elseif (\array_key_exists('previousSecretExpiresAt', $data) && $data['previousSecretExpiresAt'] === null) {
-            $object->setPreviousSecretExpiresAt(null);
+        elseif (\array_key_exists('previousSecretExpiresAt', $data)) {
+            $object->previousSecretExpiresAt = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['clientId'] = $data->getClientId();
-        if ($data->isInitialized('clientSecret') && null !== $data->getClientSecret()) {
-            $dataArray['clientSecret'] = $data->getClientSecret();
+        if (null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        if ($data->isInitialized('previousSecretExpiresAt') && null !== $data->getPreviousSecretExpiresAt()) {
-            $dataArray['previousSecretExpiresAt'] = $data->getPreviousSecretExpiresAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('clientSecret', get_object_vars($data)) && null !== ($data->clientSecret ?? null)) {
+            $dataArray['clientSecret'] = $data->clientSecret;
+        }
+        if (array_key_exists('previousSecretExpiresAt', get_object_vars($data)) && null !== ($data->previousSecretExpiresAt ?? null)) {
+            $dataArray['previousSecretExpiresAt'] = $data->previousSecretExpiresAt->format('000000' === $data->previousSecretExpiresAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
         return $dataArray;
     }

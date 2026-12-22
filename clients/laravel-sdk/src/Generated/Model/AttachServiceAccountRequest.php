@@ -8,47 +8,41 @@ class AttachServiceAccountRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $serviceAccountCode;
+    /**
+     * @var string|null
+     */
+    public ?string $serviceAccountId;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'serviceAccountCode' => 'serviceAccountCode', 'serviceAccountId' => 'serviceAccountId'];
+    }
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $serviceAccountCode;
-    /**
-     * @var string|null
-     */
-    protected $serviceAccountId;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -56,17 +50,15 @@ class AttachServiceAccountRequest implements AdditionalPropertiesInterface
      */
     public function getServiceAccountCode(): ?string
     {
-        return $this->serviceAccountCode;
+        return $this->serviceAccountCode ?? null;
     }
     /**
      * @param string|null $serviceAccountCode
-     *
-     * @return self
      */
     public function setServiceAccountCode(?string $serviceAccountCode): self
     {
-        $this->initialized['serviceAccountCode'] = true;
         $this->serviceAccountCode = $serviceAccountCode;
+
         return $this;
     }
     /**
@@ -74,21 +66,15 @@ class AttachServiceAccountRequest implements AdditionalPropertiesInterface
      */
     public function getServiceAccountId(): ?string
     {
-        return $this->serviceAccountId;
+        return $this->serviceAccountId ?? null;
     }
     /**
      * @param string|null $serviceAccountId
-     *
-     * @return self
      */
     public function setServiceAccountId(?string $serviceAccountId): self
     {
-        $this->initialized['serviceAccountId'] = true;
         $this->serviceAccountId = $serviceAccountId;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'serviceAccountCode' => ['serviceAccountCode', 'getServiceAccountCode', 'setServiceAccountCode'], 'serviceAccountId' => ['serviceAccountId', 'getServiceAccountId', 'setServiceAccountId']];
     }
 }

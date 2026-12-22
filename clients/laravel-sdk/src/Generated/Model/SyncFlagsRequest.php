@@ -8,43 +8,37 @@ class SyncFlagsRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<SyncFlagRequestItem>|null
      */
-    protected $flags;
+    public ?array $flags;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'flags' => 'flags'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -52,21 +46,15 @@ class SyncFlagsRequest implements AdditionalPropertiesInterface
      */
     public function getFlags(): ?array
     {
-        return $this->flags;
+        return $this->flags ?? null;
     }
     /**
      * @param list<SyncFlagRequestItem>|null $flags
-     *
-     * @return self
      */
     public function setFlags(?array $flags): self
     {
-        $this->initialized['flags'] = true;
         $this->flags = $flags;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'flags' => ['flags', 'getFlags', 'setFlags']];
     }
 }

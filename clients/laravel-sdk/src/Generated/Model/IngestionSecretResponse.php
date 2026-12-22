@@ -5,71 +5,55 @@ namespace Logres\Generated\Model;
 class IngestionSecretResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * The live definition names it, so its runtime may fetch it; false for a name only fetched under an earlier live version
      *
      * @var bool|null
      */
-    protected $bound;
+    public ?bool $bound;
     /**
      * Per runtime, newest first; empty when no runtime has fetched it
      *
      * @var list<IngestionSecretFetchResponse>|null
      */
-    protected $fetches;
+    public ?array $fetches;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * The live definition names it, so its runtime may fetch it; false for a name only fetched under an earlier live version
-     *
      * @return bool|null
      */
     public function getBound(): ?bool
     {
-        return $this->bound;
+        return $this->bound ?? null;
     }
     /**
-     * The live definition names it, so its runtime may fetch it; false for a name only fetched under an earlier live version
-     *
      * @param bool|null $bound
-     *
-     * @return self
      */
     public function setBound(?bool $bound): self
     {
-        $this->initialized['bound'] = true;
         $this->bound = $bound;
+
         return $this;
     }
     /**
-     * Per runtime, newest first; empty when no runtime has fetched it
-     *
      * @return list<IngestionSecretFetchResponse>|null
      */
     public function getFetches(): ?array
     {
-        return $this->fetches;
+        return $this->fetches ?? null;
     }
     /**
-     * Per runtime, newest first; empty when no runtime has fetched it
-     *
      * @param list<IngestionSecretFetchResponse>|null $fetches
-     *
-     * @return self
      */
     public function setFetches(?array $fetches): self
     {
-        $this->initialized['fetches'] = true;
         $this->fetches = $fetches;
+
         return $this;
     }
     /**
@@ -77,17 +61,15 @@ class IngestionSecretResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
 }

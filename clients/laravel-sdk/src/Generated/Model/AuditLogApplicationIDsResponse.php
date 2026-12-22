@@ -5,43 +5,33 @@ namespace Logres\Generated\Model;
 class AuditLogApplicationIDsResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<string>|null
      */
-    protected $applicationIds;
+    public ?array $applicationIds;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -49,17 +39,15 @@ class AuditLogApplicationIDsResponse
      */
     public function getApplicationIds(): ?array
     {
-        return $this->applicationIds;
+        return $this->applicationIds ?? null;
     }
     /**
      * @param list<string>|null $applicationIds
-     *
-     * @return self
      */
     public function setApplicationIds(?array $applicationIds): self
     {
-        $this->initialized['applicationIds'] = true;
         $this->applicationIds = $applicationIds;
+
         return $this;
     }
 }

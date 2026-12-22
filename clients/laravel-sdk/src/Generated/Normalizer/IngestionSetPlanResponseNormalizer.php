@@ -29,66 +29,76 @@ class IngestionSetPlanResponseNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\IngestionSetPlanResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionSetPlanResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('dryRun', $data) && \is_int($data['dryRun'])) {
             $data['dryRun'] = (bool) $data['dryRun'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('applyId', $data) && $data['applyId'] !== null) {
-            $object->setApplyId($data['applyId']);
+            $object->applyId = $data['applyId'];
         }
-        elseif (\array_key_exists('applyId', $data) && $data['applyId'] === null) {
-            $object->setApplyId(null);
+        elseif (\array_key_exists('applyId', $data)) {
+            $object->applyId = null;
         }
         if (\array_key_exists('changes', $data) && $data['changes'] !== null) {
             $values = [];
             foreach ($data['changes'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SetChange::class, 'json', $context);
             }
-            $object->setChanges($values);
+            $object->changes = $values;
         }
-        elseif (\array_key_exists('changes', $data) && $data['changes'] === null) {
-            $object->setChanges(null);
+        elseif (\array_key_exists('changes', $data)) {
+            $object->changes = null;
         }
         if (\array_key_exists('dryRun', $data) && $data['dryRun'] !== null) {
-            $object->setDryRun($data['dryRun']);
+            $object->dryRun = $data['dryRun'];
         }
-        elseif (\array_key_exists('dryRun', $data) && $data['dryRun'] === null) {
-            $object->setDryRun(null);
+        elseif (\array_key_exists('dryRun', $data)) {
+            $object->dryRun = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('applyId') && null !== $data->getApplyId()) {
-            $dataArray['applyId'] = $data->getApplyId();
+        if (array_key_exists('applyId', get_object_vars($data)) && null !== ($data->applyId ?? null)) {
+            $dataArray['applyId'] = $data->applyId;
         }
-        $values = [];
-        foreach ($data->getChanges() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->changes ?? null)) {
+            $values = [];
+            foreach ($data->changes as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['changes'] = $values;
         }
-        $dataArray['changes'] = $values;
-        $dataArray['dryRun'] = $data->getDryRun();
-        $dataArray['name'] = $data->getName();
+        if (null !== ($data->dryRun ?? null)) {
+            $dataArray['dryRun'] = $data->dryRun;
+        }
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

@@ -32,13 +32,12 @@ func TestErrorKind(t *testing.T) {
 	assert.Equal(t, Transient, KindOf(&SendError{Code: "NO_KIND"}))
 }
 
-func TestProvidersImplementProvider(t *testing.T) {
-	t.Parallel()
-	var _ Provider = (*SendGrid)(nil)
-	var _ Provider = (*SES)(nil)
-	var _ Provider = (*SMTP)(nil)
-	var _ Provider = (*Log)(nil)
-}
+var (
+	_ Provider = (*SendGrid)(nil)
+	_ Provider = (*SES)(nil)
+	_ Provider = (*SMTP)(nil)
+	_ Provider = (*Log)(nil)
+)
 
 func TestLogProvider(t *testing.T) {
 	t.Parallel()

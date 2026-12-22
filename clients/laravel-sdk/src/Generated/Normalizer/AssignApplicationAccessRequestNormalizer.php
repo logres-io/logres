@@ -29,12 +29,15 @@ class AssignApplicationAccessRequestNormalizer implements DenormalizerInterface,
     {
         $object = new \Logres\Generated\Model\AssignApplicationAccessRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\AssignApplicationAccessRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('allApplications', $data) && \is_int($data['allApplications'])) {
@@ -44,19 +47,19 @@ class AssignApplicationAccessRequestNormalizer implements DenormalizerInterface,
             $data['confirmSelfRestriction'] = (bool) $data['confirmSelfRestriction'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('allApplications', $data) && $data['allApplications'] !== null) {
-            $object->setAllApplications($data['allApplications']);
+            $object->allApplications = $data['allApplications'];
             unset($data['allApplications']);
         }
-        elseif (\array_key_exists('allApplications', $data) && $data['allApplications'] === null) {
-            $object->setAllApplications(null);
+        elseif (\array_key_exists('allApplications', $data)) {
+            $object->allApplications = null;
             unset($data['allApplications']);
         }
         if (\array_key_exists('applicationIds', $data) && $data['applicationIds'] !== null) {
@@ -64,19 +67,19 @@ class AssignApplicationAccessRequestNormalizer implements DenormalizerInterface,
             foreach ($data['applicationIds'] as $value) {
                 $values[] = $value;
             }
-            $object->setApplicationIds($values);
+            $object->applicationIds = $values;
             unset($data['applicationIds']);
         }
-        elseif (\array_key_exists('applicationIds', $data) && $data['applicationIds'] === null) {
-            $object->setApplicationIds(null);
+        elseif (\array_key_exists('applicationIds', $data)) {
+            $object->applicationIds = null;
             unset($data['applicationIds']);
         }
         if (\array_key_exists('confirmSelfRestriction', $data) && $data['confirmSelfRestriction'] !== null) {
-            $object->setConfirmSelfRestriction($data['confirmSelfRestriction']);
+            $object->confirmSelfRestriction = $data['confirmSelfRestriction'];
             unset($data['confirmSelfRestriction']);
         }
-        elseif (\array_key_exists('confirmSelfRestriction', $data) && $data['confirmSelfRestriction'] === null) {
-            $object->setConfirmSelfRestriction(null);
+        elseif (\array_key_exists('confirmSelfRestriction', $data)) {
+            $object->confirmSelfRestriction = null;
             unset($data['confirmSelfRestriction']);
         }
         foreach ($data as $key => $value_1) {
@@ -89,16 +92,18 @@ class AssignApplicationAccessRequestNormalizer implements DenormalizerInterface,
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('allApplications') && null !== $data->getAllApplications()) {
-            $dataArray['allApplications'] = $data->getAllApplications();
+        if (array_key_exists('allApplications', get_object_vars($data)) && null !== ($data->allApplications ?? null)) {
+            $dataArray['allApplications'] = $data->allApplications;
         }
-        $values = [];
-        foreach ($data->getApplicationIds() as $value) {
-            $values[] = $value;
+        if (null !== ($data->applicationIds ?? null)) {
+            $values = [];
+            foreach ($data->applicationIds as $value) {
+                $values[] = $value;
+            }
+            $dataArray['applicationIds'] = $values;
         }
-        $dataArray['applicationIds'] = $values;
-        if ($data->isInitialized('confirmSelfRestriction') && null !== $data->getConfirmSelfRestriction()) {
-            $dataArray['confirmSelfRestriction'] = $data->getConfirmSelfRestriction();
+        if (array_key_exists('confirmSelfRestriction', get_object_vars($data)) && null !== ($data->confirmSelfRestriction ?? null)) {
+            $dataArray['confirmSelfRestriction'] = $data->confirmSelfRestriction;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {

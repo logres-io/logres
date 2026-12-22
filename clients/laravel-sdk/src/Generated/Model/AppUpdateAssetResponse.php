@@ -5,51 +5,45 @@ namespace Logres\Generated\Model;
 class AppUpdateAssetResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $contentType;
     /**
      * @var string|null
      */
-    protected $contentType;
-    /**
-     * @var string|null
-     */
-    protected $fileExtension;
+    public ?string $fileExtension;
     /**
      * @var bool|null
      */
-    protected $isLaunchAsset;
+    public ?bool $isLaunchAsset;
     /**
      * The manifest key (the file's MD5)
      *
      * @var string|null
      */
-    protected $key;
+    public ?string $key;
     /**
      * @var string|null
      */
-    protected $sha256;
+    public ?string $sha256;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getContentType(): ?string
     {
-        return $this->contentType;
+        return $this->contentType ?? null;
     }
     /**
      * @param string|null $contentType
-     *
-     * @return self
      */
     public function setContentType(?string $contentType): self
     {
-        $this->initialized['contentType'] = true;
         $this->contentType = $contentType;
+
         return $this;
     }
     /**
@@ -57,17 +51,15 @@ class AppUpdateAssetResponse
      */
     public function getFileExtension(): ?string
     {
-        return $this->fileExtension;
+        return $this->fileExtension ?? null;
     }
     /**
      * @param string|null $fileExtension
-     *
-     * @return self
      */
     public function setFileExtension(?string $fileExtension): self
     {
-        $this->initialized['fileExtension'] = true;
         $this->fileExtension = $fileExtension;
+
         return $this;
     }
     /**
@@ -75,39 +67,31 @@ class AppUpdateAssetResponse
      */
     public function getIsLaunchAsset(): ?bool
     {
-        return $this->isLaunchAsset;
+        return $this->isLaunchAsset ?? null;
     }
     /**
      * @param bool|null $isLaunchAsset
-     *
-     * @return self
      */
     public function setIsLaunchAsset(?bool $isLaunchAsset): self
     {
-        $this->initialized['isLaunchAsset'] = true;
         $this->isLaunchAsset = $isLaunchAsset;
+
         return $this;
     }
     /**
-     * The manifest key (the file's MD5)
-     *
      * @return string|null
      */
     public function getKey(): ?string
     {
-        return $this->key;
+        return $this->key ?? null;
     }
     /**
-     * The manifest key (the file's MD5)
-     *
      * @param string|null $key
-     *
-     * @return self
      */
     public function setKey(?string $key): self
     {
-        $this->initialized['key'] = true;
         $this->key = $key;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class AppUpdateAssetResponse
      */
     public function getSha256(): ?string
     {
-        return $this->sha256;
+        return $this->sha256 ?? null;
     }
     /**
      * @param string|null $sha256
-     *
-     * @return self
      */
     public function setSha256(?string $sha256): self
     {
-        $this->initialized['sha256'] = true;
         $this->sha256 = $sha256;
+
         return $this;
     }
 }

@@ -29,12 +29,15 @@ class IngestionTraceRecordResponseNormalizer implements DenormalizerInterface, N
     {
         $object = new \Logres\Generated\Model\IngestionTraceRecordResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionTraceRecordResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('redacted', $data) && \is_int($data['redacted'])) {
@@ -43,7 +46,7 @@ class IngestionTraceRecordResponseNormalizer implements DenormalizerInterface, N
         if (\array_key_exists('at', $data) && $data['at'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['at']);
             if (false === $date) {
-                if (is_string($data['at']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['at'])) {
+                if (is_string($data['at']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['at'])) {
                     try {
                         $date = new \DateTime($data['at']);
                     } catch (\Exception) {
@@ -53,89 +56,109 @@ class IngestionTraceRecordResponseNormalizer implements DenormalizerInterface, N
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['at'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setAt($date);
+            $object->at = $date;
         }
-        elseif (\array_key_exists('at', $data) && $data['at'] === null) {
-            $object->setAt(null);
+        elseif (\array_key_exists('at', $data)) {
+            $object->at = null;
         }
         if (\array_key_exists('captureId', $data) && $data['captureId'] !== null) {
-            $object->setCaptureId($data['captureId']);
+            $object->captureId = $data['captureId'];
         }
-        elseif (\array_key_exists('captureId', $data) && $data['captureId'] === null) {
-            $object->setCaptureId(null);
+        elseif (\array_key_exists('captureId', $data)) {
+            $object->captureId = null;
         }
         if (\array_key_exists('data', $data) && $data['data'] !== null) {
-            $object->setData($data['data']);
+            $object->data = $data['data'];
         }
-        elseif (\array_key_exists('data', $data) && $data['data'] === null) {
-            $object->setData(null);
+        elseif (\array_key_exists('data', $data)) {
+            $object->data = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('kind', $data) && $data['kind'] !== null) {
-            $object->setKind($data['kind']);
+            $object->kind = $data['kind'];
         }
-        elseif (\array_key_exists('kind', $data) && $data['kind'] === null) {
-            $object->setKind(null);
+        elseif (\array_key_exists('kind', $data)) {
+            $object->kind = null;
         }
         if (\array_key_exists('level', $data) && $data['level'] !== null) {
-            $object->setLevel($data['level']);
+            $object->level = $data['level'];
         }
-        elseif (\array_key_exists('level', $data) && $data['level'] === null) {
-            $object->setLevel(null);
+        elseif (\array_key_exists('level', $data)) {
+            $object->level = null;
         }
         if (\array_key_exists('message', $data) && $data['message'] !== null) {
-            $object->setMessage($data['message']);
+            $object->message = $data['message'];
         }
-        elseif (\array_key_exists('message', $data) && $data['message'] === null) {
-            $object->setMessage(null);
+        elseif (\array_key_exists('message', $data)) {
+            $object->message = null;
         }
         if (\array_key_exists('redacted', $data) && $data['redacted'] !== null) {
-            $object->setRedacted($data['redacted']);
+            $object->redacted = $data['redacted'];
         }
-        elseif (\array_key_exists('redacted', $data) && $data['redacted'] === null) {
-            $object->setRedacted(null);
+        elseif (\array_key_exists('redacted', $data)) {
+            $object->redacted = null;
         }
         if (\array_key_exists('runtimeId', $data) && $data['runtimeId'] !== null) {
-            $object->setRuntimeId($data['runtimeId']);
+            $object->runtimeId = $data['runtimeId'];
         }
-        elseif (\array_key_exists('runtimeId', $data) && $data['runtimeId'] === null) {
-            $object->setRuntimeId(null);
+        elseif (\array_key_exists('runtimeId', $data)) {
+            $object->runtimeId = null;
         }
         if (\array_key_exists('version', $data) && $data['version'] !== null) {
-            $object->setVersion($data['version']);
+            $object->version = $data['version'];
         }
-        elseif (\array_key_exists('version', $data) && $data['version'] === null) {
-            $object->setVersion(null);
+        elseif (\array_key_exists('version', $data)) {
+            $object->version = null;
         }
         if (\array_key_exists('windowId', $data) && $data['windowId'] !== null) {
-            $object->setWindowId($data['windowId']);
+            $object->windowId = $data['windowId'];
         }
-        elseif (\array_key_exists('windowId', $data) && $data['windowId'] === null) {
-            $object->setWindowId(null);
+        elseif (\array_key_exists('windowId', $data)) {
+            $object->windowId = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['at'] = $data->getAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['captureId'] = $data->getCaptureId();
-        $dataArray['data'] = $data->getData();
-        $dataArray['id'] = $data->getId();
-        $dataArray['kind'] = $data->getKind();
-        $dataArray['level'] = $data->getLevel();
-        $dataArray['message'] = $data->getMessage();
-        if ($data->isInitialized('redacted') && null !== $data->getRedacted()) {
-            $dataArray['redacted'] = $data->getRedacted();
+        if (null !== ($data->at ?? null)) {
+            $dataArray['at'] = $data->at->format('000000' === $data->at->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['runtimeId'] = $data->getRuntimeId();
-        $dataArray['version'] = $data->getVersion();
-        $dataArray['windowId'] = $data->getWindowId();
+        if (null !== ($data->captureId ?? null)) {
+            $dataArray['captureId'] = $data->captureId;
+        }
+        if (null !== ($data->data ?? null)) {
+            $dataArray['data'] = $data->data;
+        }
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->kind ?? null)) {
+            $dataArray['kind'] = $data->kind;
+        }
+        if (null !== ($data->level ?? null)) {
+            $dataArray['level'] = $data->level;
+        }
+        if (null !== ($data->message ?? null)) {
+            $dataArray['message'] = $data->message;
+        }
+        if (array_key_exists('redacted', get_object_vars($data)) && null !== ($data->redacted ?? null)) {
+            $dataArray['redacted'] = $data->redacted;
+        }
+        if (null !== ($data->runtimeId ?? null)) {
+            $dataArray['runtimeId'] = $data->runtimeId;
+        }
+        if (null !== ($data->version ?? null)) {
+            $dataArray['version'] = $data->version;
+        }
+        if (null !== ($data->windowId ?? null)) {
+            $dataArray['windowId'] = $data->windowId;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

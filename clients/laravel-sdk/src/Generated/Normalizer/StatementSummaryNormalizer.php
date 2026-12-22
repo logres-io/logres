@@ -29,36 +29,39 @@ class StatementSummaryNormalizer implements DenormalizerInterface, NormalizerInt
     {
         $object = new \Logres\Generated\Model\StatementSummary();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\StatementSummary::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('clientIdentifier', $data) && $data['clientIdentifier'] !== null) {
-            $object->setClientIdentifier($data['clientIdentifier']);
+            $object->clientIdentifier = $data['clientIdentifier'];
         }
-        elseif (\array_key_exists('clientIdentifier', $data) && $data['clientIdentifier'] === null) {
-            $object->setClientIdentifier(null);
+        elseif (\array_key_exists('clientIdentifier', $data)) {
+            $object->clientIdentifier = null;
         }
         if (\array_key_exists('clientName', $data) && $data['clientName'] !== null) {
-            $object->setClientName($data['clientName']);
+            $object->clientName = $data['clientName'];
         }
-        elseif (\array_key_exists('clientName', $data) && $data['clientName'] === null) {
-            $object->setClientName(null);
+        elseif (\array_key_exists('clientName', $data)) {
+            $object->clientName = null;
         }
         if (\array_key_exists('closedAt', $data) && $data['closedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['closedAt']);
             if (false === $date) {
-                if (is_string($data['closedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['closedAt'])) {
+                if (is_string($data['closedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['closedAt'])) {
                     try {
                         $date = new \DateTime($data['closedAt']);
                     } catch (\Exception) {
@@ -68,41 +71,55 @@ class StatementSummaryNormalizer implements DenormalizerInterface, NormalizerInt
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['closedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setClosedAt($date);
+            $object->closedAt = $date;
         }
-        elseif (\array_key_exists('closedAt', $data) && $data['closedAt'] === null) {
-            $object->setClosedAt(null);
+        elseif (\array_key_exists('closedAt', $data)) {
+            $object->closedAt = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('lines', $data) && $data['lines'] !== null) {
-            $object->setLines($data['lines']);
+            $object->lines = $data['lines'];
         }
-        elseif (\array_key_exists('lines', $data) && $data['lines'] === null) {
-            $object->setLines(null);
+        elseif (\array_key_exists('lines', $data)) {
+            $object->lines = null;
         }
         if (\array_key_exists('period', $data) && $data['period'] !== null) {
-            $object->setPeriod($data['period']);
+            $object->period = $data['period'];
         }
-        elseif (\array_key_exists('period', $data) && $data['period'] === null) {
-            $object->setPeriod(null);
+        elseif (\array_key_exists('period', $data)) {
+            $object->period = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['clientId'] = $data->getClientId();
-        $dataArray['clientIdentifier'] = $data->getClientIdentifier();
-        $dataArray['clientName'] = $data->getClientName();
-        $dataArray['closedAt'] = $data->getClosedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['id'] = $data->getId();
-        $dataArray['lines'] = $data->getLines();
-        $dataArray['period'] = $data->getPeriod();
+        if (null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
+        }
+        if (null !== ($data->clientIdentifier ?? null)) {
+            $dataArray['clientIdentifier'] = $data->clientIdentifier;
+        }
+        if (null !== ($data->clientName ?? null)) {
+            $dataArray['clientName'] = $data->clientName;
+        }
+        if (null !== ($data->closedAt ?? null)) {
+            $dataArray['closedAt'] = $data->closedAt->format('000000' === $data->closedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->lines ?? null)) {
+            $dataArray['lines'] = $data->lines;
+        }
+        if (null !== ($data->period ?? null)) {
+            $dataArray['period'] = $data->period;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

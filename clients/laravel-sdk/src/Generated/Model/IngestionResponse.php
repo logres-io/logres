@@ -5,155 +5,145 @@ namespace Logres\Generated\Model;
 class IngestionResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientIdentifier;
+    public ?string $clientIdentifier;
     /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var IngestionConfigStatus|null
      */
-    protected $config;
+    public ?IngestionConfigStatus $config;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * Keep the first 2 KB of a payload that failed. Off unless the client has agreed.
      *
      * @var bool|null
      */
-    protected $keepFailedPayloads;
+    public ?bool $keepFailedPayloads;
     /**
      * The newest undismissed notice's message
      *
      * @var string|null
      */
-    protected $latestNotice;
+    public ?string $latestNotice;
     /**
      * @var \DateTime|null
      */
-    protected $latestNoticeAt;
+    public ?\DateTime $latestNoticeAt;
     /**
      * @var int|null
      */
-    protected $latestVersion;
+    public ?int $latestVersion;
     /**
      * Id of the set that owns the ingestion; it is read-only until the set is released
      *
      * @var string|null
      */
-    protected $managedBy;
+    public ?string $managedBy;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * Undismissed notices: rejected failures (GET .../failures?category=rejected&undismissed=true)
      *
      * @var int|null
      */
-    protected $notices;
+    public ?int $notices;
     /**
      * Set while a running ingestion runs nowhere: 'no runtime carries this kind', or, for a polled source, 'not running: no runtime has held it since <RFC 3339 time>' once no runtime has held its lease for a lease and two minutes
      *
      * @var string|null
      */
-    protected $runtimeNotice;
+    public ?string $runtimeNotice;
     /**
      * @var IngestionSaveOutcome|null
      */
-    protected $save;
+    public ?IngestionSaveOutcome $save;
     /**
      * @var SignatureVerification|null
      */
-    protected $signatureVerification;
+    public ?SignatureVerification $signatureVerification;
     /**
      * Where the data comes from: {kind: http|sftp|s3|sqs|rabbitmq|database-poll|api-poll|custom, ...}
      *
      * @var mixed|null
      */
-    protected $source;
+    public $source;
     /**
      * How a payload becomes records: {kind: none|csv|json|xml, ...}
      *
      * @var mixed|null
      */
-    protected $split;
+    public $split;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var Target|null
      */
-    protected $target;
+    public ?Target $target;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
     /**
      * What the definition says that will not run as meant, such as an sftp source that neither names the server's host key nor accepts any
      *
      * @var list<string>|null
      */
-    protected $warnings;
+    public ?array $warnings;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -161,17 +151,15 @@ class IngestionResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -179,17 +167,15 @@ class IngestionResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -197,17 +183,15 @@ class IngestionResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -215,17 +199,15 @@ class IngestionResponse
      */
     public function getClientIdentifier(): ?string
     {
-        return $this->clientIdentifier;
+        return $this->clientIdentifier ?? null;
     }
     /**
      * @param string|null $clientIdentifier
-     *
-     * @return self
      */
     public function setClientIdentifier(?string $clientIdentifier): self
     {
-        $this->initialized['clientIdentifier'] = true;
         $this->clientIdentifier = $clientIdentifier;
+
         return $this;
     }
     /**
@@ -233,35 +215,31 @@ class IngestionResponse
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
      * @return IngestionConfigStatus|null
      */
-    public function getConfig(): ?IngestionConfigStatus
+    public function getConfig(): ?\Logres\Generated\Model\IngestionConfigStatus
     {
-        return $this->config;
+        return $this->config ?? null;
     }
     /**
      * @param IngestionConfigStatus|null $config
-     *
-     * @return self
      */
-    public function setConfig(?IngestionConfigStatus $config): self
+    public function setConfig(?\Logres\Generated\Model\IngestionConfigStatus $config): self
     {
-        $this->initialized['config'] = true;
         $this->config = $config;
+
         return $this;
     }
     /**
@@ -269,17 +247,15 @@ class IngestionResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -287,61 +263,47 @@ class IngestionResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
-     * Keep the first 2 KB of a payload that failed. Off unless the client has agreed.
-     *
      * @return bool|null
      */
     public function getKeepFailedPayloads(): ?bool
     {
-        return $this->keepFailedPayloads;
+        return $this->keepFailedPayloads ?? null;
     }
     /**
-     * Keep the first 2 KB of a payload that failed. Off unless the client has agreed.
-     *
      * @param bool|null $keepFailedPayloads
-     *
-     * @return self
      */
     public function setKeepFailedPayloads(?bool $keepFailedPayloads): self
     {
-        $this->initialized['keepFailedPayloads'] = true;
         $this->keepFailedPayloads = $keepFailedPayloads;
+
         return $this;
     }
     /**
-     * The newest undismissed notice's message
-     *
      * @return string|null
      */
     public function getLatestNotice(): ?string
     {
-        return $this->latestNotice;
+        return $this->latestNotice ?? null;
     }
     /**
-     * The newest undismissed notice's message
-     *
      * @param string|null $latestNotice
-     *
-     * @return self
      */
     public function setLatestNotice(?string $latestNotice): self
     {
-        $this->initialized['latestNotice'] = true;
         $this->latestNotice = $latestNotice;
+
         return $this;
     }
     /**
@@ -349,17 +311,15 @@ class IngestionResponse
      */
     public function getLatestNoticeAt(): ?\DateTime
     {
-        return $this->latestNoticeAt;
+        return $this->latestNoticeAt ?? null;
     }
     /**
      * @param \DateTime|null $latestNoticeAt
-     *
-     * @return self
      */
     public function setLatestNoticeAt(?\DateTime $latestNoticeAt): self
     {
-        $this->initialized['latestNoticeAt'] = true;
         $this->latestNoticeAt = $latestNoticeAt;
+
         return $this;
     }
     /**
@@ -367,39 +327,31 @@ class IngestionResponse
      */
     public function getLatestVersion(): ?int
     {
-        return $this->latestVersion;
+        return $this->latestVersion ?? null;
     }
     /**
      * @param int|null $latestVersion
-     *
-     * @return self
      */
     public function setLatestVersion(?int $latestVersion): self
     {
-        $this->initialized['latestVersion'] = true;
         $this->latestVersion = $latestVersion;
+
         return $this;
     }
     /**
-     * Id of the set that owns the ingestion; it is read-only until the set is released
-     *
      * @return string|null
      */
     public function getManagedBy(): ?string
     {
-        return $this->managedBy;
+        return $this->managedBy ?? null;
     }
     /**
-     * Id of the set that owns the ingestion; it is read-only until the set is released
-     *
      * @param string|null $managedBy
-     *
-     * @return self
      */
     public function setManagedBy(?string $managedBy): self
     {
-        $this->initialized['managedBy'] = true;
         $this->managedBy = $managedBy;
+
         return $this;
     }
     /**
@@ -407,141 +359,111 @@ class IngestionResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Undismissed notices: rejected failures (GET .../failures?category=rejected&undismissed=true)
-     *
      * @return int|null
      */
     public function getNotices(): ?int
     {
-        return $this->notices;
+        return $this->notices ?? null;
     }
     /**
-     * Undismissed notices: rejected failures (GET .../failures?category=rejected&undismissed=true)
-     *
      * @param int|null $notices
-     *
-     * @return self
      */
     public function setNotices(?int $notices): self
     {
-        $this->initialized['notices'] = true;
         $this->notices = $notices;
+
         return $this;
     }
     /**
-     * Set while a running ingestion runs nowhere: 'no runtime carries this kind', or, for a polled source, 'not running: no runtime has held it since <RFC 3339 time>' once no runtime has held its lease for a lease and two minutes
-     *
      * @return string|null
      */
     public function getRuntimeNotice(): ?string
     {
-        return $this->runtimeNotice;
+        return $this->runtimeNotice ?? null;
     }
     /**
-     * Set while a running ingestion runs nowhere: 'no runtime carries this kind', or, for a polled source, 'not running: no runtime has held it since <RFC 3339 time>' once no runtime has held its lease for a lease and two minutes
-     *
      * @param string|null $runtimeNotice
-     *
-     * @return self
      */
     public function setRuntimeNotice(?string $runtimeNotice): self
     {
-        $this->initialized['runtimeNotice'] = true;
         $this->runtimeNotice = $runtimeNotice;
+
         return $this;
     }
     /**
      * @return IngestionSaveOutcome|null
      */
-    public function getSave(): ?IngestionSaveOutcome
+    public function getSave(): ?\Logres\Generated\Model\IngestionSaveOutcome
     {
-        return $this->save;
+        return $this->save ?? null;
     }
     /**
      * @param IngestionSaveOutcome|null $save
-     *
-     * @return self
      */
-    public function setSave(?IngestionSaveOutcome $save): self
+    public function setSave(?\Logres\Generated\Model\IngestionSaveOutcome $save): self
     {
-        $this->initialized['save'] = true;
         $this->save = $save;
+
         return $this;
     }
     /**
      * @return SignatureVerification|null
      */
-    public function getSignatureVerification(): ?SignatureVerification
+    public function getSignatureVerification(): ?\Logres\Generated\Model\SignatureVerification
     {
-        return $this->signatureVerification;
+        return $this->signatureVerification ?? null;
     }
     /**
      * @param SignatureVerification|null $signatureVerification
-     *
-     * @return self
      */
-    public function setSignatureVerification(?SignatureVerification $signatureVerification): self
+    public function setSignatureVerification(?\Logres\Generated\Model\SignatureVerification $signatureVerification): self
     {
-        $this->initialized['signatureVerification'] = true;
         $this->signatureVerification = $signatureVerification;
+
         return $this;
     }
     /**
-     * Where the data comes from: {kind: http|sftp|s3|sqs|rabbitmq|database-poll|api-poll|custom, ...}
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getSource()
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
-     * Where the data comes from: {kind: http|sftp|s3|sqs|rabbitmq|database-poll|api-poll|custom, ...}
-     *
-     * @param mixed $source
-     *
-     * @return self
+     * @param mixed|null $source
      */
     public function setSource($source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
-     * How a payload becomes records: {kind: none|csv|json|xml, ...}
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getSplit()
     {
-        return $this->split;
+        return $this->split ?? null;
     }
     /**
-     * How a payload becomes records: {kind: none|csv|json|xml, ...}
-     *
-     * @param mixed $split
-     *
-     * @return self
+     * @param mixed|null $split
      */
     public function setSplit($split): self
     {
-        $this->initialized['split'] = true;
         $this->split = $split;
+
         return $this;
     }
     /**
@@ -549,35 +471,31 @@ class IngestionResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
      * @return Target|null
      */
-    public function getTarget(): ?Target
+    public function getTarget(): ?\Logres\Generated\Model\Target
     {
-        return $this->target;
+        return $this->target ?? null;
     }
     /**
      * @param Target|null $target
-     *
-     * @return self
      */
-    public function setTarget(?Target $target): self
+    public function setTarget(?\Logres\Generated\Model\Target $target): self
     {
-        $this->initialized['target'] = true;
         $this->target = $target;
+
         return $this;
     }
     /**
@@ -585,17 +503,15 @@ class IngestionResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -603,39 +519,31 @@ class IngestionResponse
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
     /**
-     * What the definition says that will not run as meant, such as an sftp source that neither names the server's host key nor accepts any
-     *
      * @return list<string>|null
      */
     public function getWarnings(): ?array
     {
-        return $this->warnings;
+        return $this->warnings ?? null;
     }
     /**
-     * What the definition says that will not run as meant, such as an sftp source that neither names the server's host key nor accepts any
-     *
      * @param list<string>|null $warnings
-     *
-     * @return self
      */
     public function setWarnings(?array $warnings): self
     {
-        $this->initialized['warnings'] = true;
         $this->warnings = $warnings;
+
         return $this;
     }
 }

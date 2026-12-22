@@ -155,7 +155,8 @@ func (r *pgRig) do(method, target string, form url.Values, as string, cookies ..
 
 func (r *pgRig) token(id string, purpose mfatoken.Purpose) *http.Cookie {
 	r.t.Helper()
-	tok, err := r.issuer.Mint(id, purpose, time.Minute)
+	// The rig's users have no password hash, which an enroll token is bound to.
+	tok, err := r.issuer.MintBound(id, purpose, time.Minute, nil)
 	require.NoError(r.t, err)
 	return &http.Cookie{Name: authChallengeCookie, Value: tok}
 }

@@ -29,12 +29,15 @@ class IngestionConfigResponseNormalizer implements DenormalizerInterface, Normal
     {
         $object = new \Logres\Generated\Model\IngestionConfigResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionConfigResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('schemaChecked', $data) && \is_int($data['schemaChecked'])) {
@@ -44,53 +47,53 @@ class IngestionConfigResponseNormalizer implements DenormalizerInterface, Normal
             $data['valueHidden'] = (bool) $data['valueHidden'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('key', $data) && $data['key'] !== null) {
-            $object->setKey($data['key']);
+            $object->key = $data['key'];
         }
-        elseif (\array_key_exists('key', $data) && $data['key'] === null) {
-            $object->setKey(null);
+        elseif (\array_key_exists('key', $data)) {
+            $object->key = null;
         }
         if (\array_key_exists('problems', $data) && $data['problems'] !== null) {
             $values = [];
             foreach ($data['problems'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\FieldError::class, 'json', $context);
             }
-            $object->setProblems($values);
+            $object->problems = $values;
         }
-        elseif (\array_key_exists('problems', $data) && $data['problems'] === null) {
-            $object->setProblems(null);
+        elseif (\array_key_exists('problems', $data)) {
+            $object->problems = null;
         }
         if (\array_key_exists('schemaChecked', $data) && $data['schemaChecked'] !== null) {
-            $object->setSchemaChecked($data['schemaChecked']);
+            $object->schemaChecked = $data['schemaChecked'];
         }
-        elseif (\array_key_exists('schemaChecked', $data) && $data['schemaChecked'] === null) {
-            $object->setSchemaChecked(null);
+        elseif (\array_key_exists('schemaChecked', $data)) {
+            $object->schemaChecked = null;
         }
         if (\array_key_exists('secrets', $data) && $data['secrets'] !== null) {
             $values_1 = [];
             foreach ($data['secrets'] as $value_1) {
                 $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\IngestionConfigSecret::class, 'json', $context);
             }
-            $object->setSecrets($values_1);
+            $object->secrets = $values_1;
         }
-        elseif (\array_key_exists('secrets', $data) && $data['secrets'] === null) {
-            $object->setSecrets(null);
+        elseif (\array_key_exists('secrets', $data)) {
+            $object->secrets = null;
         }
         if (\array_key_exists('status', $data) && $data['status'] !== null) {
-            $object->setStatus($data['status']);
+            $object->status = $data['status'];
         }
-        elseif (\array_key_exists('status', $data) && $data['status'] === null) {
-            $object->setStatus(null);
+        elseif (\array_key_exists('status', $data)) {
+            $object->status = null;
         }
         if (\array_key_exists('updatedAt', $data) && $data['updatedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['updatedAt']);
             if (false === $date) {
-                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
+                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
                     try {
                         $date = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
@@ -100,63 +103,69 @@ class IngestionConfigResponseNormalizer implements DenormalizerInterface, Normal
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setUpdatedAt($date);
+            $object->updatedAt = $date;
         }
-        elseif (\array_key_exists('updatedAt', $data) && $data['updatedAt'] === null) {
-            $object->setUpdatedAt(null);
+        elseif (\array_key_exists('updatedAt', $data)) {
+            $object->updatedAt = null;
         }
         if (\array_key_exists('value', $data) && $data['value'] !== null) {
             $values_2 = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['value'] as $key => $value_2) {
                 $values_2[$key] = $value_2;
             }
-            $object->setValue($values_2);
+            $object->value = $values_2;
         }
-        elseif (\array_key_exists('value', $data) && $data['value'] === null) {
-            $object->setValue(null);
+        elseif (\array_key_exists('value', $data)) {
+            $object->value = null;
         }
         if (\array_key_exists('valueHidden', $data) && $data['valueHidden'] !== null) {
-            $object->setValueHidden($data['valueHidden']);
+            $object->valueHidden = $data['valueHidden'];
         }
-        elseif (\array_key_exists('valueHidden', $data) && $data['valueHidden'] === null) {
-            $object->setValueHidden(null);
+        elseif (\array_key_exists('valueHidden', $data)) {
+            $object->valueHidden = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('key') && null !== $data->getKey()) {
-            $dataArray['key'] = $data->getKey();
+        if (array_key_exists('key', get_object_vars($data)) && null !== ($data->key ?? null)) {
+            $dataArray['key'] = $data->key;
         }
-        if ($data->isInitialized('problems') && null !== $data->getProblems()) {
+        if (array_key_exists('problems', get_object_vars($data)) && null !== ($data->problems ?? null)) {
             $values = [];
-            foreach ($data->getProblems() as $value) {
-                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            foreach ($data->problems as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
             }
             $dataArray['problems'] = $values;
         }
-        $dataArray['schemaChecked'] = $data->getSchemaChecked();
-        if ($data->isInitialized('secrets') && null !== $data->getSecrets()) {
+        if (null !== ($data->schemaChecked ?? null)) {
+            $dataArray['schemaChecked'] = $data->schemaChecked;
+        }
+        if (array_key_exists('secrets', get_object_vars($data)) && null !== ($data->secrets ?? null)) {
             $values_1 = [];
-            foreach ($data->getSecrets() as $value_1) {
-                $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+            foreach ($data->secrets as $value_1) {
+                $normalized_1 = $value_1 === null ? null : $this->normalizer->normalize($value_1, 'json', $context);
+                $values_1[] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
             }
             $dataArray['secrets'] = $values_1;
         }
-        $dataArray['status'] = $data->getStatus();
-        if ($data->isInitialized('updatedAt') && null !== $data->getUpdatedAt()) {
-            $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->status ?? null)) {
+            $dataArray['status'] = $data->status;
         }
-        if ($data->isInitialized('value') && null !== $data->getValue()) {
+        if (array_key_exists('updatedAt', get_object_vars($data)) && null !== ($data->updatedAt ?? null)) {
+            $dataArray['updatedAt'] = $data->updatedAt->format('000000' === $data->updatedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (array_key_exists('value', get_object_vars($data)) && null !== ($data->value ?? null)) {
             $values_2 = new \Logres\Generated\Runtime\JsonObject();
-            foreach ($data->getValue() as $key => $value_2) {
+            foreach ($data->value as $key => $value_2) {
                 $values_2[$key] = $value_2;
             }
             $dataArray['value'] = $values_2;
         }
-        if ($data->isInitialized('valueHidden') && null !== $data->getValueHidden()) {
-            $dataArray['valueHidden'] = $data->getValueHidden();
+        if (array_key_exists('valueHidden', get_object_vars($data)) && null !== ($data->valueHidden ?? null)) {
+            $dataArray['valueHidden'] = $data->valueHidden;
         }
         return $dataArray;
     }

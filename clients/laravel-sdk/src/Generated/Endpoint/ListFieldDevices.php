@@ -5,6 +5,7 @@ namespace Logres\Generated\Endpoint;
 class ListFieldDevices extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     /**
+     * List a client's enrolled field devices
      * @param array{
      *    "clientId"?: string, //Tenant client whose devices to list: a clt_ id or the client's identifier
      *    "status"?: string,
@@ -26,7 +27,7 @@ class ListFieldDevices extends \Logres\Generated\Runtime\Client\BaseEndpoint imp
     {
         return '/api/field-devices';
     }
-    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
+    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer): array
     {
         return [[], null];
     }
@@ -54,22 +55,39 @@ class ListFieldDevices extends \Logres\Generated\Runtime\Client\BaseEndpoint imp
     /**
      * {@inheritdoc}
      *
+     * @throws \Logres\Generated\Exception\ListFieldDevicesDefaultException
      *
      * @return null|\Logres\Generated\Model\FieldDeviceListResponse|\Logres\Generated\Model\ErrorModel
      */
-    protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
+    protected function transformResponseBody(\Symfony\Contracts\HttpClient\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
-        $body = (string) $response->getBody();
-        if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\FieldDeviceListResponse', 'json');
+        $body = $response->getContent(false);
+        if ($contentType !== null && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
+            return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\FieldDeviceListResponse', 'json');
         }
-        if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
+        if ($status >= 200 && $status < 300) {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json');
+            }
+        } else {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                throw new \Logres\Generated\Exception\ListFieldDevicesDefaultException($this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
+            }
+            throw new \Logres\Generated\Exception\ListFieldDevicesDefaultException(null, $response);
         }
+        return null;
     }
     public function getAuthenticationScopes(): array
     {
         return [];
+    }
+    public function getFetchMode(): string
+    {
+        return \Jane\Component\OpenApiRuntime\Client\FetchMode::Eager->value;
+    }
+    public function getTargetClass(): ?string
+    {
+        return null;
     }
 }

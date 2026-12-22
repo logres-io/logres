@@ -5,37 +5,31 @@ namespace Logres\Generated\Model;
 class EventFilterOption
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $label;
+    /**
+     * @var string|null
+     */
+    public ?string $value;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $label;
-    /**
-     * @var string|null
-     */
-    protected $value;
     /**
      * @return string|null
      */
     public function getLabel(): ?string
     {
-        return $this->label;
+        return $this->label ?? null;
     }
     /**
      * @param string|null $label
-     *
-     * @return self
      */
     public function setLabel(?string $label): self
     {
-        $this->initialized['label'] = true;
         $this->label = $label;
+
         return $this;
     }
     /**
@@ -43,17 +37,15 @@ class EventFilterOption
      */
     public function getValue(): ?string
     {
-        return $this->value;
+        return $this->value ?? null;
     }
     /**
      * @param string|null $value
-     *
-     * @return self
      */
     public function setValue(?string $value): self
     {
-        $this->initialized['value'] = true;
         $this->value = $value;
+
         return $this;
     }
 }

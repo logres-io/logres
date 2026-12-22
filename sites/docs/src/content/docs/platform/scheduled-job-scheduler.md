@@ -72,15 +72,19 @@ and PostgreSQL requires the partition key in every unique index. Tick rows are p
 
 ### The dispatcher
 
-Every `FC_SCHEDULED_JOB_DISPATCH_SECONDS` (5), or at once when woken, the dispatcher:
+Every `FC_SCHEDULED_JOB_DISPATCH_SECONDS` (5), at once when woken, and whenever a call finishes, the
+dispatcher:
 
 1. **Abandons stuck instances.** An instance `IN_FLIGHT` for longer than the longest possible call
    (`FC_SCHEDULED_JOB_HTTP_TIMEOUT_MAX_SECONDS`, 300) plus 60 seconds belonged to a process that
    died mid-delivery. It is marked `DELIVERY_FAILED` with an `ABANDONED` reason and a log line, and is
    **never re-fired**: whether the receiver got the call is unknown, and the platform promises at most
    one firing per tick.
-2. **Claims** up to `FC_SCHEDULED_JOB_DISPATCH_BATCH` (32) `QUEUED` instances whose `not_before`
-   has passed, marks each `IN_FLIGHT` (counting the attempt), and posts the firing.
+2. **Claims** `QUEUED` instances whose `not_before` has passed, **oldest first**, while a worker is
+   free: it marks each `IN_FLIGHT` (counting the attempt) and posts the firing. Up to
+   `FC_SCHEDULED_JOB_DISPATCH_WORKERS` (32) calls run at once, at most
+   `FC_SCHEDULED_JOB_DISPATCH_PER_CLIENT` (4) of them for one client (jobs with no client share one
+   such allowance), so a hanging target does not hold up other clients' firings.
 
 The request:
 
@@ -107,13 +111,17 @@ refused unless allowed.
 | Any `2xx` | `DELIVERED` (or stays `COMPLETED` if the receiver already reported completion) | Yes |
 | `429` | `QUEUED` again with `not_before` = now + `Retry-After` (seconds or an HTTP date; 30 s when absent, at most an hour) | No (the attempt is given back) |
 | `422` with `FlowCatalyst-Outcome: reject` | `DELIVERY_FAILED` at once | Yes |
-| Anything else, or a network error | `QUEUED` for the next dispatch pass, or `DELIVERY_FAILED` once the job's `deliveryMaxAttempts` (default 3) is reached | Yes |
+| Anything else, or a network error | `QUEUED` again after a backoff, or `DELIVERY_FAILED` once the job's `deliveryMaxAttempts` (default 3) is reached | Yes |
 | The job was deleted while the instance waited | `DELIVERY_FAILED` ("no longer exists") | No |
 
-There is no backoff between ordinary retries beyond the dispatch interval: a failing target is tried
-again about 5 seconds later, up to the attempt limit. A job that **tracks completion**
+A failed attempt is put off (`not_before`) by 10 seconds, doubled for each further attempt, at most
+5 minutes, up to the attempt limit. A `429` wait is never shorter than the dispatch interval. A job that **tracks completion**
 (`tracksCompletion`) stays `DELIVERED` until the receiver reports `COMPLETED` or `FAILED` through
 `POST /api/scheduled-jobs/instances/{instanceId}/complete`, and it may append log lines meanwhile.
+
+**Shutdown.** The dispatcher stops claiming at once and gives the calls in progress 20 seconds to
+finish; their outcomes are recorded. A call still unanswered then is cut off and marked
+`DELIVERY_FAILED` with an `ABANDONED` reason, and is not re-fired.
 
 ```mermaid
 stateDiagram-v2
@@ -169,8 +177,10 @@ processor runs; tick rows are pruned by the poller itself after 30 days.
 |---|---|---|
 | `FC_SCHEDULED_JOB_ENABLED` | `false` | Run the scheduler |
 | `FC_SCHEDULED_JOB_POLL_SECONDS` | `30` | Longest the poller sleeps; how fast new and edited jobs are noticed |
-| `FC_SCHEDULED_JOB_DISPATCH_SECONDS` | `5` | Dispatch interval, and so the gap between retries |
-| `FC_SCHEDULED_JOB_DISPATCH_BATCH` | `32` | Instances per dispatch pass |
+| `FC_SCHEDULED_JOB_DISPATCH_SECONDS` | `5` | How often the dispatcher looks for due instances |
+| `FC_SCHEDULED_JOB_DISPATCH_BATCH` | `32` | Instances read per claim query |
+| `FC_SCHEDULED_JOB_DISPATCH_WORKERS` | `32` | Calls in progress at once |
+| `FC_SCHEDULED_JOB_DISPATCH_PER_CLIENT` | `4` | Of those, how many one client may hold |
 | `FC_SCHEDULED_JOB_HTTP_TIMEOUT_SECONDS` | `10` | Call timeout when a job sets no `timeoutSeconds` |
 | `FC_SCHEDULED_JOB_HTTP_TIMEOUT_MAX_SECONDS` | `300` | Ceiling on a job's `timeoutSeconds`; also sets the abandon grace |
 
@@ -182,6 +192,7 @@ See the [environment reference](/reference/environment/#scheduled-job-scheduler)
 |---|---|
 | The platform is down across several slots | On recovery each job fires once, for its latest missed slot |
 | Two schedulers run at once | Each slot is claimed once in the database; the second sees the claim and does not fire |
+| A deploy overlaps a delivery | The call has 20 seconds to finish and be recorded; after that it is abandoned and not re-fired |
 | The process dies mid-delivery | The instance is abandoned after the grace period and not re-fired |
 | The target is down | Retried every dispatch pass until `deliveryMaxAttempts`, then `DELIVERY_FAILED` |
 | The target answers `429` | Deferred by `Retry-After` without spending an attempt |

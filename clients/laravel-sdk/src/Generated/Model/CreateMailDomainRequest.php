@@ -8,71 +8,59 @@ class CreateMailDomainRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * The client whose domain it is (id or identifier); absent: the platform's own
      *
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $domain;
+    public ?string $domain;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'clientId' => 'clientId', 'domain' => 'domain'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * The client whose domain it is (id or identifier); absent: the platform's own
-     *
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
-     * The client whose domain it is (id or identifier); absent: the platform's own
-     *
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -80,21 +68,15 @@ class CreateMailDomainRequest implements AdditionalPropertiesInterface
      */
     public function getDomain(): ?string
     {
-        return $this->domain;
+        return $this->domain ?? null;
     }
     /**
      * @param string|null $domain
-     *
-     * @return self
      */
     public function setDomain(?string $domain): self
     {
-        $this->initialized['domain'] = true;
         $this->domain = $domain;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'domain' => ['domain', 'getDomain', 'setDomain']];
     }
 }

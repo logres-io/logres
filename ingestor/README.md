@@ -63,6 +63,18 @@ move past it, an HTTP caller gets `422 REFUSED`), so the source keeps moving, an
 `category: rejected` and the platform's message is reported. Jobs already made from earlier records of the
 payload stay made.
 
+One refusal of a record is **not** permanent: `PAYLOAD_STORE_UNAVAILABLE` (the platform could not store that
+record's payload just then). Nothing is acknowledged, moved, deleted or marked, and the source offers the whole
+payload again, at the usual pacing; records of the same request that were taken are made once, by their keys. A
+record with **no key** (see the table below) that was taken is made again each time the payload is offered again.
+An SQS message that keeps coming back reaches the queue's dead-letter queue at its `maxReceiveCount`, so set that
+with the length of a store outage in mind.
+
+A **database poll** never lets one refused row take the others with it. A row the platform refuses (or one too
+large to send, or, in a `status` track, with a NULL key column, which is not sent at all) is skipped with a
+failure that names its key; the other rows are sent. A request refused as a whole with `400`, `413` or `422` is
+sent again one row at a time to find the row. Any other permanent status keeps the rows where they are.
+
 Anything else (5xx, no answer, 408, 409 such as a lease or a paused target, 425, 429, and 401/403 after the
 token was dropped so the next call fetches a new one) is **transient**: the batch is sent again after 0.5 s and
 1.5 s, and if the third attempt fails the exchange fails and the source keeps the payload and offers it again
@@ -125,6 +137,15 @@ minute for the ingestion, not once a message; the route is not `FAILING` for it.
 **Give every source queue a dead-letter queue** (a redrive policy with a `maxReceiveCount`, 5 to 10). The
 platform keeps a record's identity for 7 days and SQS keeps a message up to 14: a message that is never deleted,
 or that keeps failing, would otherwise come back after the 7 days and make its jobs again.
+
+### Detached signature files
+
+Where an ingestion verifies detached signatures (`signatureVerification` with a `detachedSuffix`), a file or
+object is verified against `<its name><suffix>`. While that signature file is missing or empty the payload stays
+where it is and nothing is counted against the ingestion; after `INGEST_SIGNATURE_WAIT`, counted from when this
+runtime first found it unsigned (a restart starts the count again), it is rejected. A signature that does not
+verify is rejected at once. Upload the signature file whole (write it under another name and rename it): a part of
+one is an invalid signature. When the payload is moved (done or rejected) its signature file is moved with it.
 
 ### SFTP host keys
 
@@ -212,6 +233,7 @@ Every value is a key in `config/application.yaml` and an environment variable na
 | `INGEST_RUNTIME_ID` | `ingest.runtime-id` | `runtime-<hostname>` | names this runtime; two running runtimes must never share one. `[A-Za-z0-9._:-]`, at most 100. A second live process under the same id is refused by the platform (`409 RUNTIME_ID_IN_USE`): it renews no lease, logs an ERROR every round, fails readiness, and keeps polling until the other is gone |
 | `INGEST_EXTENSIONS_DIR` | `ingest.extensions-dir` | unset | a directory of extension jars and/or standalone `*.kamelet.yaml` source Kamelets, loaded at start in addition to those on the class path |
 | `INGEST_EXTENSIONS_MANIFEST` | `ingest.extensions-manifest` | unset | `s3://<bucket>/<key>` of a manifest pinning extension jars and/or `*.kamelet.yaml` files (same bucket, SHA-256 checked) to load at start; exclusive with files in `INGEST_EXTENSIONS_DIR`. See [docs/extensions.md](docs/extensions.md) and [docs/kamelets.md](docs/kamelets.md) |
+| `INGEST_SIGNATURE_WAIT` | (environment only) | `PT15M` | how long an SFTP, S3 or local file with no detached signature file yet is left in place before it is rejected (ISO-8601; `PT0S` rejects at once). See "Detached signature files" |
 | `INGEST_CAMEL_ROUTES_ENABLED` | `ingest.camel-routes-enabled` | `false` | report and run the `camel-route` kind |
 | `INGEST_KAMELETS_REQUIRED_PERMISSION` | `ingest.kamelets-required-permission` | unset | optional default platform permission required to create or change Kamelet source ingestions (unset: same RBAC as Java extensions; individual Kamelets can override via `flowcatalyst.io/required-permission`) |
 | `INGEST_POLL_INTERVAL` | `ingest.poll-interval` | `PT1M` | how often to poll and report. The platform's lease is 3 minutes |

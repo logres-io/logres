@@ -5,49 +5,43 @@ namespace Logres\Generated\Model;
 class DNSRecord
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $name;
+    /**
+     * @var string|null
+     */
+    public ?string $provider;
+    /**
+     * @var string|null
+     */
+    public ?string $purpose;
+    /**
+     * @var string|null
+     */
+    public ?string $type;
+    /**
+     * @var string|null
+     */
+    public ?string $value;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $name;
-    /**
-     * @var string|null
-     */
-    protected $provider;
-    /**
-     * @var string|null
-     */
-    protected $purpose;
-    /**
-     * @var string|null
-     */
-    protected $type;
-    /**
-     * @var string|null
-     */
-    protected $value;
     /**
      * @return string|null
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -55,17 +49,15 @@ class DNSRecord
      */
     public function getProvider(): ?string
     {
-        return $this->provider;
+        return $this->provider ?? null;
     }
     /**
      * @param string|null $provider
-     *
-     * @return self
      */
     public function setProvider(?string $provider): self
     {
-        $this->initialized['provider'] = true;
         $this->provider = $provider;
+
         return $this;
     }
     /**
@@ -73,17 +65,15 @@ class DNSRecord
      */
     public function getPurpose(): ?string
     {
-        return $this->purpose;
+        return $this->purpose ?? null;
     }
     /**
      * @param string|null $purpose
-     *
-     * @return self
      */
     public function setPurpose(?string $purpose): self
     {
-        $this->initialized['purpose'] = true;
         $this->purpose = $purpose;
+
         return $this;
     }
     /**
@@ -91,17 +81,15 @@ class DNSRecord
      */
     public function getType(): ?string
     {
-        return $this->type;
+        return $this->type ?? null;
     }
     /**
      * @param string|null $type
-     *
-     * @return self
      */
     public function setType(?string $type): self
     {
-        $this->initialized['type'] = true;
         $this->type = $type;
+
         return $this;
     }
     /**
@@ -109,17 +97,15 @@ class DNSRecord
      */
     public function getValue(): ?string
     {
-        return $this->value;
+        return $this->value ?? null;
     }
     /**
      * @param string|null $value
-     *
-     * @return self
      */
     public function setValue(?string $value): self
     {
-        $this->initialized['value'] = true;
         $this->value = $value;
+
         return $this;
     }
 }

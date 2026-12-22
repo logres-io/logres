@@ -5,37 +5,31 @@ namespace Logres\Generated\Model;
 class Rollout
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $bucketBy;
+    public ?string $bucketBy;
     /**
      * @var int|null
      */
-    protected $percent;
+    public ?int $percent;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getBucketBy(): ?string
     {
-        return $this->bucketBy;
+        return $this->bucketBy ?? null;
     }
     /**
      * @param string|null $bucketBy
-     *
-     * @return self
      */
     public function setBucketBy(?string $bucketBy): self
     {
-        $this->initialized['bucketBy'] = true;
         $this->bucketBy = $bucketBy;
+
         return $this;
     }
     /**
@@ -43,17 +37,15 @@ class Rollout
      */
     public function getPercent(): ?int
     {
-        return $this->percent;
+        return $this->percent ?? null;
     }
     /**
      * @param int|null $percent
-     *
-     * @return self
      */
     public function setPercent(?int $percent): self
     {
-        $this->initialized['percent'] = true;
         $this->percent = $percent;
+
         return $this;
     }
 }

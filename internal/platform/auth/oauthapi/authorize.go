@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"slices"
@@ -623,7 +624,13 @@ func (s *State) isOIDCDomain(ctx context.Context, domain string) bool {
 	if s.IsOIDCDomain != nil {
 		return s.IsOIDCDomain(ctx, domain)
 	}
-	return emaildomainmapping.ManagedByOIDC(ctx, s.Mappings, s.IdentityProviders, "hint@"+domain)
+	managed, err := emaildomainmapping.ManagedByOIDC(ctx, s.Mappings, s.IdentityProviders, "hint@"+domain)
+	if err != nil {
+		// Only routes a login_hint: the login page decides, and refuses on a
+		// lookup it cannot make.
+		slog.WarnContext(ctx, "authorize: login_hint domain lookup failed", "err", err)
+	}
+	return managed
 }
 
 // throttleClient charges the cluster-wide per-client_id bucket and writes the

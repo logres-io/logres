@@ -5,89 +5,71 @@ namespace Logres\Generated\Model;
 class PublishBinaryResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var AppBinaryResponse|null
      */
-    protected $binary;
+    public ?AppBinaryResponse $binary;
     /**
      * false when this file was already published to this channel and variant (nothing changed)
      *
      * @var bool|null
      */
-    protected $created;
+    public ?bool $created;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
      * @return AppBinaryResponse|null
      */
-    public function getBinary(): ?AppBinaryResponse
+    public function getBinary(): ?\Logres\Generated\Model\AppBinaryResponse
     {
-        return $this->binary;
+        return $this->binary ?? null;
     }
     /**
      * @param AppBinaryResponse|null $binary
-     *
-     * @return self
      */
-    public function setBinary(?AppBinaryResponse $binary): self
+    public function setBinary(?\Logres\Generated\Model\AppBinaryResponse $binary): self
     {
-        $this->initialized['binary'] = true;
         $this->binary = $binary;
+
         return $this;
     }
     /**
-     * false when this file was already published to this channel and variant (nothing changed)
-     *
      * @return bool|null
      */
     public function getCreated(): ?bool
     {
-        return $this->created;
+        return $this->created ?? null;
     }
     /**
-     * false when this file was already published to this channel and variant (nothing changed)
-     *
      * @param bool|null $created
-     *
-     * @return self
      */
     public function setCreated(?bool $created): self
     {
-        $this->initialized['created'] = true;
         $this->created = $created;
+
         return $this;
     }
 }

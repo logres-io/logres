@@ -29,60 +29,73 @@ class MoveProviderResponseNormalizer implements DenormalizerInterface, Normalize
     {
         $object = new \Logres\Generated\Model\MoveProviderResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\MoveProviderResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('emailDomain', $data) && $data['emailDomain'] !== null) {
-            $object->setEmailDomain($data['emailDomain']);
+            $object->emailDomain = $data['emailDomain'];
         }
-        elseif (\array_key_exists('emailDomain', $data) && $data['emailDomain'] === null) {
-            $object->setEmailDomain(null);
+        elseif (\array_key_exists('emailDomain', $data)) {
+            $object->emailDomain = null;
         }
         if (\array_key_exists('fromIdentityProviderId', $data) && $data['fromIdentityProviderId'] !== null) {
-            $object->setFromIdentityProviderId($data['fromIdentityProviderId']);
+            $object->fromIdentityProviderId = $data['fromIdentityProviderId'];
         }
-        elseif (\array_key_exists('fromIdentityProviderId', $data) && $data['fromIdentityProviderId'] === null) {
-            $object->setFromIdentityProviderId(null);
+        elseif (\array_key_exists('fromIdentityProviderId', $data)) {
+            $object->fromIdentityProviderId = null;
         }
         if (\array_key_exists('mappingId', $data) && $data['mappingId'] !== null) {
-            $object->setMappingId($data['mappingId']);
+            $object->mappingId = $data['mappingId'];
         }
-        elseif (\array_key_exists('mappingId', $data) && $data['mappingId'] === null) {
-            $object->setMappingId(null);
+        elseif (\array_key_exists('mappingId', $data)) {
+            $object->mappingId = null;
         }
         if (\array_key_exists('toIdentityProviderId', $data) && $data['toIdentityProviderId'] !== null) {
-            $object->setToIdentityProviderId($data['toIdentityProviderId']);
+            $object->toIdentityProviderId = $data['toIdentityProviderId'];
         }
-        elseif (\array_key_exists('toIdentityProviderId', $data) && $data['toIdentityProviderId'] === null) {
-            $object->setToIdentityProviderId(null);
+        elseif (\array_key_exists('toIdentityProviderId', $data)) {
+            $object->toIdentityProviderId = null;
         }
         if (\array_key_exists('usersReset', $data) && $data['usersReset'] !== null) {
-            $object->setUsersReset($data['usersReset']);
+            $object->usersReset = $data['usersReset'];
         }
-        elseif (\array_key_exists('usersReset', $data) && $data['usersReset'] === null) {
-            $object->setUsersReset(null);
+        elseif (\array_key_exists('usersReset', $data)) {
+            $object->usersReset = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['emailDomain'] = $data->getEmailDomain();
-        $dataArray['fromIdentityProviderId'] = $data->getFromIdentityProviderId();
-        $dataArray['mappingId'] = $data->getMappingId();
-        $dataArray['toIdentityProviderId'] = $data->getToIdentityProviderId();
-        $dataArray['usersReset'] = $data->getUsersReset();
+        if (null !== ($data->emailDomain ?? null)) {
+            $dataArray['emailDomain'] = $data->emailDomain;
+        }
+        if (null !== ($data->fromIdentityProviderId ?? null)) {
+            $dataArray['fromIdentityProviderId'] = $data->fromIdentityProviderId;
+        }
+        if (null !== ($data->mappingId ?? null)) {
+            $dataArray['mappingId'] = $data->mappingId;
+        }
+        if (null !== ($data->toIdentityProviderId ?? null)) {
+            $dataArray['toIdentityProviderId'] = $data->toIdentityProviderId;
+        }
+        if (null !== ($data->usersReset ?? null)) {
+            $dataArray['usersReset'] = $data->usersReset;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

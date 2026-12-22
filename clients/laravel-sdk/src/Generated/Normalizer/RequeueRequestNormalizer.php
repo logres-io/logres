@@ -29,31 +29,34 @@ class RequeueRequestNormalizer implements DenormalizerInterface, NormalizerInter
     {
         $object = new \Logres\Generated\Model\RequeueRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RequeueRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('redriveCompleted', $data) && \is_int($data['redriveCompleted'])) {
             $data['redriveCompleted'] = (bool) $data['redriveCompleted'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('confirmRedriveCompleted', $data) && $data['confirmRedriveCompleted'] !== null) {
-            $object->setConfirmRedriveCompleted($data['confirmRedriveCompleted']);
+            $object->confirmRedriveCompleted = $data['confirmRedriveCompleted'];
             unset($data['confirmRedriveCompleted']);
         }
-        elseif (\array_key_exists('confirmRedriveCompleted', $data) && $data['confirmRedriveCompleted'] === null) {
-            $object->setConfirmRedriveCompleted(null);
+        elseif (\array_key_exists('confirmRedriveCompleted', $data)) {
+            $object->confirmRedriveCompleted = null;
             unset($data['confirmRedriveCompleted']);
         }
         if (\array_key_exists('ids', $data) && $data['ids'] !== null) {
@@ -61,19 +64,19 @@ class RequeueRequestNormalizer implements DenormalizerInterface, NormalizerInter
             foreach ($data['ids'] as $value) {
                 $values[] = $value;
             }
-            $object->setIds($values);
+            $object->ids = $values;
             unset($data['ids']);
         }
-        elseif (\array_key_exists('ids', $data) && $data['ids'] === null) {
-            $object->setIds(null);
+        elseif (\array_key_exists('ids', $data)) {
+            $object->ids = null;
             unset($data['ids']);
         }
         if (\array_key_exists('redriveCompleted', $data) && $data['redriveCompleted'] !== null) {
-            $object->setRedriveCompleted($data['redriveCompleted']);
+            $object->redriveCompleted = $data['redriveCompleted'];
             unset($data['redriveCompleted']);
         }
-        elseif (\array_key_exists('redriveCompleted', $data) && $data['redriveCompleted'] === null) {
-            $object->setRedriveCompleted(null);
+        elseif (\array_key_exists('redriveCompleted', $data)) {
+            $object->redriveCompleted = null;
             unset($data['redriveCompleted']);
         }
         foreach ($data as $key => $value_1) {
@@ -86,16 +89,18 @@ class RequeueRequestNormalizer implements DenormalizerInterface, NormalizerInter
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('confirmRedriveCompleted') && null !== $data->getConfirmRedriveCompleted()) {
-            $dataArray['confirmRedriveCompleted'] = $data->getConfirmRedriveCompleted();
+        if (array_key_exists('confirmRedriveCompleted', get_object_vars($data)) && null !== ($data->confirmRedriveCompleted ?? null)) {
+            $dataArray['confirmRedriveCompleted'] = $data->confirmRedriveCompleted;
         }
-        $values = [];
-        foreach ($data->getIds() as $value) {
-            $values[] = $value;
+        if (null !== ($data->ids ?? null)) {
+            $values = [];
+            foreach ($data->ids as $value) {
+                $values[] = $value;
+            }
+            $dataArray['ids'] = $values;
         }
-        $dataArray['ids'] = $values;
-        if ($data->isInitialized('redriveCompleted') && null !== $data->getRedriveCompleted()) {
-            $dataArray['redriveCompleted'] = $data->getRedriveCompleted();
+        if (array_key_exists('redriveCompleted', get_object_vars($data)) && null !== ($data->redriveCompleted ?? null)) {
+            $dataArray['redriveCompleted'] = $data->redriveCompleted;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {

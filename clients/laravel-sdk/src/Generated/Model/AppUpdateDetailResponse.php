@@ -5,57 +5,47 @@ namespace Logres\Generated\Model;
 class AppUpdateDetailResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<AppUpdateAssetResponse>|null
      */
-    protected $assets;
+    public ?array $assets;
     /**
      * Whether the manifest carries the app config (extra.expoClient)
      *
      * @var bool|null
      */
-    protected $hasExpoClient;
+    public ?bool $hasExpoClient;
     /**
      * @var int|null
      */
-    protected $totalBytes;
+    public ?int $totalBytes;
     /**
      * @var AppUpdateResponse|null
      */
-    protected $update;
+    public ?AppUpdateResponse $update;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -63,39 +53,31 @@ class AppUpdateDetailResponse
      */
     public function getAssets(): ?array
     {
-        return $this->assets;
+        return $this->assets ?? null;
     }
     /**
      * @param list<AppUpdateAssetResponse>|null $assets
-     *
-     * @return self
      */
     public function setAssets(?array $assets): self
     {
-        $this->initialized['assets'] = true;
         $this->assets = $assets;
+
         return $this;
     }
     /**
-     * Whether the manifest carries the app config (extra.expoClient)
-     *
      * @return bool|null
      */
     public function getHasExpoClient(): ?bool
     {
-        return $this->hasExpoClient;
+        return $this->hasExpoClient ?? null;
     }
     /**
-     * Whether the manifest carries the app config (extra.expoClient)
-     *
      * @param bool|null $hasExpoClient
-     *
-     * @return self
      */
     public function setHasExpoClient(?bool $hasExpoClient): self
     {
-        $this->initialized['hasExpoClient'] = true;
         $this->hasExpoClient = $hasExpoClient;
+
         return $this;
     }
     /**
@@ -103,35 +85,31 @@ class AppUpdateDetailResponse
      */
     public function getTotalBytes(): ?int
     {
-        return $this->totalBytes;
+        return $this->totalBytes ?? null;
     }
     /**
      * @param int|null $totalBytes
-     *
-     * @return self
      */
     public function setTotalBytes(?int $totalBytes): self
     {
-        $this->initialized['totalBytes'] = true;
         $this->totalBytes = $totalBytes;
+
         return $this;
     }
     /**
      * @return AppUpdateResponse|null
      */
-    public function getUpdate(): ?AppUpdateResponse
+    public function getUpdate(): ?\Logres\Generated\Model\AppUpdateResponse
     {
-        return $this->update;
+        return $this->update ?? null;
     }
     /**
      * @param AppUpdateResponse|null $update
-     *
-     * @return self
      */
-    public function setUpdate(?AppUpdateResponse $update): self
+    public function setUpdate(?\Logres\Generated\Model\AppUpdateResponse $update): self
     {
-        $this->initialized['update'] = true;
         $this->update = $update;
+
         return $this;
     }
 }

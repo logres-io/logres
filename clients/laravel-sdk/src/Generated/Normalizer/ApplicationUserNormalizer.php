@@ -29,39 +29,42 @@ class ApplicationUserNormalizer implements DenormalizerInterface, NormalizerInte
     {
         $object = new \Logres\Generated\Model\ApplicationUser();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ApplicationUser::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('active', $data) && \is_int($data['active'])) {
             $data['active'] = (bool) $data['active'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('active', $data) && $data['active'] !== null) {
-            $object->setActive($data['active']);
+            $object->active = $data['active'];
         }
-        elseif (\array_key_exists('active', $data) && $data['active'] === null) {
-            $object->setActive(null);
+        elseif (\array_key_exists('active', $data)) {
+            $object->active = null;
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -71,39 +74,39 @@ class ApplicationUserNormalizer implements DenormalizerInterface, NormalizerInte
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('email', $data) && $data['email'] !== null) {
-            $object->setEmail($data['email']);
+            $object->email = $data['email'];
         }
-        elseif (\array_key_exists('email', $data) && $data['email'] === null) {
-            $object->setEmail(null);
+        elseif (\array_key_exists('email', $data)) {
+            $object->email = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('idpType', $data) && $data['idpType'] !== null) {
-            $object->setIdpType($data['idpType']);
+            $object->idpType = $data['idpType'];
         }
-        elseif (\array_key_exists('idpType', $data) && $data['idpType'] === null) {
-            $object->setIdpType(null);
+        elseif (\array_key_exists('idpType', $data)) {
+            $object->idpType = null;
         }
         if (\array_key_exists('invitation', $data) && $data['invitation'] !== null) {
-            $object->setInvitation($data['invitation']);
+            $object->invitation = $data['invitation'];
         }
-        elseif (\array_key_exists('invitation', $data) && $data['invitation'] === null) {
-            $object->setInvitation(null);
+        elseif (\array_key_exists('invitation', $data)) {
+            $object->invitation = null;
         }
         if (\array_key_exists('lastLoginAt', $data) && $data['lastLoginAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['lastLoginAt']);
             if (false === $date_1) {
-                if (is_string($data['lastLoginAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['lastLoginAt'])) {
+                if (is_string($data['lastLoginAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['lastLoginAt'])) {
                     try {
                         $date_1 = new \DateTime($data['lastLoginAt']);
                     } catch (\Exception) {
@@ -113,50 +116,66 @@ class ApplicationUserNormalizer implements DenormalizerInterface, NormalizerInte
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastLoginAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setLastLoginAt($date_1);
+            $object->lastLoginAt = $date_1;
         }
-        elseif (\array_key_exists('lastLoginAt', $data) && $data['lastLoginAt'] === null) {
-            $object->setLastLoginAt(null);
+        elseif (\array_key_exists('lastLoginAt', $data)) {
+            $object->lastLoginAt = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('roles', $data) && $data['roles'] !== null) {
             $values = [];
             foreach ($data['roles'] as $value) {
                 $values[] = $value;
             }
-            $object->setRoles($values);
+            $object->roles = $values;
         }
-        elseif (\array_key_exists('roles', $data) && $data['roles'] === null) {
-            $object->setRoles(null);
+        elseif (\array_key_exists('roles', $data)) {
+            $object->roles = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['active'] = $data->getActive();
-        $dataArray['clientId'] = $data->getClientId();
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['email'] = $data->getEmail();
-        $dataArray['id'] = $data->getId();
-        $dataArray['idpType'] = $data->getIdpType();
-        if ($data->isInitialized('invitation') && null !== $data->getInvitation()) {
-            $dataArray['invitation'] = $data->getInvitation();
+        if (null !== ($data->active ?? null)) {
+            $dataArray['active'] = $data->active;
         }
-        if ($data->isInitialized('lastLoginAt') && null !== $data->getLastLoginAt()) {
-            $dataArray['lastLoginAt'] = $data->getLastLoginAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        $dataArray['name'] = $data->getName();
-        $values = [];
-        foreach ($data->getRoles() as $value) {
-            $values[] = $value;
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['roles'] = $values;
+        if (null !== ($data->email ?? null)) {
+            $dataArray['email'] = $data->email;
+        }
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->idpType ?? null)) {
+            $dataArray['idpType'] = $data->idpType;
+        }
+        if (array_key_exists('invitation', get_object_vars($data)) && null !== ($data->invitation ?? null)) {
+            $dataArray['invitation'] = $data->invitation;
+        }
+        if (array_key_exists('lastLoginAt', get_object_vars($data)) && null !== ($data->lastLoginAt ?? null)) {
+            $dataArray['lastLoginAt'] = $data->lastLoginAt->format('000000' === $data->lastLoginAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (null !== ($data->roles ?? null)) {
+            $values = [];
+            foreach ($data->roles as $value) {
+                $values[] = $value;
+            }
+            $dataArray['roles'] = $values;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

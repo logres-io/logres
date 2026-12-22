@@ -5,55 +5,45 @@ namespace Logres\Generated\Model;
 class ServiceAccountTokenResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $accessToken;
+    public ?string $accessToken;
     /**
      * @var int|null
      */
-    protected $expiresIn;
+    public ?int $expiresIn;
     /**
      * @var string|null
      */
-    protected $scope;
+    public ?string $scope;
     /**
      * @var string|null
      */
-    protected $tokenType;
+    public ?string $tokenType;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -61,17 +51,15 @@ class ServiceAccountTokenResponse
      */
     public function getAccessToken(): ?string
     {
-        return $this->accessToken;
+        return $this->accessToken ?? null;
     }
     /**
      * @param string|null $accessToken
-     *
-     * @return self
      */
     public function setAccessToken(?string $accessToken): self
     {
-        $this->initialized['accessToken'] = true;
         $this->accessToken = $accessToken;
+
         return $this;
     }
     /**
@@ -79,17 +67,15 @@ class ServiceAccountTokenResponse
      */
     public function getExpiresIn(): ?int
     {
-        return $this->expiresIn;
+        return $this->expiresIn ?? null;
     }
     /**
      * @param int|null $expiresIn
-     *
-     * @return self
      */
     public function setExpiresIn(?int $expiresIn): self
     {
-        $this->initialized['expiresIn'] = true;
         $this->expiresIn = $expiresIn;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class ServiceAccountTokenResponse
      */
     public function getScope(): ?string
     {
-        return $this->scope;
+        return $this->scope ?? null;
     }
     /**
      * @param string|null $scope
-     *
-     * @return self
      */
     public function setScope(?string $scope): self
     {
-        $this->initialized['scope'] = true;
         $this->scope = $scope;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class ServiceAccountTokenResponse
      */
     public function getTokenType(): ?string
     {
-        return $this->tokenType;
+        return $this->tokenType ?? null;
     }
     /**
      * @param string|null $tokenType
-     *
-     * @return self
      */
     public function setTokenType(?string $tokenType): self
     {
-        $this->initialized['tokenType'] = true;
         $this->tokenType = $tokenType;
+
         return $this;
     }
 }

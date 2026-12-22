@@ -8,49 +8,43 @@ class AddOriginRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * CORS-allowed origin (e.g. https://example.com)
      *
      * @var string|null
      */
-    protected $origin;
+    public ?string $origin;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'description' => 'description', 'origin' => 'origin'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -58,43 +52,31 @@ class AddOriginRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
-     * CORS-allowed origin (e.g. https://example.com)
-     *
      * @return string|null
      */
     public function getOrigin(): ?string
     {
-        return $this->origin;
+        return $this->origin ?? null;
     }
     /**
-     * CORS-allowed origin (e.g. https://example.com)
-     *
      * @param string|null $origin
-     *
-     * @return self
      */
     public function setOrigin(?string $origin): self
     {
-        $this->initialized['origin'] = true;
         $this->origin = $origin;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'description' => ['description', 'getDescription', 'setDescription'], 'origin' => ['origin', 'getOrigin', 'setOrigin']];
     }
 }

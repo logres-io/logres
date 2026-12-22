@@ -135,7 +135,7 @@ published again in order once the head is resolved.
 
 :::caution
 A `BLOCK_ON_ERROR` group with a `FAILED` head waits however many jobs queue up behind it, but not
-forever: a job behind it that reaches its `expires_at` (24 hours after creation unless the
+forever: a job behind it that reaches its `expires_at` (72 hours after creation unless the
 subscription sets `maxAgeSeconds`) becomes `EXPIRED` and is acknowledged without an attempt, and an
 expired job holds no group. Watch for failed jobs in ordered groups; the [stuck dispatch jobs runbook](/operations/runbooks/stuck-dispatch-jobs/)
 shows how to find them.

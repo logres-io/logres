@@ -5,131 +5,121 @@ namespace Logres\Generated\Model;
 class AppUpdateResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $appKey;
+    public ?string $appKey;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * Only in a publish's answer: how many binaries of this runtime version are published on the channel (0: no phone installed from this platform runs it)
      *
      * @var int|null
      */
-    protected $binariesOnBranch;
+    public ?int $binariesOnBranch;
     /**
      * @var string|null
      */
-    protected $channel;
+    public ?string $channel;
     /**
      * The manifest's createdAt or the rollback's commitTime
      *
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $kind;
+    public ?string $kind;
     /**
      * servedPercent > 0
      *
      * @var bool|null
      */
-    protected $live;
+    public ?bool $live;
     /**
      * The manifest's UUID (updates only)
      *
      * @var string|null
      */
-    protected $manifestId;
+    public ?string $manifestId;
     /**
      * @var string|null
      */
-    protected $message;
+    public ?string $message;
     /**
      * @var string|null
      */
-    protected $platform;
+    public ?string $platform;
     /**
      * The principal that published it
      *
      * @var string|null
      */
-    protected $publishedBy;
+    public ?string $publishedBy;
     /**
      * @var string|null
      */
-    protected $publishedByName;
+    public ?string $publishedByName;
     /**
      * @var string|null
      */
-    protected $republishedFrom;
+    public ?string $republishedFrom;
     /**
      * @var int|null
      */
-    protected $rolloutPercent;
+    public ?int $rolloutPercent;
     /**
      * @var string|null
      */
-    protected $runtimeVersion;
+    public ?string $runtimeVersion;
     /**
      * Share of the branch's phones this row is served to now: the newest row its rollout, the one before it the rest while the newest is partial, any other 0
      *
      * @var int|null
      */
-    protected $servedPercent;
+    public ?int $servedPercent;
     /**
      * @var string|null
      */
-    protected $sourceCommit;
+    public ?string $sourceCommit;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -137,17 +127,15 @@ class AppUpdateResponse
      */
     public function getAppKey(): ?string
     {
-        return $this->appKey;
+        return $this->appKey ?? null;
     }
     /**
      * @param string|null $appKey
-     *
-     * @return self
      */
     public function setAppKey(?string $appKey): self
     {
-        $this->initialized['appKey'] = true;
         $this->appKey = $appKey;
+
         return $this;
     }
     /**
@@ -155,17 +143,15 @@ class AppUpdateResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -173,39 +159,31 @@ class AppUpdateResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
-     * Only in a publish's answer: how many binaries of this runtime version are published on the channel (0: no phone installed from this platform runs it)
-     *
      * @return int|null
      */
     public function getBinariesOnBranch(): ?int
     {
-        return $this->binariesOnBranch;
+        return $this->binariesOnBranch ?? null;
     }
     /**
-     * Only in a publish's answer: how many binaries of this runtime version are published on the channel (0: no phone installed from this platform runs it)
-     *
      * @param int|null $binariesOnBranch
-     *
-     * @return self
      */
     public function setBinariesOnBranch(?int $binariesOnBranch): self
     {
-        $this->initialized['binariesOnBranch'] = true;
         $this->binariesOnBranch = $binariesOnBranch;
+
         return $this;
     }
     /**
@@ -213,39 +191,31 @@ class AppUpdateResponse
      */
     public function getChannel(): ?string
     {
-        return $this->channel;
+        return $this->channel ?? null;
     }
     /**
      * @param string|null $channel
-     *
-     * @return self
      */
     public function setChannel(?string $channel): self
     {
-        $this->initialized['channel'] = true;
         $this->channel = $channel;
+
         return $this;
     }
     /**
-     * The manifest's createdAt or the rollback's commitTime
-     *
      * @return \DateTime|null
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
-     * The manifest's createdAt or the rollback's commitTime
-     *
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -253,17 +223,15 @@ class AppUpdateResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -271,61 +239,47 @@ class AppUpdateResponse
      */
     public function getKind(): ?string
     {
-        return $this->kind;
+        return $this->kind ?? null;
     }
     /**
      * @param string|null $kind
-     *
-     * @return self
      */
     public function setKind(?string $kind): self
     {
-        $this->initialized['kind'] = true;
         $this->kind = $kind;
+
         return $this;
     }
     /**
-     * servedPercent > 0
-     *
      * @return bool|null
      */
     public function getLive(): ?bool
     {
-        return $this->live;
+        return $this->live ?? null;
     }
     /**
-     * servedPercent > 0
-     *
      * @param bool|null $live
-     *
-     * @return self
      */
     public function setLive(?bool $live): self
     {
-        $this->initialized['live'] = true;
         $this->live = $live;
+
         return $this;
     }
     /**
-     * The manifest's UUID (updates only)
-     *
      * @return string|null
      */
     public function getManifestId(): ?string
     {
-        return $this->manifestId;
+        return $this->manifestId ?? null;
     }
     /**
-     * The manifest's UUID (updates only)
-     *
      * @param string|null $manifestId
-     *
-     * @return self
      */
     public function setManifestId(?string $manifestId): self
     {
-        $this->initialized['manifestId'] = true;
         $this->manifestId = $manifestId;
+
         return $this;
     }
     /**
@@ -333,17 +287,15 @@ class AppUpdateResponse
      */
     public function getMessage(): ?string
     {
-        return $this->message;
+        return $this->message ?? null;
     }
     /**
      * @param string|null $message
-     *
-     * @return self
      */
     public function setMessage(?string $message): self
     {
-        $this->initialized['message'] = true;
         $this->message = $message;
+
         return $this;
     }
     /**
@@ -351,39 +303,31 @@ class AppUpdateResponse
      */
     public function getPlatform(): ?string
     {
-        return $this->platform;
+        return $this->platform ?? null;
     }
     /**
      * @param string|null $platform
-     *
-     * @return self
      */
     public function setPlatform(?string $platform): self
     {
-        $this->initialized['platform'] = true;
         $this->platform = $platform;
+
         return $this;
     }
     /**
-     * The principal that published it
-     *
      * @return string|null
      */
     public function getPublishedBy(): ?string
     {
-        return $this->publishedBy;
+        return $this->publishedBy ?? null;
     }
     /**
-     * The principal that published it
-     *
      * @param string|null $publishedBy
-     *
-     * @return self
      */
     public function setPublishedBy(?string $publishedBy): self
     {
-        $this->initialized['publishedBy'] = true;
         $this->publishedBy = $publishedBy;
+
         return $this;
     }
     /**
@@ -391,17 +335,15 @@ class AppUpdateResponse
      */
     public function getPublishedByName(): ?string
     {
-        return $this->publishedByName;
+        return $this->publishedByName ?? null;
     }
     /**
      * @param string|null $publishedByName
-     *
-     * @return self
      */
     public function setPublishedByName(?string $publishedByName): self
     {
-        $this->initialized['publishedByName'] = true;
         $this->publishedByName = $publishedByName;
+
         return $this;
     }
     /**
@@ -409,17 +351,15 @@ class AppUpdateResponse
      */
     public function getRepublishedFrom(): ?string
     {
-        return $this->republishedFrom;
+        return $this->republishedFrom ?? null;
     }
     /**
      * @param string|null $republishedFrom
-     *
-     * @return self
      */
     public function setRepublishedFrom(?string $republishedFrom): self
     {
-        $this->initialized['republishedFrom'] = true;
         $this->republishedFrom = $republishedFrom;
+
         return $this;
     }
     /**
@@ -427,17 +367,15 @@ class AppUpdateResponse
      */
     public function getRolloutPercent(): ?int
     {
-        return $this->rolloutPercent;
+        return $this->rolloutPercent ?? null;
     }
     /**
      * @param int|null $rolloutPercent
-     *
-     * @return self
      */
     public function setRolloutPercent(?int $rolloutPercent): self
     {
-        $this->initialized['rolloutPercent'] = true;
         $this->rolloutPercent = $rolloutPercent;
+
         return $this;
     }
     /**
@@ -445,39 +383,31 @@ class AppUpdateResponse
      */
     public function getRuntimeVersion(): ?string
     {
-        return $this->runtimeVersion;
+        return $this->runtimeVersion ?? null;
     }
     /**
      * @param string|null $runtimeVersion
-     *
-     * @return self
      */
     public function setRuntimeVersion(?string $runtimeVersion): self
     {
-        $this->initialized['runtimeVersion'] = true;
         $this->runtimeVersion = $runtimeVersion;
+
         return $this;
     }
     /**
-     * Share of the branch's phones this row is served to now: the newest row its rollout, the one before it the rest while the newest is partial, any other 0
-     *
      * @return int|null
      */
     public function getServedPercent(): ?int
     {
-        return $this->servedPercent;
+        return $this->servedPercent ?? null;
     }
     /**
-     * Share of the branch's phones this row is served to now: the newest row its rollout, the one before it the rest while the newest is partial, any other 0
-     *
      * @param int|null $servedPercent
-     *
-     * @return self
      */
     public function setServedPercent(?int $servedPercent): self
     {
-        $this->initialized['servedPercent'] = true;
         $this->servedPercent = $servedPercent;
+
         return $this;
     }
     /**
@@ -485,17 +415,15 @@ class AppUpdateResponse
      */
     public function getSourceCommit(): ?string
     {
-        return $this->sourceCommit;
+        return $this->sourceCommit ?? null;
     }
     /**
      * @param string|null $sourceCommit
-     *
-     * @return self
      */
     public function setSourceCommit(?string $sourceCommit): self
     {
-        $this->initialized['sourceCommit'] = true;
         $this->sourceCommit = $sourceCommit;
+
         return $this;
     }
     /**
@@ -503,17 +431,15 @@ class AppUpdateResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

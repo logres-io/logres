@@ -29,52 +29,55 @@ class AuthenticateCompleteRequestNormalizer implements DenormalizerInterface, No
     {
         $object = new \Logres\Generated\Model\AuthenticateCompleteRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\AuthenticateCompleteRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('credential', $data) && $data['credential'] !== null) {
-            $object->setCredential($data['credential']);
+            $object->credential = $data['credential'];
             unset($data['credential']);
         }
-        elseif (\array_key_exists('credential', $data) && $data['credential'] === null) {
-            $object->setCredential(null);
+        elseif (\array_key_exists('credential', $data)) {
+            $object->credential = null;
             unset($data['credential']);
         }
         if (\array_key_exists('oauthClientId', $data) && $data['oauthClientId'] !== null) {
-            $object->setOauthClientId($data['oauthClientId']);
+            $object->oauthClientId = $data['oauthClientId'];
             unset($data['oauthClientId']);
         }
-        elseif (\array_key_exists('oauthClientId', $data) && $data['oauthClientId'] === null) {
-            $object->setOauthClientId(null);
+        elseif (\array_key_exists('oauthClientId', $data)) {
+            $object->oauthClientId = null;
             unset($data['oauthClientId']);
         }
         if (\array_key_exists('redirectUri', $data) && $data['redirectUri'] !== null) {
-            $object->setRedirectUri($data['redirectUri']);
+            $object->redirectUri = $data['redirectUri'];
             unset($data['redirectUri']);
         }
-        elseif (\array_key_exists('redirectUri', $data) && $data['redirectUri'] === null) {
-            $object->setRedirectUri(null);
+        elseif (\array_key_exists('redirectUri', $data)) {
+            $object->redirectUri = null;
             unset($data['redirectUri']);
         }
         if (\array_key_exists('stateId', $data) && $data['stateId'] !== null) {
-            $object->setStateId($data['stateId']);
+            $object->stateId = $data['stateId'];
             unset($data['stateId']);
         }
-        elseif (\array_key_exists('stateId', $data) && $data['stateId'] === null) {
-            $object->setStateId(null);
+        elseif (\array_key_exists('stateId', $data)) {
+            $object->stateId = null;
             unset($data['stateId']);
         }
         foreach ($data as $key => $value) {
@@ -87,14 +90,18 @@ class AuthenticateCompleteRequestNormalizer implements DenormalizerInterface, No
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['credential'] = $data->getCredential();
-        if ($data->isInitialized('oauthClientId') && null !== $data->getOauthClientId()) {
-            $dataArray['oauthClientId'] = $data->getOauthClientId();
+        if (null !== ($data->credential ?? null)) {
+            $dataArray['credential'] = $data->credential;
         }
-        if ($data->isInitialized('redirectUri') && null !== $data->getRedirectUri()) {
-            $dataArray['redirectUri'] = $data->getRedirectUri();
+        if (array_key_exists('oauthClientId', get_object_vars($data)) && null !== ($data->oauthClientId ?? null)) {
+            $dataArray['oauthClientId'] = $data->oauthClientId;
         }
-        $dataArray['stateId'] = $data->getStateId();
+        if (array_key_exists('redirectUri', get_object_vars($data)) && null !== ($data->redirectUri ?? null)) {
+            $dataArray['redirectUri'] = $data->redirectUri;
+        }
+        if (null !== ($data->stateId ?? null)) {
+            $dataArray['stateId'] = $data->stateId;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

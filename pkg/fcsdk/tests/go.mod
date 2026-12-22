@@ -2,6 +2,8 @@ module github.com/logres-io/go-sdk/tests
 
 go 1.27
 
+toolchain go1.27.5
+
 require (
 	github.com/fergusstrange/embedded-postgres v1.34.0
 	github.com/jackc/pgx/v5 v5.13.0

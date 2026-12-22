@@ -234,7 +234,7 @@ Implementation: embed the frontend `dist/` via `//go:embed`, serve through a han
 
 ## 13. Migrations
 
-Migrations are plain SQL files embedded into every binary (`internal/migrate/sql/`), applied at boot by the migration runner. Only one binary should apply migrations against a given database at a time.
+Migrations are plain SQL files embedded into every binary (`internal/migrate/sql/`), applied at boot by the migration runner. Only one process applies migrations against a given database at a time: `migrate.Run` holds a session advisory lock, so others wait.
 
 ---
 

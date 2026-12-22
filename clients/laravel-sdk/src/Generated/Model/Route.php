@@ -5,49 +5,43 @@ namespace Logres\Generated\Model;
 class Route
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $address;
     /**
      * @var string|null
      */
-    protected $address;
-    /**
-     * @var string|null
-     */
-    protected $alias;
+    public ?string $alias;
     /**
      * @var list<string>|null
      */
-    protected $aliasPrefixes;
+    public ?array $aliasPrefixes;
     /**
      * @var string|null
      */
-    protected $hostname;
+    public ?string $hostname;
     /**
      * @var string|null
      */
-    protected $pathPrefix;
+    public ?string $pathPrefix;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAddress(): ?string
     {
-        return $this->address;
+        return $this->address ?? null;
     }
     /**
      * @param string|null $address
-     *
-     * @return self
      */
     public function setAddress(?string $address): self
     {
-        $this->initialized['address'] = true;
         $this->address = $address;
+
         return $this;
     }
     /**
@@ -55,17 +49,15 @@ class Route
      */
     public function getAlias(): ?string
     {
-        return $this->alias;
+        return $this->alias ?? null;
     }
     /**
      * @param string|null $alias
-     *
-     * @return self
      */
     public function setAlias(?string $alias): self
     {
-        $this->initialized['alias'] = true;
         $this->alias = $alias;
+
         return $this;
     }
     /**
@@ -73,17 +65,15 @@ class Route
      */
     public function getAliasPrefixes(): ?array
     {
-        return $this->aliasPrefixes;
+        return $this->aliasPrefixes ?? null;
     }
     /**
      * @param list<string>|null $aliasPrefixes
-     *
-     * @return self
      */
     public function setAliasPrefixes(?array $aliasPrefixes): self
     {
-        $this->initialized['aliasPrefixes'] = true;
         $this->aliasPrefixes = $aliasPrefixes;
+
         return $this;
     }
     /**
@@ -91,17 +81,15 @@ class Route
      */
     public function getHostname(): ?string
     {
-        return $this->hostname;
+        return $this->hostname ?? null;
     }
     /**
      * @param string|null $hostname
-     *
-     * @return self
      */
     public function setHostname(?string $hostname): self
     {
-        $this->initialized['hostname'] = true;
         $this->hostname = $hostname;
+
         return $this;
     }
     /**
@@ -109,17 +97,15 @@ class Route
      */
     public function getPathPrefix(): ?string
     {
-        return $this->pathPrefix;
+        return $this->pathPrefix ?? null;
     }
     /**
      * @param string|null $pathPrefix
-     *
-     * @return self
      */
     public function setPathPrefix(?string $pathPrefix): self
     {
-        $this->initialized['pathPrefix'] = true;
         $this->pathPrefix = $pathPrefix;
+
         return $this;
     }
 }

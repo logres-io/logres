@@ -29,12 +29,15 @@ class RunnerCapabilitiesNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\RunnerCapabilities();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RunnerCapabilities::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('extra', $data) && $data['extra'] !== null) {
@@ -42,62 +45,66 @@ class RunnerCapabilitiesNormalizer implements DenormalizerInterface, NormalizerI
             foreach ($data['extra'] as $key => $value) {
                 $values[$key] = $value;
             }
-            $object->setExtra($values);
+            $object->extra = $values;
         }
-        elseif (\array_key_exists('extra', $data) && $data['extra'] === null) {
-            $object->setExtra(null);
+        elseif (\array_key_exists('extra', $data)) {
+            $object->extra = null;
         }
         if (\array_key_exists('protocol', $data) && $data['protocol'] !== null) {
-            $object->setProtocol($data['protocol']);
+            $object->protocol = $data['protocol'];
         }
-        elseif (\array_key_exists('protocol', $data) && $data['protocol'] === null) {
-            $object->setProtocol(null);
+        elseif (\array_key_exists('protocol', $data)) {
+            $object->protocol = null;
         }
         if (\array_key_exists('runnerKind', $data) && $data['runnerKind'] !== null) {
-            $object->setRunnerKind($data['runnerKind']);
+            $object->runnerKind = $data['runnerKind'];
         }
-        elseif (\array_key_exists('runnerKind', $data) && $data['runnerKind'] === null) {
-            $object->setRunnerKind(null);
+        elseif (\array_key_exists('runnerKind', $data)) {
+            $object->runnerKind = null;
         }
         if (\array_key_exists('runtimes', $data) && $data['runtimes'] !== null) {
             $values_1 = [];
             foreach ($data['runtimes'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setRuntimes($values_1);
+            $object->runtimes = $values_1;
         }
-        elseif (\array_key_exists('runtimes', $data) && $data['runtimes'] === null) {
-            $object->setRuntimes(null);
+        elseif (\array_key_exists('runtimes', $data)) {
+            $object->runtimes = null;
         }
         if (\array_key_exists('version', $data) && $data['version'] !== null) {
-            $object->setVersion($data['version']);
+            $object->version = $data['version'];
         }
-        elseif (\array_key_exists('version', $data) && $data['version'] === null) {
-            $object->setVersion(null);
+        elseif (\array_key_exists('version', $data)) {
+            $object->version = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('extra') && null !== $data->getExtra()) {
+        if (array_key_exists('extra', get_object_vars($data)) && null !== ($data->extra ?? null)) {
             $values = new \Logres\Generated\Runtime\JsonObject();
-            foreach ($data->getExtra() as $key => $value) {
+            foreach ($data->extra as $key => $value) {
                 $values[$key] = $value;
             }
             $dataArray['extra'] = $values;
         }
-        $dataArray['protocol'] = $data->getProtocol();
-        if ($data->isInitialized('runnerKind') && null !== $data->getRunnerKind()) {
-            $dataArray['runnerKind'] = $data->getRunnerKind();
+        if (null !== ($data->protocol ?? null)) {
+            $dataArray['protocol'] = $data->protocol;
         }
-        $values_1 = [];
-        foreach ($data->getRuntimes() as $value_1) {
-            $values_1[] = $value_1;
+        if (array_key_exists('runnerKind', get_object_vars($data)) && null !== ($data->runnerKind ?? null)) {
+            $dataArray['runnerKind'] = $data->runnerKind;
         }
-        $dataArray['runtimes'] = $values_1;
-        if ($data->isInitialized('version') && null !== $data->getVersion()) {
-            $dataArray['version'] = $data->getVersion();
+        if (null !== ($data->runtimes ?? null)) {
+            $values_1 = [];
+            foreach ($data->runtimes as $value_1) {
+                $values_1[] = $value_1;
+            }
+            $dataArray['runtimes'] = $values_1;
+        }
+        if (array_key_exists('version', get_object_vars($data)) && null !== ($data->version ?? null)) {
+            $dataArray['version'] = $data->version;
         }
         return $dataArray;
     }

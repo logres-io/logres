@@ -29,40 +29,49 @@ class FieldErrorNormalizer implements DenormalizerInterface, NormalizerInterface
     {
         $object = new \Logres\Generated\Model\FieldError();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\FieldError::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
         }
         if (\array_key_exists('field', $data) && $data['field'] !== null) {
-            $object->setField($data['field']);
+            $object->field = $data['field'];
         }
-        elseif (\array_key_exists('field', $data) && $data['field'] === null) {
-            $object->setField(null);
+        elseif (\array_key_exists('field', $data)) {
+            $object->field = null;
         }
         if (\array_key_exists('message', $data) && $data['message'] !== null) {
-            $object->setMessage($data['message']);
+            $object->message = $data['message'];
         }
-        elseif (\array_key_exists('message', $data) && $data['message'] === null) {
-            $object->setMessage(null);
+        elseif (\array_key_exists('message', $data)) {
+            $object->message = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['code'] = $data->getCode();
-        $dataArray['field'] = $data->getField();
-        $dataArray['message'] = $data->getMessage();
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
+        }
+        if (null !== ($data->field ?? null)) {
+            $dataArray['field'] = $data->field;
+        }
+        if (null !== ($data->message ?? null)) {
+            $dataArray['message'] = $data->message;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

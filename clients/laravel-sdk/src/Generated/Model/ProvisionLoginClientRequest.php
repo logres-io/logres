@@ -8,53 +8,47 @@ class ProvisionLoginClientRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<string>|null
      */
-    protected $allowedOrigins;
+    public ?array $allowedOrigins;
     /**
      * PUBLIC (default) or CONFIDENTIAL
      *
      * @var string|null
      */
-    protected $clientType;
+    public ?string $clientType;
     /**
      * @var list<string>|null
      */
-    protected $redirectUris;
+    public ?array $redirectUris;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'allowedOrigins' => 'allowedOrigins', 'clientType' => 'clientType', 'redirectUris' => 'redirectUris'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -62,39 +56,31 @@ class ProvisionLoginClientRequest implements AdditionalPropertiesInterface
      */
     public function getAllowedOrigins(): ?array
     {
-        return $this->allowedOrigins;
+        return $this->allowedOrigins ?? null;
     }
     /**
      * @param list<string>|null $allowedOrigins
-     *
-     * @return self
      */
     public function setAllowedOrigins(?array $allowedOrigins): self
     {
-        $this->initialized['allowedOrigins'] = true;
         $this->allowedOrigins = $allowedOrigins;
+
         return $this;
     }
     /**
-     * PUBLIC (default) or CONFIDENTIAL
-     *
      * @return string|null
      */
     public function getClientType(): ?string
     {
-        return $this->clientType;
+        return $this->clientType ?? null;
     }
     /**
-     * PUBLIC (default) or CONFIDENTIAL
-     *
      * @param string|null $clientType
-     *
-     * @return self
      */
     public function setClientType(?string $clientType): self
     {
-        $this->initialized['clientType'] = true;
         $this->clientType = $clientType;
+
         return $this;
     }
     /**
@@ -102,21 +88,15 @@ class ProvisionLoginClientRequest implements AdditionalPropertiesInterface
      */
     public function getRedirectUris(): ?array
     {
-        return $this->redirectUris;
+        return $this->redirectUris ?? null;
     }
     /**
      * @param list<string>|null $redirectUris
-     *
-     * @return self
      */
     public function setRedirectUris(?array $redirectUris): self
     {
-        $this->initialized['redirectUris'] = true;
         $this->redirectUris = $redirectUris;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'allowedOrigins' => ['allowedOrigins', 'getAllowedOrigins', 'setAllowedOrigins'], 'clientType' => ['clientType', 'getClientType', 'setClientType'], 'redirectUris' => ['redirectUris', 'getRedirectUris', 'setRedirectUris']];
     }
 }

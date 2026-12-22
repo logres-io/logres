@@ -8,81 +8,69 @@ class UpdateEventTypeRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Events of this type are per-client; absent leaves it unchanged
      *
      * @var bool|null
      */
-    protected $clientScoped;
+    public ?bool $clientScoped;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * Storage mode: DURABLE or STREAM; absent leaves it unchanged
      *
      * @var string|null
      */
-    protected $storageMode;
+    public ?string $storageMode;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'clientScoped' => 'clientScoped', 'description' => 'description', 'name' => 'name', 'storageMode' => 'storageMode'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Events of this type are per-client; absent leaves it unchanged
-     *
      * @return bool|null
      */
     public function getClientScoped(): ?bool
     {
-        return $this->clientScoped;
+        return $this->clientScoped ?? null;
     }
     /**
-     * Events of this type are per-client; absent leaves it unchanged
-     *
      * @param bool|null $clientScoped
-     *
-     * @return self
      */
     public function setClientScoped(?bool $clientScoped): self
     {
-        $this->initialized['clientScoped'] = true;
         $this->clientScoped = $clientScoped;
+
         return $this;
     }
     /**
@@ -90,17 +78,15 @@ class UpdateEventTypeRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -108,43 +94,31 @@ class UpdateEventTypeRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Storage mode: DURABLE or STREAM; absent leaves it unchanged
-     *
      * @return string|null
      */
     public function getStorageMode(): ?string
     {
-        return $this->storageMode;
+        return $this->storageMode ?? null;
     }
     /**
-     * Storage mode: DURABLE or STREAM; absent leaves it unchanged
-     *
      * @param string|null $storageMode
-     *
-     * @return self
      */
     public function setStorageMode(?string $storageMode): self
     {
-        $this->initialized['storageMode'] = true;
         $this->storageMode = $storageMode;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'clientScoped' => ['clientScoped', 'getClientScoped', 'setClientScoped'], 'description' => ['description', 'getDescription', 'setDescription'], 'name' => ['name', 'getName', 'setName'], 'storageMode' => ['storageMode', 'getStorageMode', 'setStorageMode']];
     }
 }

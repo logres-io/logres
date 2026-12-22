@@ -8,45 +8,43 @@ class RuntimeKind implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $kind;
     /**
      * @var string|null
      */
-    protected $kind;
-    /**
-     * @var string|null
-     */
-    protected $requiredPermission;
+    public ?string $requiredPermission;
     /**
      * @var mixed|null
      */
-    protected $settings;
+    public $settings;
+    public function definedProperties(): array
+    {
+        return ['description' => 'description', 'kind' => 'kind', 'requiredPermission' => 'requiredPermission', 'settings' => 'settings'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -54,17 +52,15 @@ class RuntimeKind implements AdditionalPropertiesInterface
      */
     public function getKind(): ?string
     {
-        return $this->kind;
+        return $this->kind ?? null;
     }
     /**
      * @param string|null $kind
-     *
-     * @return self
      */
     public function setKind(?string $kind): self
     {
-        $this->initialized['kind'] = true;
         $this->kind = $kind;
+
         return $this;
     }
     /**
@@ -72,39 +68,31 @@ class RuntimeKind implements AdditionalPropertiesInterface
      */
     public function getRequiredPermission(): ?string
     {
-        return $this->requiredPermission;
+        return $this->requiredPermission ?? null;
     }
     /**
      * @param string|null $requiredPermission
-     *
-     * @return self
      */
     public function setRequiredPermission(?string $requiredPermission): self
     {
-        $this->initialized['requiredPermission'] = true;
         $this->requiredPermission = $requiredPermission;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getSettings()
     {
-        return $this->settings;
+        return $this->settings ?? null;
     }
     /**
-     * @param mixed $settings
-     *
-     * @return self
+     * @param mixed|null $settings
      */
     public function setSettings($settings): self
     {
-        $this->initialized['settings'] = true;
         $this->settings = $settings;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['description' => ['description', 'getDescription', 'setDescription'], 'kind' => ['kind', 'getKind', 'setKind'], 'requiredPermission' => ['requiredPermission', 'getRequiredPermission', 'setRequiredPermission'], 'settings' => ['settings', 'getSettings', 'setSettings']];
     }
 }

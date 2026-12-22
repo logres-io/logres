@@ -5,59 +5,49 @@ namespace Logres\Generated\Model;
 class PushSettingsResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var PushSettingsResponseEffectiveStruct|null
      */
-    protected $effective;
+    public ?PushSettingsResponseEffectiveStruct $effective;
     /**
      * @var PushSettings|null
      */
-    protected $settings;
+    public ?PushSettings $settings;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var string|null
      */
-    protected $updatedBy;
+    public ?string $updatedBy;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -65,53 +55,47 @@ class PushSettingsResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
      * @return PushSettingsResponseEffectiveStruct|null
      */
-    public function getEffective(): ?PushSettingsResponseEffectiveStruct
+    public function getEffective(): ?\Logres\Generated\Model\PushSettingsResponseEffectiveStruct
     {
-        return $this->effective;
+        return $this->effective ?? null;
     }
     /**
      * @param PushSettingsResponseEffectiveStruct|null $effective
-     *
-     * @return self
      */
-    public function setEffective(?PushSettingsResponseEffectiveStruct $effective): self
+    public function setEffective(?\Logres\Generated\Model\PushSettingsResponseEffectiveStruct $effective): self
     {
-        $this->initialized['effective'] = true;
         $this->effective = $effective;
+
         return $this;
     }
     /**
      * @return PushSettings|null
      */
-    public function getSettings(): ?PushSettings
+    public function getSettings(): ?\Logres\Generated\Model\PushSettings
     {
-        return $this->settings;
+        return $this->settings ?? null;
     }
     /**
      * @param PushSettings|null $settings
-     *
-     * @return self
      */
-    public function setSettings(?PushSettings $settings): self
+    public function setSettings(?\Logres\Generated\Model\PushSettings $settings): self
     {
-        $this->initialized['settings'] = true;
         $this->settings = $settings;
+
         return $this;
     }
     /**
@@ -119,17 +103,15 @@ class PushSettingsResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -137,17 +119,15 @@ class PushSettingsResponse
      */
     public function getUpdatedBy(): ?string
     {
-        return $this->updatedBy;
+        return $this->updatedBy ?? null;
     }
     /**
      * @param string|null $updatedBy
-     *
-     * @return self
      */
     public function setUpdatedBy(?string $updatedBy): self
     {
-        $this->initialized['updatedBy'] = true;
         $this->updatedBy = $updatedBy;
+
         return $this;
     }
 }

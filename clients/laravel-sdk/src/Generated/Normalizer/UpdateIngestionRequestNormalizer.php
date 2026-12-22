@@ -29,87 +29,90 @@ class UpdateIngestionRequestNormalizer implements DenormalizerInterface, Normali
     {
         $object = new \Logres\Generated\Model\UpdateIngestionRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\UpdateIngestionRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('keepFailedPayloads', $data) && \is_int($data['keepFailedPayloads'])) {
             $data['keepFailedPayloads'] = (bool) $data['keepFailedPayloads'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('expectedVersion', $data) && $data['expectedVersion'] !== null) {
-            $object->setExpectedVersion($data['expectedVersion']);
+            $object->expectedVersion = $data['expectedVersion'];
             unset($data['expectedVersion']);
         }
-        elseif (\array_key_exists('expectedVersion', $data) && $data['expectedVersion'] === null) {
-            $object->setExpectedVersion(null);
+        elseif (\array_key_exists('expectedVersion', $data)) {
+            $object->expectedVersion = null;
             unset($data['expectedVersion']);
         }
         if (\array_key_exists('keepFailedPayloads', $data) && $data['keepFailedPayloads'] !== null) {
-            $object->setKeepFailedPayloads($data['keepFailedPayloads']);
+            $object->keepFailedPayloads = $data['keepFailedPayloads'];
             unset($data['keepFailedPayloads']);
         }
-        elseif (\array_key_exists('keepFailedPayloads', $data) && $data['keepFailedPayloads'] === null) {
-            $object->setKeepFailedPayloads(null);
+        elseif (\array_key_exists('keepFailedPayloads', $data)) {
+            $object->keepFailedPayloads = null;
             unset($data['keepFailedPayloads']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
             unset($data['name']);
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
             unset($data['name']);
         }
         if (\array_key_exists('note', $data) && $data['note'] !== null) {
-            $object->setNote($data['note']);
+            $object->note = $data['note'];
             unset($data['note']);
         }
-        elseif (\array_key_exists('note', $data) && $data['note'] === null) {
-            $object->setNote(null);
+        elseif (\array_key_exists('note', $data)) {
+            $object->note = null;
             unset($data['note']);
         }
         if (\array_key_exists('signatureVerification', $data) && $data['signatureVerification'] !== null) {
-            $object->setSignatureVerification($this->denormalizer->denormalize($data['signatureVerification'], \Logres\Generated\Model\SignatureVerification::class, 'json', $context));
+            $object->signatureVerification = $this->denormalizer->denormalize($data['signatureVerification'], \Logres\Generated\Model\SignatureVerification::class, 'json', $context);
             unset($data['signatureVerification']);
         }
-        elseif (\array_key_exists('signatureVerification', $data) && $data['signatureVerification'] === null) {
-            $object->setSignatureVerification(null);
+        elseif (\array_key_exists('signatureVerification', $data)) {
+            $object->signatureVerification = null;
             unset($data['signatureVerification']);
         }
         if (\array_key_exists('source', $data) && $data['source'] !== null) {
-            $object->setSource($data['source']);
+            $object->source = $data['source'];
             unset($data['source']);
         }
-        elseif (\array_key_exists('source', $data) && $data['source'] === null) {
-            $object->setSource(null);
+        elseif (\array_key_exists('source', $data)) {
+            $object->source = null;
             unset($data['source']);
         }
         if (\array_key_exists('split', $data) && $data['split'] !== null) {
-            $object->setSplit($data['split']);
+            $object->split = $data['split'];
             unset($data['split']);
         }
-        elseif (\array_key_exists('split', $data) && $data['split'] === null) {
-            $object->setSplit(null);
+        elseif (\array_key_exists('split', $data)) {
+            $object->split = null;
             unset($data['split']);
         }
         if (\array_key_exists('target', $data) && $data['target'] !== null) {
-            $object->setTarget($this->denormalizer->denormalize($data['target'], \Logres\Generated\Model\Target::class, 'json', $context));
+            $object->target = $this->denormalizer->denormalize($data['target'], \Logres\Generated\Model\Target::class, 'json', $context);
             unset($data['target']);
         }
-        elseif (\array_key_exists('target', $data) && $data['target'] === null) {
-            $object->setTarget(null);
+        elseif (\array_key_exists('target', $data)) {
+            $object->target = null;
             unset($data['target']);
         }
         foreach ($data as $key => $value) {
@@ -122,20 +125,32 @@ class UpdateIngestionRequestNormalizer implements DenormalizerInterface, Normali
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['expectedVersion'] = $data->getExpectedVersion();
-        if ($data->isInitialized('keepFailedPayloads') && null !== $data->getKeepFailedPayloads()) {
-            $dataArray['keepFailedPayloads'] = $data->getKeepFailedPayloads();
+        if (null !== ($data->expectedVersion ?? null)) {
+            $dataArray['expectedVersion'] = $data->expectedVersion;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('note') && null !== $data->getNote()) {
-            $dataArray['note'] = $data->getNote();
+        if (array_key_exists('keepFailedPayloads', get_object_vars($data)) && null !== ($data->keepFailedPayloads ?? null)) {
+            $dataArray['keepFailedPayloads'] = $data->keepFailedPayloads;
         }
-        if ($data->isInitialized('signatureVerification') && null !== $data->getSignatureVerification()) {
-            $dataArray['signatureVerification'] = $data->getSignatureVerification() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSignatureVerification(), 'json', $context));
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
         }
-        $dataArray['source'] = $data->getSource();
-        $dataArray['split'] = $data->getSplit();
-        $dataArray['target'] = $data->getTarget() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getTarget(), 'json', $context));
+        if (array_key_exists('note', get_object_vars($data)) && null !== ($data->note ?? null)) {
+            $dataArray['note'] = $data->note;
+        }
+        if (array_key_exists('signatureVerification', get_object_vars($data)) && null !== ($data->signatureVerification ?? null)) {
+            $normalized = $this->normalizer->normalize($data->signatureVerification, 'json', $context);
+            $dataArray['signatureVerification'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+        }
+        if (null !== ($data->source ?? null)) {
+            $dataArray['source'] = $data->source;
+        }
+        if (null !== ($data->split ?? null)) {
+            $dataArray['split'] = $data->split;
+        }
+        if (null !== ($data->target ?? null)) {
+            $normalized_1 = $this->normalizer->normalize($data->target, 'json', $context);
+            $dataArray['target'] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

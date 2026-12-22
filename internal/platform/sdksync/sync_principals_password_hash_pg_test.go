@@ -45,17 +45,17 @@ func TestSyncPrincipals_Endpoint_NeverReplacesAnExistingPasswordHash(t *testing.
 	}
 
 	const keep, fresh = "keep-f13-app@example.test", "new-f13-app@example.test"
-	sync(`{"principals":[{"email":"` + keep + `","name":"Keep","passwordHash":"$2y$10$originalhashvalue"}]}`)
+	sync(`{"principals":[{"email":"` + keep + `","name":"Keep","passwordHash":"$2y$10$originalhashvaluexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}`)
 	got := sync(`{"principals":[` +
-		`{"email":"` + keep + `","name":"Kept","passwordHash":"$2y$10$replacementhashvalue"},` +
-		`{"email":"` + fresh + `","name":"New","passwordHash":"$2y$10$migratedhashvalue"}]}`)
+		`{"email":"` + keep + `","name":"Kept","passwordHash":"$2y$10$replacementhashvaluexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},` +
+		`{"email":"` + fresh + `","name":"New","passwordHash":"$2y$10$migratedhashvaluexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}`)
 	assert.Equal(t, []string{keep}, got.PasswordHashIgnored)
 
 	var stored string
 	require.NoError(t, pool.QueryRow(ctx, `SELECT password_hash FROM iam_principals WHERE email = $1`, keep).Scan(&stored))
-	assert.Equal(t, "$2y$10$originalhashvalue", stored)
+	assert.Equal(t, "$2y$10$originalhashvaluexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", stored)
 	require.NoError(t, pool.QueryRow(ctx, `SELECT password_hash FROM iam_principals WHERE email = $1`, fresh).Scan(&stored))
-	assert.Equal(t, "$2y$10$migratedhashvalue", stored)
+	assert.Equal(t, "$2y$10$migratedhashvaluexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", stored)
 
 	raw, err := json.Marshal(sync(`{"principals":[{"email":"` + keep + `","name":"K"}]}`))
 	require.NoError(t, err)

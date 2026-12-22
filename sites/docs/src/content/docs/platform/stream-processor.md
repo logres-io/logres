@@ -74,7 +74,7 @@ Each step:
 1. Loads the active subscriptions from a cache (`msg_subscriptions` with `status = 'ACTIVE'`,
    joined to their event-type patterns), refreshed every `FC_STREAM_FAN_OUT_SUBS_REFRESH_SECS`
    (5 s). A failed refresh keeps the previous set rather than stopping fan-out.
-2. Claims up to 200 events with `fanned_out_at IS NULL`, oldest `created_at` first, with
+2. Claims up to 200 events with `fanned_out_at IS NULL`, in `(created_at, id)` order, with
    `FOR UPDATE SKIP LOCKED`, stamping `fanned_out_at = NOW()` in the same statement.
 3. Matches every event against every subscription and builds the jobs.
 4. Inserts the jobs as `PENDING` through the dispatch-job lifecycle (`Lifecycle.CreateFanOut`), in
@@ -108,7 +108,7 @@ still projected, so it shows in the event list.
 | `event_id`, `source`, `subject`, `correlation_id`, `client_id`, `created_at` | The event |
 | `message_group` | `<subscription id>:<event group>`, or none when the event has no group. A composed group longer than the column holds uses a SHA-256 digest of the event group instead |
 | `not_before` | Event `created_at` plus the subscription's `delaySeconds`, when set |
-| `expires_at` | Event `created_at` plus the subscription's `maxAgeSeconds`, when set |
+| `expires_at` | Event `created_at` plus the subscription's `maxAgeSeconds`, when set. For a TSID event id `created_at` is the id's time, so time in the producer's outbox counts |
 | `idempotency_key` | `<event id>:<subscription id>` |
 
 Two of these choices matter for behaviour:
@@ -162,6 +162,11 @@ parent:
    `FC_STREAM_PARTITION_RETENTION_DAYS_SCHEDULED_JOBS` (30) for scheduled-job history. A partition
    only goes once all of it is past the cutoff, so the data on disk floats between the retention
    period and one month more.
+
+Both statements need an exclusive lock on the parent table, and everything that arrives after a
+waiting one queues behind it. So each waits at most 3 seconds (`lock_timeout`): behind a long read
+(a dump, a wide search) it gives up, logs a warning, and the next pass tries again. The months made
+ahead cover the gap.
 
 A parent that is not partitioned in this database is skipped. Partitions whose names do not follow
 the monthly pattern are left alone.

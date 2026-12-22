@@ -1629,7 +1629,7 @@ func With[T any](ctx context.Context, l *Lock, k Key, lease, maxWait time.Durati
 
 With runs action while holding the key (locks contract section 4): it acquires with Acquire(k, lease, maxWait); runs the action with a context that is cancelled when the lease is lost; refreshes the lease every lease/3 meanwhile; and releases it afterwards unless it was lost (a release failure is logged and does not change the result).
 
-The lease is lost when a refresh finds it gone, or when refreshes keep failing until its local deadline has passed. An action that ignores its context keeps running, as a Java thread that ignores interrupts does; the result is then Lost.
+The lease is lost when a refresh finds it gone, when its local deadline passes without a refresh that succeeded (they failed, or the store did not answer), or when the release finds it gone. Every call to the store is bounded in time. An action that ignores its context keeps running, as a Java thread that ignores interrupts does; the result is then Lost.
 
 An error from the action is returned beside the outcome, unwrapped; except that the action's context error caused by the loss is not an error: the result is Lost.
 

@@ -105,6 +105,22 @@ it but answers with a warning, shown on the ingestion. Accepting any host key
 sends the credential to whoever answers at the address, so turning it on needs
 `platform:ingestion:ingestion:bind-secrets`.
 
+**Detached signatures.** With `signatureVerification` and a `detachedSuffix`, an
+`sftp` or `s3` payload is verified against the file named after it plus the
+suffix, which moves with the payload. A payload whose signature file has not
+arrived yet waits (15 minutes by default, `INGEST_SIGNATURE_WAIT` on the
+runtime) before it is rejected; a signature that does not verify is rejected at
+once.
+
+A **database poll's** JDBC URL may also not set `PGHOST`, `PGPORT` or `service`,
+which would send the connection somewhere other than the URL's host.
+
+**Refused records.** A `database-poll` row the platform refuses is skipped with a
+`rejected` failure naming its key, and the other rows are sent; a source never
+moves past a row that was neither delivered nor refused by name. A record the
+platform could not store just then (`PAYLOAD_STORE_UNAVAILABLE`) is not a
+refusal: the source keeps the payload and offers it again.
+
 ### Split
 
 | Kind | Records |

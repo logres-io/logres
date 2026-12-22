@@ -97,6 +97,11 @@ func (s *State) mintInteractiveAccessTokenFor(ctx context.Context, p *principal.
 	if err != nil {
 		return "", err
 	}
+	// As for fcdev-cli above: a token with no scope claim gets everything the
+	// roles hold, so an explicit request that grants nothing must not mint one.
+	if explicit && len(granted) == 0 {
+		return "", errEmptyGrant
+	}
 	if len(client.ApplicationIDs) == 0 && !explicit {
 		granted = nil
 	}

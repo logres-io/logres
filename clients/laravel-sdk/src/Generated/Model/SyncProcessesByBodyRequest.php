@@ -8,71 +8,59 @@ class SyncProcessesByBodyRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Application code (carried in the body for /api/processes/sync)
      *
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var list<SyncProcessInputRequest>|null
      */
-    protected $processes;
+    public ?array $processes;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'applicationCode' => 'applicationCode', 'processes' => 'processes'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Application code (carried in the body for /api/processes/sync)
-     *
      * @return string|null
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
-     * Application code (carried in the body for /api/processes/sync)
-     *
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -80,21 +68,15 @@ class SyncProcessesByBodyRequest implements AdditionalPropertiesInterface
      */
     public function getProcesses(): ?array
     {
-        return $this->processes;
+        return $this->processes ?? null;
     }
     /**
      * @param list<SyncProcessInputRequest>|null $processes
-     *
-     * @return self
      */
     public function setProcesses(?array $processes): self
     {
-        $this->initialized['processes'] = true;
         $this->processes = $processes;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'applicationCode' => ['applicationCode', 'getApplicationCode', 'setApplicationCode'], 'processes' => ['processes', 'getProcesses', 'setProcesses']];
     }
 }

@@ -5,65 +5,53 @@ namespace Logres\Generated\Model;
 class ApplicationProvisionLoginClientResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var ApplicationLoginClientCredentials|null
      */
-    protected $loginClient;
+    public ?ApplicationLoginClientCredentials $loginClient;
     /**
      * @var string|null
      */
-    protected $message;
+    public ?string $message;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
      * @return ApplicationLoginClientCredentials|null
      */
-    public function getLoginClient(): ?ApplicationLoginClientCredentials
+    public function getLoginClient(): ?\Logres\Generated\Model\ApplicationLoginClientCredentials
     {
-        return $this->loginClient;
+        return $this->loginClient ?? null;
     }
     /**
      * @param ApplicationLoginClientCredentials|null $loginClient
-     *
-     * @return self
      */
-    public function setLoginClient(?ApplicationLoginClientCredentials $loginClient): self
+    public function setLoginClient(?\Logres\Generated\Model\ApplicationLoginClientCredentials $loginClient): self
     {
-        $this->initialized['loginClient'] = true;
         $this->loginClient = $loginClient;
+
         return $this;
     }
     /**
@@ -71,17 +59,15 @@ class ApplicationProvisionLoginClientResponse
      */
     public function getMessage(): ?string
     {
-        return $this->message;
+        return $this->message ?? null;
     }
     /**
      * @param string|null $message
-     *
-     * @return self
      */
     public function setMessage(?string $message): self
     {
-        $this->initialized['message'] = true;
         $this->message = $message;
+
         return $this;
     }
 }

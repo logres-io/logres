@@ -29,24 +29,27 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\OffboardingResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\OffboardingResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('announcedAt', $data) && $data['announcedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['announcedAt']);
             if (false === $date) {
-                if (is_string($data['announcedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['announcedAt'])) {
+                if (is_string($data['announcedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['announcedAt'])) {
                     try {
                         $date = new \DateTime($data['announcedAt']);
                     } catch (\Exception) {
@@ -56,33 +59,33 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['announcedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setAnnouncedAt($date);
+            $object->announcedAt = $date;
         }
-        elseif (\array_key_exists('announcedAt', $data) && $data['announcedAt'] === null) {
-            $object->setAnnouncedAt(null);
+        elseif (\array_key_exists('announcedAt', $data)) {
+            $object->announcedAt = null;
         }
         if (\array_key_exists('announcedBy', $data) && $data['announcedBy'] !== null) {
-            $object->setAnnouncedBy($data['announcedBy']);
+            $object->announcedBy = $data['announcedBy'];
         }
-        elseif (\array_key_exists('announcedBy', $data) && $data['announcedBy'] === null) {
-            $object->setAnnouncedBy(null);
+        elseif (\array_key_exists('announcedBy', $data)) {
+            $object->announcedBy = null;
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
         }
         if (\array_key_exists('applicationId', $data) && $data['applicationId'] !== null) {
-            $object->setApplicationId($data['applicationId']);
+            $object->applicationId = $data['applicationId'];
         }
-        elseif (\array_key_exists('applicationId', $data) && $data['applicationId'] === null) {
-            $object->setApplicationId(null);
+        elseif (\array_key_exists('applicationId', $data)) {
+            $object->applicationId = null;
         }
         if (\array_key_exists('cancelledAt', $data) && $data['cancelledAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['cancelledAt']);
             if (false === $date_1) {
-                if (is_string($data['cancelledAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['cancelledAt'])) {
+                if (is_string($data['cancelledAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['cancelledAt'])) {
                     try {
                         $date_1 = new \DateTime($data['cancelledAt']);
                     } catch (\Exception) {
@@ -92,21 +95,21 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['cancelledAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCancelledAt($date_1);
+            $object->cancelledAt = $date_1;
         }
-        elseif (\array_key_exists('cancelledAt', $data) && $data['cancelledAt'] === null) {
-            $object->setCancelledAt(null);
+        elseif (\array_key_exists('cancelledAt', $data)) {
+            $object->cancelledAt = null;
         }
         if (\array_key_exists('cancelledBy', $data) && $data['cancelledBy'] !== null) {
-            $object->setCancelledBy($data['cancelledBy']);
+            $object->cancelledBy = $data['cancelledBy'];
         }
-        elseif (\array_key_exists('cancelledBy', $data) && $data['cancelledBy'] === null) {
-            $object->setCancelledBy(null);
+        elseif (\array_key_exists('cancelledBy', $data)) {
+            $object->cancelledBy = null;
         }
         if (\array_key_exists('claimedAt', $data) && $data['claimedAt'] !== null) {
             $date_2 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['claimedAt']);
             if (false === $date_2) {
-                if (is_string($data['claimedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['claimedAt'])) {
+                if (is_string($data['claimedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['claimedAt'])) {
                     try {
                         $date_2 = new \DateTime($data['claimedAt']);
                     } catch (\Exception) {
@@ -116,21 +119,21 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['claimedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setClaimedAt($date_2);
+            $object->claimedAt = $date_2;
         }
-        elseif (\array_key_exists('claimedAt', $data) && $data['claimedAt'] === null) {
-            $object->setClaimedAt(null);
+        elseif (\array_key_exists('claimedAt', $data)) {
+            $object->claimedAt = null;
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('entitlementRemovedAt', $data) && $data['entitlementRemovedAt'] !== null) {
             $date_3 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['entitlementRemovedAt']);
             if (false === $date_3) {
-                if (is_string($data['entitlementRemovedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['entitlementRemovedAt'])) {
+                if (is_string($data['entitlementRemovedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['entitlementRemovedAt'])) {
                     try {
                         $date_3 = new \DateTime($data['entitlementRemovedAt']);
                     } catch (\Exception) {
@@ -140,21 +143,21 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['entitlementRemovedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setEntitlementRemovedAt($date_3);
+            $object->entitlementRemovedAt = $date_3;
         }
-        elseif (\array_key_exists('entitlementRemovedAt', $data) && $data['entitlementRemovedAt'] === null) {
-            $object->setEntitlementRemovedAt(null);
+        elseif (\array_key_exists('entitlementRemovedAt', $data)) {
+            $object->entitlementRemovedAt = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('keyDestroyedAt', $data) && $data['keyDestroyedAt'] !== null) {
             $date_4 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['keyDestroyedAt']);
             if (false === $date_4) {
-                if (is_string($data['keyDestroyedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['keyDestroyedAt'])) {
+                if (is_string($data['keyDestroyedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['keyDestroyedAt'])) {
                     try {
                         $date_4 = new \DateTime($data['keyDestroyedAt']);
                     } catch (\Exception) {
@@ -164,15 +167,15 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['keyDestroyedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setKeyDestroyedAt($date_4);
+            $object->keyDestroyedAt = $date_4;
         }
-        elseif (\array_key_exists('keyDestroyedAt', $data) && $data['keyDestroyedAt'] === null) {
-            $object->setKeyDestroyedAt(null);
+        elseif (\array_key_exists('keyDestroyedAt', $data)) {
+            $object->keyDestroyedAt = null;
         }
         if (\array_key_exists('noCopyAfter', $data) && $data['noCopyAfter'] !== null) {
             $date_5 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['noCopyAfter']);
             if (false === $date_5) {
-                if (is_string($data['noCopyAfter']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['noCopyAfter'])) {
+                if (is_string($data['noCopyAfter']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['noCopyAfter'])) {
                     try {
                         $date_5 = new \DateTime($data['noCopyAfter']);
                     } catch (\Exception) {
@@ -182,15 +185,15 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['noCopyAfter'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setNoCopyAfter($date_5);
+            $object->noCopyAfter = $date_5;
         }
-        elseif (\array_key_exists('noCopyAfter', $data) && $data['noCopyAfter'] === null) {
-            $object->setNoCopyAfter(null);
+        elseif (\array_key_exists('noCopyAfter', $data)) {
+            $object->noCopyAfter = null;
         }
         if (\array_key_exists('offboardDate', $data) && $data['offboardDate'] !== null) {
             $date_6 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['offboardDate']);
             if (false === $date_6) {
-                if (is_string($data['offboardDate']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['offboardDate'])) {
+                if (is_string($data['offboardDate']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['offboardDate'])) {
                     try {
                         $date_6 = new \DateTime($data['offboardDate']);
                     } catch (\Exception) {
@@ -200,15 +203,15 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['offboardDate'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setOffboardDate($date_6);
+            $object->offboardDate = $date_6;
         }
-        elseif (\array_key_exists('offboardDate', $data) && $data['offboardDate'] === null) {
-            $object->setOffboardDate(null);
+        elseif (\array_key_exists('offboardDate', $data)) {
+            $object->offboardDate = null;
         }
         if (\array_key_exists('purgeStartedAt', $data) && $data['purgeStartedAt'] !== null) {
             $date_7 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['purgeStartedAt']);
             if (false === $date_7) {
-                if (is_string($data['purgeStartedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['purgeStartedAt'])) {
+                if (is_string($data['purgeStartedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['purgeStartedAt'])) {
                     try {
                         $date_7 = new \DateTime($data['purgeStartedAt']);
                     } catch (\Exception) {
@@ -218,15 +221,15 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['purgeStartedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setPurgeStartedAt($date_7);
+            $object->purgeStartedAt = $date_7;
         }
-        elseif (\array_key_exists('purgeStartedAt', $data) && $data['purgeStartedAt'] === null) {
-            $object->setPurgeStartedAt(null);
+        elseif (\array_key_exists('purgeStartedAt', $data)) {
+            $object->purgeStartedAt = null;
         }
         if (\array_key_exists('purgedAt', $data) && $data['purgedAt'] !== null) {
             $date_8 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['purgedAt']);
             if (false === $date_8) {
-                if (is_string($data['purgedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['purgedAt'])) {
+                if (is_string($data['purgedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['purgedAt'])) {
                     try {
                         $date_8 = new \DateTime($data['purgedAt']);
                     } catch (\Exception) {
@@ -236,15 +239,15 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['purgedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setPurgedAt($date_8);
+            $object->purgedAt = $date_8;
         }
-        elseif (\array_key_exists('purgedAt', $data) && $data['purgedAt'] === null) {
-            $object->setPurgedAt(null);
+        elseif (\array_key_exists('purgedAt', $data)) {
+            $object->purgedAt = null;
         }
         if (\array_key_exists('reportedAt', $data) && $data['reportedAt'] !== null) {
             $date_9 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['reportedAt']);
             if (false === $date_9) {
-                if (is_string($data['reportedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['reportedAt'])) {
+                if (is_string($data['reportedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['reportedAt'])) {
                     try {
                         $date_9 = new \DateTime($data['reportedAt']);
                     } catch (\Exception) {
@@ -254,61 +257,73 @@ class OffboardingResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['reportedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setReportedAt($date_9);
+            $object->reportedAt = $date_9;
         }
-        elseif (\array_key_exists('reportedAt', $data) && $data['reportedAt'] === null) {
-            $object->setReportedAt(null);
+        elseif (\array_key_exists('reportedAt', $data)) {
+            $object->reportedAt = null;
         }
         if (\array_key_exists('status', $data) && $data['status'] !== null) {
-            $object->setStatus($data['status']);
+            $object->status = $data['status'];
         }
-        elseif (\array_key_exists('status', $data) && $data['status'] === null) {
-            $object->setStatus(null);
+        elseif (\array_key_exists('status', $data)) {
+            $object->status = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['announcedAt'] = $data->getAnnouncedAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('announcedBy') && null !== $data->getAnnouncedBy()) {
-            $dataArray['announcedBy'] = $data->getAnnouncedBy();
+        if (null !== ($data->announcedAt ?? null)) {
+            $dataArray['announcedAt'] = $data->announcedAt->format('000000' === $data->announcedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('applicationCode') && null !== $data->getApplicationCode()) {
-            $dataArray['applicationCode'] = $data->getApplicationCode();
+        if (array_key_exists('announcedBy', get_object_vars($data)) && null !== ($data->announcedBy ?? null)) {
+            $dataArray['announcedBy'] = $data->announcedBy;
         }
-        $dataArray['applicationId'] = $data->getApplicationId();
-        if ($data->isInitialized('cancelledAt') && null !== $data->getCancelledAt()) {
-            $dataArray['cancelledAt'] = $data->getCancelledAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('applicationCode', get_object_vars($data)) && null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
         }
-        if ($data->isInitialized('cancelledBy') && null !== $data->getCancelledBy()) {
-            $dataArray['cancelledBy'] = $data->getCancelledBy();
+        if (null !== ($data->applicationId ?? null)) {
+            $dataArray['applicationId'] = $data->applicationId;
         }
-        if ($data->isInitialized('claimedAt') && null !== $data->getClaimedAt()) {
-            $dataArray['claimedAt'] = $data->getClaimedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('cancelledAt', get_object_vars($data)) && null !== ($data->cancelledAt ?? null)) {
+            $dataArray['cancelledAt'] = $data->cancelledAt->format('000000' === $data->cancelledAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['clientId'] = $data->getClientId();
-        if ($data->isInitialized('entitlementRemovedAt') && null !== $data->getEntitlementRemovedAt()) {
-            $dataArray['entitlementRemovedAt'] = $data->getEntitlementRemovedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('cancelledBy', get_object_vars($data)) && null !== ($data->cancelledBy ?? null)) {
+            $dataArray['cancelledBy'] = $data->cancelledBy;
         }
-        $dataArray['id'] = $data->getId();
-        if ($data->isInitialized('keyDestroyedAt') && null !== $data->getKeyDestroyedAt()) {
-            $dataArray['keyDestroyedAt'] = $data->getKeyDestroyedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('claimedAt', get_object_vars($data)) && null !== ($data->claimedAt ?? null)) {
+            $dataArray['claimedAt'] = $data->claimedAt->format('000000' === $data->claimedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('noCopyAfter') && null !== $data->getNoCopyAfter()) {
-            $dataArray['noCopyAfter'] = $data->getNoCopyAfter()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        $dataArray['offboardDate'] = $data->getOffboardDate()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('purgeStartedAt') && null !== $data->getPurgeStartedAt()) {
-            $dataArray['purgeStartedAt'] = $data->getPurgeStartedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('entitlementRemovedAt', get_object_vars($data)) && null !== ($data->entitlementRemovedAt ?? null)) {
+            $dataArray['entitlementRemovedAt'] = $data->entitlementRemovedAt->format('000000' === $data->entitlementRemovedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('purgedAt') && null !== $data->getPurgedAt()) {
-            $dataArray['purgedAt'] = $data->getPurgedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
         }
-        if ($data->isInitialized('reportedAt') && null !== $data->getReportedAt()) {
-            $dataArray['reportedAt'] = $data->getReportedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('keyDestroyedAt', get_object_vars($data)) && null !== ($data->keyDestroyedAt ?? null)) {
+            $dataArray['keyDestroyedAt'] = $data->keyDestroyedAt->format('000000' === $data->keyDestroyedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['status'] = $data->getStatus();
+        if (array_key_exists('noCopyAfter', get_object_vars($data)) && null !== ($data->noCopyAfter ?? null)) {
+            $dataArray['noCopyAfter'] = $data->noCopyAfter->format('000000' === $data->noCopyAfter->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->offboardDate ?? null)) {
+            $dataArray['offboardDate'] = $data->offboardDate->format('000000' === $data->offboardDate->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (array_key_exists('purgeStartedAt', get_object_vars($data)) && null !== ($data->purgeStartedAt ?? null)) {
+            $dataArray['purgeStartedAt'] = $data->purgeStartedAt->format('000000' === $data->purgeStartedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (array_key_exists('purgedAt', get_object_vars($data)) && null !== ($data->purgedAt ?? null)) {
+            $dataArray['purgedAt'] = $data->purgedAt->format('000000' === $data->purgedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (array_key_exists('reportedAt', get_object_vars($data)) && null !== ($data->reportedAt ?? null)) {
+            $dataArray['reportedAt'] = $data->reportedAt->format('000000' === $data->reportedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->status ?? null)) {
+            $dataArray['status'] = $data->status;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

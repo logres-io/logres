@@ -5,59 +5,49 @@ namespace Logres\Generated\Model;
 class IngestionHistoryEntry
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * The command the operation ran with
      *
      * @var mixed|null
      */
-    protected $details;
+    public $details;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $operation;
+    public ?string $operation;
     /**
      * @var \DateTime|null
      */
-    protected $performedAt;
+    public ?\DateTime $performedAt;
     /**
      * @var string|null
      */
-    protected $principalId;
+    public ?string $principalId;
     /**
      * @var string|null
      */
-    protected $principalName;
+    public ?string $principalName;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * The command the operation ran with
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getDetails()
     {
-        return $this->details;
+        return $this->details ?? null;
     }
     /**
-     * The command the operation ran with
-     *
-     * @param mixed $details
-     *
-     * @return self
+     * @param mixed|null $details
      */
     public function setDetails($details): self
     {
-        $this->initialized['details'] = true;
         $this->details = $details;
+
         return $this;
     }
     /**
@@ -65,17 +55,15 @@ class IngestionHistoryEntry
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -83,17 +71,15 @@ class IngestionHistoryEntry
      */
     public function getOperation(): ?string
     {
-        return $this->operation;
+        return $this->operation ?? null;
     }
     /**
      * @param string|null $operation
-     *
-     * @return self
      */
     public function setOperation(?string $operation): self
     {
-        $this->initialized['operation'] = true;
         $this->operation = $operation;
+
         return $this;
     }
     /**
@@ -101,17 +87,15 @@ class IngestionHistoryEntry
      */
     public function getPerformedAt(): ?\DateTime
     {
-        return $this->performedAt;
+        return $this->performedAt ?? null;
     }
     /**
      * @param \DateTime|null $performedAt
-     *
-     * @return self
      */
     public function setPerformedAt(?\DateTime $performedAt): self
     {
-        $this->initialized['performedAt'] = true;
         $this->performedAt = $performedAt;
+
         return $this;
     }
     /**
@@ -119,17 +103,15 @@ class IngestionHistoryEntry
      */
     public function getPrincipalId(): ?string
     {
-        return $this->principalId;
+        return $this->principalId ?? null;
     }
     /**
      * @param string|null $principalId
-     *
-     * @return self
      */
     public function setPrincipalId(?string $principalId): self
     {
-        $this->initialized['principalId'] = true;
         $this->principalId = $principalId;
+
         return $this;
     }
     /**
@@ -137,17 +119,15 @@ class IngestionHistoryEntry
      */
     public function getPrincipalName(): ?string
     {
-        return $this->principalName;
+        return $this->principalName ?? null;
     }
     /**
      * @param string|null $principalName
-     *
-     * @return self
      */
     public function setPrincipalName(?string $principalName): self
     {
-        $this->initialized['principalName'] = true;
         $this->principalName = $principalName;
+
         return $this;
     }
 }

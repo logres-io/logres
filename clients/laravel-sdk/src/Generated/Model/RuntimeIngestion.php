@@ -5,79 +5,73 @@ namespace Logres\Generated\Model;
 class RuntimeIngestion
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientIdentifier;
     /**
      * @var string|null
      */
-    protected $clientIdentifier;
+    public ?string $code;
     /**
      * @var string|null
      */
-    protected $code;
-    /**
-     * @var string|null
-     */
-    protected $id;
+    public ?string $id;
     /**
      * @var bool|null
      */
-    protected $keepFailedPayloads;
+    public ?bool $keepFailedPayloads;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var SignatureVerification|null
      */
-    protected $signatureVerification;
+    public ?SignatureVerification $signatureVerification;
     /**
      * @var mixed|null
      */
-    protected $source;
+    public $source;
     /**
      * @var mixed|null
      */
-    protected $split;
+    public $split;
     /**
      * @var Target|null
      */
-    protected $target;
+    public ?Target $target;
     /**
      * The live version; a runtime rebuilds the route when it differs
      *
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -85,17 +79,15 @@ class RuntimeIngestion
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -103,17 +95,15 @@ class RuntimeIngestion
      */
     public function getClientIdentifier(): ?string
     {
-        return $this->clientIdentifier;
+        return $this->clientIdentifier ?? null;
     }
     /**
      * @param string|null $clientIdentifier
-     *
-     * @return self
      */
     public function setClientIdentifier(?string $clientIdentifier): self
     {
-        $this->initialized['clientIdentifier'] = true;
         $this->clientIdentifier = $clientIdentifier;
+
         return $this;
     }
     /**
@@ -121,17 +111,15 @@ class RuntimeIngestion
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -139,17 +127,15 @@ class RuntimeIngestion
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -157,17 +143,15 @@ class RuntimeIngestion
      */
     public function getKeepFailedPayloads(): ?bool
     {
-        return $this->keepFailedPayloads;
+        return $this->keepFailedPayloads ?? null;
     }
     /**
      * @param bool|null $keepFailedPayloads
-     *
-     * @return self
      */
     public function setKeepFailedPayloads(?bool $keepFailedPayloads): self
     {
-        $this->initialized['keepFailedPayloads'] = true;
         $this->keepFailedPayloads = $keepFailedPayloads;
+
         return $this;
     }
     /**
@@ -175,111 +159,95 @@ class RuntimeIngestion
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
      * @return SignatureVerification|null
      */
-    public function getSignatureVerification(): ?SignatureVerification
+    public function getSignatureVerification(): ?\Logres\Generated\Model\SignatureVerification
     {
-        return $this->signatureVerification;
+        return $this->signatureVerification ?? null;
     }
     /**
      * @param SignatureVerification|null $signatureVerification
-     *
-     * @return self
      */
-    public function setSignatureVerification(?SignatureVerification $signatureVerification): self
+    public function setSignatureVerification(?\Logres\Generated\Model\SignatureVerification $signatureVerification): self
     {
-        $this->initialized['signatureVerification'] = true;
         $this->signatureVerification = $signatureVerification;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getSource()
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
-     * @param mixed $source
-     *
-     * @return self
+     * @param mixed|null $source
      */
     public function setSource($source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getSplit()
     {
-        return $this->split;
+        return $this->split ?? null;
     }
     /**
-     * @param mixed $split
-     *
-     * @return self
+     * @param mixed|null $split
      */
     public function setSplit($split): self
     {
-        $this->initialized['split'] = true;
         $this->split = $split;
+
         return $this;
     }
     /**
      * @return Target|null
      */
-    public function getTarget(): ?Target
+    public function getTarget(): ?\Logres\Generated\Model\Target
     {
-        return $this->target;
+        return $this->target ?? null;
     }
     /**
      * @param Target|null $target
-     *
-     * @return self
      */
-    public function setTarget(?Target $target): self
+    public function setTarget(?\Logres\Generated\Model\Target $target): self
     {
-        $this->initialized['target'] = true;
         $this->target = $target;
+
         return $this;
     }
     /**
-     * The live version; a runtime rebuilds the route when it differs
-     *
      * @return int|null
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
-     * The live version; a runtime rebuilds the route when it differs
-     *
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

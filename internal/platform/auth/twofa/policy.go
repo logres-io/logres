@@ -6,6 +6,7 @@ package twofa
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
@@ -29,24 +30,33 @@ type Eval struct {
 }
 
 // Evaluate looks up the mapping + IdP type for email's domain. An unmapped
-// domain is treated as internal with no policy.
-func (p Policy) Evaluate(ctx context.Context, email string) Eval {
+// domain is treated as internal with no policy. A lookup that FAILS is an
+// error, never "no policy": the caller must not proceed as if no second factor
+// were required.
+func (p Policy) Evaluate(ctx context.Context, email string) (Eval, error) {
 	at := strings.IndexByte(email, '@')
 	if at < 0 || at == len(email)-1 {
-		return Eval{Internal: true}
+		return Eval{Internal: true}, nil
 	}
 	domain := strings.ToLower(email[at+1:])
 	edm, err := p.Mappings.FindByEmailDomain(ctx, domain)
-	if err != nil || edm == nil {
-		return Eval{Internal: true}
+	if err != nil {
+		return Eval{}, fmt.Errorf("twofa: domain mapping lookup: %w", err)
+	}
+	if edm == nil {
+		return Eval{Internal: true}, nil
 	}
 	internal := true
 	if p.IDPs != nil {
-		if idp, err := p.IDPs.FindByID(ctx, edm.IdentityProviderID); err == nil && idp != nil {
+		idp, err := p.IDPs.FindByID(ctx, edm.IdentityProviderID)
+		if err != nil {
+			return Eval{}, fmt.Errorf("twofa: identity provider lookup: %w", err)
+		}
+		if idp != nil {
 			internal = idp.Type != identityprovider.TypeOIDC
 		}
 	}
-	return Eval{Mapping: edm, Internal: internal}
+	return Eval{Mapping: edm, Internal: internal}, nil
 }
 
 // Requires2FA reports whether the domain compels a second factor for internal

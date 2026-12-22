@@ -29,27 +29,30 @@ class AttemptDTONormalizer implements DenormalizerInterface, NormalizerInterface
     {
         $object = new \Logres\Generated\Model\AttemptDTO();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\AttemptDTO::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('success', $data) && \is_int($data['success'])) {
             $data['success'] = (bool) $data['success'];
         }
         if (\array_key_exists('attemptNumber', $data) && $data['attemptNumber'] !== null) {
-            $object->setAttemptNumber($data['attemptNumber']);
+            $object->attemptNumber = $data['attemptNumber'];
         }
-        elseif (\array_key_exists('attemptNumber', $data) && $data['attemptNumber'] === null) {
-            $object->setAttemptNumber(null);
+        elseif (\array_key_exists('attemptNumber', $data)) {
+            $object->attemptNumber = null;
         }
         if (\array_key_exists('attemptedAt', $data) && $data['attemptedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['attemptedAt']);
             if (false === $date) {
-                if (is_string($data['attemptedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['attemptedAt'])) {
+                if (is_string($data['attemptedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['attemptedAt'])) {
                     try {
                         $date = new \DateTime($data['attemptedAt']);
                     } catch (\Exception) {
@@ -59,15 +62,15 @@ class AttemptDTONormalizer implements DenormalizerInterface, NormalizerInterface
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['attemptedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setAttemptedAt($date);
+            $object->attemptedAt = $date;
         }
-        elseif (\array_key_exists('attemptedAt', $data) && $data['attemptedAt'] === null) {
-            $object->setAttemptedAt(null);
+        elseif (\array_key_exists('attemptedAt', $data)) {
+            $object->attemptedAt = null;
         }
         if (\array_key_exists('completedAt', $data) && $data['completedAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['completedAt']);
             if (false === $date_1) {
-                if (is_string($data['completedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['completedAt'])) {
+                if (is_string($data['completedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['completedAt'])) {
                     try {
                         $date_1 = new \DateTime($data['completedAt']);
                     } catch (\Exception) {
@@ -77,82 +80,89 @@ class AttemptDTONormalizer implements DenormalizerInterface, NormalizerInterface
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['completedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCompletedAt($date_1);
+            $object->completedAt = $date_1;
         }
-        elseif (\array_key_exists('completedAt', $data) && $data['completedAt'] === null) {
-            $object->setCompletedAt(null);
+        elseif (\array_key_exists('completedAt', $data)) {
+            $object->completedAt = null;
         }
         if (\array_key_exists('durationMillis', $data) && $data['durationMillis'] !== null) {
-            $object->setDurationMillis($data['durationMillis']);
+            $object->durationMillis = $data['durationMillis'];
         }
-        elseif (\array_key_exists('durationMillis', $data) && $data['durationMillis'] === null) {
-            $object->setDurationMillis(null);
+        elseif (\array_key_exists('durationMillis', $data)) {
+            $object->durationMillis = null;
         }
         if (\array_key_exists('errorMessage', $data) && $data['errorMessage'] !== null) {
-            $object->setErrorMessage($data['errorMessage']);
+            $object->errorMessage = $data['errorMessage'];
         }
-        elseif (\array_key_exists('errorMessage', $data) && $data['errorMessage'] === null) {
-            $object->setErrorMessage(null);
+        elseif (\array_key_exists('errorMessage', $data)) {
+            $object->errorMessage = null;
         }
         if (\array_key_exists('errorType', $data) && $data['errorType'] !== null) {
-            $object->setErrorType($data['errorType']);
+            $object->errorType = $data['errorType'];
         }
-        elseif (\array_key_exists('errorType', $data) && $data['errorType'] === null) {
-            $object->setErrorType(null);
+        elseif (\array_key_exists('errorType', $data)) {
+            $object->errorType = null;
         }
         if (\array_key_exists('request', $data) && $data['request'] !== null) {
-            $object->setRequest($this->denormalizer->denormalize($data['request'], \Logres\Generated\Model\RequestSummary::class, 'json', $context));
+            $object->request = $this->denormalizer->denormalize($data['request'], \Logres\Generated\Model\RequestSummary::class, 'json', $context);
         }
-        elseif (\array_key_exists('request', $data) && $data['request'] === null) {
-            $object->setRequest(null);
+        elseif (\array_key_exists('request', $data)) {
+            $object->request = null;
         }
         if (\array_key_exists('responseBody', $data) && $data['responseBody'] !== null) {
-            $object->setResponseBody($data['responseBody']);
+            $object->responseBody = $data['responseBody'];
         }
-        elseif (\array_key_exists('responseBody', $data) && $data['responseBody'] === null) {
-            $object->setResponseBody(null);
+        elseif (\array_key_exists('responseBody', $data)) {
+            $object->responseBody = null;
         }
         if (\array_key_exists('responseCode', $data) && $data['responseCode'] !== null) {
-            $object->setResponseCode($data['responseCode']);
+            $object->responseCode = $data['responseCode'];
         }
-        elseif (\array_key_exists('responseCode', $data) && $data['responseCode'] === null) {
-            $object->setResponseCode(null);
+        elseif (\array_key_exists('responseCode', $data)) {
+            $object->responseCode = null;
         }
         if (\array_key_exists('success', $data) && $data['success'] !== null) {
-            $object->setSuccess($data['success']);
+            $object->success = $data['success'];
         }
-        elseif (\array_key_exists('success', $data) && $data['success'] === null) {
-            $object->setSuccess(null);
+        elseif (\array_key_exists('success', $data)) {
+            $object->success = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['attemptNumber'] = $data->getAttemptNumber();
-        $dataArray['attemptedAt'] = $data->getAttemptedAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('completedAt') && null !== $data->getCompletedAt()) {
-            $dataArray['completedAt'] = $data->getCompletedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->attemptNumber ?? null)) {
+            $dataArray['attemptNumber'] = $data->attemptNumber;
         }
-        if ($data->isInitialized('durationMillis') && null !== $data->getDurationMillis()) {
-            $dataArray['durationMillis'] = $data->getDurationMillis();
+        if (null !== ($data->attemptedAt ?? null)) {
+            $dataArray['attemptedAt'] = $data->attemptedAt->format('000000' === $data->attemptedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('errorMessage') && null !== $data->getErrorMessage()) {
-            $dataArray['errorMessage'] = $data->getErrorMessage();
+        if (array_key_exists('completedAt', get_object_vars($data)) && null !== ($data->completedAt ?? null)) {
+            $dataArray['completedAt'] = $data->completedAt->format('000000' === $data->completedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('errorType') && null !== $data->getErrorType()) {
-            $dataArray['errorType'] = $data->getErrorType();
+        if (array_key_exists('durationMillis', get_object_vars($data)) && null !== ($data->durationMillis ?? null)) {
+            $dataArray['durationMillis'] = $data->durationMillis;
         }
-        if ($data->isInitialized('request') && null !== $data->getRequest()) {
-            $dataArray['request'] = $data->getRequest() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRequest(), 'json', $context));
+        if (array_key_exists('errorMessage', get_object_vars($data)) && null !== ($data->errorMessage ?? null)) {
+            $dataArray['errorMessage'] = $data->errorMessage;
         }
-        if ($data->isInitialized('responseBody') && null !== $data->getResponseBody()) {
-            $dataArray['responseBody'] = $data->getResponseBody();
+        if (array_key_exists('errorType', get_object_vars($data)) && null !== ($data->errorType ?? null)) {
+            $dataArray['errorType'] = $data->errorType;
         }
-        if ($data->isInitialized('responseCode') && null !== $data->getResponseCode()) {
-            $dataArray['responseCode'] = $data->getResponseCode();
+        if (array_key_exists('request', get_object_vars($data)) && null !== ($data->request ?? null)) {
+            $normalized = $this->normalizer->normalize($data->request, 'json', $context);
+            $dataArray['request'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
         }
-        $dataArray['success'] = $data->getSuccess();
+        if (array_key_exists('responseBody', get_object_vars($data)) && null !== ($data->responseBody ?? null)) {
+            $dataArray['responseBody'] = $data->responseBody;
+        }
+        if (array_key_exists('responseCode', get_object_vars($data)) && null !== ($data->responseCode ?? null)) {
+            $dataArray['responseCode'] = $data->responseCode;
+        }
+        if (null !== ($data->success ?? null)) {
+            $dataArray['success'] = $data->success;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

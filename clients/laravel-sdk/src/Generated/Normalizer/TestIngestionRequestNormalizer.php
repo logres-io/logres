@@ -29,60 +29,63 @@ class TestIngestionRequestNormalizer implements DenormalizerInterface, Normalize
     {
         $object = new \Logres\Generated\Model\TestIngestionRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\TestIngestionRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('application', $data) && $data['application'] !== null) {
-            $object->setApplication($data['application']);
+            $object->application = $data['application'];
             unset($data['application']);
         }
-        elseif (\array_key_exists('application', $data) && $data['application'] === null) {
-            $object->setApplication(null);
+        elseif (\array_key_exists('application', $data)) {
+            $object->application = null;
             unset($data['application']);
         }
         if (\array_key_exists('client', $data) && $data['client'] !== null) {
-            $object->setClient($data['client']);
+            $object->client = $data['client'];
             unset($data['client']);
         }
-        elseif (\array_key_exists('client', $data) && $data['client'] === null) {
-            $object->setClient(null);
+        elseif (\array_key_exists('client', $data)) {
+            $object->client = null;
             unset($data['client']);
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
             unset($data['code']);
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
             unset($data['code']);
         }
         if (\array_key_exists('definition', $data) && $data['definition'] !== null) {
-            $object->setDefinition($this->denormalizer->denormalize($data['definition'], \Logres\Generated\Model\IngestionDefinition::class, 'json', $context));
+            $object->definition = $this->denormalizer->denormalize($data['definition'], \Logres\Generated\Model\IngestionDefinition::class, 'json', $context);
             unset($data['definition']);
         }
-        elseif (\array_key_exists('definition', $data) && $data['definition'] === null) {
-            $object->setDefinition(null);
+        elseif (\array_key_exists('definition', $data)) {
+            $object->definition = null;
             unset($data['definition']);
         }
         if (\array_key_exists('ingestionId', $data) && $data['ingestionId'] !== null) {
-            $object->setIngestionId($data['ingestionId']);
+            $object->ingestionId = $data['ingestionId'];
             unset($data['ingestionId']);
         }
-        elseif (\array_key_exists('ingestionId', $data) && $data['ingestionId'] === null) {
-            $object->setIngestionId(null);
+        elseif (\array_key_exists('ingestionId', $data)) {
+            $object->ingestionId = null;
             unset($data['ingestionId']);
         }
         foreach ($data as $key => $value) {
@@ -95,20 +98,21 @@ class TestIngestionRequestNormalizer implements DenormalizerInterface, Normalize
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('application') && null !== $data->getApplication()) {
-            $dataArray['application'] = $data->getApplication();
+        if (array_key_exists('application', get_object_vars($data)) && null !== ($data->application ?? null)) {
+            $dataArray['application'] = $data->application;
         }
-        if ($data->isInitialized('client') && null !== $data->getClient()) {
-            $dataArray['client'] = $data->getClient();
+        if (array_key_exists('client', get_object_vars($data)) && null !== ($data->client ?? null)) {
+            $dataArray['client'] = $data->client;
         }
-        if ($data->isInitialized('code') && null !== $data->getCode()) {
-            $dataArray['code'] = $data->getCode();
+        if (array_key_exists('code', get_object_vars($data)) && null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
         }
-        if ($data->isInitialized('definition') && null !== $data->getDefinition()) {
-            $dataArray['definition'] = $data->getDefinition() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getDefinition(), 'json', $context));
+        if (array_key_exists('definition', get_object_vars($data)) && null !== ($data->definition ?? null)) {
+            $normalized = $this->normalizer->normalize($data->definition, 'json', $context);
+            $dataArray['definition'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
         }
-        if ($data->isInitialized('ingestionId') && null !== $data->getIngestionId()) {
-            $dataArray['ingestionId'] = $data->getIngestionId();
+        if (array_key_exists('ingestionId', get_object_vars($data)) && null !== ($data->ingestionId ?? null)) {
+            $dataArray['ingestionId'] = $data->ingestionId;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

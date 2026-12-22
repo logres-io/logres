@@ -29,67 +29,70 @@ class EventResponseNormalizer implements DenormalizerInterface, NormalizerInterf
     {
         $object = new \Logres\Generated\Model\EventResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\EventResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('dataUnavailable', $data) && \is_int($data['dataUnavailable'])) {
             $data['dataUnavailable'] = (bool) $data['dataUnavailable'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('aggregate', $data) && $data['aggregate'] !== null) {
-            $object->setAggregate($data['aggregate']);
+            $object->aggregate = $data['aggregate'];
         }
-        elseif (\array_key_exists('aggregate', $data) && $data['aggregate'] === null) {
-            $object->setAggregate(null);
+        elseif (\array_key_exists('aggregate', $data)) {
+            $object->aggregate = null;
         }
         if (\array_key_exists('application', $data) && $data['application'] !== null) {
-            $object->setApplication($data['application']);
+            $object->application = $data['application'];
         }
-        elseif (\array_key_exists('application', $data) && $data['application'] === null) {
-            $object->setApplication(null);
+        elseif (\array_key_exists('application', $data)) {
+            $object->application = null;
         }
         if (\array_key_exists('causationId', $data) && $data['causationId'] !== null) {
-            $object->setCausationId($data['causationId']);
+            $object->causationId = $data['causationId'];
         }
-        elseif (\array_key_exists('causationId', $data) && $data['causationId'] === null) {
-            $object->setCausationId(null);
+        elseif (\array_key_exists('causationId', $data)) {
+            $object->causationId = null;
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('contextData', $data) && $data['contextData'] !== null) {
             $values = [];
             foreach ($data['contextData'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\ContextEntryDTO::class, 'json', $context);
             }
-            $object->setContextData($values);
+            $object->contextData = $values;
         }
-        elseif (\array_key_exists('contextData', $data) && $data['contextData'] === null) {
-            $object->setContextData(null);
+        elseif (\array_key_exists('contextData', $data)) {
+            $object->contextData = null;
         }
         if (\array_key_exists('correlationId', $data) && $data['correlationId'] !== null) {
-            $object->setCorrelationId($data['correlationId']);
+            $object->correlationId = $data['correlationId'];
         }
-        elseif (\array_key_exists('correlationId', $data) && $data['correlationId'] === null) {
-            $object->setCorrelationId(null);
+        elseif (\array_key_exists('correlationId', $data)) {
+            $object->correlationId = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -99,51 +102,51 @@ class EventResponseNormalizer implements DenormalizerInterface, NormalizerInterf
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('data', $data) && $data['data'] !== null) {
-            $object->setData($data['data']);
+            $object->data = $data['data'];
         }
-        elseif (\array_key_exists('data', $data) && $data['data'] === null) {
-            $object->setData(null);
+        elseif (\array_key_exists('data', $data)) {
+            $object->data = null;
         }
         if (\array_key_exists('dataSize', $data) && $data['dataSize'] !== null) {
-            $object->setDataSize($data['dataSize']);
+            $object->dataSize = $data['dataSize'];
         }
-        elseif (\array_key_exists('dataSize', $data) && $data['dataSize'] === null) {
-            $object->setDataSize(null);
+        elseif (\array_key_exists('dataSize', $data)) {
+            $object->dataSize = null;
         }
         if (\array_key_exists('dataUnavailable', $data) && $data['dataUnavailable'] !== null) {
-            $object->setDataUnavailable($data['dataUnavailable']);
+            $object->dataUnavailable = $data['dataUnavailable'];
         }
-        elseif (\array_key_exists('dataUnavailable', $data) && $data['dataUnavailable'] === null) {
-            $object->setDataUnavailable(null);
+        elseif (\array_key_exists('dataUnavailable', $data)) {
+            $object->dataUnavailable = null;
         }
         if (\array_key_exists('deduplicationId', $data) && $data['deduplicationId'] !== null) {
-            $object->setDeduplicationId($data['deduplicationId']);
+            $object->deduplicationId = $data['deduplicationId'];
         }
-        elseif (\array_key_exists('deduplicationId', $data) && $data['deduplicationId'] === null) {
-            $object->setDeduplicationId(null);
+        elseif (\array_key_exists('deduplicationId', $data)) {
+            $object->deduplicationId = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('messageGroup', $data) && $data['messageGroup'] !== null) {
-            $object->setMessageGroup($data['messageGroup']);
+            $object->messageGroup = $data['messageGroup'];
         }
-        elseif (\array_key_exists('messageGroup', $data) && $data['messageGroup'] === null) {
-            $object->setMessageGroup(null);
+        elseif (\array_key_exists('messageGroup', $data)) {
+            $object->messageGroup = null;
         }
         if (\array_key_exists('projectedAt', $data) && $data['projectedAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['projectedAt']);
             if (false === $date_1) {
-                if (is_string($data['projectedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['projectedAt'])) {
+                if (is_string($data['projectedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['projectedAt'])) {
                     try {
                         $date_1 = new \DateTime($data['projectedAt']);
                     } catch (\Exception) {
@@ -153,39 +156,39 @@ class EventResponseNormalizer implements DenormalizerInterface, NormalizerInterf
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['projectedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setProjectedAt($date_1);
+            $object->projectedAt = $date_1;
         }
-        elseif (\array_key_exists('projectedAt', $data) && $data['projectedAt'] === null) {
-            $object->setProjectedAt(null);
+        elseif (\array_key_exists('projectedAt', $data)) {
+            $object->projectedAt = null;
         }
         if (\array_key_exists('source', $data) && $data['source'] !== null) {
-            $object->setSource($data['source']);
+            $object->source = $data['source'];
         }
-        elseif (\array_key_exists('source', $data) && $data['source'] === null) {
-            $object->setSource(null);
+        elseif (\array_key_exists('source', $data)) {
+            $object->source = null;
         }
         if (\array_key_exists('specVersion', $data) && $data['specVersion'] !== null) {
-            $object->setSpecVersion($data['specVersion']);
+            $object->specVersion = $data['specVersion'];
         }
-        elseif (\array_key_exists('specVersion', $data) && $data['specVersion'] === null) {
-            $object->setSpecVersion(null);
+        elseif (\array_key_exists('specVersion', $data)) {
+            $object->specVersion = null;
         }
         if (\array_key_exists('subdomain', $data) && $data['subdomain'] !== null) {
-            $object->setSubdomain($data['subdomain']);
+            $object->subdomain = $data['subdomain'];
         }
-        elseif (\array_key_exists('subdomain', $data) && $data['subdomain'] === null) {
-            $object->setSubdomain(null);
+        elseif (\array_key_exists('subdomain', $data)) {
+            $object->subdomain = null;
         }
         if (\array_key_exists('subject', $data) && $data['subject'] !== null) {
-            $object->setSubject($data['subject']);
+            $object->subject = $data['subject'];
         }
-        elseif (\array_key_exists('subject', $data) && $data['subject'] === null) {
-            $object->setSubject(null);
+        elseif (\array_key_exists('subject', $data)) {
+            $object->subject = null;
         }
         if (\array_key_exists('time', $data) && $data['time'] !== null) {
             $date_2 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['time']);
             if (false === $date_2) {
-                if (is_string($data['time']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['time'])) {
+                if (is_string($data['time']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['time'])) {
                     try {
                         $date_2 = new \DateTime($data['time']);
                     } catch (\Exception) {
@@ -195,70 +198,87 @@ class EventResponseNormalizer implements DenormalizerInterface, NormalizerInterf
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['time'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setTime($date_2);
+            $object->time = $date_2;
         }
-        elseif (\array_key_exists('time', $data) && $data['time'] === null) {
-            $object->setTime(null);
+        elseif (\array_key_exists('time', $data)) {
+            $object->time = null;
         }
         if (\array_key_exists('type', $data) && $data['type'] !== null) {
-            $object->setType($data['type']);
+            $object->type = $data['type'];
         }
-        elseif (\array_key_exists('type', $data) && $data['type'] === null) {
-            $object->setType(null);
+        elseif (\array_key_exists('type', $data)) {
+            $object->type = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('aggregate') && null !== $data->getAggregate()) {
-            $dataArray['aggregate'] = $data->getAggregate();
+        if (array_key_exists('aggregate', get_object_vars($data)) && null !== ($data->aggregate ?? null)) {
+            $dataArray['aggregate'] = $data->aggregate;
         }
-        if ($data->isInitialized('application') && null !== $data->getApplication()) {
-            $dataArray['application'] = $data->getApplication();
+        if (array_key_exists('application', get_object_vars($data)) && null !== ($data->application ?? null)) {
+            $dataArray['application'] = $data->application;
         }
-        if ($data->isInitialized('causationId') && null !== $data->getCausationId()) {
-            $dataArray['causationId'] = $data->getCausationId();
+        if (array_key_exists('causationId', get_object_vars($data)) && null !== ($data->causationId ?? null)) {
+            $dataArray['causationId'] = $data->causationId;
         }
-        if ($data->isInitialized('clientId') && null !== $data->getClientId()) {
-            $dataArray['clientId'] = $data->getClientId();
+        if (array_key_exists('clientId', get_object_vars($data)) && null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        if ($data->isInitialized('contextData') && null !== $data->getContextData()) {
+        if (array_key_exists('contextData', get_object_vars($data)) && null !== ($data->contextData ?? null)) {
             $values = [];
-            foreach ($data->getContextData() as $value) {
-                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            foreach ($data->contextData as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
             }
             $dataArray['contextData'] = $values;
         }
-        if ($data->isInitialized('correlationId') && null !== $data->getCorrelationId()) {
-            $dataArray['correlationId'] = $data->getCorrelationId();
+        if (array_key_exists('correlationId', get_object_vars($data)) && null !== ($data->correlationId ?? null)) {
+            $dataArray['correlationId'] = $data->correlationId;
         }
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('data') && null !== $data->getData()) {
-            $dataArray['data'] = $data->getData();
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('dataSize') && null !== $data->getDataSize()) {
-            $dataArray['dataSize'] = $data->getDataSize();
+        if (array_key_exists('data', get_object_vars($data)) && null !== ($data->data ?? null)) {
+            $dataArray['data'] = $data->data;
         }
-        if ($data->isInitialized('dataUnavailable') && null !== $data->getDataUnavailable()) {
-            $dataArray['dataUnavailable'] = $data->getDataUnavailable();
+        if (array_key_exists('dataSize', get_object_vars($data)) && null !== ($data->dataSize ?? null)) {
+            $dataArray['dataSize'] = $data->dataSize;
         }
-        $dataArray['deduplicationId'] = $data->getDeduplicationId();
-        $dataArray['id'] = $data->getId();
-        if ($data->isInitialized('messageGroup') && null !== $data->getMessageGroup()) {
-            $dataArray['messageGroup'] = $data->getMessageGroup();
+        if (array_key_exists('dataUnavailable', get_object_vars($data)) && null !== ($data->dataUnavailable ?? null)) {
+            $dataArray['dataUnavailable'] = $data->dataUnavailable;
         }
-        if ($data->isInitialized('projectedAt') && null !== $data->getProjectedAt()) {
-            $dataArray['projectedAt'] = $data->getProjectedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->deduplicationId ?? null)) {
+            $dataArray['deduplicationId'] = $data->deduplicationId;
         }
-        $dataArray['source'] = $data->getSource();
-        $dataArray['specVersion'] = $data->getSpecVersion();
-        if ($data->isInitialized('subdomain') && null !== $data->getSubdomain()) {
-            $dataArray['subdomain'] = $data->getSubdomain();
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
         }
-        $dataArray['subject'] = $data->getSubject();
-        $dataArray['time'] = $data->getTime()->format('Y-m-d\TH:i:sP');
-        $dataArray['type'] = $data->getType();
+        if (array_key_exists('messageGroup', get_object_vars($data)) && null !== ($data->messageGroup ?? null)) {
+            $dataArray['messageGroup'] = $data->messageGroup;
+        }
+        if (array_key_exists('projectedAt', get_object_vars($data)) && null !== ($data->projectedAt ?? null)) {
+            $dataArray['projectedAt'] = $data->projectedAt->format('000000' === $data->projectedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->source ?? null)) {
+            $dataArray['source'] = $data->source;
+        }
+        if (null !== ($data->specVersion ?? null)) {
+            $dataArray['specVersion'] = $data->specVersion;
+        }
+        if (array_key_exists('subdomain', get_object_vars($data)) && null !== ($data->subdomain ?? null)) {
+            $dataArray['subdomain'] = $data->subdomain;
+        }
+        if (null !== ($data->subject ?? null)) {
+            $dataArray['subject'] = $data->subject;
+        }
+        if (null !== ($data->time ?? null)) {
+            $dataArray['time'] = $data->time->format('000000' === $data->time->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->type ?? null)) {
+            $dataArray['type'] = $data->type;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

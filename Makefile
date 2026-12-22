@@ -325,7 +325,8 @@ sdk-generate: sdk-spec ## Regenerate the TS + Laravel SDK clients from the spec
 	@echo ">> Laravel SDK (XDEBUG_MODE=off — Homebrew Xdebug blocks CLI PHP otherwise)"
 	cd clients/laravel-sdk && XDEBUG_MODE=off composer install --no-interaction \
 		&& XDEBUG_MODE=off php scripts/prepare-openapi.php \
-		&& XDEBUG_MODE=off vendor/bin/jane-openapi generate --config-file=jane-openapi.php
+		&& XDEBUG_MODE=off vendor/bin/jane-openapi generate --config-file=jane-openapi.php \
+		&& XDEBUG_MODE=off php scripts/add-model-accessors.php
 	@echo ">> SDKs regenerated — review the diff and commit before releasing"
 
 build-java-sdk: ## Build + test the Java SDK (regenerates models from the vendored spec)

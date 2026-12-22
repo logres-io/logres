@@ -24,8 +24,11 @@ package mfatoken
 import (
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -81,22 +84,56 @@ func NewIssuerWithSecrets(secret []byte, previous [][]byte, issuer string) *Issu
 type Claims struct {
 	Subject string
 	Purpose Purpose
+	// passwordFingerprint is set on tokens minted with MintBound.
+	passwordFingerprint string
+}
+
+// BoundTo reports whether the token was minted with MintBound against
+// passwordHash, the account's current one. An enrolment or password-change
+// token is good only while this holds: any later password write (a reset,
+// also within the same second) ends it. An unbound token is bound to nothing.
+func (c *Claims) BoundTo(passwordHash *string) bool {
+	return c.passwordFingerprint != "" &&
+		subtle.ConstantTimeCompare([]byte(c.passwordFingerprint), []byte(fingerprint(passwordHash))) == 1
+}
+
+// fingerprint is a digest of the stored password hash (never the hash itself:
+// the token's holder can read its claims). A missing hash has one of its own.
+func fingerprint(passwordHash *string) string {
+	h := ""
+	if passwordHash != nil {
+		h = *passwordHash
+	}
+	sum := sha256.Sum256([]byte("fc-mfa-pwf|" + h))
+	return base64.RawURLEncoding.EncodeToString(sum[:16])
 }
 
 // Mint signs a token for subject with the given purpose and TTL.
 func (i *Issuer) Mint(subject string, purpose Purpose, ttl time.Duration) (string, error) {
+	return i.mint(subject, purpose, ttl, nil)
+}
+
+// MintBound is Mint for a token that dies with the password it was issued
+// under (see Claims.BoundTo).
+func (i *Issuer) MintBound(subject string, purpose Purpose, ttl time.Duration, passwordHash *string) (string, error) {
+	return i.mint(subject, purpose, ttl, jwt.MapClaims{"pwf": fingerprint(passwordHash)})
+}
+
+func (i *Issuer) mint(subject string, purpose Purpose, ttl time.Duration, claims jwt.MapClaims) (string, error) {
 	if subject == "" {
 		return "", errors.New("mfatoken: subject is required")
 	}
 	now := time.Now().UTC()
-	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+	mc := jwt.MapClaims{
 		"iss": i.issuer,
 		"sub": subject,
 		"prp": string(purpose),
 		"iat": now.Unix(),
 		"nbf": now.Unix(),
 		"exp": now.Add(ttl).Unix(),
-	})
+	}
+	maps.Copy(mc, claims)
+	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, mc)
 	return tok.SignedString(i.secret)
 }
 
@@ -140,5 +177,6 @@ func (i *Issuer) Parse(token string, want Purpose) (*Claims, error) {
 	if Purpose(prp) != want {
 		return nil, fmt.Errorf("mfatoken: wrong purpose %q (want %q)", prp, want)
 	}
-	return &Claims{Subject: sub, Purpose: Purpose(prp)}, nil
+	pwf, _ := mc["pwf"].(string)
+	return &Claims{Subject: sub, Purpose: Purpose(prp), passwordFingerprint: pwf}, nil
 }

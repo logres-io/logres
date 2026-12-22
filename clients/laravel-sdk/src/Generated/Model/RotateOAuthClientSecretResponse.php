@@ -5,51 +5,41 @@ namespace Logres\Generated\Model;
 class RotateOAuthClientSecretResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientSecret;
+    public ?string $clientSecret;
     /**
      * @var \DateTime|null
      */
-    protected $previousSecretExpiresAt;
+    public ?\DateTime $previousSecretExpiresAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -57,17 +47,15 @@ class RotateOAuthClientSecretResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -75,17 +63,15 @@ class RotateOAuthClientSecretResponse
      */
     public function getClientSecret(): ?string
     {
-        return $this->clientSecret;
+        return $this->clientSecret ?? null;
     }
     /**
      * @param string|null $clientSecret
-     *
-     * @return self
      */
     public function setClientSecret(?string $clientSecret): self
     {
-        $this->initialized['clientSecret'] = true;
         $this->clientSecret = $clientSecret;
+
         return $this;
     }
     /**
@@ -93,17 +79,15 @@ class RotateOAuthClientSecretResponse
      */
     public function getPreviousSecretExpiresAt(): ?\DateTime
     {
-        return $this->previousSecretExpiresAt;
+        return $this->previousSecretExpiresAt ?? null;
     }
     /**
      * @param \DateTime|null $previousSecretExpiresAt
-     *
-     * @return self
      */
     public function setPreviousSecretExpiresAt(?\DateTime $previousSecretExpiresAt): self
     {
-        $this->initialized['previousSecretExpiresAt'] = true;
         $this->previousSecretExpiresAt = $previousSecretExpiresAt;
+
         return $this;
     }
 }

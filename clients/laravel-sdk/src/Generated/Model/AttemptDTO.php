@@ -5,69 +5,63 @@ namespace Logres\Generated\Model;
 class AttemptDTO
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var int|null
      */
-    protected $attemptNumber;
+    public ?int $attemptNumber;
     /**
      * @var \DateTime|null
      */
-    protected $attemptedAt;
+    public ?\DateTime $attemptedAt;
     /**
      * @var \DateTime|null
      */
-    protected $completedAt;
+    public ?\DateTime $completedAt;
     /**
      * @var int|null
      */
-    protected $durationMillis;
+    public ?int $durationMillis;
     /**
      * @var string|null
      */
-    protected $errorMessage;
+    public ?string $errorMessage;
     /**
      * @var string|null
      */
-    protected $errorType;
+    public ?string $errorType;
     /**
      * @var RequestSummary|null
      */
-    protected $request;
+    public ?RequestSummary $request;
     /**
      * @var string|null
      */
-    protected $responseBody;
+    public ?string $responseBody;
     /**
      * @var int|null
      */
-    protected $responseCode;
+    public ?int $responseCode;
     /**
      * @var bool|null
      */
-    protected $success;
+    public ?bool $success;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return int|null
      */
     public function getAttemptNumber(): ?int
     {
-        return $this->attemptNumber;
+        return $this->attemptNumber ?? null;
     }
     /**
      * @param int|null $attemptNumber
-     *
-     * @return self
      */
     public function setAttemptNumber(?int $attemptNumber): self
     {
-        $this->initialized['attemptNumber'] = true;
         $this->attemptNumber = $attemptNumber;
+
         return $this;
     }
     /**
@@ -75,17 +69,15 @@ class AttemptDTO
      */
     public function getAttemptedAt(): ?\DateTime
     {
-        return $this->attemptedAt;
+        return $this->attemptedAt ?? null;
     }
     /**
      * @param \DateTime|null $attemptedAt
-     *
-     * @return self
      */
     public function setAttemptedAt(?\DateTime $attemptedAt): self
     {
-        $this->initialized['attemptedAt'] = true;
         $this->attemptedAt = $attemptedAt;
+
         return $this;
     }
     /**
@@ -93,17 +85,15 @@ class AttemptDTO
      */
     public function getCompletedAt(): ?\DateTime
     {
-        return $this->completedAt;
+        return $this->completedAt ?? null;
     }
     /**
      * @param \DateTime|null $completedAt
-     *
-     * @return self
      */
     public function setCompletedAt(?\DateTime $completedAt): self
     {
-        $this->initialized['completedAt'] = true;
         $this->completedAt = $completedAt;
+
         return $this;
     }
     /**
@@ -111,17 +101,15 @@ class AttemptDTO
      */
     public function getDurationMillis(): ?int
     {
-        return $this->durationMillis;
+        return $this->durationMillis ?? null;
     }
     /**
      * @param int|null $durationMillis
-     *
-     * @return self
      */
     public function setDurationMillis(?int $durationMillis): self
     {
-        $this->initialized['durationMillis'] = true;
         $this->durationMillis = $durationMillis;
+
         return $this;
     }
     /**
@@ -129,17 +117,15 @@ class AttemptDTO
      */
     public function getErrorMessage(): ?string
     {
-        return $this->errorMessage;
+        return $this->errorMessage ?? null;
     }
     /**
      * @param string|null $errorMessage
-     *
-     * @return self
      */
     public function setErrorMessage(?string $errorMessage): self
     {
-        $this->initialized['errorMessage'] = true;
         $this->errorMessage = $errorMessage;
+
         return $this;
     }
     /**
@@ -147,35 +133,31 @@ class AttemptDTO
      */
     public function getErrorType(): ?string
     {
-        return $this->errorType;
+        return $this->errorType ?? null;
     }
     /**
      * @param string|null $errorType
-     *
-     * @return self
      */
     public function setErrorType(?string $errorType): self
     {
-        $this->initialized['errorType'] = true;
         $this->errorType = $errorType;
+
         return $this;
     }
     /**
      * @return RequestSummary|null
      */
-    public function getRequest(): ?RequestSummary
+    public function getRequest(): ?\Logres\Generated\Model\RequestSummary
     {
-        return $this->request;
+        return $this->request ?? null;
     }
     /**
      * @param RequestSummary|null $request
-     *
-     * @return self
      */
-    public function setRequest(?RequestSummary $request): self
+    public function setRequest(?\Logres\Generated\Model\RequestSummary $request): self
     {
-        $this->initialized['request'] = true;
         $this->request = $request;
+
         return $this;
     }
     /**
@@ -183,17 +165,15 @@ class AttemptDTO
      */
     public function getResponseBody(): ?string
     {
-        return $this->responseBody;
+        return $this->responseBody ?? null;
     }
     /**
      * @param string|null $responseBody
-     *
-     * @return self
      */
     public function setResponseBody(?string $responseBody): self
     {
-        $this->initialized['responseBody'] = true;
         $this->responseBody = $responseBody;
+
         return $this;
     }
     /**
@@ -201,17 +181,15 @@ class AttemptDTO
      */
     public function getResponseCode(): ?int
     {
-        return $this->responseCode;
+        return $this->responseCode ?? null;
     }
     /**
      * @param int|null $responseCode
-     *
-     * @return self
      */
     public function setResponseCode(?int $responseCode): self
     {
-        $this->initialized['responseCode'] = true;
         $this->responseCode = $responseCode;
+
         return $this;
     }
     /**
@@ -219,17 +197,15 @@ class AttemptDTO
      */
     public function getSuccess(): ?bool
     {
-        return $this->success;
+        return $this->success ?? null;
     }
     /**
      * @param bool|null $success
-     *
-     * @return self
      */
     public function setSuccess(?bool $success): self
     {
-        $this->initialized['success'] = true;
         $this->success = $success;
+
         return $this;
     }
 }

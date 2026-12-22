@@ -29,54 +29,64 @@ class DeliveryPlanNormalizer implements DenormalizerInterface, NormalizerInterfa
     {
         $object = new \Logres\Generated\Model\DeliveryPlan();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\DeliveryPlan::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('body', $data) && $data['body'] !== null) {
-            $object->setBody($data['body']);
+            $object->body = $data['body'];
         }
-        elseif (\array_key_exists('body', $data) && $data['body'] === null) {
-            $object->setBody(null);
+        elseif (\array_key_exists('body', $data)) {
+            $object->body = null;
         }
         if (\array_key_exists('headers', $data) && $data['headers'] !== null) {
             $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['headers'] as $key => $value) {
                 $values[$key] = $value;
             }
-            $object->setHeaders($values);
+            $object->headers = $values;
         }
-        elseif (\array_key_exists('headers', $data) && $data['headers'] === null) {
-            $object->setHeaders(null);
+        elseif (\array_key_exists('headers', $data)) {
+            $object->headers = null;
         }
         if (\array_key_exists('request', $data) && $data['request'] !== null) {
-            $object->setRequest($this->denormalizer->denormalize($data['request'], \Logres\Generated\Model\RequestSummary::class, 'json', $context));
+            $object->request = $this->denormalizer->denormalize($data['request'], \Logres\Generated\Model\RequestSummary::class, 'json', $context);
         }
-        elseif (\array_key_exists('request', $data) && $data['request'] === null) {
-            $object->setRequest(null);
+        elseif (\array_key_exists('request', $data)) {
+            $object->request = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['body'] = $data->getBody();
-        $values = new \Logres\Generated\Runtime\JsonObject();
-        foreach ($data->getHeaders() as $key => $value) {
-            $values[$key] = $value;
+        if (null !== ($data->body ?? null)) {
+            $dataArray['body'] = $data->body;
         }
-        $dataArray['headers'] = $values;
-        $dataArray['request'] = $data->getRequest() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRequest(), 'json', $context));
+        if (null !== ($data->headers ?? null)) {
+            $values = new \Logres\Generated\Runtime\JsonObject();
+            foreach ($data->headers as $key => $value) {
+                $values[$key] = $value;
+            }
+            $dataArray['headers'] = $values;
+        }
+        if (null !== ($data->request ?? null)) {
+            $normalized = $this->normalizer->normalize($data->request, 'json', $context);
+            $dataArray['request'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

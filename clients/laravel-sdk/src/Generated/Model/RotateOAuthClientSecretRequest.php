@@ -8,43 +8,37 @@ class RotateOAuthClientSecretRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var int|null
      */
-    protected $graceSeconds;
+    public ?int $graceSeconds;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'graceSeconds' => 'graceSeconds'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -52,21 +46,15 @@ class RotateOAuthClientSecretRequest implements AdditionalPropertiesInterface
      */
     public function getGraceSeconds(): ?int
     {
-        return $this->graceSeconds;
+        return $this->graceSeconds ?? null;
     }
     /**
      * @param int|null $graceSeconds
-     *
-     * @return self
      */
     public function setGraceSeconds(?int $graceSeconds): self
     {
-        $this->initialized['graceSeconds'] = true;
         $this->graceSeconds = $graceSeconds;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'graceSeconds' => ['graceSeconds', 'getGraceSeconds', 'setGraceSeconds']];
     }
 }

@@ -124,6 +124,7 @@ Any Process Manager (declarative, JVM Function in `client_code` / an `INTEGRATIO
 **Publish / Sync Validation against the Scenario Contract:**
 When a Process Manager targets a `scenarioCode`:
 - Every `dispatchCode` it declares MUST be permitted by either the Scenario's `allowedDispatchCodes` OR the owning `INTEGRATION` application's own dispatch targets (so a customer-specific integration can also dispatch to its own ERP adapter!).
+- Only an anchor with access to the owning application saves a Scenario (it is shared by every client), and adding another application's code to `allowedDispatchCodes` needs access to that application too: it is that application's consent to jobs signed as it (Section 8.1).
 - Every subscribed event type MUST exist (or be a valid 4-segment event type pattern) and the owning app must be permitted to subscribe to it.
 - The graph MUST pass reachability, terminal-state, and Mermaid-generation checks.
 
@@ -586,6 +587,10 @@ Every Process Manager version deterministically generates a **Mermaid v12-safe**
    - Every `pm_instances`, `pm_correlations`, `pm_transitions`, and `pm_seen_events` row carries `client_id`.
    - `CLIENT_SCOPED` Process Managers are invisible to and non-bindable by any other client.
    - Cross-system `INTEGRATION` Process Managers only execute for clients entitled to that `INTEGRATION` application (and only dispatch through connections/pools authorized for that app and client).
+   - **Ownership:** the application a Process Manager's or Scenario's code names owns it. The API refuses any other `applicationId`/`applicationCode`, and the caller needs access to that application and to every client the stored and the new definition serve (`GLOBAL`: an anchor). A Function declares only managers of its own application; a client's Function never declares a `GLOBAL` one.
+   - **Whose account signs:** receivers trust a job as its signing account's, so a manager may emit a job only when that account is its own application's (or its Function's own). Another application's account signs only a job of that application's code that the Scenario's `allowedDispatchCodes` lists, and only to that application's own address (no `targetUrl`). A standalone manager reaches another system through a connection that signs as its own application. Refused `403 DISPATCH_SIGNER_NOT_ALLOWED` at registration and promote, and checked again when each job is emitted.
+   - **The caller too:** whoever registers a manager must itself be allowed to use the accounts that will sign, as for subscriptions: an anchor of the application, or, for a target with a connection, a caller who may use the connection's account.
+   - **Events:** an executor emits only its own application's event types. `POST /api/process-managers/deliver` needs, besides the process permission, an anchor or the event-publishing permission, and access to the event type's application.
 2. **Payload privacy & audited reveal:**
    - Default read APIs redact `instance.data` (returning keys/attributes/state/lineage only).
    - Full payload inspection requires an explicit elevated permission (`processes:payload:read`), writes an audit log entry, and responds with `Cache-Control: no-store` — identical to Durable Workflows.

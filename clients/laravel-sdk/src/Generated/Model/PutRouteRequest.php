@@ -8,155 +8,121 @@ class PutRouteRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * An existing alias name to route to; omitted routes to live
      *
      * @var string|null
      */
-    protected $alias;
+    public ?string $alias;
     /**
      * Opt-in alias prefixes: for each prefix p, "p-<hostname>" serves alias p (live routes only; no hyphens)
      *
      * @var list<string>|null
      */
-    protected $aliasPrefixes;
+    public ?array $aliasPrefixes;
     /**
      * A lowercase DNS hostname covered by a claimed zone (no port, no wildcard)
      *
      * @var string|null
      */
-    protected $hostname;
+    public ?string $hostname;
     /**
      * The path prefix routed to this function, e.g. "/" or "/webhooks"
      *
      * @var string|null
      */
-    protected $pathPrefix;
+    public ?string $pathPrefix;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'alias' => 'alias', 'aliasPrefixes' => 'aliasPrefixes', 'hostname' => 'hostname', 'pathPrefix' => 'pathPrefix'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * An existing alias name to route to; omitted routes to live
-     *
      * @return string|null
      */
     public function getAlias(): ?string
     {
-        return $this->alias;
+        return $this->alias ?? null;
     }
     /**
-     * An existing alias name to route to; omitted routes to live
-     *
      * @param string|null $alias
-     *
-     * @return self
      */
     public function setAlias(?string $alias): self
     {
-        $this->initialized['alias'] = true;
         $this->alias = $alias;
+
         return $this;
     }
     /**
-     * Opt-in alias prefixes: for each prefix p, "p-<hostname>" serves alias p (live routes only; no hyphens)
-     *
      * @return list<string>|null
      */
     public function getAliasPrefixes(): ?array
     {
-        return $this->aliasPrefixes;
+        return $this->aliasPrefixes ?? null;
     }
     /**
-     * Opt-in alias prefixes: for each prefix p, "p-<hostname>" serves alias p (live routes only; no hyphens)
-     *
      * @param list<string>|null $aliasPrefixes
-     *
-     * @return self
      */
     public function setAliasPrefixes(?array $aliasPrefixes): self
     {
-        $this->initialized['aliasPrefixes'] = true;
         $this->aliasPrefixes = $aliasPrefixes;
+
         return $this;
     }
     /**
-     * A lowercase DNS hostname covered by a claimed zone (no port, no wildcard)
-     *
      * @return string|null
      */
     public function getHostname(): ?string
     {
-        return $this->hostname;
+        return $this->hostname ?? null;
     }
     /**
-     * A lowercase DNS hostname covered by a claimed zone (no port, no wildcard)
-     *
      * @param string|null $hostname
-     *
-     * @return self
      */
     public function setHostname(?string $hostname): self
     {
-        $this->initialized['hostname'] = true;
         $this->hostname = $hostname;
+
         return $this;
     }
     /**
-     * The path prefix routed to this function, e.g. "/" or "/webhooks"
-     *
      * @return string|null
      */
     public function getPathPrefix(): ?string
     {
-        return $this->pathPrefix;
+        return $this->pathPrefix ?? null;
     }
     /**
-     * The path prefix routed to this function, e.g. "/" or "/webhooks"
-     *
      * @param string|null $pathPrefix
-     *
-     * @return self
      */
     public function setPathPrefix(?string $pathPrefix): self
     {
-        $this->initialized['pathPrefix'] = true;
         $this->pathPrefix = $pathPrefix;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'alias' => ['alias', 'getAlias', 'setAlias'], 'aliasPrefixes' => ['aliasPrefixes', 'getAliasPrefixes', 'setAliasPrefixes'], 'hostname' => ['hostname', 'getHostname', 'setHostname'], 'pathPrefix' => ['pathPrefix', 'getPathPrefix', 'setPathPrefix']];
     }
 }

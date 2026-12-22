@@ -495,7 +495,7 @@ Inside a handler, `auth.authenticate(&req).await` returns `ResolvedAuth` (`conte
 | Topic | Behaviour |
 |---|---|
 | No session and no token | `401 UNAUTHENTICATED`. For an **HTML navigation** the framework answers `302 /auth/login?returnTo=<path and query>` instead, so a server-rendered page sends people to sign in. An SPA's `fetch` gets the `401` and navigates itself. In Go, a `401` returned as an error becomes the `302`; a handler that writes a `401` itself is not redirected |
-| Route that does not require a context | Go `Sessions.Current(r)`, Rust `auth.current_session(&req.headers)` read the session |
+| Route that does not require a context | Go `Sessions.Current(r)`, Rust `auth.current_session(&req.headers).await?` read the session (a store that fails is a `500`) |
 | Credentials present at all | Go `Module.CarriesCredentials(r)`, for a route that also serves callers without them and must still answer a bad credential `401` |
 | Permission check in a use case | `context.hasPermission(...)` in `authorize`; see [context](/framework/core/context/) |
 | Field workers | See [field workers](/framework/web/field-workers/) |
@@ -889,7 +889,10 @@ auth.build(boot, { sessions: "memory" });         // memory
 <TabItem label="Rust">
 
 ```rust
-PostgresSessionStore::new(db, clock);  // migration_set(); purge_expired()
+// migration_set() creates the table; spawn_purge starts the loop auth-session-purge
+let store = Arc::new(PostgresSessionStore::new(db, clock));
+store.spawn_purge(boot)?;
+
 RedisSessionStore::new(conn, clock);
 CookieSessionStore::new(CookieKeys::parse(&keys)?, clock);
 MemorySessionStore::new(clock);
@@ -900,7 +903,7 @@ MemorySessionStore::new(clock);
 
 | Store | Revocable on logout | Notes |
 |---|---|---|
-| `database` | yes | Table `fw_session`. The loop `auth-session-purge` deletes expired rows every 10 minutes, 1000 at a time. Java: `DatabaseSessionStore.declare(app)` first (`seroni-data`) |
+| `database` | yes | Table `fw_session`. The loop `auth-session-purge` deletes expired rows every 10 minutes, 1000 at a time. Java: `DatabaseSessionStore.declare(app)` first (`seroni-data`). Rust: `store.spawn_purge(boot)` starts the loop |
 | `redis` | yes | Go and Rust need Redis 6.2 or later (`GETDEL`) |
 | `cookie` | **no**: a copy of the cookie taken before logout works until it expires | Needs `auth.cookie-keys` |
 | `memory` | yes | One process only |
@@ -993,7 +996,7 @@ cfg.absolute_lifetime = Duration::from_secs(8 * 3600);
 
 | Timeout | Default | Meaning |
 |---|---|---|
-| idle | 30 minutes (1 hour in Rust `AuthConfig::new`) | Ends a session nobody has used for that long |
+| idle | 30 minutes | Ends a session nobody has used for that long |
 | absolute | 8 hours, matching the platform's own session length in production | Ends every session that long after sign-in, however busy. Never extended. An idle timeout longer than it fails start-up |
 
 | Behaviour | Rule |
@@ -1092,8 +1095,10 @@ The module keys `/auth/login` and `/auth/callback` on the TCP peer and takes no 
 <TabItem label="Rust">
 
 ```rust
-// limiter: a seroni_ratelimit::RateLimiter, policy: a RateLimitPolicy
-cfg.login_rate_limit = Some((limiter, policy));
+use seroni_auth::LoginRateLimit;
+
+cfg.login_rate_limit = Some(LoginRateLimit::behind_proxies(1)?);
+// LoginRateLimit::new(limiter, key_fn) shares one across replicas; None removes it
 ```
 
 </TabItem>

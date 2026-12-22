@@ -13,6 +13,7 @@ import (
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/deliveryhold"
 	"github.com/logres-io/logres/internal/platform/shared/repocommon"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
@@ -177,7 +178,7 @@ func (r *Repository) FindByApplicationAndClient(ctx context.Context, application
 
 // Persist implements usecasepgx.Persist[Connection].
 func (r *Repository) Persist(ctx context.Context, c *Connection, tx *usecasepgx.DbTx) error {
-	return r.q.WithTx(tx.Inner()).ConnectionUpsert(ctx, dbq.ConnectionUpsertParams{
+	if err := r.q.WithTx(tx.Inner()).ConnectionUpsert(ctx, dbq.ConnectionUpsertParams{
 		ID:               c.ID,
 		Code:             c.Code,
 		Name:             c.Name,
@@ -191,12 +192,18 @@ func (r *Repository) Persist(ctx context.Context, c *Connection, tx *usecasepgx.
 		UpdatedAt:        time.Now().UTC(),
 		ApplicationCode:  c.ApplicationCode,
 		Source:           string(c.Source),
-	})
+	}); err != nil {
+		return err
+	}
+	return deliveryhold.Record(ctx, tx.Inner(), deliveryhold.Connection, c.ID, c.Status != StatusActive)
 }
 
 // Delete removes the row.
 func (r *Repository) Delete(ctx context.Context, c *Connection, tx *usecasepgx.DbTx) error {
-	return r.q.WithTx(tx.Inner()).ConnectionDelete(ctx, c.ID)
+	if err := r.q.WithTx(tx.Inner()).ConnectionDelete(ctx, c.ID); err != nil {
+		return err
+	}
+	return deliveryhold.Record(ctx, tx.Inner(), deliveryhold.Connection, c.ID, false)
 }
 
 // rowToConnection hydrates the entity from its row. A status or source value

@@ -29,46 +29,55 @@ class FireNowResponseNormalizer implements DenormalizerInterface, NormalizerInte
     {
         $object = new \Logres\Generated\Model\FireNowResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\FireNowResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('instanceId', $data) && $data['instanceId'] !== null) {
-            $object->setInstanceId($data['instanceId']);
+            $object->instanceId = $data['instanceId'];
         }
-        elseif (\array_key_exists('instanceId', $data) && $data['instanceId'] === null) {
-            $object->setInstanceId(null);
+        elseif (\array_key_exists('instanceId', $data)) {
+            $object->instanceId = null;
         }
         if (\array_key_exists('scheduledJobId', $data) && $data['scheduledJobId'] !== null) {
-            $object->setScheduledJobId($data['scheduledJobId']);
+            $object->scheduledJobId = $data['scheduledJobId'];
         }
-        elseif (\array_key_exists('scheduledJobId', $data) && $data['scheduledJobId'] === null) {
-            $object->setScheduledJobId(null);
+        elseif (\array_key_exists('scheduledJobId', $data)) {
+            $object->scheduledJobId = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['id'] = $data->getId();
-        $dataArray['instanceId'] = $data->getInstanceId();
-        $dataArray['scheduledJobId'] = $data->getScheduledJobId();
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->instanceId ?? null)) {
+            $dataArray['instanceId'] = $data->instanceId;
+        }
+        if (null !== ($data->scheduledJobId ?? null)) {
+            $dataArray['scheduledJobId'] = $data->scheduledJobId;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

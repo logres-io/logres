@@ -29,24 +29,27 @@ class IngestionSetArchiveResponseNormalizer implements DenormalizerInterface, No
     {
         $object = new \Logres\Generated\Model\IngestionSetArchiveResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionSetArchiveResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('appliedAt', $data) && $data['appliedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['appliedAt']);
             if (false === $date) {
-                if (is_string($data['appliedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['appliedAt'])) {
+                if (is_string($data['appliedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['appliedAt'])) {
                     try {
                         $date = new \DateTime($data['appliedAt']);
                     } catch (\Exception) {
@@ -56,77 +59,91 @@ class IngestionSetArchiveResponseNormalizer implements DenormalizerInterface, No
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['appliedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setAppliedAt($date);
+            $object->appliedAt = $date;
         }
-        elseif (\array_key_exists('appliedAt', $data) && $data['appliedAt'] === null) {
-            $object->setAppliedAt(null);
+        elseif (\array_key_exists('appliedAt', $data)) {
+            $object->appliedAt = null;
         }
         if (\array_key_exists('appliedBy', $data) && $data['appliedBy'] !== null) {
-            $object->setAppliedBy($data['appliedBy']);
+            $object->appliedBy = $data['appliedBy'];
         }
-        elseif (\array_key_exists('appliedBy', $data) && $data['appliedBy'] === null) {
-            $object->setAppliedBy(null);
+        elseif (\array_key_exists('appliedBy', $data)) {
+            $object->appliedBy = null;
         }
         if (\array_key_exists('applyId', $data) && $data['applyId'] !== null) {
-            $object->setApplyId($data['applyId']);
+            $object->applyId = $data['applyId'];
         }
-        elseif (\array_key_exists('applyId', $data) && $data['applyId'] === null) {
-            $object->setApplyId(null);
+        elseif (\array_key_exists('applyId', $data)) {
+            $object->applyId = null;
         }
         if (\array_key_exists('files', $data) && $data['files'] !== null) {
             $values = [];
             foreach ($data['files'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SetFile::class, 'json', $context);
             }
-            $object->setFiles($values);
+            $object->files = $values;
         }
-        elseif (\array_key_exists('files', $data) && $data['files'] === null) {
-            $object->setFiles(null);
+        elseif (\array_key_exists('files', $data)) {
+            $object->files = null;
         }
         if (\array_key_exists('goingBackTo', $data) && $data['goingBackTo'] !== null) {
-            $object->setGoingBackTo($data['goingBackTo']);
+            $object->goingBackTo = $data['goingBackTo'];
         }
-        elseif (\array_key_exists('goingBackTo', $data) && $data['goingBackTo'] === null) {
-            $object->setGoingBackTo(null);
+        elseif (\array_key_exists('goingBackTo', $data)) {
+            $object->goingBackTo = null;
         }
         if (\array_key_exists('items', $data) && $data['items'] !== null) {
             $values_1 = [];
             foreach ($data['items'] as $value_1) {
                 $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\IngestionSetItem::class, 'json', $context);
             }
-            $object->setItems($values_1);
+            $object->items = $values_1;
         }
-        elseif (\array_key_exists('items', $data) && $data['items'] === null) {
-            $object->setItems(null);
+        elseif (\array_key_exists('items', $data)) {
+            $object->items = null;
         }
         if (\array_key_exists('set', $data) && $data['set'] !== null) {
-            $object->setSet($data['set']);
+            $object->set = $data['set'];
         }
-        elseif (\array_key_exists('set', $data) && $data['set'] === null) {
-            $object->setSet(null);
+        elseif (\array_key_exists('set', $data)) {
+            $object->set = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['appliedAt'] = $data->getAppliedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['appliedBy'] = $data->getAppliedBy();
-        $dataArray['applyId'] = $data->getApplyId();
-        $values = [];
-        foreach ($data->getFiles() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->appliedAt ?? null)) {
+            $dataArray['appliedAt'] = $data->appliedAt->format('000000' === $data->appliedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['files'] = $values;
-        if ($data->isInitialized('goingBackTo') && null !== $data->getGoingBackTo()) {
-            $dataArray['goingBackTo'] = $data->getGoingBackTo();
+        if (null !== ($data->appliedBy ?? null)) {
+            $dataArray['appliedBy'] = $data->appliedBy;
         }
-        $values_1 = [];
-        foreach ($data->getItems() as $value_1) {
-            $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+        if (null !== ($data->applyId ?? null)) {
+            $dataArray['applyId'] = $data->applyId;
         }
-        $dataArray['items'] = $values_1;
-        $dataArray['set'] = $data->getSet();
+        if (null !== ($data->files ?? null)) {
+            $values = [];
+            foreach ($data->files as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['files'] = $values;
+        }
+        if (array_key_exists('goingBackTo', get_object_vars($data)) && null !== ($data->goingBackTo ?? null)) {
+            $dataArray['goingBackTo'] = $data->goingBackTo;
+        }
+        if (null !== ($data->items ?? null)) {
+            $values_1 = [];
+            foreach ($data->items as $value_1) {
+                $normalized_1 = $value_1 === null ? null : $this->normalizer->normalize($value_1, 'json', $context);
+                $values_1[] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
+            }
+            $dataArray['items'] = $values_1;
+        }
+        if (null !== ($data->set ?? null)) {
+            $dataArray['set'] = $data->set;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

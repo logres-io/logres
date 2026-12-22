@@ -7,7 +7,7 @@ namespace Logres\DTOs;
 /**
  * A role assigned to a principal.
  *
- * Matches the platform's RoleAssignmentDto returned by
+ * Matches the platform's RoleAssignmentDTO returned by
  * GET /api/principals/{id}/roles and as items inside
  * PUT /api/principals/{id}/roles response.
  */

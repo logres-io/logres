@@ -95,19 +95,22 @@ func (s *inflightSet) removeSettled(batch []laneJob) {
 }
 
 // filterNotInFlight drops any claim whose id is already in flight, under one
-// lock acquisition for the whole batch.
+// lock acquisition for the whole batch, and any repeat of an id within the
+// batch: two jobs can share an id (an id collision), and everything from here
+// to the broker is keyed by it (SQS refuses a whole batch that repeats one).
+// The repeat stays PENDING and is claimed once the first is finished.
 func (s *inflightSet) filterNotInFlight(claims []dispatchClaim) (fresh []dispatchClaim, already int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.jobs) == 0 {
-		return claims, 0
-	}
 	fresh = claims[:0]
+	taken := make(map[string]struct{}, len(claims))
 	for _, c := range claims {
-		if _, ok := s.jobs[c.id]; ok {
+		_, inFlight := s.jobs[c.id]
+		if _, repeated := taken[c.id]; inFlight || repeated {
 			already++
 			continue
 		}
+		taken[c.id] = struct{}{}
 		fresh = append(fresh, c)
 	}
 	return fresh, already

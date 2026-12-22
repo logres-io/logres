@@ -5,229 +5,181 @@ namespace Logres\Generated\Model;
 class RequeueByFilterPreviewResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * count broken down by status
      *
-     * @var array<string, int>|null
+     * @var iterable<string, int>|null
      */
-    protected $byStatus;
+    public ?iterable $byStatus;
     /**
      * COMPLETED jobs the filter matches that the caller can see. A requeue skips them; they are redriven only with redriveCompleted and confirmRedriveCompleted
      *
      * @var int|null
      */
-    protected $completedCount;
+    public ?int $completedCount;
     /**
      * Jobs the filter matches in the window that the caller can see
      *
      * @var int|null
      */
-    protected $count;
+    public ?int $count;
     /**
      * How many of them a requeue would reset for this caller (not COMPLETED, not in flight); send it back as confirmCount
      *
      * @var int|null
      */
-    protected $eligibleCount;
+    public ?int $eligibleCount;
     /**
      * QUEUED or PROCESSING jobs the filter matches; a requeue never resets them
      *
      * @var int|null
      */
-    protected $inFlightCount;
+    public ?int $inFlightCount;
     /**
      * eligibleCount + completedCount: the confirmCount of a request that also redrives COMPLETED jobs
      *
      * @var int|null
      */
-    protected $redriveEligibleCount;
+    public ?int $redriveEligibleCount;
     /**
      * @var WindowResponse|null
      */
-    protected $window;
+    public ?WindowResponse $window;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * count broken down by status
-     *
-     * @return array<string, int>|null
+     * @return iterable<string, int>|null
      */
     public function getByStatus(): ?iterable
     {
-        return $this->byStatus;
+        return $this->byStatus ?? null;
     }
     /**
-     * count broken down by status
-     *
-     * @param array<string, int>|null $byStatus
-     *
-     * @return self
+     * @param iterable<string, int>|null $byStatus
      */
     public function setByStatus(?iterable $byStatus): self
     {
-        $this->initialized['byStatus'] = true;
         $this->byStatus = $byStatus;
+
         return $this;
     }
     /**
-     * COMPLETED jobs the filter matches that the caller can see. A requeue skips them; they are redriven only with redriveCompleted and confirmRedriveCompleted
-     *
      * @return int|null
      */
     public function getCompletedCount(): ?int
     {
-        return $this->completedCount;
+        return $this->completedCount ?? null;
     }
     /**
-     * COMPLETED jobs the filter matches that the caller can see. A requeue skips them; they are redriven only with redriveCompleted and confirmRedriveCompleted
-     *
      * @param int|null $completedCount
-     *
-     * @return self
      */
     public function setCompletedCount(?int $completedCount): self
     {
-        $this->initialized['completedCount'] = true;
         $this->completedCount = $completedCount;
+
         return $this;
     }
     /**
-     * Jobs the filter matches in the window that the caller can see
-     *
      * @return int|null
      */
     public function getCount(): ?int
     {
-        return $this->count;
+        return $this->count ?? null;
     }
     /**
-     * Jobs the filter matches in the window that the caller can see
-     *
      * @param int|null $count
-     *
-     * @return self
      */
     public function setCount(?int $count): self
     {
-        $this->initialized['count'] = true;
         $this->count = $count;
+
         return $this;
     }
     /**
-     * How many of them a requeue would reset for this caller (not COMPLETED, not in flight); send it back as confirmCount
-     *
      * @return int|null
      */
     public function getEligibleCount(): ?int
     {
-        return $this->eligibleCount;
+        return $this->eligibleCount ?? null;
     }
     /**
-     * How many of them a requeue would reset for this caller (not COMPLETED, not in flight); send it back as confirmCount
-     *
      * @param int|null $eligibleCount
-     *
-     * @return self
      */
     public function setEligibleCount(?int $eligibleCount): self
     {
-        $this->initialized['eligibleCount'] = true;
         $this->eligibleCount = $eligibleCount;
+
         return $this;
     }
     /**
-     * QUEUED or PROCESSING jobs the filter matches; a requeue never resets them
-     *
      * @return int|null
      */
     public function getInFlightCount(): ?int
     {
-        return $this->inFlightCount;
+        return $this->inFlightCount ?? null;
     }
     /**
-     * QUEUED or PROCESSING jobs the filter matches; a requeue never resets them
-     *
      * @param int|null $inFlightCount
-     *
-     * @return self
      */
     public function setInFlightCount(?int $inFlightCount): self
     {
-        $this->initialized['inFlightCount'] = true;
         $this->inFlightCount = $inFlightCount;
+
         return $this;
     }
     /**
-     * eligibleCount + completedCount: the confirmCount of a request that also redrives COMPLETED jobs
-     *
      * @return int|null
      */
     public function getRedriveEligibleCount(): ?int
     {
-        return $this->redriveEligibleCount;
+        return $this->redriveEligibleCount ?? null;
     }
     /**
-     * eligibleCount + completedCount: the confirmCount of a request that also redrives COMPLETED jobs
-     *
      * @param int|null $redriveEligibleCount
-     *
-     * @return self
      */
     public function setRedriveEligibleCount(?int $redriveEligibleCount): self
     {
-        $this->initialized['redriveEligibleCount'] = true;
         $this->redriveEligibleCount = $redriveEligibleCount;
+
         return $this;
     }
     /**
      * @return WindowResponse|null
      */
-    public function getWindow(): ?WindowResponse
+    public function getWindow(): ?\Logres\Generated\Model\WindowResponse
     {
-        return $this->window;
+        return $this->window ?? null;
     }
     /**
      * @param WindowResponse|null $window
-     *
-     * @return self
      */
-    public function setWindow(?WindowResponse $window): self
+    public function setWindow(?\Logres\Generated\Model\WindowResponse $window): self
     {
-        $this->initialized['window'] = true;
         $this->window = $window;
+
         return $this;
     }
 }

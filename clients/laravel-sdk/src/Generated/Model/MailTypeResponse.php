@@ -5,67 +5,61 @@ namespace Logres\Generated\Model;
 class MailTypeResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $applicationCode;
-    /**
-     * @var string|null
-     */
-    protected $code;
+    public ?string $code;
     /**
      * @var int|null
      */
-    protected $declaredRepeatWindowSeconds;
+    public ?int $declaredRepeatWindowSeconds;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var bool|null
      */
-    protected $essential;
+    public ?bool $essential;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $meterId;
+    public ?string $meterId;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * The operator's window; null: the declared one is in force
      *
      * @var int|null
      */
-    protected $repeatWindowSeconds;
+    public ?int $repeatWindowSeconds;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -73,17 +67,15 @@ class MailTypeResponse
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -91,17 +83,15 @@ class MailTypeResponse
      */
     public function getDeclaredRepeatWindowSeconds(): ?int
     {
-        return $this->declaredRepeatWindowSeconds;
+        return $this->declaredRepeatWindowSeconds ?? null;
     }
     /**
      * @param int|null $declaredRepeatWindowSeconds
-     *
-     * @return self
      */
     public function setDeclaredRepeatWindowSeconds(?int $declaredRepeatWindowSeconds): self
     {
-        $this->initialized['declaredRepeatWindowSeconds'] = true;
         $this->declaredRepeatWindowSeconds = $declaredRepeatWindowSeconds;
+
         return $this;
     }
     /**
@@ -109,17 +99,15 @@ class MailTypeResponse
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -127,17 +115,15 @@ class MailTypeResponse
      */
     public function getEssential(): ?bool
     {
-        return $this->essential;
+        return $this->essential ?? null;
     }
     /**
      * @param bool|null $essential
-     *
-     * @return self
      */
     public function setEssential(?bool $essential): self
     {
-        $this->initialized['essential'] = true;
         $this->essential = $essential;
+
         return $this;
     }
     /**
@@ -145,17 +131,15 @@ class MailTypeResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -163,17 +147,15 @@ class MailTypeResponse
      */
     public function getMeterId(): ?string
     {
-        return $this->meterId;
+        return $this->meterId ?? null;
     }
     /**
      * @param string|null $meterId
-     *
-     * @return self
      */
     public function setMeterId(?string $meterId): self
     {
-        $this->initialized['meterId'] = true;
         $this->meterId = $meterId;
+
         return $this;
     }
     /**
@@ -181,39 +163,31 @@ class MailTypeResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * The operator's window; null: the declared one is in force
-     *
      * @return int|null
      */
     public function getRepeatWindowSeconds(): ?int
     {
-        return $this->repeatWindowSeconds;
+        return $this->repeatWindowSeconds ?? null;
     }
     /**
-     * The operator's window; null: the declared one is in force
-     *
      * @param int|null $repeatWindowSeconds
-     *
-     * @return self
      */
     public function setRepeatWindowSeconds(?int $repeatWindowSeconds): self
     {
-        $this->initialized['repeatWindowSeconds'] = true;
         $this->repeatWindowSeconds = $repeatWindowSeconds;
+
         return $this;
     }
 }

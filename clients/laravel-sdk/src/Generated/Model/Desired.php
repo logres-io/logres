@@ -5,77 +5,65 @@ namespace Logres\Generated\Model;
 class Desired
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var TokenAuth|null
      */
-    protected $auth;
+    public ?TokenAuth $auth;
     /**
      * @var list<_Function>|null
      */
-    protected $functions;
+    public ?array $functions;
     /**
      * @var string|null
      */
-    protected $pool;
+    public ?string $pool;
     /**
      * @var int|null
      */
-    protected $revision;
+    public ?int $revision;
     /**
      * @var list<Route>|null
      */
-    protected $routes;
+    public ?array $routes;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
      * @return TokenAuth|null
      */
-    public function getAuth(): ?TokenAuth
+    public function getAuth(): ?\Logres\Generated\Model\TokenAuth
     {
-        return $this->auth;
+        return $this->auth ?? null;
     }
     /**
      * @param TokenAuth|null $auth
-     *
-     * @return self
      */
-    public function setAuth(?TokenAuth $auth): self
+    public function setAuth(?\Logres\Generated\Model\TokenAuth $auth): self
     {
-        $this->initialized['auth'] = true;
         $this->auth = $auth;
+
         return $this;
     }
     /**
@@ -83,17 +71,15 @@ class Desired
      */
     public function getFunctions(): ?array
     {
-        return $this->functions;
+        return $this->functions ?? null;
     }
     /**
      * @param list<_Function>|null $functions
-     *
-     * @return self
      */
     public function setFunctions(?array $functions): self
     {
-        $this->initialized['functions'] = true;
         $this->functions = $functions;
+
         return $this;
     }
     /**
@@ -101,17 +87,15 @@ class Desired
      */
     public function getPool(): ?string
     {
-        return $this->pool;
+        return $this->pool ?? null;
     }
     /**
      * @param string|null $pool
-     *
-     * @return self
      */
     public function setPool(?string $pool): self
     {
-        $this->initialized['pool'] = true;
         $this->pool = $pool;
+
         return $this;
     }
     /**
@@ -119,17 +103,15 @@ class Desired
      */
     public function getRevision(): ?int
     {
-        return $this->revision;
+        return $this->revision ?? null;
     }
     /**
      * @param int|null $revision
-     *
-     * @return self
      */
     public function setRevision(?int $revision): self
     {
-        $this->initialized['revision'] = true;
         $this->revision = $revision;
+
         return $this;
     }
     /**
@@ -137,17 +119,15 @@ class Desired
      */
     public function getRoutes(): ?array
     {
-        return $this->routes;
+        return $this->routes ?? null;
     }
     /**
      * @param list<Route>|null $routes
-     *
-     * @return self
      */
     public function setRoutes(?array $routes): self
     {
-        $this->initialized['routes'] = true;
         $this->routes = $routes;
+
         return $this;
     }
 }

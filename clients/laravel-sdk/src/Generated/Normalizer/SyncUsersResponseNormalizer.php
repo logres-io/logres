@@ -29,78 +29,89 @@ class SyncUsersResponseNormalizer implements DenormalizerInterface, NormalizerIn
     {
         $object = new \Logres\Generated\Model\SyncUsersResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncUsersResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('created', $data) && $data['created'] !== null) {
-            $object->setCreated($data['created']);
+            $object->created = $data['created'];
         }
-        elseif (\array_key_exists('created', $data) && $data['created'] === null) {
-            $object->setCreated(null);
+        elseif (\array_key_exists('created', $data)) {
+            $object->created = null;
         }
         if (\array_key_exists('deleted', $data) && $data['deleted'] !== null) {
-            $object->setDeleted($data['deleted']);
+            $object->deleted = $data['deleted'];
         }
-        elseif (\array_key_exists('deleted', $data) && $data['deleted'] === null) {
-            $object->setDeleted(null);
+        elseif (\array_key_exists('deleted', $data)) {
+            $object->deleted = null;
         }
         if (\array_key_exists('passwordHashIgnored', $data) && $data['passwordHashIgnored'] !== null) {
             $values = [];
             foreach ($data['passwordHashIgnored'] as $value) {
                 $values[] = $value;
             }
-            $object->setPasswordHashIgnored($values);
+            $object->passwordHashIgnored = $values;
         }
-        elseif (\array_key_exists('passwordHashIgnored', $data) && $data['passwordHashIgnored'] === null) {
-            $object->setPasswordHashIgnored(null);
+        elseif (\array_key_exists('passwordHashIgnored', $data)) {
+            $object->passwordHashIgnored = null;
         }
         if (\array_key_exists('syncedEmails', $data) && $data['syncedEmails'] !== null) {
             $values_1 = [];
             foreach ($data['syncedEmails'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setSyncedEmails($values_1);
+            $object->syncedEmails = $values_1;
         }
-        elseif (\array_key_exists('syncedEmails', $data) && $data['syncedEmails'] === null) {
-            $object->setSyncedEmails(null);
+        elseif (\array_key_exists('syncedEmails', $data)) {
+            $object->syncedEmails = null;
         }
         if (\array_key_exists('updated', $data) && $data['updated'] !== null) {
-            $object->setUpdated($data['updated']);
+            $object->updated = $data['updated'];
         }
-        elseif (\array_key_exists('updated', $data) && $data['updated'] === null) {
-            $object->setUpdated(null);
+        elseif (\array_key_exists('updated', $data)) {
+            $object->updated = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['created'] = $data->getCreated();
-        $dataArray['deleted'] = $data->getDeleted();
-        if ($data->isInitialized('passwordHashIgnored') && null !== $data->getPasswordHashIgnored()) {
+        if (null !== ($data->created ?? null)) {
+            $dataArray['created'] = $data->created;
+        }
+        if (null !== ($data->deleted ?? null)) {
+            $dataArray['deleted'] = $data->deleted;
+        }
+        if (array_key_exists('passwordHashIgnored', get_object_vars($data)) && null !== ($data->passwordHashIgnored ?? null)) {
             $values = [];
-            foreach ($data->getPasswordHashIgnored() as $value) {
+            foreach ($data->passwordHashIgnored as $value) {
                 $values[] = $value;
             }
             $dataArray['passwordHashIgnored'] = $values;
         }
-        $values_1 = [];
-        foreach ($data->getSyncedEmails() as $value_1) {
-            $values_1[] = $value_1;
+        if (null !== ($data->syncedEmails ?? null)) {
+            $values_1 = [];
+            foreach ($data->syncedEmails as $value_1) {
+                $values_1[] = $value_1;
+            }
+            $dataArray['syncedEmails'] = $values_1;
         }
-        $dataArray['syncedEmails'] = $values_1;
-        $dataArray['updated'] = $data->getUpdated();
+        if (null !== ($data->updated ?? null)) {
+            $dataArray['updated'] = $data->updated;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

@@ -29,12 +29,15 @@ class UpdateOAuthClientRequestNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\UpdateOAuthClientRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\UpdateOAuthClientRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('apiAccess', $data) && \is_int($data['apiAccess'])) {
@@ -44,19 +47,19 @@ class UpdateOAuthClientRequestNormalizer implements DenormalizerInterface, Norma
             $data['pkceRequired'] = (bool) $data['pkceRequired'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('accessTokenSignedResponseAlg', $data) && $data['accessTokenSignedResponseAlg'] !== null) {
-            $object->setAccessTokenSignedResponseAlg($data['accessTokenSignedResponseAlg']);
+            $object->accessTokenSignedResponseAlg = $data['accessTokenSignedResponseAlg'];
             unset($data['accessTokenSignedResponseAlg']);
         }
-        elseif (\array_key_exists('accessTokenSignedResponseAlg', $data) && $data['accessTokenSignedResponseAlg'] === null) {
-            $object->setAccessTokenSignedResponseAlg(null);
+        elseif (\array_key_exists('accessTokenSignedResponseAlg', $data)) {
+            $object->accessTokenSignedResponseAlg = null;
             unset($data['accessTokenSignedResponseAlg']);
         }
         if (\array_key_exists('allowedOrigins', $data) && $data['allowedOrigins'] !== null) {
@@ -64,19 +67,19 @@ class UpdateOAuthClientRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['allowedOrigins'] as $value) {
                 $values[] = $value;
             }
-            $object->setAllowedOrigins($values);
+            $object->allowedOrigins = $values;
             unset($data['allowedOrigins']);
         }
-        elseif (\array_key_exists('allowedOrigins', $data) && $data['allowedOrigins'] === null) {
-            $object->setAllowedOrigins(null);
+        elseif (\array_key_exists('allowedOrigins', $data)) {
+            $object->allowedOrigins = null;
             unset($data['allowedOrigins']);
         }
         if (\array_key_exists('apiAccess', $data) && $data['apiAccess'] !== null) {
-            $object->setApiAccess($data['apiAccess']);
+            $object->apiAccess = $data['apiAccess'];
             unset($data['apiAccess']);
         }
-        elseif (\array_key_exists('apiAccess', $data) && $data['apiAccess'] === null) {
-            $object->setApiAccess(null);
+        elseif (\array_key_exists('apiAccess', $data)) {
+            $object->apiAccess = null;
             unset($data['apiAccess']);
         }
         if (\array_key_exists('applicationIds', $data) && $data['applicationIds'] !== null) {
@@ -84,19 +87,19 @@ class UpdateOAuthClientRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['applicationIds'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setApplicationIds($values_1);
+            $object->applicationIds = $values_1;
             unset($data['applicationIds']);
         }
-        elseif (\array_key_exists('applicationIds', $data) && $data['applicationIds'] === null) {
-            $object->setApplicationIds(null);
+        elseif (\array_key_exists('applicationIds', $data)) {
+            $object->applicationIds = null;
             unset($data['applicationIds']);
         }
         if (\array_key_exists('clientName', $data) && $data['clientName'] !== null) {
-            $object->setClientName($data['clientName']);
+            $object->clientName = $data['clientName'];
             unset($data['clientName']);
         }
-        elseif (\array_key_exists('clientName', $data) && $data['clientName'] === null) {
-            $object->setClientName(null);
+        elseif (\array_key_exists('clientName', $data)) {
+            $object->clientName = null;
             unset($data['clientName']);
         }
         if (\array_key_exists('defaultScopes', $data) && $data['defaultScopes'] !== null) {
@@ -104,11 +107,11 @@ class UpdateOAuthClientRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['defaultScopes'] as $value_2) {
                 $values_2[] = $value_2;
             }
-            $object->setDefaultScopes($values_2);
+            $object->defaultScopes = $values_2;
             unset($data['defaultScopes']);
         }
-        elseif (\array_key_exists('defaultScopes', $data) && $data['defaultScopes'] === null) {
-            $object->setDefaultScopes(null);
+        elseif (\array_key_exists('defaultScopes', $data)) {
+            $object->defaultScopes = null;
             unset($data['defaultScopes']);
         }
         if (\array_key_exists('grantTypes', $data) && $data['grantTypes'] !== null) {
@@ -116,43 +119,43 @@ class UpdateOAuthClientRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['grantTypes'] as $value_3) {
                 $values_3[] = $value_3;
             }
-            $object->setGrantTypes($values_3);
+            $object->grantTypes = $values_3;
             unset($data['grantTypes']);
         }
-        elseif (\array_key_exists('grantTypes', $data) && $data['grantTypes'] === null) {
-            $object->setGrantTypes(null);
+        elseif (\array_key_exists('grantTypes', $data)) {
+            $object->grantTypes = null;
             unset($data['grantTypes']);
         }
         if (\array_key_exists('idTokenSignedResponseAlg', $data) && $data['idTokenSignedResponseAlg'] !== null) {
-            $object->setIdTokenSignedResponseAlg($data['idTokenSignedResponseAlg']);
+            $object->idTokenSignedResponseAlg = $data['idTokenSignedResponseAlg'];
             unset($data['idTokenSignedResponseAlg']);
         }
-        elseif (\array_key_exists('idTokenSignedResponseAlg', $data) && $data['idTokenSignedResponseAlg'] === null) {
-            $object->setIdTokenSignedResponseAlg(null);
+        elseif (\array_key_exists('idTokenSignedResponseAlg', $data)) {
+            $object->idTokenSignedResponseAlg = null;
             unset($data['idTokenSignedResponseAlg']);
         }
         if (\array_key_exists('pkceRequired', $data) && $data['pkceRequired'] !== null) {
-            $object->setPkceRequired($data['pkceRequired']);
+            $object->pkceRequired = $data['pkceRequired'];
             unset($data['pkceRequired']);
         }
-        elseif (\array_key_exists('pkceRequired', $data) && $data['pkceRequired'] === null) {
-            $object->setPkceRequired(null);
+        elseif (\array_key_exists('pkceRequired', $data)) {
+            $object->pkceRequired = null;
             unset($data['pkceRequired']);
         }
         if (\array_key_exists('portalAppId', $data) && $data['portalAppId'] !== null) {
-            $object->setPortalAppId($data['portalAppId']);
+            $object->portalAppId = $data['portalAppId'];
             unset($data['portalAppId']);
         }
-        elseif (\array_key_exists('portalAppId', $data) && $data['portalAppId'] === null) {
-            $object->setPortalAppId(null);
+        elseif (\array_key_exists('portalAppId', $data)) {
+            $object->portalAppId = null;
             unset($data['portalAppId']);
         }
         if (\array_key_exists('portalClientId', $data) && $data['portalClientId'] !== null) {
-            $object->setPortalClientId($data['portalClientId']);
+            $object->portalClientId = $data['portalClientId'];
             unset($data['portalClientId']);
         }
-        elseif (\array_key_exists('portalClientId', $data) && $data['portalClientId'] === null) {
-            $object->setPortalClientId(null);
+        elseif (\array_key_exists('portalClientId', $data)) {
+            $object->portalClientId = null;
             unset($data['portalClientId']);
         }
         if (\array_key_exists('postLogoutRedirectUris', $data) && $data['postLogoutRedirectUris'] !== null) {
@@ -160,11 +163,11 @@ class UpdateOAuthClientRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['postLogoutRedirectUris'] as $value_4) {
                 $values_4[] = $value_4;
             }
-            $object->setPostLogoutRedirectUris($values_4);
+            $object->postLogoutRedirectUris = $values_4;
             unset($data['postLogoutRedirectUris']);
         }
-        elseif (\array_key_exists('postLogoutRedirectUris', $data) && $data['postLogoutRedirectUris'] === null) {
-            $object->setPostLogoutRedirectUris(null);
+        elseif (\array_key_exists('postLogoutRedirectUris', $data)) {
+            $object->postLogoutRedirectUris = null;
             unset($data['postLogoutRedirectUris']);
         }
         if (\array_key_exists('redirectUris', $data) && $data['redirectUris'] !== null) {
@@ -172,11 +175,11 @@ class UpdateOAuthClientRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['redirectUris'] as $value_5) {
                 $values_5[] = $value_5;
             }
-            $object->setRedirectUris($values_5);
+            $object->redirectUris = $values_5;
             unset($data['redirectUris']);
         }
-        elseif (\array_key_exists('redirectUris', $data) && $data['redirectUris'] === null) {
-            $object->setRedirectUris(null);
+        elseif (\array_key_exists('redirectUris', $data)) {
+            $object->redirectUris = null;
             unset($data['redirectUris']);
         }
         foreach ($data as $key => $value_6) {
@@ -189,65 +192,65 @@ class UpdateOAuthClientRequestNormalizer implements DenormalizerInterface, Norma
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('accessTokenSignedResponseAlg') && null !== $data->getAccessTokenSignedResponseAlg()) {
-            $dataArray['accessTokenSignedResponseAlg'] = $data->getAccessTokenSignedResponseAlg();
+        if (array_key_exists('accessTokenSignedResponseAlg', get_object_vars($data)) && null !== ($data->accessTokenSignedResponseAlg ?? null)) {
+            $dataArray['accessTokenSignedResponseAlg'] = $data->accessTokenSignedResponseAlg;
         }
-        if ($data->isInitialized('allowedOrigins') && null !== $data->getAllowedOrigins()) {
+        if (array_key_exists('allowedOrigins', get_object_vars($data)) && null !== ($data->allowedOrigins ?? null)) {
             $values = [];
-            foreach ($data->getAllowedOrigins() as $value) {
+            foreach ($data->allowedOrigins as $value) {
                 $values[] = $value;
             }
             $dataArray['allowedOrigins'] = $values;
         }
-        if ($data->isInitialized('apiAccess') && null !== $data->getApiAccess()) {
-            $dataArray['apiAccess'] = $data->getApiAccess();
+        if (array_key_exists('apiAccess', get_object_vars($data)) && null !== ($data->apiAccess ?? null)) {
+            $dataArray['apiAccess'] = $data->apiAccess;
         }
-        if ($data->isInitialized('applicationIds') && null !== $data->getApplicationIds()) {
+        if (array_key_exists('applicationIds', get_object_vars($data)) && null !== ($data->applicationIds ?? null)) {
             $values_1 = [];
-            foreach ($data->getApplicationIds() as $value_1) {
+            foreach ($data->applicationIds as $value_1) {
                 $values_1[] = $value_1;
             }
             $dataArray['applicationIds'] = $values_1;
         }
-        if ($data->isInitialized('clientName') && null !== $data->getClientName()) {
-            $dataArray['clientName'] = $data->getClientName();
+        if (array_key_exists('clientName', get_object_vars($data)) && null !== ($data->clientName ?? null)) {
+            $dataArray['clientName'] = $data->clientName;
         }
-        if ($data->isInitialized('defaultScopes') && null !== $data->getDefaultScopes()) {
+        if (array_key_exists('defaultScopes', get_object_vars($data)) && null !== ($data->defaultScopes ?? null)) {
             $values_2 = [];
-            foreach ($data->getDefaultScopes() as $value_2) {
+            foreach ($data->defaultScopes as $value_2) {
                 $values_2[] = $value_2;
             }
             $dataArray['defaultScopes'] = $values_2;
         }
-        if ($data->isInitialized('grantTypes') && null !== $data->getGrantTypes()) {
+        if (array_key_exists('grantTypes', get_object_vars($data)) && null !== ($data->grantTypes ?? null)) {
             $values_3 = [];
-            foreach ($data->getGrantTypes() as $value_3) {
+            foreach ($data->grantTypes as $value_3) {
                 $values_3[] = $value_3;
             }
             $dataArray['grantTypes'] = $values_3;
         }
-        if ($data->isInitialized('idTokenSignedResponseAlg') && null !== $data->getIdTokenSignedResponseAlg()) {
-            $dataArray['idTokenSignedResponseAlg'] = $data->getIdTokenSignedResponseAlg();
+        if (array_key_exists('idTokenSignedResponseAlg', get_object_vars($data)) && null !== ($data->idTokenSignedResponseAlg ?? null)) {
+            $dataArray['idTokenSignedResponseAlg'] = $data->idTokenSignedResponseAlg;
         }
-        if ($data->isInitialized('pkceRequired') && null !== $data->getPkceRequired()) {
-            $dataArray['pkceRequired'] = $data->getPkceRequired();
+        if (array_key_exists('pkceRequired', get_object_vars($data)) && null !== ($data->pkceRequired ?? null)) {
+            $dataArray['pkceRequired'] = $data->pkceRequired;
         }
-        if ($data->isInitialized('portalAppId') && null !== $data->getPortalAppId()) {
-            $dataArray['portalAppId'] = $data->getPortalAppId();
+        if (array_key_exists('portalAppId', get_object_vars($data)) && null !== ($data->portalAppId ?? null)) {
+            $dataArray['portalAppId'] = $data->portalAppId;
         }
-        if ($data->isInitialized('portalClientId') && null !== $data->getPortalClientId()) {
-            $dataArray['portalClientId'] = $data->getPortalClientId();
+        if (array_key_exists('portalClientId', get_object_vars($data)) && null !== ($data->portalClientId ?? null)) {
+            $dataArray['portalClientId'] = $data->portalClientId;
         }
-        if ($data->isInitialized('postLogoutRedirectUris') && null !== $data->getPostLogoutRedirectUris()) {
+        if (array_key_exists('postLogoutRedirectUris', get_object_vars($data)) && null !== ($data->postLogoutRedirectUris ?? null)) {
             $values_4 = [];
-            foreach ($data->getPostLogoutRedirectUris() as $value_4) {
+            foreach ($data->postLogoutRedirectUris as $value_4) {
                 $values_4[] = $value_4;
             }
             $dataArray['postLogoutRedirectUris'] = $values_4;
         }
-        if ($data->isInitialized('redirectUris') && null !== $data->getRedirectUris()) {
+        if (array_key_exists('redirectUris', get_object_vars($data)) && null !== ($data->redirectUris ?? null)) {
             $values_5 = [];
-            foreach ($data->getRedirectUris() as $value_5) {
+            foreach ($data->redirectUris as $value_5) {
                 $values_5[] = $value_5;
             }
             $dataArray['redirectUris'] = $values_5;

@@ -739,7 +739,28 @@ func (s *State) changePin(c *call) {
 		s.internal(c, "policy", err)
 		return
 	}
-	if c.device == nil && pol.RequireEnrolledDevice {
+	// The enrolled-device rule is the token's application's, as at sign-in (a
+	// worker who must change their PIN can do nothing else until they do). PIN
+	// length and lockout stay the client's.
+	app, err := s.findApp(c, c.claims.Aud)
+	if err != nil {
+		s.internal(c, "application", err)
+		return
+	}
+	worker, err := s.Ops.R.Identities.FindByID(ctx, c.claims.Subject)
+	if err != nil {
+		s.internal(c, "worker", err)
+		return
+	}
+	if worker == nil {
+		worker = &fieldidentity.Identity{} // gone: the client's policy
+	}
+	appPol, err := s.policyFor(c, clientID, app, worker)
+	if err != nil {
+		s.internal(c, "policy", err)
+		return
+	}
+	if c.device == nil && appPol.RequireEnrolledDevice {
 		refuse("UNKNOWN_DEVICE")
 		unknownDevice(c)
 		return

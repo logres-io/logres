@@ -5,83 +5,75 @@ namespace Logres\Generated\Model;
 class SyncFlagRequestItem
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var list<string>|null
      */
-    protected $allowedValues;
+    public ?array $allowedValues;
     /**
      * @var mixed|null
      */
-    protected $defaultValue;
+    public $defaultValue;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var bool|null
      */
-    protected $exposeToClient;
+    public ?bool $exposeToClient;
     /**
      * @var string|null
      */
-    protected $governance;
+    public ?string $governance;
     /**
      * @var string|null
      */
-    protected $key;
+    public ?string $key;
     /**
      * @var string|null
      */
-    protected $lifecycle;
+    public ?string $lifecycle;
     /**
      * @var string|null
      */
-    protected $reviewAfter;
+    public ?string $reviewAfter;
     /**
      * @var string|null
      */
-    protected $valueType;
+    public ?string $valueType;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return list<string>|null
      */
     public function getAllowedValues(): ?array
     {
-        return $this->allowedValues;
+        return $this->allowedValues ?? null;
     }
     /**
      * @param list<string>|null $allowedValues
-     *
-     * @return self
      */
     public function setAllowedValues(?array $allowedValues): self
     {
-        $this->initialized['allowedValues'] = true;
         $this->allowedValues = $allowedValues;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getDefaultValue()
     {
-        return $this->defaultValue;
+        return $this->defaultValue ?? null;
     }
     /**
-     * @param mixed $defaultValue
-     *
-     * @return self
+     * @param mixed|null $defaultValue
      */
     public function setDefaultValue($defaultValue): self
     {
-        $this->initialized['defaultValue'] = true;
         $this->defaultValue = $defaultValue;
+
         return $this;
     }
     /**
@@ -89,17 +81,15 @@ class SyncFlagRequestItem
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -107,17 +97,15 @@ class SyncFlagRequestItem
      */
     public function getExposeToClient(): ?bool
     {
-        return $this->exposeToClient;
+        return $this->exposeToClient ?? null;
     }
     /**
      * @param bool|null $exposeToClient
-     *
-     * @return self
      */
     public function setExposeToClient(?bool $exposeToClient): self
     {
-        $this->initialized['exposeToClient'] = true;
         $this->exposeToClient = $exposeToClient;
+
         return $this;
     }
     /**
@@ -125,17 +113,15 @@ class SyncFlagRequestItem
      */
     public function getGovernance(): ?string
     {
-        return $this->governance;
+        return $this->governance ?? null;
     }
     /**
      * @param string|null $governance
-     *
-     * @return self
      */
     public function setGovernance(?string $governance): self
     {
-        $this->initialized['governance'] = true;
         $this->governance = $governance;
+
         return $this;
     }
     /**
@@ -143,17 +129,15 @@ class SyncFlagRequestItem
      */
     public function getKey(): ?string
     {
-        return $this->key;
+        return $this->key ?? null;
     }
     /**
      * @param string|null $key
-     *
-     * @return self
      */
     public function setKey(?string $key): self
     {
-        $this->initialized['key'] = true;
         $this->key = $key;
+
         return $this;
     }
     /**
@@ -161,17 +145,15 @@ class SyncFlagRequestItem
      */
     public function getLifecycle(): ?string
     {
-        return $this->lifecycle;
+        return $this->lifecycle ?? null;
     }
     /**
      * @param string|null $lifecycle
-     *
-     * @return self
      */
     public function setLifecycle(?string $lifecycle): self
     {
-        $this->initialized['lifecycle'] = true;
         $this->lifecycle = $lifecycle;
+
         return $this;
     }
     /**
@@ -179,17 +161,15 @@ class SyncFlagRequestItem
      */
     public function getReviewAfter(): ?string
     {
-        return $this->reviewAfter;
+        return $this->reviewAfter ?? null;
     }
     /**
      * @param string|null $reviewAfter
-     *
-     * @return self
      */
     public function setReviewAfter(?string $reviewAfter): self
     {
-        $this->initialized['reviewAfter'] = true;
         $this->reviewAfter = $reviewAfter;
+
         return $this;
     }
     /**
@@ -197,17 +177,15 @@ class SyncFlagRequestItem
      */
     public function getValueType(): ?string
     {
-        return $this->valueType;
+        return $this->valueType ?? null;
     }
     /**
      * @param string|null $valueType
-     *
-     * @return self
      */
     public function setValueType(?string $valueType): self
     {
-        $this->initialized['valueType'] = true;
         $this->valueType = $valueType;
+
         return $this;
     }
 }

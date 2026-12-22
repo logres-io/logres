@@ -5,81 +5,69 @@ namespace Logres\Generated\Model;
 class MailSuppressionResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $address;
+    public ?string $address;
     /**
      * Empty for mail with no client
      *
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $deliveryId;
+    public ?string $deliveryId;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $provider;
+    public ?string $provider;
     /**
      * @var string|null
      */
-    protected $reason;
+    public ?string $reason;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAddress(): ?string
     {
-        return $this->address;
+        return $this->address ?? null;
     }
     /**
      * @param string|null $address
-     *
-     * @return self
      */
     public function setAddress(?string $address): self
     {
-        $this->initialized['address'] = true;
         $this->address = $address;
+
         return $this;
     }
     /**
-     * Empty for mail with no client
-     *
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
-     * Empty for mail with no client
-     *
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -87,17 +75,15 @@ class MailSuppressionResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -105,17 +91,15 @@ class MailSuppressionResponse
      */
     public function getDeliveryId(): ?string
     {
-        return $this->deliveryId;
+        return $this->deliveryId ?? null;
     }
     /**
      * @param string|null $deliveryId
-     *
-     * @return self
      */
     public function setDeliveryId(?string $deliveryId): self
     {
-        $this->initialized['deliveryId'] = true;
         $this->deliveryId = $deliveryId;
+
         return $this;
     }
     /**
@@ -123,17 +107,15 @@ class MailSuppressionResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -141,17 +123,15 @@ class MailSuppressionResponse
      */
     public function getProvider(): ?string
     {
-        return $this->provider;
+        return $this->provider ?? null;
     }
     /**
      * @param string|null $provider
-     *
-     * @return self
      */
     public function setProvider(?string $provider): self
     {
-        $this->initialized['provider'] = true;
         $this->provider = $provider;
+
         return $this;
     }
     /**
@@ -159,17 +139,15 @@ class MailSuppressionResponse
      */
     public function getReason(): ?string
     {
-        return $this->reason;
+        return $this->reason ?? null;
     }
     /**
      * @param string|null $reason
-     *
-     * @return self
      */
     public function setReason(?string $reason): self
     {
-        $this->initialized['reason'] = true;
         $this->reason = $reason;
+
         return $this;
     }
 }

@@ -5,43 +5,37 @@ namespace Logres\Generated\Model;
 class BulkImportUser
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $email;
     /**
      * @var string|null
      */
-    protected $email;
-    /**
-     * @var string|null
-     */
-    protected $name;
+    public ?string $name;
     /**
      * Role names to assign (pipe-separated in the CSV)
      *
      * @var list<string>|null
      */
-    protected $roles;
+    public ?array $roles;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -49,39 +43,31 @@ class BulkImportUser
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Role names to assign (pipe-separated in the CSV)
-     *
      * @return list<string>|null
      */
     public function getRoles(): ?array
     {
-        return $this->roles;
+        return $this->roles ?? null;
     }
     /**
-     * Role names to assign (pipe-separated in the CSV)
-     *
      * @param list<string>|null $roles
-     *
-     * @return self
      */
     public function setRoles(?array $roles): self
     {
-        $this->initialized['roles'] = true;
         $this->roles = $roles;
+
         return $this;
     }
 }

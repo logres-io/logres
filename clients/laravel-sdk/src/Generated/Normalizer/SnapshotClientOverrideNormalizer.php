@@ -29,64 +29,70 @@ class SnapshotClientOverrideNormalizer implements DenormalizerInterface, Normali
     {
         $object = new \Logres\Generated\Model\SnapshotClientOverride();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SnapshotClientOverride::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('locked', $data) && \is_int($data['locked'])) {
             $data['locked'] = (bool) $data['locked'];
         }
         if (\array_key_exists('clientIdentifier', $data) && $data['clientIdentifier'] !== null) {
-            $object->setClientIdentifier($data['clientIdentifier']);
+            $object->clientIdentifier = $data['clientIdentifier'];
         }
-        elseif (\array_key_exists('clientIdentifier', $data) && $data['clientIdentifier'] === null) {
-            $object->setClientIdentifier(null);
+        elseif (\array_key_exists('clientIdentifier', $data)) {
+            $object->clientIdentifier = null;
         }
         if (\array_key_exists('locked', $data) && $data['locked'] !== null) {
-            $object->setLocked($data['locked']);
+            $object->locked = $data['locked'];
         }
-        elseif (\array_key_exists('locked', $data) && $data['locked'] === null) {
-            $object->setLocked(null);
+        elseif (\array_key_exists('locked', $data)) {
+            $object->locked = null;
         }
         if (\array_key_exists('subRules', $data) && $data['subRules'] !== null) {
             $values = [];
             foreach ($data['subRules'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\Rule::class, 'json', $context);
             }
-            $object->setSubRules($values);
+            $object->subRules = $values;
         }
-        elseif (\array_key_exists('subRules', $data) && $data['subRules'] === null) {
-            $object->setSubRules(null);
+        elseif (\array_key_exists('subRules', $data)) {
+            $object->subRules = null;
         }
         if (\array_key_exists('value', $data) && $data['value'] !== null) {
-            $object->setValue($data['value']);
+            $object->value = $data['value'];
         }
-        elseif (\array_key_exists('value', $data) && $data['value'] === null) {
-            $object->setValue(null);
+        elseif (\array_key_exists('value', $data)) {
+            $object->value = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('clientIdentifier') && null !== $data->getClientIdentifier()) {
-            $dataArray['clientIdentifier'] = $data->getClientIdentifier();
+        if (array_key_exists('clientIdentifier', get_object_vars($data)) && null !== ($data->clientIdentifier ?? null)) {
+            $dataArray['clientIdentifier'] = $data->clientIdentifier;
         }
-        if ($data->isInitialized('locked') && null !== $data->getLocked()) {
-            $dataArray['locked'] = $data->getLocked();
+        if (array_key_exists('locked', get_object_vars($data)) && null !== ($data->locked ?? null)) {
+            $dataArray['locked'] = $data->locked;
         }
-        if ($data->isInitialized('subRules') && null !== $data->getSubRules()) {
+        if (array_key_exists('subRules', get_object_vars($data)) && null !== ($data->subRules ?? null)) {
             $values = [];
-            foreach ($data->getSubRules() as $value) {
-                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            foreach ($data->subRules as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
             }
             $dataArray['subRules'] = $values;
         }
-        $dataArray['value'] = $data->getValue();
+        if (null !== ($data->value ?? null)) {
+            $dataArray['value'] = $data->value;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

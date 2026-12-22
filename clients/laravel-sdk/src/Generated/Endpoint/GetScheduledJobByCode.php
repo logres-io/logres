@@ -6,6 +6,7 @@ class GetScheduledJobByCode extends \Logres\Generated\Runtime\Client\BaseEndpoin
 {
     protected $code;
     /**
+     * Get a scheduled job by code
      * @param string $code
      * @param array{
      *    "clientId"?: string, //Optional client scope; omit for platform-scoped lookup
@@ -25,7 +26,7 @@ class GetScheduledJobByCode extends \Logres\Generated\Runtime\Client\BaseEndpoin
     {
         return str_replace(['{code}'], [rawurlencode($this->code)], '/api/scheduled-jobs/by-code/{code}');
     }
-    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
+    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer): array
     {
         return [[], null];
     }
@@ -49,22 +50,39 @@ class GetScheduledJobByCode extends \Logres\Generated\Runtime\Client\BaseEndpoin
     /**
      * {@inheritdoc}
      *
+     * @throws \Logres\Generated\Exception\GetScheduledJobByCodeDefaultException
      *
      * @return null|\Logres\Generated\Model\ScheduledJobResponse|\Logres\Generated\Model\ErrorModel
      */
-    protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
+    protected function transformResponseBody(\Symfony\Contracts\HttpClient\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
-        $body = (string) $response->getBody();
-        if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\ScheduledJobResponse', 'json');
+        $body = $response->getContent(false);
+        if ($contentType !== null && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
+            return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ScheduledJobResponse', 'json');
         }
-        if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
+        if ($status >= 200 && $status < 300) {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json');
+            }
+        } else {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                throw new \Logres\Generated\Exception\GetScheduledJobByCodeDefaultException($this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
+            }
+            throw new \Logres\Generated\Exception\GetScheduledJobByCodeDefaultException(null, $response);
         }
+        return null;
     }
     public function getAuthenticationScopes(): array
     {
         return [];
+    }
+    public function getFetchMode(): string
+    {
+        return \Jane\Component\OpenApiRuntime\Client\FetchMode::Eager->value;
+    }
+    public function getTargetClass(): ?string
+    {
+        return null;
     }
 }

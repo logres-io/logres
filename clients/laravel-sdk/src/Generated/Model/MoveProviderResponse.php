@@ -5,61 +5,51 @@ namespace Logres\Generated\Model;
 class MoveProviderResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $emailDomain;
+    public ?string $emailDomain;
     /**
      * @var string|null
      */
-    protected $fromIdentityProviderId;
+    public ?string $fromIdentityProviderId;
     /**
      * @var string|null
      */
-    protected $mappingId;
+    public ?string $mappingId;
     /**
      * @var string|null
      */
-    protected $toIdentityProviderId;
+    public ?string $toIdentityProviderId;
     /**
      * OIDC-provisioned users converted back to internal auth (0 when moving to an OIDC provider)
      *
      * @var int|null
      */
-    protected $usersReset;
+    public ?int $usersReset;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -67,17 +57,15 @@ class MoveProviderResponse
      */
     public function getEmailDomain(): ?string
     {
-        return $this->emailDomain;
+        return $this->emailDomain ?? null;
     }
     /**
      * @param string|null $emailDomain
-     *
-     * @return self
      */
     public function setEmailDomain(?string $emailDomain): self
     {
-        $this->initialized['emailDomain'] = true;
         $this->emailDomain = $emailDomain;
+
         return $this;
     }
     /**
@@ -85,17 +73,15 @@ class MoveProviderResponse
      */
     public function getFromIdentityProviderId(): ?string
     {
-        return $this->fromIdentityProviderId;
+        return $this->fromIdentityProviderId ?? null;
     }
     /**
      * @param string|null $fromIdentityProviderId
-     *
-     * @return self
      */
     public function setFromIdentityProviderId(?string $fromIdentityProviderId): self
     {
-        $this->initialized['fromIdentityProviderId'] = true;
         $this->fromIdentityProviderId = $fromIdentityProviderId;
+
         return $this;
     }
     /**
@@ -103,17 +89,15 @@ class MoveProviderResponse
      */
     public function getMappingId(): ?string
     {
-        return $this->mappingId;
+        return $this->mappingId ?? null;
     }
     /**
      * @param string|null $mappingId
-     *
-     * @return self
      */
     public function setMappingId(?string $mappingId): self
     {
-        $this->initialized['mappingId'] = true;
         $this->mappingId = $mappingId;
+
         return $this;
     }
     /**
@@ -121,39 +105,31 @@ class MoveProviderResponse
      */
     public function getToIdentityProviderId(): ?string
     {
-        return $this->toIdentityProviderId;
+        return $this->toIdentityProviderId ?? null;
     }
     /**
      * @param string|null $toIdentityProviderId
-     *
-     * @return self
      */
     public function setToIdentityProviderId(?string $toIdentityProviderId): self
     {
-        $this->initialized['toIdentityProviderId'] = true;
         $this->toIdentityProviderId = $toIdentityProviderId;
+
         return $this;
     }
     /**
-     * OIDC-provisioned users converted back to internal auth (0 when moving to an OIDC provider)
-     *
      * @return int|null
      */
     public function getUsersReset(): ?int
     {
-        return $this->usersReset;
+        return $this->usersReset ?? null;
     }
     /**
-     * OIDC-provisioned users converted back to internal auth (0 when moving to an OIDC provider)
-     *
      * @param int|null $usersReset
-     *
-     * @return self
      */
     public function setUsersReset(?int $usersReset): self
     {
-        $this->initialized['usersReset'] = true;
         $this->usersReset = $usersReset;
+
         return $this;
     }
 }

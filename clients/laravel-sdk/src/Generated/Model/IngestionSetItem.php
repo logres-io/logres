@@ -5,129 +5,107 @@ namespace Logres\Generated\Model;
 class IngestionSetItem
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * Whether the ingestion runs. When omitted: a new ingestion whose source names a config entry is created paused (set the entry and its secrets, then resume), any other is created active, and one that exists keeps its state, so a pause made since stays. When given, an apply enforces it.
      *
      * @var bool|null
      */
-    protected $active;
+    public ?bool $active;
     /**
      * Code of the owning application, which must be of type INTEGRATION
      *
      * @var string|null
      */
-    protected $application;
+    public ?string $application;
     /**
      * The client's id (clt_...) or identifier, or * for every client: one ingestion per client there is when the set is applied (needs a caller that reaches every client)
      *
      * @var string|null
      */
-    protected $client;
+    public ?string $client;
     /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * Keep the first 2 KB of a payload that failed. Off unless the client has agreed.
      *
      * @var bool|null
      */
-    protected $keepFailedPayloads;
+    public ?bool $keepFailedPayloads;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var SignatureVerification|null
      */
-    protected $signatureVerification;
+    public ?SignatureVerification $signatureVerification;
     /**
      * Where the data comes from: {kind: http|sftp|s3|sqs|rabbitmq|database-poll|api-poll|custom, ...}
      *
      * @var mixed|null
      */
-    protected $source;
+    public $source;
     /**
      * How a payload becomes records: {kind: none|csv|json|xml, ...}
      *
      * @var mixed|null
      */
-    protected $split;
+    public $split;
     /**
      * @var Target|null
      */
-    protected $target;
+    public ?Target $target;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * Whether the ingestion runs. When omitted: a new ingestion whose source names a config entry is created paused (set the entry and its secrets, then resume), any other is created active, and one that exists keeps its state, so a pause made since stays. When given, an apply enforces it.
-     *
      * @return bool|null
      */
     public function getActive(): ?bool
     {
-        return $this->active;
+        return $this->active ?? null;
     }
     /**
-     * Whether the ingestion runs. When omitted: a new ingestion whose source names a config entry is created paused (set the entry and its secrets, then resume), any other is created active, and one that exists keeps its state, so a pause made since stays. When given, an apply enforces it.
-     *
      * @param bool|null $active
-     *
-     * @return self
      */
     public function setActive(?bool $active): self
     {
-        $this->initialized['active'] = true;
         $this->active = $active;
+
         return $this;
     }
     /**
-     * Code of the owning application, which must be of type INTEGRATION
-     *
      * @return string|null
      */
     public function getApplication(): ?string
     {
-        return $this->application;
+        return $this->application ?? null;
     }
     /**
-     * Code of the owning application, which must be of type INTEGRATION
-     *
      * @param string|null $application
-     *
-     * @return self
      */
     public function setApplication(?string $application): self
     {
-        $this->initialized['application'] = true;
         $this->application = $application;
+
         return $this;
     }
     /**
-     * The client's id (clt_...) or identifier, or * for every client: one ingestion per client there is when the set is applied (needs a caller that reaches every client)
-     *
      * @return string|null
      */
     public function getClient(): ?string
     {
-        return $this->client;
+        return $this->client ?? null;
     }
     /**
-     * The client's id (clt_...) or identifier, or * for every client: one ingestion per client there is when the set is applied (needs a caller that reaches every client)
-     *
      * @param string|null $client
-     *
-     * @return self
      */
     public function setClient(?string $client): self
     {
-        $this->initialized['client'] = true;
         $this->client = $client;
+
         return $this;
     }
     /**
@@ -135,39 +113,31 @@ class IngestionSetItem
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
-     * Keep the first 2 KB of a payload that failed. Off unless the client has agreed.
-     *
      * @return bool|null
      */
     public function getKeepFailedPayloads(): ?bool
     {
-        return $this->keepFailedPayloads;
+        return $this->keepFailedPayloads ?? null;
     }
     /**
-     * Keep the first 2 KB of a payload that failed. Off unless the client has agreed.
-     *
      * @param bool|null $keepFailedPayloads
-     *
-     * @return self
      */
     public function setKeepFailedPayloads(?bool $keepFailedPayloads): self
     {
-        $this->initialized['keepFailedPayloads'] = true;
         $this->keepFailedPayloads = $keepFailedPayloads;
+
         return $this;
     }
     /**
@@ -175,97 +145,79 @@ class IngestionSetItem
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
      * @return SignatureVerification|null
      */
-    public function getSignatureVerification(): ?SignatureVerification
+    public function getSignatureVerification(): ?\Logres\Generated\Model\SignatureVerification
     {
-        return $this->signatureVerification;
+        return $this->signatureVerification ?? null;
     }
     /**
      * @param SignatureVerification|null $signatureVerification
-     *
-     * @return self
      */
-    public function setSignatureVerification(?SignatureVerification $signatureVerification): self
+    public function setSignatureVerification(?\Logres\Generated\Model\SignatureVerification $signatureVerification): self
     {
-        $this->initialized['signatureVerification'] = true;
         $this->signatureVerification = $signatureVerification;
+
         return $this;
     }
     /**
-     * Where the data comes from: {kind: http|sftp|s3|sqs|rabbitmq|database-poll|api-poll|custom, ...}
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getSource()
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
-     * Where the data comes from: {kind: http|sftp|s3|sqs|rabbitmq|database-poll|api-poll|custom, ...}
-     *
-     * @param mixed $source
-     *
-     * @return self
+     * @param mixed|null $source
      */
     public function setSource($source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
-     * How a payload becomes records: {kind: none|csv|json|xml, ...}
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getSplit()
     {
-        return $this->split;
+        return $this->split ?? null;
     }
     /**
-     * How a payload becomes records: {kind: none|csv|json|xml, ...}
-     *
-     * @param mixed $split
-     *
-     * @return self
+     * @param mixed|null $split
      */
     public function setSplit($split): self
     {
-        $this->initialized['split'] = true;
         $this->split = $split;
+
         return $this;
     }
     /**
      * @return Target|null
      */
-    public function getTarget(): ?Target
+    public function getTarget(): ?\Logres\Generated\Model\Target
     {
-        return $this->target;
+        return $this->target ?? null;
     }
     /**
      * @param Target|null $target
-     *
-     * @return self
      */
-    public function setTarget(?Target $target): self
+    public function setTarget(?\Logres\Generated\Model\Target $target): self
     {
-        $this->initialized['target'] = true;
         $this->target = $target;
+
         return $this;
     }
 }

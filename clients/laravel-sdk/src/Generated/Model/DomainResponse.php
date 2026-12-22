@@ -5,53 +5,47 @@ namespace Logres\Generated\Model;
 class DomainResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $clientId;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $createdAt;
+    /**
+     * @var string|null
+     */
+    public ?string $createdBy;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $updatedAt;
+    /**
+     * @var string|null
+     */
+    public ?string $zone;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $clientId;
-    /**
-     * @var \DateTime|null
-     */
-    protected $createdAt;
-    /**
-     * @var string|null
-     */
-    protected $createdBy;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var \DateTime|null
-     */
-    protected $updatedAt;
-    /**
-     * @var string|null
-     */
-    protected $zone;
     /**
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -59,17 +53,15 @@ class DomainResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -77,17 +69,15 @@ class DomainResponse
      */
     public function getCreatedBy(): ?string
     {
-        return $this->createdBy;
+        return $this->createdBy ?? null;
     }
     /**
      * @param string|null $createdBy
-     *
-     * @return self
      */
     public function setCreatedBy(?string $createdBy): self
     {
-        $this->initialized['createdBy'] = true;
         $this->createdBy = $createdBy;
+
         return $this;
     }
     /**
@@ -95,17 +85,15 @@ class DomainResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -113,17 +101,15 @@ class DomainResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -131,17 +117,15 @@ class DomainResponse
      */
     public function getZone(): ?string
     {
-        return $this->zone;
+        return $this->zone ?? null;
     }
     /**
      * @param string|null $zone
-     *
-     * @return self
      */
     public function setZone(?string $zone): self
     {
-        $this->initialized['zone'] = true;
         $this->zone = $zone;
+
         return $this;
     }
 }

@@ -5,85 +5,79 @@ namespace Logres\Generated\Model;
 class AuthConfigResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var list<string>|null
      */
-    protected $additionalClientIds;
+    public ?array $additionalClientIds;
     /**
      * @var string|null
      */
-    protected $authProvider;
+    public ?string $authProvider;
     /**
      * @var string|null
      */
-    protected $configType;
+    public ?string $configType;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $emailDomain;
+    public ?string $emailDomain;
     /**
      * @var list<string>|null
      */
-    protected $grantedClientIds;
+    public ?array $grantedClientIds;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $oidcClientId;
+    public ?string $oidcClientId;
     /**
      * @var string|null
      */
-    protected $oidcClientSecretRef;
+    public ?string $oidcClientSecretRef;
     /**
      * @var string|null
      */
-    protected $oidcIssuerPattern;
+    public ?string $oidcIssuerPattern;
     /**
      * @var string|null
      */
-    protected $oidcIssuerUrl;
+    public ?string $oidcIssuerUrl;
     /**
      * @var bool|null
      */
-    protected $oidcMultiTenant;
+    public ?bool $oidcMultiTenant;
     /**
      * @var string|null
      */
-    protected $primaryClientId;
+    public ?string $primaryClientId;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return list<string>|null
      */
     public function getAdditionalClientIds(): ?array
     {
-        return $this->additionalClientIds;
+        return $this->additionalClientIds ?? null;
     }
     /**
      * @param list<string>|null $additionalClientIds
-     *
-     * @return self
      */
     public function setAdditionalClientIds(?array $additionalClientIds): self
     {
-        $this->initialized['additionalClientIds'] = true;
         $this->additionalClientIds = $additionalClientIds;
+
         return $this;
     }
     /**
@@ -91,17 +85,15 @@ class AuthConfigResponse
      */
     public function getAuthProvider(): ?string
     {
-        return $this->authProvider;
+        return $this->authProvider ?? null;
     }
     /**
      * @param string|null $authProvider
-     *
-     * @return self
      */
     public function setAuthProvider(?string $authProvider): self
     {
-        $this->initialized['authProvider'] = true;
         $this->authProvider = $authProvider;
+
         return $this;
     }
     /**
@@ -109,17 +101,15 @@ class AuthConfigResponse
      */
     public function getConfigType(): ?string
     {
-        return $this->configType;
+        return $this->configType ?? null;
     }
     /**
      * @param string|null $configType
-     *
-     * @return self
      */
     public function setConfigType(?string $configType): self
     {
-        $this->initialized['configType'] = true;
         $this->configType = $configType;
+
         return $this;
     }
     /**
@@ -127,17 +117,15 @@ class AuthConfigResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -145,17 +133,15 @@ class AuthConfigResponse
      */
     public function getEmailDomain(): ?string
     {
-        return $this->emailDomain;
+        return $this->emailDomain ?? null;
     }
     /**
      * @param string|null $emailDomain
-     *
-     * @return self
      */
     public function setEmailDomain(?string $emailDomain): self
     {
-        $this->initialized['emailDomain'] = true;
         $this->emailDomain = $emailDomain;
+
         return $this;
     }
     /**
@@ -163,17 +149,15 @@ class AuthConfigResponse
      */
     public function getGrantedClientIds(): ?array
     {
-        return $this->grantedClientIds;
+        return $this->grantedClientIds ?? null;
     }
     /**
      * @param list<string>|null $grantedClientIds
-     *
-     * @return self
      */
     public function setGrantedClientIds(?array $grantedClientIds): self
     {
-        $this->initialized['grantedClientIds'] = true;
         $this->grantedClientIds = $grantedClientIds;
+
         return $this;
     }
     /**
@@ -181,17 +165,15 @@ class AuthConfigResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -199,17 +181,15 @@ class AuthConfigResponse
      */
     public function getOidcClientId(): ?string
     {
-        return $this->oidcClientId;
+        return $this->oidcClientId ?? null;
     }
     /**
      * @param string|null $oidcClientId
-     *
-     * @return self
      */
     public function setOidcClientId(?string $oidcClientId): self
     {
-        $this->initialized['oidcClientId'] = true;
         $this->oidcClientId = $oidcClientId;
+
         return $this;
     }
     /**
@@ -217,17 +197,15 @@ class AuthConfigResponse
      */
     public function getOidcClientSecretRef(): ?string
     {
-        return $this->oidcClientSecretRef;
+        return $this->oidcClientSecretRef ?? null;
     }
     /**
      * @param string|null $oidcClientSecretRef
-     *
-     * @return self
      */
     public function setOidcClientSecretRef(?string $oidcClientSecretRef): self
     {
-        $this->initialized['oidcClientSecretRef'] = true;
         $this->oidcClientSecretRef = $oidcClientSecretRef;
+
         return $this;
     }
     /**
@@ -235,17 +213,15 @@ class AuthConfigResponse
      */
     public function getOidcIssuerPattern(): ?string
     {
-        return $this->oidcIssuerPattern;
+        return $this->oidcIssuerPattern ?? null;
     }
     /**
      * @param string|null $oidcIssuerPattern
-     *
-     * @return self
      */
     public function setOidcIssuerPattern(?string $oidcIssuerPattern): self
     {
-        $this->initialized['oidcIssuerPattern'] = true;
         $this->oidcIssuerPattern = $oidcIssuerPattern;
+
         return $this;
     }
     /**
@@ -253,17 +229,15 @@ class AuthConfigResponse
      */
     public function getOidcIssuerUrl(): ?string
     {
-        return $this->oidcIssuerUrl;
+        return $this->oidcIssuerUrl ?? null;
     }
     /**
      * @param string|null $oidcIssuerUrl
-     *
-     * @return self
      */
     public function setOidcIssuerUrl(?string $oidcIssuerUrl): self
     {
-        $this->initialized['oidcIssuerUrl'] = true;
         $this->oidcIssuerUrl = $oidcIssuerUrl;
+
         return $this;
     }
     /**
@@ -271,17 +245,15 @@ class AuthConfigResponse
      */
     public function getOidcMultiTenant(): ?bool
     {
-        return $this->oidcMultiTenant;
+        return $this->oidcMultiTenant ?? null;
     }
     /**
      * @param bool|null $oidcMultiTenant
-     *
-     * @return self
      */
     public function setOidcMultiTenant(?bool $oidcMultiTenant): self
     {
-        $this->initialized['oidcMultiTenant'] = true;
         $this->oidcMultiTenant = $oidcMultiTenant;
+
         return $this;
     }
     /**
@@ -289,17 +261,15 @@ class AuthConfigResponse
      */
     public function getPrimaryClientId(): ?string
     {
-        return $this->primaryClientId;
+        return $this->primaryClientId ?? null;
     }
     /**
      * @param string|null $primaryClientId
-     *
-     * @return self
      */
     public function setPrimaryClientId(?string $primaryClientId): self
     {
-        $this->initialized['primaryClientId'] = true;
         $this->primaryClientId = $primaryClientId;
+
         return $this;
     }
     /**
@@ -307,17 +277,15 @@ class AuthConfigResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

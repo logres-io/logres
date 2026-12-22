@@ -5,45 +5,39 @@ namespace Logres\Generated\Model;
 class RuleDTO
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var list<ClauseDTO>|null
      */
-    protected $clauses;
+    public ?array $clauses;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var RolloutDTO|null
      */
-    protected $rollout;
+    public ?RolloutDTO $rollout;
     /**
      * @var mixed|null
      */
-    protected $value;
+    public $value;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return list<ClauseDTO>|null
      */
     public function getClauses(): ?array
     {
-        return $this->clauses;
+        return $this->clauses ?? null;
     }
     /**
      * @param list<ClauseDTO>|null $clauses
-     *
-     * @return self
      */
     public function setClauses(?array $clauses): self
     {
-        $this->initialized['clauses'] = true;
         $this->clauses = $clauses;
+
         return $this;
     }
     /**
@@ -51,53 +45,47 @@ class RuleDTO
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
      * @return RolloutDTO|null
      */
-    public function getRollout(): ?RolloutDTO
+    public function getRollout(): ?\Logres\Generated\Model\RolloutDTO
     {
-        return $this->rollout;
+        return $this->rollout ?? null;
     }
     /**
      * @param RolloutDTO|null $rollout
-     *
-     * @return self
      */
-    public function setRollout(?RolloutDTO $rollout): self
+    public function setRollout(?\Logres\Generated\Model\RolloutDTO $rollout): self
     {
-        $this->initialized['rollout'] = true;
         $this->rollout = $rollout;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getValue()
     {
-        return $this->value;
+        return $this->value ?? null;
     }
     /**
-     * @param mixed $value
-     *
-     * @return self
+     * @param mixed|null $value
      */
     public function setValue($value): self
     {
-        $this->initialized['value'] = true;
         $this->value = $value;
+
         return $this;
     }
 }

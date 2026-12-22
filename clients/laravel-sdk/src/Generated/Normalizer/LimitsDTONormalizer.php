@@ -29,54 +29,57 @@ class LimitsDTONormalizer implements DenormalizerInterface, NormalizerInterface,
     {
         $object = new \Logres\Generated\Model\LimitsDTO();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\LimitsDTO::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('maxBodyBytes', $data) && $data['maxBodyBytes'] !== null) {
-            $object->setMaxBodyBytes($data['maxBodyBytes']);
+            $object->maxBodyBytes = $data['maxBodyBytes'];
         }
-        elseif (\array_key_exists('maxBodyBytes', $data) && $data['maxBodyBytes'] === null) {
-            $object->setMaxBodyBytes(null);
+        elseif (\array_key_exists('maxBodyBytes', $data)) {
+            $object->maxBodyBytes = null;
         }
         if (\array_key_exists('maxConcurrency', $data) && $data['maxConcurrency'] !== null) {
-            $object->setMaxConcurrency($data['maxConcurrency']);
+            $object->maxConcurrency = $data['maxConcurrency'];
         }
-        elseif (\array_key_exists('maxConcurrency', $data) && $data['maxConcurrency'] === null) {
-            $object->setMaxConcurrency(null);
+        elseif (\array_key_exists('maxConcurrency', $data)) {
+            $object->maxConcurrency = null;
         }
         if (\array_key_exists('memoryMb', $data) && $data['memoryMb'] !== null) {
-            $object->setMemoryMb($data['memoryMb']);
+            $object->memoryMb = $data['memoryMb'];
         }
-        elseif (\array_key_exists('memoryMb', $data) && $data['memoryMb'] === null) {
-            $object->setMemoryMb(null);
+        elseif (\array_key_exists('memoryMb', $data)) {
+            $object->memoryMb = null;
         }
         if (\array_key_exists('timeoutMs', $data) && $data['timeoutMs'] !== null) {
-            $object->setTimeoutMs($data['timeoutMs']);
+            $object->timeoutMs = $data['timeoutMs'];
         }
-        elseif (\array_key_exists('timeoutMs', $data) && $data['timeoutMs'] === null) {
-            $object->setTimeoutMs(null);
+        elseif (\array_key_exists('timeoutMs', $data)) {
+            $object->timeoutMs = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('maxBodyBytes') && null !== $data->getMaxBodyBytes()) {
-            $dataArray['maxBodyBytes'] = $data->getMaxBodyBytes();
+        if (array_key_exists('maxBodyBytes', get_object_vars($data)) && null !== ($data->maxBodyBytes ?? null)) {
+            $dataArray['maxBodyBytes'] = $data->maxBodyBytes;
         }
-        if ($data->isInitialized('maxConcurrency') && null !== $data->getMaxConcurrency()) {
-            $dataArray['maxConcurrency'] = $data->getMaxConcurrency();
+        if (array_key_exists('maxConcurrency', get_object_vars($data)) && null !== ($data->maxConcurrency ?? null)) {
+            $dataArray['maxConcurrency'] = $data->maxConcurrency;
         }
-        if ($data->isInitialized('memoryMb') && null !== $data->getMemoryMb()) {
-            $dataArray['memoryMb'] = $data->getMemoryMb();
+        if (array_key_exists('memoryMb', get_object_vars($data)) && null !== ($data->memoryMb ?? null)) {
+            $dataArray['memoryMb'] = $data->memoryMb;
         }
-        if ($data->isInitialized('timeoutMs') && null !== $data->getTimeoutMs()) {
-            $dataArray['timeoutMs'] = $data->getTimeoutMs();
+        if (array_key_exists('timeoutMs', get_object_vars($data)) && null !== ($data->timeoutMs ?? null)) {
+            $dataArray['timeoutMs'] = $data->timeoutMs;
         }
         return $dataArray;
     }

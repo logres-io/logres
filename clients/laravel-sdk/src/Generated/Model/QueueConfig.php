@@ -5,45 +5,39 @@ namespace Logres\Generated\Model;
 class QueueConfig
 {
     /**
-     * @var array
+     * @var int|null
      */
-    protected $initialized = [];
+    public ?int $connections;
+    /**
+     * @var string|null
+     */
+    public ?string $queueName;
+    /**
+     * @var string|null
+     */
+    public ?string $queueUri;
+    /**
+     * @var int|null
+     */
+    public ?int $visibilityTimeout;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var int|null
-     */
-    protected $connections;
-    /**
-     * @var string|null
-     */
-    protected $queueName;
-    /**
-     * @var string|null
-     */
-    protected $queueUri;
-    /**
-     * @var int|null
-     */
-    protected $visibilityTimeout;
     /**
      * @return int|null
      */
     public function getConnections(): ?int
     {
-        return $this->connections;
+        return $this->connections ?? null;
     }
     /**
      * @param int|null $connections
-     *
-     * @return self
      */
     public function setConnections(?int $connections): self
     {
-        $this->initialized['connections'] = true;
         $this->connections = $connections;
+
         return $this;
     }
     /**
@@ -51,17 +45,15 @@ class QueueConfig
      */
     public function getQueueName(): ?string
     {
-        return $this->queueName;
+        return $this->queueName ?? null;
     }
     /**
      * @param string|null $queueName
-     *
-     * @return self
      */
     public function setQueueName(?string $queueName): self
     {
-        $this->initialized['queueName'] = true;
         $this->queueName = $queueName;
+
         return $this;
     }
     /**
@@ -69,17 +61,15 @@ class QueueConfig
      */
     public function getQueueUri(): ?string
     {
-        return $this->queueUri;
+        return $this->queueUri ?? null;
     }
     /**
      * @param string|null $queueUri
-     *
-     * @return self
      */
     public function setQueueUri(?string $queueUri): self
     {
-        $this->initialized['queueUri'] = true;
         $this->queueUri = $queueUri;
+
         return $this;
     }
     /**
@@ -87,17 +77,15 @@ class QueueConfig
      */
     public function getVisibilityTimeout(): ?int
     {
-        return $this->visibilityTimeout;
+        return $this->visibilityTimeout ?? null;
     }
     /**
      * @param int|null $visibilityTimeout
-     *
-     * @return self
      */
     public function setVisibilityTimeout(?int $visibilityTimeout): self
     {
-        $this->initialized['visibilityTimeout'] = true;
         $this->visibilityTimeout = $visibilityTimeout;
+
         return $this;
     }
 }

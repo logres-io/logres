@@ -29,20 +29,23 @@ class ReportRequestNormalizer implements DenormalizerInterface, NormalizerInterf
     {
         $object = new \Logres\Generated\Model\ReportRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ReportRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('failures', $data) && $data['failures'] !== null) {
@@ -50,11 +53,11 @@ class ReportRequestNormalizer implements DenormalizerInterface, NormalizerInterf
             foreach ($data['failures'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\Failure::class, 'json', $context);
             }
-            $object->setFailures($values);
+            $object->failures = $values;
             unset($data['failures']);
         }
-        elseif (\array_key_exists('failures', $data) && $data['failures'] === null) {
-            $object->setFailures(null);
+        elseif (\array_key_exists('failures', $data)) {
+            $object->failures = null;
             unset($data['failures']);
         }
         if (\array_key_exists('metrics', $data) && $data['metrics'] !== null) {
@@ -62,11 +65,11 @@ class ReportRequestNormalizer implements DenormalizerInterface, NormalizerInterf
             foreach ($data['metrics'] as $value_1) {
                 $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\ExchangeWindow::class, 'json', $context);
             }
-            $object->setMetrics($values_1);
+            $object->metrics = $values_1;
             unset($data['metrics']);
         }
-        elseif (\array_key_exists('metrics', $data) && $data['metrics'] === null) {
-            $object->setMetrics(null);
+        elseif (\array_key_exists('metrics', $data)) {
+            $object->metrics = null;
             unset($data['metrics']);
         }
         if (\array_key_exists('routes', $data) && $data['routes'] !== null) {
@@ -74,19 +77,19 @@ class ReportRequestNormalizer implements DenormalizerInterface, NormalizerInterf
             foreach ($data['routes'] as $value_2) {
                 $values_2[] = $this->denormalizer->denormalize($value_2, \Logres\Generated\Model\RouteState::class, 'json', $context);
             }
-            $object->setRoutes($values_2);
+            $object->routes = $values_2;
             unset($data['routes']);
         }
-        elseif (\array_key_exists('routes', $data) && $data['routes'] === null) {
-            $object->setRoutes(null);
+        elseif (\array_key_exists('routes', $data)) {
+            $object->routes = null;
             unset($data['routes']);
         }
         if (\array_key_exists('runtimeId', $data) && $data['runtimeId'] !== null) {
-            $object->setRuntimeId($data['runtimeId']);
+            $object->runtimeId = $data['runtimeId'];
             unset($data['runtimeId']);
         }
-        elseif (\array_key_exists('runtimeId', $data) && $data['runtimeId'] === null) {
-            $object->setRuntimeId(null);
+        elseif (\array_key_exists('runtimeId', $data)) {
+            $object->runtimeId = null;
             unset($data['runtimeId']);
         }
         if (\array_key_exists('tests', $data) && $data['tests'] !== null) {
@@ -94,11 +97,11 @@ class ReportRequestNormalizer implements DenormalizerInterface, NormalizerInterf
             foreach ($data['tests'] as $value_3) {
                 $values_3[] = $this->denormalizer->denormalize($value_3, \Logres\Generated\Model\TestAnswer::class, 'json', $context);
             }
-            $object->setTests($values_3);
+            $object->tests = $values_3;
             unset($data['tests']);
         }
-        elseif (\array_key_exists('tests', $data) && $data['tests'] === null) {
-            $object->setTests(null);
+        elseif (\array_key_exists('tests', $data)) {
+            $object->tests = null;
             unset($data['tests']);
         }
         foreach ($data as $key => $value_4) {
@@ -111,32 +114,38 @@ class ReportRequestNormalizer implements DenormalizerInterface, NormalizerInterf
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('failures') && null !== $data->getFailures()) {
+        if (array_key_exists('failures', get_object_vars($data)) && null !== ($data->failures ?? null)) {
             $values = [];
-            foreach ($data->getFailures() as $value) {
-                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            foreach ($data->failures as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
             }
             $dataArray['failures'] = $values;
         }
-        if ($data->isInitialized('metrics') && null !== $data->getMetrics()) {
+        if (array_key_exists('metrics', get_object_vars($data)) && null !== ($data->metrics ?? null)) {
             $values_1 = [];
-            foreach ($data->getMetrics() as $value_1) {
-                $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+            foreach ($data->metrics as $value_1) {
+                $normalized_1 = $value_1 === null ? null : $this->normalizer->normalize($value_1, 'json', $context);
+                $values_1[] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
             }
             $dataArray['metrics'] = $values_1;
         }
-        if ($data->isInitialized('routes') && null !== $data->getRoutes()) {
+        if (array_key_exists('routes', get_object_vars($data)) && null !== ($data->routes ?? null)) {
             $values_2 = [];
-            foreach ($data->getRoutes() as $value_2) {
-                $values_2[] = $value_2 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
+            foreach ($data->routes as $value_2) {
+                $normalized_2 = $value_2 === null ? null : $this->normalizer->normalize($value_2, 'json', $context);
+                $values_2[] = \is_iterable($normalized_2) ? new \Logres\Generated\Runtime\JsonObject($normalized_2) : $normalized_2;
             }
             $dataArray['routes'] = $values_2;
         }
-        $dataArray['runtimeId'] = $data->getRuntimeId();
-        if ($data->isInitialized('tests') && null !== $data->getTests()) {
+        if (null !== ($data->runtimeId ?? null)) {
+            $dataArray['runtimeId'] = $data->runtimeId;
+        }
+        if (array_key_exists('tests', get_object_vars($data)) && null !== ($data->tests ?? null)) {
             $values_3 = [];
-            foreach ($data->getTests() as $value_3) {
-                $values_3[] = $value_3 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_3, 'json', $context));
+            foreach ($data->tests as $value_3) {
+                $normalized_3 = $value_3 === null ? null : $this->normalizer->normalize($value_3, 'json', $context);
+                $values_3[] = \is_iterable($normalized_3) ? new \Logres\Generated\Runtime\JsonObject($normalized_3) : $normalized_3;
             }
             $dataArray['tests'] = $values_3;
         }

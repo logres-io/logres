@@ -5,53 +5,47 @@ namespace Logres\Generated\Model;
 class AccessResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var bool|null
      */
-    protected $canRead;
+    public ?bool $canRead;
     /**
      * @var bool|null
      */
-    protected $canWrite;
+    public ?bool $canWrite;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $roleCode;
+    public ?string $roleCode;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -59,17 +53,15 @@ class AccessResponse
      */
     public function getCanRead(): ?bool
     {
-        return $this->canRead;
+        return $this->canRead ?? null;
     }
     /**
      * @param bool|null $canRead
-     *
-     * @return self
      */
     public function setCanRead(?bool $canRead): self
     {
-        $this->initialized['canRead'] = true;
         $this->canRead = $canRead;
+
         return $this;
     }
     /**
@@ -77,17 +69,15 @@ class AccessResponse
      */
     public function getCanWrite(): ?bool
     {
-        return $this->canWrite;
+        return $this->canWrite ?? null;
     }
     /**
      * @param bool|null $canWrite
-     *
-     * @return self
      */
     public function setCanWrite(?bool $canWrite): self
     {
-        $this->initialized['canWrite'] = true;
         $this->canWrite = $canWrite;
+
         return $this;
     }
     /**
@@ -95,17 +85,15 @@ class AccessResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -113,17 +101,15 @@ class AccessResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -131,17 +117,15 @@ class AccessResponse
      */
     public function getRoleCode(): ?string
     {
-        return $this->roleCode;
+        return $this->roleCode ?? null;
     }
     /**
      * @param string|null $roleCode
-     *
-     * @return self
      */
     public function setRoleCode(?string $roleCode): self
     {
-        $this->initialized['roleCode'] = true;
         $this->roleCode = $roleCode;
+
         return $this;
     }
 }

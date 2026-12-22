@@ -77,6 +77,8 @@ func (r *Repository) UpsertScenarioTx(ctx context.Context, tx pgx.Tx, sc *Scenar
 			source, created_at, updated_at
 		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 		ON CONFLICT (code) DO UPDATE SET
+			application_id = EXCLUDED.application_id,
+			application_code = EXCLUDED.application_code,
 			name = EXCLUDED.name,
 			description = EXCLUDED.description,
 			input_event_types = EXCLUDED.input_event_types,
@@ -98,14 +100,18 @@ func (r *Repository) UpsertScenarioTx(ctx context.Context, tx pgx.Tx, sc *Scenar
 }
 
 func (r *Repository) FindScenarioByCode(ctx context.Context, code string) (*Scenario, error) {
-	const q = `
+	return r.findScenarioQ(ctx, r.pool, code)
+}
+
+func (r *Repository) findScenarioQ(ctx context.Context, q queryRower, code string) (*Scenario, error) {
+	const query = `
 		SELECT id, code, application_id, application_code, name, description,
 		       input_event_types, allowed_dispatch_codes, default_manager_code,
 		       source, created_at, updated_at
 		FROM pm_scenarios WHERE code = $1`
 	var sc Scenario
 	var src string
-	err := r.pool.QueryRow(ctx, q, code).Scan(
+	err := q.QueryRow(ctx, query, code).Scan(
 		&sc.ID, &sc.Code, &sc.ApplicationID, &sc.ApplicationCode, &sc.Name, &sc.Description,
 		&sc.InputEventTypes, &sc.AllowedDispatchCodes, &sc.DefaultManagerCode,
 		&src, &sc.CreatedAt, &sc.UpdatedAt,
@@ -242,6 +248,9 @@ func (r *Repository) RegisterManagerVersionTx(ctx context.Context, tx pgx.Tx, mg
 			live_version, status, name, description, created_at, updated_at
 		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
 		ON CONFLICT (code) DO UPDATE SET
+			application_id = EXCLUDED.application_id,
+			application_code = EXCLUDED.application_code,
+			application_type = EXCLUDED.application_type,
 			scenario_code = EXCLUDED.scenario_code,
 			availability = EXCLUDED.availability,
 			scoped_client_ids = EXCLUDED.scoped_client_ids,

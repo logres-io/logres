@@ -415,15 +415,22 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	// fan-out, or an expiresAt the job was created with): settle it EXPIRED
 	// and drop the message. Nothing is sent and no attempt is counted. An
 	// EXPIRED job holds no group, so a BLOCK_ON_ERROR group moves on past it.
+	// Time a paused subscription, connection or pool held it does not count.
 	now := time.Now()
-	if job.ExpiresAt != nil && !now.Before(*job.ExpiresAt) {
-		reason := "expired: not delivered by " + job.ExpiresAt.UTC().Format(envelopeTime)
+	expiresAt, err := h.repo.ExpiresAt(ctx, job, now)
+	if err != nil {
+		slog.Error("dispatch process: expiry check failed", "job_id", jobID, "err", err)
+		unavailable(w, "expiry check failed")
+		return
+	}
+	if expiresAt != nil && !now.Before(*expiresAt) {
+		reason := "expired: not delivered by " + expiresAt.UTC().Format(envelopeTime)
 		if err := h.repo.Expire(ctx, jobID, job.CreatedAt, reason); err != nil {
 			slog.Error("dispatch process: expire failed", "job_id", jobID, "err", err)
 			unavailable(w, "expire failed")
 			return
 		}
-		slog.Info("dispatch expired", "job_id", jobID, "expires_at", job.ExpiresAt)
+		slog.Info("dispatch expired", "job_id", jobID, "expires_at", expiresAt)
 		writeJSON(w, http.StatusOK, processResponse{Ack: true, Message: "expired"})
 		return
 	}

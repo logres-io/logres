@@ -5,81 +5,75 @@ namespace Logres\Generated\Model;
 class PortalUserListItem
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var list<PortalUserAppRef>|null
      */
-    protected $apps;
+    public ?array $apps;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $email;
+    public ?string $email;
     /**
      * @var bool|null
      */
-    protected $hasPassword;
+    public ?bool $hasPassword;
     /**
      * @var string|null
      */
-    protected $identityId;
+    public ?string $identityId;
     /**
      * @var \DateTime|null
      */
-    protected $inviteExpiresAt;
+    public ?\DateTime $inviteExpiresAt;
     /**
      * @var \DateTime|null
      */
-    protected $invitedAt;
+    public ?\DateTime $invitedAt;
     /**
      * @var \DateTime|null
      */
-    protected $lastLoginAt;
+    public ?\DateTime $lastLoginAt;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $source;
+    public ?string $source;
     /**
      * @var string|null
      */
-    protected $state;
+    public ?string $state;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return list<PortalUserAppRef>|null
      */
     public function getApps(): ?array
     {
-        return $this->apps;
+        return $this->apps ?? null;
     }
     /**
      * @param list<PortalUserAppRef>|null $apps
-     *
-     * @return self
      */
     public function setApps(?array $apps): self
     {
-        $this->initialized['apps'] = true;
         $this->apps = $apps;
+
         return $this;
     }
     /**
@@ -87,17 +81,15 @@ class PortalUserListItem
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -105,17 +97,15 @@ class PortalUserListItem
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -123,17 +113,15 @@ class PortalUserListItem
      */
     public function getHasPassword(): ?bool
     {
-        return $this->hasPassword;
+        return $this->hasPassword ?? null;
     }
     /**
      * @param bool|null $hasPassword
-     *
-     * @return self
      */
     public function setHasPassword(?bool $hasPassword): self
     {
-        $this->initialized['hasPassword'] = true;
         $this->hasPassword = $hasPassword;
+
         return $this;
     }
     /**
@@ -141,17 +129,15 @@ class PortalUserListItem
      */
     public function getIdentityId(): ?string
     {
-        return $this->identityId;
+        return $this->identityId ?? null;
     }
     /**
      * @param string|null $identityId
-     *
-     * @return self
      */
     public function setIdentityId(?string $identityId): self
     {
-        $this->initialized['identityId'] = true;
         $this->identityId = $identityId;
+
         return $this;
     }
     /**
@@ -159,17 +145,15 @@ class PortalUserListItem
      */
     public function getInviteExpiresAt(): ?\DateTime
     {
-        return $this->inviteExpiresAt;
+        return $this->inviteExpiresAt ?? null;
     }
     /**
      * @param \DateTime|null $inviteExpiresAt
-     *
-     * @return self
      */
     public function setInviteExpiresAt(?\DateTime $inviteExpiresAt): self
     {
-        $this->initialized['inviteExpiresAt'] = true;
         $this->inviteExpiresAt = $inviteExpiresAt;
+
         return $this;
     }
     /**
@@ -177,17 +161,15 @@ class PortalUserListItem
      */
     public function getInvitedAt(): ?\DateTime
     {
-        return $this->invitedAt;
+        return $this->invitedAt ?? null;
     }
     /**
      * @param \DateTime|null $invitedAt
-     *
-     * @return self
      */
     public function setInvitedAt(?\DateTime $invitedAt): self
     {
-        $this->initialized['invitedAt'] = true;
         $this->invitedAt = $invitedAt;
+
         return $this;
     }
     /**
@@ -195,17 +177,15 @@ class PortalUserListItem
      */
     public function getLastLoginAt(): ?\DateTime
     {
-        return $this->lastLoginAt;
+        return $this->lastLoginAt ?? null;
     }
     /**
      * @param \DateTime|null $lastLoginAt
-     *
-     * @return self
      */
     public function setLastLoginAt(?\DateTime $lastLoginAt): self
     {
-        $this->initialized['lastLoginAt'] = true;
         $this->lastLoginAt = $lastLoginAt;
+
         return $this;
     }
     /**
@@ -213,17 +193,15 @@ class PortalUserListItem
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -231,17 +209,15 @@ class PortalUserListItem
      */
     public function getSource(): ?string
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
      * @param string|null $source
-     *
-     * @return self
      */
     public function setSource(?string $source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
@@ -249,17 +225,15 @@ class PortalUserListItem
      */
     public function getState(): ?string
     {
-        return $this->state;
+        return $this->state ?? null;
     }
     /**
      * @param string|null $state
-     *
-     * @return self
      */
     public function setState(?string $state): self
     {
-        $this->initialized['state'] = true;
         $this->state = $state;
+
         return $this;
     }
     /**
@@ -267,17 +241,15 @@ class PortalUserListItem
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -285,17 +257,15 @@ class PortalUserListItem
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

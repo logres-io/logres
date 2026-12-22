@@ -29,12 +29,15 @@ class SyncPushKeysRequestNormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\SyncPushKeysRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncPushKeysRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('keys', $data) && $data['keys'] !== null) {
@@ -42,21 +45,24 @@ class SyncPushKeysRequestNormalizer implements DenormalizerInterface, Normalizer
             foreach ($data['keys'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SyncPushKeyRequest::class, 'json', $context);
             }
-            $object->setKeys($values);
+            $object->keys = $values;
         }
-        elseif (\array_key_exists('keys', $data) && $data['keys'] === null) {
-            $object->setKeys(null);
+        elseif (\array_key_exists('keys', $data)) {
+            $object->keys = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getKeys() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->keys ?? null)) {
+            $values = [];
+            foreach ($data->keys as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['keys'] = $values;
         }
-        $dataArray['keys'] = $values;
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

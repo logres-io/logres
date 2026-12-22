@@ -29,53 +29,64 @@ class DisableFieldSharedWorkersResponseNormalizer implements DenormalizerInterfa
     {
         $object = new \Logres\Generated\Model\DisableFieldSharedWorkersResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\DisableFieldSharedWorkersResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('appCode', $data) && $data['appCode'] !== null) {
-            $object->setAppCode($data['appCode']);
+            $object->appCode = $data['appCode'];
         }
-        elseif (\array_key_exists('appCode', $data) && $data['appCode'] === null) {
-            $object->setAppCode(null);
+        elseif (\array_key_exists('appCode', $data)) {
+            $object->appCode = null;
         }
         if (\array_key_exists('applicationId', $data) && $data['applicationId'] !== null) {
-            $object->setApplicationId($data['applicationId']);
+            $object->applicationId = $data['applicationId'];
         }
-        elseif (\array_key_exists('applicationId', $data) && $data['applicationId'] === null) {
-            $object->setApplicationId(null);
+        elseif (\array_key_exists('applicationId', $data)) {
+            $object->applicationId = null;
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('revokedSessions', $data) && $data['revokedSessions'] !== null) {
-            $object->setRevokedSessions($data['revokedSessions']);
+            $object->revokedSessions = $data['revokedSessions'];
         }
-        elseif (\array_key_exists('revokedSessions', $data) && $data['revokedSessions'] === null) {
-            $object->setRevokedSessions(null);
+        elseif (\array_key_exists('revokedSessions', $data)) {
+            $object->revokedSessions = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['appCode'] = $data->getAppCode();
-        $dataArray['applicationId'] = $data->getApplicationId();
-        $dataArray['clientId'] = $data->getClientId();
-        $dataArray['revokedSessions'] = $data->getRevokedSessions();
+        if (null !== ($data->appCode ?? null)) {
+            $dataArray['appCode'] = $data->appCode;
+        }
+        if (null !== ($data->applicationId ?? null)) {
+            $dataArray['applicationId'] = $data->applicationId;
+        }
+        if (null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
+        }
+        if (null !== ($data->revokedSessions ?? null)) {
+            $dataArray['revokedSessions'] = $data->revokedSessions;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

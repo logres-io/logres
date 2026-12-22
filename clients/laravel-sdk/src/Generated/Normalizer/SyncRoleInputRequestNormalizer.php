@@ -29,69 +29,74 @@ class SyncRoleInputRequestNormalizer implements DenormalizerInterface, Normalize
     {
         $object = new \Logres\Generated\Model\SyncRoleInputRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncRoleInputRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('clientManaged', $data) && \is_int($data['clientManaged'])) {
             $data['clientManaged'] = (bool) $data['clientManaged'];
         }
         if (\array_key_exists('clientManaged', $data) && $data['clientManaged'] !== null) {
-            $object->setClientManaged($data['clientManaged']);
+            $object->clientManaged = $data['clientManaged'];
         }
-        elseif (\array_key_exists('clientManaged', $data) && $data['clientManaged'] === null) {
-            $object->setClientManaged(null);
+        elseif (\array_key_exists('clientManaged', $data)) {
+            $object->clientManaged = null;
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
         }
         if (\array_key_exists('displayName', $data) && $data['displayName'] !== null) {
-            $object->setDisplayName($data['displayName']);
+            $object->displayName = $data['displayName'];
         }
-        elseif (\array_key_exists('displayName', $data) && $data['displayName'] === null) {
-            $object->setDisplayName(null);
+        elseif (\array_key_exists('displayName', $data)) {
+            $object->displayName = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('permissions', $data) && $data['permissions'] !== null) {
             $values = [];
             foreach ($data['permissions'] as $value) {
                 $values[] = $value;
             }
-            $object->setPermissions($values);
+            $object->permissions = $values;
         }
-        elseif (\array_key_exists('permissions', $data) && $data['permissions'] === null) {
-            $object->setPermissions(null);
+        elseif (\array_key_exists('permissions', $data)) {
+            $object->permissions = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('clientManaged') && null !== $data->getClientManaged()) {
-            $dataArray['clientManaged'] = $data->getClientManaged();
+        if (array_key_exists('clientManaged', get_object_vars($data)) && null !== ($data->clientManaged ?? null)) {
+            $dataArray['clientManaged'] = $data->clientManaged;
         }
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        if ($data->isInitialized('displayName') && null !== $data->getDisplayName()) {
-            $dataArray['displayName'] = $data->getDisplayName();
+        if (array_key_exists('displayName', get_object_vars($data)) && null !== ($data->displayName ?? null)) {
+            $dataArray['displayName'] = $data->displayName;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('permissions') && null !== $data->getPermissions()) {
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (array_key_exists('permissions', get_object_vars($data)) && null !== ($data->permissions ?? null)) {
             $values = [];
-            foreach ($data->getPermissions() as $value) {
+            foreach ($data->permissions as $value) {
                 $values[] = $value;
             }
             $dataArray['permissions'] = $values;

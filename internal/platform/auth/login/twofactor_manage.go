@@ -36,7 +36,10 @@ func (t *TwoFactor) Status(ctx context.Context, p *principal.Principal) (*Status
 	if err != nil {
 		return nil, err
 	}
-	ev := t.Policy.Evaluate(ctx, emailOf(p))
+	ev, err := t.Policy.Evaluate(ctx, emailOf(p))
+	if err != nil {
+		return nil, err
+	}
 	s := &Status{
 		Methods:               methodStrings(confirmed),
 		Required:              ev.Requires2FA(),
@@ -76,7 +79,10 @@ func (t *TwoFactor) RemoveMethod(ctx context.Context, p *principal.Principal, me
 	if err != nil {
 		return err
 	}
-	ev := t.Policy.Evaluate(ctx, emailOf(p))
+	ev, err := t.Policy.Evaluate(ctx, emailOf(p))
+	if err != nil {
+		return err
+	}
 	if ev.Requires2FA() {
 		rest := slices.DeleteFunc(slices.Clone(confirmed), func(m mfa.MethodType) bool { return string(m) == method })
 		if len(usableMethods(rest, ev)) == 0 {

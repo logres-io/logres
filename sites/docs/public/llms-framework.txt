@@ -910,14 +910,14 @@ says what else you may meet.
 
 ## Depend on the framework
 
-The framework is not on Maven Central, npm or crates.io and has no installer. Go fetches it as
-modules, Java reads it from GitHub Packages, TypeScript names the tarballs of a GitHub release, and
+The framework is not on npm or crates.io and has no installer. Go fetches it as modules, Java reads
+it from Maven Central, TypeScript names the tarballs of a GitHub release, and
 Rust depends on git tags. For example, make your build resolve it:
 
 #### Go
 
 ```sh
-go get seroni.logres.io/go@v0.21.0
+go get seroni.logres.io/go@v0.22.0
 ```
 
 The Go framework is five modules under `go/` of the framework repository. A version is a tag with
@@ -925,11 +925,11 @@ the directory as prefix, resolved by the Go module proxy:
 
 | Module | Tag | Released | What it is |
 |---|---|---|---|
-| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.21.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
-| `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.14.0** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
-| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.17.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
-| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.12.0** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
-| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.16.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
+| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.22.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
+| `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.14.1** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
+| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.18.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
+| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.12.1** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
+| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.17.1** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
 
 There is no BOM, build tag or feature flag: a driver is a package (`locks/redislock`) compiled only
 when you import it. The core module requires directly:
@@ -947,7 +947,7 @@ See [In Go, the standard library is most of the framework](/framework/#in-go-the
 Add the platform integration when you use the platform:
 
 ```sh
-go get seroni.logres.io/go/logres@v0.17.0
+go get seroni.logres.io/go/logres@v0.18.0
 ```
 
 For tests, one line starts an embedded PostgreSQL 18 per test binary, and `fwtest.NewDatabase(t)`
@@ -967,52 +967,11 @@ func main() { _ = fw.New("hello") }
 
 #### Java
 
-```xml title="~/.m2/settings.xml"
-<settings>
-  <servers>
-    <server>
-      <id>github</id>
-      <username>YOUR_GITHUB_USER</username>
-      <password>${env.GITHUB_TOKEN}</password>
-    </server>
-  </servers>
-</settings>
-```
-
-The framework is published to **GitHub Packages** (`https://maven.pkg.github.com/logres-io/seroni`)
-whenever a tag `v<major>.<minor>.<patch>` is pushed; the tag sets the version of every module. The
-latest tag is **0.19.0**. GitHub Packages wants a token with `read:packages` even for a public
-package, so keep it in `~/.m2/settings.xml`, never in the project. Then add the repository to your
-`pom.xml`, for dependencies and for the checked-SQL plugin:
-
-```xml title="pom.xml"
-<repositories>
-  <repository>
-    <id>github</id>
-    <url>https://maven.pkg.github.com/logres-io/seroni</url>
-  </repository>
-</repositories>
-<pluginRepositories>
-  <pluginRepository>
-    <id>github</id>
-    <url>https://maven.pkg.github.com/logres-io/seroni</url>
-  </pluginRepository>
-</pluginRepositories>
-```
-
-In GitHub Actions, `actions/setup-java` writes the server entry (`server-id: github`,
-`server-username: GITHUB_ACTOR`, `server-password: GITHUB_TOKEN`), and the job needs
-`permissions: packages: read`.
-
-The easiest setup inherits `seroni-app-parent` (what `seroni new --lang java` generates). It
-configures Java 25, imports `seroni-bom`, enables Error Prone, NullAway and the six
-`seroni-errorprone` guardrails, and manages Surefire and `seroni-sql-maven-plugin`:
-
 ```xml title="pom.xml"
 <parent>
   <groupId>io.logres</groupId>
   <artifactId>seroni-app-parent</artifactId>
-  <version>0.19.0</version>
+  <version>0.21.0</version>
   <relativePath/>
 </parent>
 
@@ -1035,6 +994,16 @@ configures Java 25, imports `seroni-bom`, enables Error Prone, NullAway and the 
 </dependencies>
 ```
 
+The easiest setup inherits `seroni-app-parent` (what `seroni new --lang java` generates). It
+configures Java 25, imports `seroni-bom`, enables Error Prone, NullAway and the six
+`seroni-errorprone` guardrails, and manages Surefire and `seroni-sql-maven-plugin`.
+
+The framework is published to **Maven Central** as `io.logres:seroni-*` whenever a tag
+`v<major>.<minor>.<patch>` is pushed; the tag sets the version of every module. The latest release
+is **0.21.0**. Releases are on Maven Central from 0.20.0, so Maven needs no repository entry and no token. Every
+release is also on GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`); releases
+before 0.20.0 are only there, and reading them needs a token with `read:packages`.
+
 Keep [`.mvn/jvm.config`](#compile-time-nullness-and-guardrails-in-java) at your project root so Error
 Prone has its JDK 25 flags. `seroni-testing` is a plain test JAR (no `<type>test-jar</type>`) with
 the embedded PostgreSQL 18, `RedisFixture`, `FakePlatform` and `TestOidcProvider`.
@@ -1045,7 +1014,7 @@ Zonky):
 
 ```xml title="pom.xml"
 <properties>
-  <seroni.version>0.19.0</seroni.version>
+  <seroni.version>0.21.0</seroni.version>
   <maven.compiler.release>25</maven.compiler.release>
   <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 </properties>
@@ -1084,10 +1053,10 @@ List the modules you use without versions, plus `maven-compiler-plugin` `3.16.0`
 | `seroni-logging-logback` | Optional `SpanLogEventAppender`: safe SLF4J `WARN` and `ERROR` events on the active span | [Tracing and logging](/framework/core/tracing-and-logging/) |
 
 `seroni-logres` depends on the platform's Java SDK, `io.logres:logres-sdk` (the BOM's
-`logres-sdk.version`, 0.8.0). `seroni-core`, `seroni-http` and `seroni-data` do not need it, so
+`logres-sdk.version`, 0.9.1, also on Maven Central). `seroni-core`, `seroni-http` and `seroni-data` do not need it, so
 leave `seroni-logres` out until you use the platform.
 
-To build the framework yourself instead of using the registry, install it from a clone (no Docker;
+To build the framework yourself instead of using Maven Central, install it from a clone (no Docker;
 leave Redis tests out or run a `redis-server`):
 
 ```sh
@@ -1104,10 +1073,10 @@ release under its own version, set the version of every module first and then th
 other modules by that property), from `java/`:
 
 ```sh
-git checkout v0.19.0
+git checkout v0.21.0
 ./mvnw -B org.codehaus.mojo:versions-maven-plugin:2.19.1:set \
-  -DnewVersion=0.19.0 -DprocessAllModules=true -DgenerateBackupPoms=false
-perl -pi -e 's|<framework.version>0.1.0-SNAPSHOT<|<framework.version>0.19.0<|' \
+  -DnewVersion=0.21.0 -DprocessAllModules=true -DgenerateBackupPoms=false
+perl -pi -e 's|<framework.version>0.1.0-SNAPSHOT<|<framework.version>0.21.0<|' \
   seroni-app-parent/pom.xml
 ./mvnw install -DskipTests
 git checkout -- .          # put the poms back
@@ -1118,9 +1087,8 @@ git checkout -- .          # put the poms back
 | `0.1.0` | Incomplete upload. Do not use it; use `0.1.1` or later |
 | `0.10.0` | Tagged but never published (a publish-time test race). Use `0.10.1` or later |
 
-**It worked when** `./mvnw -q compile` resolves every framework artifact without an authentication
-error. If it cannot, the token or the `github` server entry is the usual cause; see
-[When something goes wrong](#when-something-goes-wrong).
+**It worked when** `./mvnw -q compile` resolves every framework artifact from Maven Central. If it
+cannot, see [When something goes wrong](#when-something-goes-wrong).
 
 #### TypeScript
 
@@ -1143,7 +1111,7 @@ error. If it cannot, the token or the `github` server entry is the usual cause; 
 
 The `@seroni/*` packages are on no registry. Each is a tarball of a GitHub release of the
 framework, tagged **`ts-vX.Y.Z`**: write `<release>` above in full, as
-`https://github.com/logres-io/seroni/releases/download/ts-v0.4.0`. One version covers every
+`https://github.com/logres-io/seroni/releases/download/ts-v0.5.0`. One version covers every
 package, so name the same release in every URL, and upgrade by changing all of them at once. The
 tarballs name each other by the same URLs. Then install:
 
@@ -1187,22 +1155,22 @@ packages (`@seroni/views`, `@seroni/kit`, `@seroni/i18n`, `@seroni/theme`, `@ser
 
 ```toml title="Cargo.toml"
 [dependencies]
-seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
-seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
-seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
+seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
+seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
+seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
 # the same line for each crate you use: seroni-usecase, seroni-http, ...
 
 [dependencies.seroni-locks]
 git = "https://github.com/logres-io/seroni"
-tag = "rust-v0.11.0"
+tag = "rust-v0.13.0"
 features = ["postgres", "redis"]
 
 [dev-dependencies]
-seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
+seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
 ```
 
 The Rust framework lives in `rust/crates/` (edition 2024, Rust 1.98, pinned by
-`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.11.0`**), not crates.io: every
+`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.13.0`**), not crates.io: every
 crate keeps `publish = false` by design ([the Rust build contract](/framework/specs/rust-build/)).
 Pin every `seroni-*` line to the same tag. To develop against a local checkout, add an uncommitted
 `[patch."https://github.com/logres-io/seroni"]` table mapping each crate to its path. Install the
@@ -1210,7 +1178,7 @@ checked-SQL helper from the same tag:
 
 ```sh
 cargo install --locked --git https://github.com/logres-io/seroni \
-  --tag rust-v0.11.0 cargo-seroni
+  --tag rust-v0.13.0 cargo-seroni
 ```
 
 It ships as 32 workspace crates:
@@ -1671,8 +1639,8 @@ Problems outside start-up:
 
 | Problem | Cause | Instead |
 |---|---|---|
-| Maven cannot download `io.logres:seroni-*` | GitHub Packages needs a `read:packages` token, even for a public package | A `github` server entry in `~/.m2/settings.xml`, the repository in `pom.xml`, and not `0.1.0` |
-| Maven cannot resolve `io.logres:logres-sdk` | `seroni-logres` needs the platform's Java SDK (`io.logres:logres-sdk`), which the platform publishes to GitHub Packages (`https://maven.pkg.github.com/logres-io/logres`), not Maven Central | Check that your token can read that package (see [Packages and versions](/reference/packages/)), or leave `seroni-logres` out until you need the platform |
+| Maven cannot download `io.logres:seroni-*` | A version before 0.20.0, which is on GitHub Packages only, or a proxy that does not mirror Maven Central | Use 0.20.0 or later; for an older version add a `github` server entry with a `read:packages` token and the repository `https://maven.pkg.github.com/logres-io/seroni` |
+| Maven cannot resolve `io.logres:logres-sdk` | An SDK version before 0.9.1, which the platform published to GitHub Packages only (`https://maven.pkg.github.com/logres-io/logres`) | Use `seroni-bom` 0.20.0 or later, which pins 0.9.1 from Maven Central, or leave `seroni-logres` out until you need the platform |
 | Go Redis tests fail instead of skipping | Deliberate: a Redis test never skips | Install `redis-server` or `valkey-server`, or set `FW_TEST_REDIS_URL` |
 
 <LangOnly lang="Java">
@@ -2140,10 +2108,10 @@ version the template was tested with:
 
 ```go title="go.mod"
 require (
-	seroni.logres.io/go v0.21.0
-	seroni.logres.io/go/logres v0.17.0
-	seroni.logres.io/go/ui v0.14.0
-	seroni.logres.io/go/ui/fwui v0.12.0
+	seroni.logres.io/go v0.22.0
+	seroni.logres.io/go/logres v0.18.0
+	seroni.logres.io/go/ui v0.14.1
+	seroni.logres.io/go/ui/fwui v0.12.1
 )
 ```
 
@@ -2179,7 +2147,7 @@ Also: `templ` + Datastar pages, `i18n/en.json`, embedded-PG tests, a GitHub Acti
 <parent>
   <groupId>io.logres</groupId>
   <artifactId>seroni-app-parent</artifactId>
-  <version>0.17.0</version>
+  <version>0.21.0</version>
 </parent>
 ```
 
@@ -2240,7 +2208,7 @@ release, on no registry:
 }
 ```
 
-`<release>` is `https://github.com/logres-io/seroni/releases/download/ts-v0.4.0` in full. To
+`<release>` is `https://github.com/logres-io/seroni/releases/download/ts-v0.5.0` in full. To
 upgrade, change the version in every URL at once.
 
 | Path | Holds |
@@ -2258,7 +2226,7 @@ upgrade, change the version in every URL at once.
 
 ```toml title="Cargo.toml"
 seroni-core = { git = "https://github.com/logres-io/seroni",
-  tag = "rust-v0.11.0", features = ["sqlx"] }
+  tag = "rust-v0.13.0", features = ["sqlx"] }
 ```
 
 A Rust 1.98 (edition 2024) Tokio, Axum and `sqlx` service with **Open** and **Close** use cases.
@@ -2285,7 +2253,7 @@ events.
 
 | Path | Holds |
 |---|---|
-| `Cargo.toml` | Pins every `seroni-*` crate to git tag `rust-v0.11.0` |
+| `Cargo.toml` | Pins every `seroni-*` crate to git tag `rust-v0.13.0` |
 | `.cargo/config.toml` | Sets `SQLX_OFFLINE`: ordinary builds need no database |
 | `fw-sql.toml` | The migration sets `cargo seroni sql prepare` and `check` apply |
 | `.sqlx/` | The committed offline cache for `sqlx::query!` and `query_as!` |
@@ -2441,7 +2409,7 @@ Both need `sqlx-cli` 0.8.6 and `cargo-seroni`:
 
 ```sh
 cargo install --locked --git https://github.com/logres-io/seroni \
-  --tag rust-v0.11.0 cargo-seroni
+  --tag rust-v0.13.0 cargo-seroni
 make sql-prepare
 make sql-check
 ```
@@ -2520,29 +2488,29 @@ capabilities are built in each peer implementation, and the current known limits
 
 | Artifact | Latest release | Where it is published |
 |---|---|---|
-| Java framework (12 consolidated Maven modules, `seroni-bom`, optional `seroni-app-parent`, `seroni-testing`, `seroni-errorprone`, checked-SQL Maven plugin) | **v0.19.0** | GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`, group `io.logres`) |
-| Go core module (`seroni.logres.io/go`) | **go/v0.21.0** | Go module proxy |
-| Go server-rendered UI (`seroni.logres.io/go/ui`) | **go/ui/v0.14.0** | Go module proxy |
-| Go platform integration (`seroni.logres.io/go/logres`) | **go/logres/v0.17.0** | Go module proxy |
-| Go server-rendered UI wiring (`seroni.logres.io/go/ui/fwui`) | **go/ui/fwui/v0.12.0** | Go module proxy |
-| `seroni`, the application template and skills CLI (`seroni.logres.io/go/fwcli`) | **go/fwcli/v0.16.0** | Go module proxy (`go run seroni.logres.io/go/fwcli/cmd/seroni@latest new [--lang go\|java\|rust\|ts]`) |
-| Rust framework crates (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **rust-v0.11.0** | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io) |
-| TypeScript framework (43 `@seroni/*` packages, one version for all) | **ts-v0.4.0** | One tarball per package on the GitHub release of the tag `ts-vX.Y.Z` (on no npm registry) |
+| Java framework (12 consolidated Maven modules, `seroni-bom`, optional `seroni-app-parent`, `seroni-testing`, `seroni-errorprone`, checked-SQL Maven plugin) | **v0.21.0** | Maven Central (group `io.logres`; with `io.logres:logres-sdk` 0.9.1), and GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`) |
+| Go core module (`seroni.logres.io/go`) | **go/v0.22.0** | Go module proxy |
+| Go server-rendered UI (`seroni.logres.io/go/ui`) | **go/ui/v0.14.1** | Go module proxy |
+| Go platform integration (`seroni.logres.io/go/logres`) | **go/logres/v0.18.0** | Go module proxy |
+| Go server-rendered UI wiring (`seroni.logres.io/go/ui/fwui`) | **go/ui/fwui/v0.12.1** | Go module proxy |
+| `seroni`, the application template and skills CLI (`seroni.logres.io/go/fwcli`) | **go/fwcli/v0.17.1** | Go module proxy (`go run seroni.logres.io/go/fwcli/cmd/seroni@latest new [--lang go\|java\|rust\|ts]`) |
+| Rust framework crates (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **rust-v0.13.0** | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io) |
+| TypeScript framework (43 `@seroni/*` packages, one version for all) | **ts-v0.5.0** | One tarball per package on the GitHub release of the tag `ts-vX.Y.Z` (on no npm registry) |
 
 Use Java `v0.1.1` or later (**do not use `v0.1.0`**: its upload is incomplete). From `v0.4.0`, Java
 uses 12 consolidated Maven modules, Vert.x 5 on virtual threads (Jetty removed), the linear
 `App.create` -> `Boot` -> `Running<T>` API, `seroni-testing` as a plain test JAR, and embedded
 PostgreSQL 18 (zero Docker required). Java and Go are tagged separately and are not feature-identical
-(see below). Java artifacts require a GitHub token with `read:packages`; see
-[Getting started](/framework/getting-started/).
+(see below). Java artifacts are on Maven Central from v0.20.0 (earlier versions are on GitHub Packages
+only and need a token with `read:packages`); see [Getting started](/framework/getting-started/).
 
 **Not published to registries:**
 
 - The Nuxt UI packages (`@seroni/ui`, `@seroni/api-runtime`, `@seroni/push`): link
   by path from a checkout of the framework repository.
-- Rust framework crates (`rust/crates/seroni-*`): released by git tag (**`rust-v0.11.0`**) on
+- Rust framework crates (`rust/crates/seroni-*`): released by git tag (**`rust-v0.13.0`**) on
   `https://github.com/logres-io/seroni` rather than crates.io (`publish = false` stays on
-  every crate by design; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0"`,
+  every crate by design; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0"`,
   or use `[patch."https://github.com/logres-io/seroni"]` for a local checkout). See
   [the Rust build contract](/framework/specs/rust-build/).
 - TypeScript (`@seroni/*`): released by git tag (**`ts-v0.1.0`**) as one tarball per package on the
@@ -2551,9 +2519,6 @@ PostgreSQL 18 (zero Docker required). Java and Go are tagged separately and are 
   `seroni new --lang ts` writes those dependencies. Since `ts-v0.2.0` the release has the server-rendered
   UI packages too (`@seroni/views`, `@seroni/kit`, `@seroni/i18n`, `@seroni/theme`, `@seroni/ui`,
   `@seroni/admin-ui`).
-- The Logres Java SDK required by `seroni-logres` is published to the platform
-  repository's GitHub Packages Maven registry (`https://maven.pkg.github.com/logres-io/logres`,
-  not Maven Central). See [Getting started](/framework/getting-started/).
 
 ## What is built
 
@@ -2566,7 +2531,7 @@ and the server-rendered `examples/orders-demo-ui`) and runs on both Bun (`Bun.se
 `runCluster`), isolated background workers (`runIsolatedWorker` / `BackgroundWorker`) and a bounded
 `CpuWorkerPool` (`createCpuPool`) for CPU-bound offload.
 
-| Area | Go (`go/v0.21.0`) | Java (`v0.19.0`) | TypeScript (`ts-v0.4.0`) | Rust (`rust-v0.11.0`, 32 crates) |
+| Area | Go (`go/v0.22.0`) | Java (`v0.21.0`) | TypeScript (`ts-v0.5.0`) | Rust (`rust-v0.13.0`, 32 crates) |
 |---|---|---|---|---|
 | Linear Declare -> Build lifecycle, configuration, secrets, `Context`, health, background loops, metrics | Built (`go/fw`, `go/config`, `go/secrets`) | Built (`seroni-core`) | Built (`@seroni/core`, `@seroni/secrets`, `@seroni/runtime` workers/clustering) | Built (`seroni-core`, `seroni-secrets`) |
 | Compile-time guardrails | Built (`seronivet`: 9 `go vet` analyzers incl. `auditdata` & `versioncheck` + NilAway) | Built (`seroni-errorprone`: 6 Error Prone checkers incl. `AuditDataCheck` + `@CheckReturnValue` + NullAway via `seroni-app-parent`) | Strict erasable ESM TS (`strict`, `exactOptionalPropertyTypes`, branded types, sealed `Valid`/`Authorized`/`Committed`/`AuditSpec` tokens) | Built (`deny(unsafe_code)` + strict Clippy lints + typestate `Valid`/`Authorized`/`Committed`) |
@@ -2615,12 +2580,12 @@ See [Framework UI](/framework/ui/overview/).
   the gateway. Long-running operations and workflows publish their progress pushes the same way in every
   language. See [Push](/framework/web/push/).
 - **Rust distribution and remaining parity items.** All 32 Rust crates (`rust/crates/seroni-*`) and
-  `cargo-seroni` are released by git tag (`rust-v0.11.0`, consumed via
-  `git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0"`, not crates.io).
+  `cargo-seroni` are released by git tag (`rust-v0.13.0`, consumed via
+  `git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0"`, not crates.io).
   Remaining Rust differences: pre-built server-rendered admin page builders (`adminui`) and the
   `PlatformFlags` driver remains Go/Java-only for now.
 - **TypeScript distribution.** The `@seroni/*` packages are tested in CI on both Bun and Node 24 against
-  PostgreSQL 18, Redis and the shared conformance vectors. `ts-v0.4.0` has 43 packages, the server-rendered
+  PostgreSQL 18, Redis and the shared conformance vectors. `ts-v0.5.0` has 43 packages, the server-rendered
   UI packages among them. The one TypeScript difference left
   is the `platform-config` admin page (the operations are built).
 - **Per-client secrets from the platform** have not been run against a real platform. The admin section for them is Java only.
@@ -6163,7 +6128,7 @@ What to do with each result depends on the work:
 |---|---|---|
 | Completed (value) | The action returned and the lock was held throughout | Use the value |
 | NotAcquired | The lock was busy for the whole wait; the action did not run | "Another replica is doing it", so do nothing; for work that must happen, try again later |
-| Lost | The lock was lost while the action ran. A value is present if the action still returned normally. **Treat the work as having run without exclusion** | Log it, and if the work is not safe to repeat, check its effects |
+| Lost | The lock was lost while the action ran: a renewal or the release found it gone, or no renewal succeeded before the lease ran out (a store that does not answer counts). A value is present if the action still returned normally. **Treat the work as having run without exclusion** | Log it, and if the work is not safe to repeat, check its effects |
 
 A failure to reach the store at all (the database is down) is an error, not one of these results. How each language does the renewal and reports a loss:
 
@@ -6171,7 +6136,7 @@ A failure to reach the store at all (the database is down) is an error, not one 
 |---|---|
 | Go | `With` renews every `lease / 3`; the action's context is cancelled on loss. An error from the action is returned beside the outcome, but the context error caused by a loss is not (the outcome is `Lost`). `locks.WithVoid` is `With` for an action with no value |
 | Java | A virtual thread renews; the action's thread is interrupted on loss. An exception from the action is rethrown after release: unchecked unchanged, checked wrapped in `LockedActionException` |
-| TypeScript | `withLock(key, leaseMs, maxWaitMs, action, signal?)` returns `Promise<Result<WithLock<T>, LockStoreError>>`; it renews every `Math.max(20, Math.floor(leaseMs / 3))` ms and releases in `finally`. On loss `lost` is aborted. If the action throws while the lease is held, the lock is released and the error rethrown |
+| TypeScript | `withLock(key, leaseMs, maxWaitMs, action, signal?)` returns `Promise<Result<WithLock<T>, LockStoreError>>`; it renews every `Math.max(20, Math.floor(leaseMs / 3))` ms and releases when the action ends. On loss `lost` is aborted. If the action throws while the lease is held, the lock is released and the error rethrown |
 | Rust | `with_lock` renews in a `tokio::select!` loop. On loss it cancels `lease.lost()`; an action that returns cleanly gives `WithLock::Lost(Some(v))`, otherwise its future is dropped (`WithLock::Lost(None)`). Return a `Result` for domain errors |
 
 ### The lower-level operations
@@ -9983,24 +9948,28 @@ OnceResult<UseCaseResult<InvoiceSent>> once =
     d.once(db, "send-invoice", connection ->
         useCases.run(
             sendInvoice, context, new SendInvoice("42"), Tx.of(connection)));
+// OnceResult.Failed when the use case failed: nothing was kept
 ```
 
 #### TypeScript
 
 ```ts
-const onceRes = await delivery.once(db, "send-invoice", async (tx) =>
+const onceRes = await delivery.once(db, "send-invoice", (tx) =>
   runner.runJoined(sendInvoice, ctx, cmd, tx),
 );
+// an err when the use case failed: nothing was kept
 ```
 
 #### Rust
 
 ```rust
-if seroni_logres::claim_once(&mut tx, "send-invoice", delivery.job_id()).await? {
-    let committed = use_cases
-        .run_joined(&send_invoice, &ctx, SendInvoice::parse("42")?, &mut tx)
-        .await?;
-}
+let cmd = SendInvoice::parse("42")?;
+let once = delivery
+    .once(&db, "send-invoice", async |tx| {
+        use_cases.run_joined(&send_invoice, &ctx, cmd, tx).await
+    })
+    .await;
+// Err(OnceError::Work(e)) when the use case failed: nothing was kept
 ```
 
 The run validates and authorises, then takes a savepoint, and everything else runs under it on your
@@ -13998,22 +13967,22 @@ let definitions = serve_workflows(&receivers, "orders", &wf)?;
 
 ## Settings
 
-Set these under `workflow.*` in configuration. The defaults differ by language.
+Set these under `workflow.*` in configuration. A value outside its range stops the start-up.
 
-| Key | Go and TypeScript default | Java default | What it does |
-|---|---|---|---|
-| `workflow.delivery-budget` | `10s` (0 to 10m) | `15s` | Time one delivery spends advancing states |
-| `workflow.max-sleep-hop` | `7d` (1h to 30d) | `7d` | Longest single wake-up job horizon |
-| `workflow.max-payload-bytes` | `65536` | `65536` | Size cap for input, data, output and signal JSON |
-| `workflow.repair-interval` | `5m` (0s disables) | `1h` | How often the repair loop checks for lost wake jobs |
-| `workflow.repair-grace` | `2m` | `10m` | How far past `wake_at` a run must be before repair acts |
-| `workflow.dispatch-pool-id`, `workflow.dispatch-pool-code` | unset | unset | Optional dispatch pool for workflow jobs; set at most one |
-| `workflow.progress-interval` | `1s` | `1s` | Shortest gap between progress pushes for one run |
-| `workflow.webhook-public-base-url`, `workflow.webhook-signing-key` | unset | not declared | Signed webhook callback URLs (Go and TypeScript) |
+| Key | Default | What it does |
+|---|---|---|
+| `workflow.delivery-budget` | `10s` (0 to 10m) | Time one delivery spends advancing states |
+| `workflow.max-sleep-hop` | `7d` (1h to 30d) | Longest single wake-up job horizon |
+| `workflow.max-payload-bytes` | `65536` (1024 to 1048576) | Size cap for input, data, output and signal JSON |
+| `workflow.repair-interval` | `5m` (30s to 24h; 0s disables) | How often the repair loop checks for lost wake jobs |
+| `workflow.repair-grace` | `2m` (10s to 24h) | How far past `wake_at` a run must be before repair acts |
+| `workflow.dispatch-pool-id`, `workflow.dispatch-pool-code` | unset | Optional dispatch pool for workflow jobs; set at most one |
+| `workflow.progress-interval` | `1s` (0 to 1m) | Shortest gap between progress pushes for one run |
+| `workflow.webhook-public-base-url`, `workflow.webhook-signing-key` | unset | Signed webhook callback URLs (Go and TypeScript only) |
 
 <LangOnly lang="Rust">
 
-In Rust the same values are fields of `WorkflowConfig` (`delivery_budget` `15s`, `max_sleep_hop` `7d`, `max_payload_bytes`, `dispatch_pool_id`, `dispatch_pool_code`, `repair_grace` `10m`, `progress_interval` `1s`).
+In Rust, `app.module(WorkflowModule)` declares these settings and its builder starts the repair loop. Without the module, the same values are fields of `WorkflowConfig`.
 
 </LangOnly>
 
@@ -14058,8 +14027,8 @@ For end users, declare `Stages` and render the milestone stepper: `kit.WorkflowP
 |---|---|
 | Partitions | `fw_workflow_runs`, `_transitions`, `_resumes` and `_attributes` are range-partitioned weekly on the run id `wfr_<TSID>`, managed by the [partition manager](/framework/core/partitions/). |
 | Bounded tables | `fw_workflow_unique_keys` and `fw_workflow_waits` delete rows on the terminal transition, so they track only active runs. |
-| Repair | The `workflows-repair` loop, lock-gated, redelivers active runs whose wake or deadline job was lost. |
-| Purge when finished | `PurgeWhenFinished` clears `input`, `data` and `output` on completion and keeps the audit metadata. |
+| Repair | The `workflows-repair` loop, lock-gated, redelivers active runs whose wake, hand-over or deadline job was lost. |
+| Purge when finished | `PurgeWhenFinished` clears `input`, `data`, `output`, the payload of every signal and the ledger's `detail` when the run ends, whether it completed, failed or was cancelled, and keeps the audit metadata. A purged run cannot be retried. Before the release of this change, Java and Rust purged completed runs only and kept the signal payloads: clean up older rows yourself. |
 | Offboarding | Go, Java and TypeScript register export (NDJSON) and purge hooks with [client lifecycle](/framework/core/client-lifecycle/): `RegisterClientLifecycle` in Go, `registerClientLifecycle` in Java and TypeScript. Rust has no workflow lifecycle hooks yet. |
 
 <LangOnly lang="Java">
@@ -14201,6 +14170,9 @@ sequenceDiagram
 | Atomic start | The domain change, the `QUEUED` run, the uniqueness reservation, the first wake job and any deadline commit in one transaction. |
 | No duplicate or concurrent turn | Each delivery takes `pg_try_advisory_xact_lock` and checks a monotonic `dispatch_seq`. A stale duplicate acknowledges; a concurrent one defers briefly. A signal raises `dispatch_seq`, which is why a timeout job queued earlier is ignored. |
 | A sleeping run never blocks others | Workflow jobs carry no `messageGroup`, because the router holds a group behind any future-scheduled job. |
+| A failed attempt leaves nothing behind | Its transaction is rolled back and the attempt is recorded in a new one. A signal it had taken is there again for the next attempt. |
+| A late outcome is dropped | An external state runs without the run's lock, so two deliveries can overlap. The outcome of the one that ends after the run has moved on is dropped, success or failure. |
+| External attempts are timed | An attempt that passes its step timeout (30s by default) has failed and is retried, even if the handler ignores its cancellation. |
 | Bounded delivery | One delivery chains `Goto` transitions until `workflow.delivery-budget` is spent, then hands off to a follow-up job. |
 | Long sleeps | A sleep or timeout past `workflow.max-sleep-hop` hops in steps of that size until `wake_at`. |
 | Early signals | A signal for a token the run owns but does not wait on yet (a token claimed at start) is stored in `fw_workflow_resumes` and taken when the run enters the wait. |
@@ -22925,7 +22897,7 @@ if (!serverRes.ok) throw serverRes.error;
 
 ```rust {9-16,18-19}
 use seroni_http::{DispatcherConfig, Router, Spa, SpaOptions};
-use tokio::net::TcpListener;
+use std::net::SocketAddr;
 
 let mut router = Router::new();
 router.context_resolver(auth_resolver);
@@ -22941,8 +22913,8 @@ let dispatcher = router.build(DispatcherConfig {
     ..DispatcherConfig::default()
 })?;
 
-let listener = TcpListener::bind("0.0.0.0:8080").await?;
-dispatcher.serve(listener, drain).await?;
+// binds when the application starts; shutdown waits for the requests in flight
+dispatcher.serve_with(boot, SocketAddr::from(([0, 0, 0, 0], 8080)));
 ```
 
 Routes cannot change once serving starts, and every start-up problem is reported together.
@@ -22952,7 +22924,7 @@ Routes cannot change once serving starts, and every start-up problem is reported
 | Go | `httpfw.Declare` claims the `http` component (a misspelt key under it fails start-up listing the real ones), adds the `http.*` settings and the `openapi` and `routes` commands | `httpfw.NewServer` merges the tables (`web.AddRoutes(rt)` adds a module's), adds the health endpoints, registers the start action that binds the address and returns `fw.Serve` | A `*fw.StartupError`. Registering after the server was built panics |
 | Java | `Http.declare(app)`; `OpenApi.declare` for typed operations | `Http.build(boot)` registers `onServe` to compile the table and open the port after every `onStarted` hook, and `onStopServing` to drain first. `HttpServer.port()` is the bound port (matters when `http.port` is `0`) | `StartupException` (port cannot be bound); `IllegalStateException` for a late registration |
 | TypeScript | Compose `route`, `scope`, `healthRoutes`, `metricsRoutes` | `compileApp(...)` returns an immutable `CompiledHttpApp`; `createServerAdapter()` or `serveCluster(...)` binds the port. `createServerAdapter({ preferNodeHttp: true })` selects `node:http` on Node.js | `Result<CompiledHttpApp, StartupError>` |
-| Rust | `Router::new()` | `router.build(config)` consumes the router and returns the `Dispatcher` to `serve` | `Err(Vec<String>)` |
+| Rust | `Router::new()` | `router.build(config)` consumes the router and returns the `Dispatcher`; `serve_with(boot, addr)` serves it for the application's lifetime | `Err(Vec<String>)` |
 
 | Start-up problem | Reported as |
 |---|---|
@@ -23333,6 +23305,7 @@ produces is this envelope (`application/json`; `details` is omitted when empty, 
 | no route | 404 | `NOT_FOUND` |
 | method not allowed | 405 | `METHOD_NOT_ALLOWED` |
 | body over the limit | 413 | `PAYLOAD_TOO_LARGE` |
+| body that arrives too late (Rust) | 408 | `REQUEST_TIMEOUT` |
 | unsupported content type | 415 | `UNSUPPORTED_MEDIA_TYPE` |
 | server draining on shutdown | 503 | `UNAVAILABLE` |
 | a service the request needs is unavailable (an open circuit breaker) | 503 | `UNAVAILABLE`, with `Retry-After` |
@@ -23932,7 +23905,8 @@ let resp = serve_sse(last_id, rx, SseOptions {
 | Reconnect | `Last-Event-ID` (or the `lastEventId` query parameter for clients that cannot set the header; anything that is not a number of 0 or more counts as none): the replay is sent first, then live events, each once and in id order, because the stream subscribes before it replays and skips any id already sent |
 | Heartbeat | A `: ping` comment when idle for `http.sse.heartbeat` (25 s) |
 | Headers | `Cache-Control: no-cache`, `X-Accel-Buffering: no` |
-| A stream ends when | The client goes; the live channel closes (Go; the client reconnects with its last id); shutdown begins (Go `httpfw.Draining`, Java `closeAll()` via `HttpServer.beforeDrain`, Rust `opts.drain`); in Java, the client falls more than 256 events behind (`EventStreams.BUFFER`; it is sent what it held) or the replay throws (WARN) |
+| A stream ends when | The client goes; the live channel closes (Go; the client reconnects with its last id); shutdown begins (Go `httpfw.Draining`, Java `closeAll()` via `HttpServer.beforeDrain`, Rust `opts.drain`); in Java, the client falls more than 256 events behind (`EventStreams.BUFFER`; it is sent what it held) |
+| A stream that fails | When the replay or the live source fails, the connection is cut off without the normal end, so a client never takes part of an answer for the whole. An event source then connects again with its last id. This holds for every streamed response |
 | Timeout | `http.request-timeout` does not cut a stream |
 | Go | `ReplayLimit` (the replay's page size) defaults to 1000 and `Heartbeat` to 25 s. An `sse.Event` is an `ID` (0 sends no `id:` line), a `Type` (a line break in it is an error) and `Data`. The event log, its fan-out to the instances and its retention are the application's |
 | Java | `EventStreams` is in `io.logres.seroni.http.sse`; the HTTP module provides one. `publish` is in-process and never blocks. Each instance publishes what its own tail of the shared log reads, so any instance serves any stream (wake the tail with PostgreSQL `NOTIFY`, and poll as a safety net). Ask for replay pages with `Replay.after(lastId, 1000)`; `serve(request, filter)` without a replay starts live |
@@ -23997,13 +23971,16 @@ route({
 use std::sync::Arc;
 use seroni_http::{
     IdempotencyConfig, MemoryIdempotencyStore, RouteOptions, idempotency_middleware,
+    spawn_idempotency_prune,
 };
 #[cfg(feature = "postgres")]
 use seroni_http::PostgresIdempotencyStore;
 
 // or MemoryIdempotencyStore::new()
 let store = Arc::new(PostgresIdempotencyStore::new(db.clone()));
-let once = idempotency_middleware(store, IdempotencyConfig::default(), None);
+let config = IdempotencyConfig::default();
+spawn_idempotency_prune(boot, store.clone(), config.retention)?; // once per store
+let once = idempotency_middleware(store, config, None);
 
 router.route(
     http::Method::POST,
@@ -24043,7 +24020,7 @@ router.route(
 | Go | Keys live in the default database, table `fw_idempotency_keys` (migration set of module `http-idempotency`). `keys.Option()` combines `httpfw.RequiresContext()` and `httpfw.With(keys.Middleware)`, so a missing context is caught at registration, not as `500` at request time. Options `Retention`, `Wait` and `InFlightTimeout` of `idempotency.New`. An hourly loop deletes the expired keys |
 | Java | `MemoryIdempotencyStore` (in `seroni-http`) keeps keys in one process: tests only, because a retry that reaches another replica, or arrives after a restart, runs again. `DatabaseIdempotencyStore` (in `seroni-data`, module id `http-idempotency`) uses the same table as Go and registers the loop `http-idempotency-prune`; both pass the shared `IdempotencyStoreContract` tests. Settings: the ones above, read by `DatabaseIdempotencyStore.build`; or `Idempotency.Options(retention, maxWait, inFlightTimeout)` in code (`Idempotency.Options.defaults()` is 24 h, 10 s, 5 min), passed as `Idempotency.middleware(store, clock, options)`. The hourly loop deletes expired keys 1000 at a time |
 | TypeScript | `@seroni/idempotency`: `IdempotencyModule` contributes the migration set of module `http-idempotency` (the same `fw_idempotency_keys` table), and `keys(boot, db, opts?)` builds the middleware and registers the hourly loop `http-idempotency-prune`. No setting is read: the options `retentionMs`, `waitMs` and `inFlightTimeoutMs` (24 h, 10 s, 5 min) are code. `idempotencyMiddleware(store, opts)` takes another `KeyStore`. On the sending side, `idempotencyKey` is a `RequestOptions` field of `@seroni/httpclient` |
-| Rust | `PostgresIdempotencyStore` needs the `postgres` feature and uses `fw_idempotency_keys` (`seroni_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s) and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m) |
+| Rust | `PostgresIdempotencyStore` needs the `postgres` feature and uses `fw_idempotency_keys` (`seroni_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s) and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m). `spawn_idempotency_prune(boot, store, retention)` starts the hourly loop `http-idempotency-prune`; without it old keys stay in the table |
 
 ## CORS
 
@@ -29725,7 +29702,7 @@ Inside a handler, `auth.authenticate(&req).await` returns `ResolvedAuth` (`conte
 | Topic | Behaviour |
 |---|---|
 | No session and no token | `401 UNAUTHENTICATED`. For an **HTML navigation** the framework answers `302 /auth/login?returnTo=<path and query>` instead, so a server-rendered page sends people to sign in. An SPA's `fetch` gets the `401` and navigates itself. In Go, a `401` returned as an error becomes the `302`; a handler that writes a `401` itself is not redirected |
-| Route that does not require a context | Go `Sessions.Current(r)`, Rust `auth.current_session(&req.headers)` read the session |
+| Route that does not require a context | Go `Sessions.Current(r)`, Rust `auth.current_session(&req.headers).await?` read the session (a store that fails is a `500`) |
 | Credentials present at all | Go `Module.CarriesCredentials(r)`, for a route that also serves callers without them and must still answer a bad credential `401` |
 | Permission check in a use case | `context.hasPermission(...)` in `authorize`; see [context](/framework/core/context/) |
 | Field workers | See [field workers](/framework/web/field-workers/) |
@@ -30093,7 +30070,10 @@ auth.build(boot, { sessions: "memory" });         // memory
 #### Rust
 
 ```rust
-PostgresSessionStore::new(db, clock);  // migration_set(); purge_expired()
+// migration_set() creates the table; spawn_purge starts the loop auth-session-purge
+let store = Arc::new(PostgresSessionStore::new(db, clock));
+store.spawn_purge(boot)?;
+
 RedisSessionStore::new(conn, clock);
 CookieSessionStore::new(CookieKeys::parse(&keys)?, clock);
 MemorySessionStore::new(clock);
@@ -30101,7 +30081,7 @@ MemorySessionStore::new(clock);
 
 | Store | Revocable on logout | Notes |
 |---|---|---|
-| `database` | yes | Table `fw_session`. The loop `auth-session-purge` deletes expired rows every 10 minutes, 1000 at a time. Java: `DatabaseSessionStore.declare(app)` first (`seroni-data`) |
+| `database` | yes | Table `fw_session`. The loop `auth-session-purge` deletes expired rows every 10 minutes, 1000 at a time. Java: `DatabaseSessionStore.declare(app)` first (`seroni-data`). Rust: `store.spawn_purge(boot)` starts the loop |
 | `redis` | yes | Go and Rust need Redis 6.2 or later (`GETDEL`) |
 | `cookie` | **no**: a copy of the cookie taken before logout works until it expires | Needs `auth.cookie-keys` |
 | `memory` | yes | One process only |
@@ -30180,7 +30160,7 @@ cfg.absolute_lifetime = Duration::from_secs(8 * 3600);
 
 | Timeout | Default | Meaning |
 |---|---|---|
-| idle | 30 minutes (1 hour in Rust `AuthConfig::new`) | Ends a session nobody has used for that long |
+| idle | 30 minutes | Ends a session nobody has used for that long |
 | absolute | 8 hours, matching the platform's own session length in production | Ends every session that long after sign-in, however busy. Never extended. An idle timeout longer than it fails start-up |
 
 | Behaviour | Rule |
@@ -30274,8 +30254,10 @@ The module keys `/auth/login` and `/auth/callback` on the TCP peer and takes no 
 #### Rust
 
 ```rust
-// limiter: a seroni_ratelimit::RateLimiter, policy: a RateLimitPolicy
-cfg.login_rate_limit = Some((limiter, policy));
+use seroni_auth::LoginRateLimit;
+
+cfg.login_rate_limit = Some(LoginRateLimit::behind_proxies(1)?);
+// LoginRateLimit::new(limiter, key_fn) shares one across replicas; None removes it
 ```
 
 **Behind a proxy, replace the default**: it keys on the TCP peer (the proxy), so all users share one bucket, and the module logs one warning on the first `X-Forwarded-For`. See [rate limiting](/framework/web/rate-limiting/).
@@ -33285,43 +33267,26 @@ after registering the handlers on `receivers`.
 
 #### Rust
 
-```rust title="src/lib.rs" collapse={1-6}
-use std::sync::Arc;
-use std::time::Duration;
-use seroni_core::{ApplicationCode, Secret};
-use seroni_logres::{
-    PlatformClient, PlatformConfig, ReceiverConfig, Receivers, SignatureGate,
-};
+```rust title="src/app.rs"
+use seroni_logres::LogresSettings;
 
-let client = Arc::new(PlatformClient::new(
-    PlatformConfig {
-        enabled: true,
-        base_url: "https://platform.example.com".to_owned(),
-        application: ApplicationCode::try_from("orders")?,
-        client_id: "orders-service".to_owned(),
-        client_secret: Some(Secret::new(secret)),
-        static_token: None,
-        static_service_principal: None,
-        timeout: Duration::from_secs(30),
-    },
-    clock.clone(),
-)?);
+// declare: the settings logres.* and the fw_dispatch_once migration
+let logres = app.module(LogresSettings);
 
-let receivers = Arc::new(Receivers::new(ReceiverConfig {
-    prefix: "/fc".to_owned(),
-    subscription_target_base_url: Some("https://orders.example.com".to_owned()),
-    application: ApplicationCode::try_from("orders")?,
-    gate: SignatureGate::new(Some(signing_secret), None, true, clock),
-    principal: Receivers::principal_from_client(Arc::clone(&client)),
-    dispatch_timeout: Duration::from_secs(25),
-    job_default_timeout: Duration::from_secs(600),
-    job_lock_lease: Duration::from_secs(600),
-    completion_retry_delay: Duration::from_secs(1),
-    lock: Some(lock),
-    completion_reporter: Some(Receivers::reporter_from_client(Arc::clone(&client))),
-}));
-receivers.mount(&mut router); // register handlers first
+// build: the platform client and the receivers
+let logres = declared
+    .logres
+    .builder()
+    .with_locks(locks) // the overlap lock of exclusive scheduled jobs
+    .with_once_records(db.clone()) // the purge of old once records
+    .with_outbox(db.clone()) // the health check of the outbox
+    .build(boot)?;
+
+logres.receivers().on_dispatch("billing:invoices:invoice:paid", handler)?;
+logres.mount(&mut router)?; // after every handler is registered
 ```
+
+`logres.client()` is the platform client. While the module is enabled, a missing base URL, application or credential stops the start-up. Building a `PlatformClient` and `Receivers` by hand still works.
 
 `PlatformConfig::disabled(application)` gives a client whose calls fail with code `"DISABLED"`.
 
@@ -33413,7 +33378,7 @@ deliveries are answered `503` and retried
 | Per-client sync, principals sync, OpenAPI sync | Not exposed. |
 | Wrappers for most platform APIs (events, dispatch jobs, users) | The client wraps what the framework's own admin pages read. For everything else use the SDK client or `exchange` helper it exposes ([below](#calling-a-platform-api-yourself)). |
 | Docs sync in Java | `Definitions.docs(...)` is accepted and skipped with a warning, because the Java SDK cannot sync documentation pages yet. Go sends them. |
-| Automatic `flowcatalyst`/`outbox` health check wiring in Rust | `seroni-logres` provides `Definitions`, `Catalog`, `sync`, `SyncCommand`, and `register_sync_on_boot` across all 13 categories, plus `PlatformClient::exchange`; automatic `flowcatalyst`/`outbox` health-check registration is not built in Rust yet. |
+| `with_locks(locks)`, `with_once_records(db)`, `with_outbox(db)` | Rust | The overlap lock, the purge of old `once` records, and the `outbox` health check. All optional; the last two need the feature `postgres`. |
 | Reading the admin registry in TypeScript | The module does not read the admin sections: pass their operators-only permissions in `syncOptions` ([below](#client-managed-roles)). |
 
 ## Health and readiness
@@ -33423,7 +33388,7 @@ Two checks are added, both **informational** ([modules and lifecycle](/framework
 | Check | Down when |
 |---|---|
 | `flowcatalyst` | Fetching a token with the service-account credentials fails (the platform refuses them or cannot be reached, and the cached token has run out). While a receiver has handlers it is also down when the token does not name the application's service principal, because then no handler can run ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)). |
-| `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `logres.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. |
+| `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `logres.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. Rust adds it when the builder has `with_outbox(db)`, and it is down when the table cannot be read. |
 
 To make either decide readiness, list it as critical:
 
@@ -34096,7 +34061,7 @@ The module mounts `POST /fc/dispatch` and `POST /fc/scheduled-jobs`: see [Receiv
 | Go | `seroni.logres.io/go/logres` | A Go module of its own, so no other framework package pulls in the platform SDK. It requires `github.com/logres-io/go-sdk` v0.16.0 from the module proxy, so no platform checkout is needed. Both framework modules must be released with tags. To build against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted `go/logres/go.local.work` with a `replace` to it. |
 | Java | `seroni-logres`, package `io.logres.seroni.flowcatalyst` | The only module that imports the SDK, `io.logres:logres-sdk`. |
 | TypeScript | `@seroni/logres` | A tarball of the `ts-vX.Y.Z` release, like every `@seroni/*` package. `@seroni/logres/testing` has `FakePlatform` and the signed-delivery helpers. |
-| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `seroni_logres::migration_set()` (the `fw_dispatch_once` table under `FLOWCATALYST_MODULE_ID`, `"flowcatalyst"`), `claim_once` and `purge_once_before`. |
+| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `Delivery::once` and its `fw_dispatch_once` table, whose migration `LogresSettings` declares. |
 
 ## Testing
 
@@ -34230,9 +34195,9 @@ const receivers = new Receivers({
 receivers
   .onDispatch("billing:invoices:invoice:paid", async (_ctx, delivery, _signal) => {
     const res = await delivery.once(db, "mark-paid", async (tx) => {
-      await markPaid(tx, delivery.data);
+      return markPaid(tx, delivery.data); // a Result: an err rolls back
     });
-    if (!res.ok) throw new Error(res.error.message);
+    if (!res.ok) throw new Error("the invoice could not be marked paid");
     return DispatchResults.ack();
   })
   .onScheduledJob("nightly-export", async () => JobResults.success());
@@ -34240,13 +34205,13 @@ receivers
 const app = compileApp({ routes: [...receivers.routes()] });
 ```
 
-`receivers.routes()` returns the three `auth: "public"` `POST` routes. Call `receivers.setReady(false)` while shutting down, and `await receivers.drainBackground()` to let scheduled-job tasks settle.
+`receivers.routes()` returns the three `auth: "public"` `POST` routes. The module stops the receivers at shutdown: running scheduled jobs are aborted and reported as interrupted. In wiring of your own, call `await receivers.stop()`.
 
 #### Rust
 
 ```rust title="orders/receivers.rs" {5-16}
 use std::sync::Arc;
-use seroni_logres::{DispatchResult, JobOptions, JobResult, claim_once};
+use seroni_logres::{DispatchResult, JobOptions, JobResult};
 
 let db_for_handler = db.clone();
 receivers.on_dispatch(
@@ -34254,14 +34219,9 @@ receivers.on_dispatch(
     Arc::new(move |_ctx, d| {
         let db = db_for_handler.clone();
         Box::pin(async move {
-            let mut tx = db.begin().await.map_err(|e| e.to_string())?;
-            if claim_once(&mut tx, "mark-paid", &d.meta.job_id)
+            d.once(&db, "mark-paid", async |tx| mark_paid(tx, &d.data).await)
                 .await
-                .map_err(|e| e.to_string())?
-            {
-                mark_paid(&mut tx, &d.data).await.map_err(|e| e.to_string())?;
-                tx.commit().await.map_err(|e| e.to_string())?;
-            }
+                .map_err(|e| e.to_string())?;
             Ok(DispatchResult::Ack)
         })
     }),
@@ -35089,11 +35049,9 @@ await runMigrations(db, [LOGRES_MIGRATION_SET]); // creates fw_dispatch_once
 
 // Inside a dispatch handler:
 const res = await delivery.once(db, "send-invoice", async (tx) => {
-  const ran = await useCaseRunner.runJoined(sendInvoice, ctx, cmd, tx);
-  if (!ran.ok) throw new Error(ran.error.message);
-  return ran.value;
+  return useCaseRunner.runJoined(sendInvoice, ctx, cmd, tx);
 });
-if (!res.ok) throw new Error(res.error.message);
+if (!res.ok) throw new Error("not sent"); // rolled back; the platform retries
 // res.value: { kind: "ran", value } the first time, { kind: "already-done" } after
 
 // Periodic cleanup of old records:
@@ -35104,25 +35062,25 @@ Names match `[A-Za-z0-9._:-]{1,200}`.
 
 #### Rust
 
-```rust {4}
-use seroni_logres::claim_once;
+```rust {3-5}
+use seroni_logres::Once;
 
-let mut tx = db.begin().await?;
-if claim_once(&mut tx, "send-invoice", &d.meta.job_id).await? {
-    use_cases.run_joined(&send_invoice, &ctx, cmd, &mut tx).await?;
-    tx.commit().await?;
-}
+let done = d.once(&db, "send-invoice", async |tx| {
+    use_cases.run_joined(&send_invoice, &ctx, cmd, tx).await
+}).await?;
+// Once::Ran(value) the first time, Once::AlreadyDone after
 ```
 
-Enable the `postgres` feature on `seroni-logres` and include `seroni_logres::migration_set()` in your migrations.
+Enable the `postgres` feature on `seroni-logres`. `LogresSettings` adds the table's migration, so do not add `seroni_logres::migration_set()` yourself.
 
 | Behaviour | Detail |
 |---|---|
 | Same transaction | The record and the work commit or roll back together. A repeat skips the work (Java `OnceResult.AlreadyDone`); a concurrent repeat waits for the first, then skips, or runs if the first rolled back. A throw (Go: an error or panic) rolls everything back and propagates, so the platform retries. |
-| Per language | TypeScript `delivery.once` is `runDispatchOnce(db, handlerName, jobId, work)`: it inserts `(handler, job_id)` with `ON CONFLICT DO NOTHING` in a `READ COMMITTED` transaction, so concurrent repeats block until the first commits or rolls back; a throw rolls back and rethrows (`503`). `purgeDispatchOnce(db, olderThanIso)` deletes rows with `processed_at < olderThanIso::timestamptz`, returning `Result<number, DbError>`. Rust `claim_once` runs `INSERT INTO fw_dispatch_once (handler, job_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`: `Ok(true)` first time, `Ok(false)` on a duplicate; `purge_once_before(&db, before)` deletes rows whose `processed_at < before`. |
+| Work that failed is not done | When the work returns a failure, everything is rolled back, the job's record included, so a redelivery runs it again: Java `OnceResult.Failed(error)` when the work returns a failed `UseCaseResult`, TypeScript the `err` itself, Rust `OnceError::Work(error)`, Go the returned error. If the failure can never succeed, answer `reject`. |
+| Per language | TypeScript `delivery.once` is `runDispatchOnce(db, handlerName, jobId, work)`: it inserts `(handler, job_id)` with `ON CONFLICT DO NOTHING` in a `READ COMMITTED` transaction, so concurrent repeats block until the first commits or rolls back; a throw rolls back and rethrows (`503`). `purgeDispatchOnce(db, olderThanIso)` deletes rows with `processed_at < olderThanIso::timestamptz`, returning `Result<number, DbError>`. Rust `Delivery::once` opens and commits the transaction itself; `claim_once(&mut tx, handler, job_id)` is the insert alone, for a transaction of your own, and `purge_once_before(&db, before)` deletes old rows in batches. |
 | Migration | The table is created by the module's migration set `flowcatalyst` on the default database. |
 | Names | The handler name says which piece of work the record is for. Two steps that share a name share one record, so the second is skipped as if it had run. Give each step its own. |
-| With a use case | Run it in the same transaction: Go `Defined.RunJoined(ctx, cx, cmd, tx)`; Java `useCases.run(useCase, context, command, Tx.of(connection))`; TypeScript `runner.runJoined(uc, ctx, cmd, tx)`; Rust `runner.run_joined(&uc, &ctx, cmd, &mut tx)` or `run_loaded_joined`. The record, the writes and the outbox rows then commit together, and the use case reads inside the transaction, so it sees what the work wrote before it. Its after-commit functions run after the transaction commits. |
+| With a use case | Run it in the same transaction: Go `Defined.RunJoined(ctx, cx, cmd, tx)`; Java `useCases.run(useCase, context, command, Tx.of(connection))`; TypeScript `runner.runJoined(uc, ctx, cmd, tx)`; Rust `use_cases.run_joined(&uc, &ctx, cmd, tx)` or `run_loaded_joined`. The record, the writes and the outbox rows then commit together, and the use case reads inside the transaction, so it sees what the work wrote before it. Its after-commit functions run after the transaction commits. |
 | Does not compose | An HTTP call, email or message send inside the work is in no transaction (a rollback does not unsend it), and a read on a pool you kept, instead of the transaction you were handed, does not see the work's uncommitted writes. Send the job id as the idempotency key on such calls. |
 | Retention | Rows older than `once-retention` (30 days; the application's clock against `processed_at`) are deleted by a background task the module owns (Java: one virtual thread; Go: the loop `flowcatalyst-once-purge`): at start-up, then every `once-purge-interval`, in batches of 5 000 rows and at most 200 batches per run, stopping at shutdown. |
 | Replicas | A run takes the service lock `fw-dispatch-once-purge` from the default lock store without waiting, and skips when another replica has it; with no lock store it just runs, because the delete is idempotent. |

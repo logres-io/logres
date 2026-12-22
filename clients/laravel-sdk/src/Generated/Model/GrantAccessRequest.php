@@ -8,47 +8,41 @@ class GrantAccessRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var bool|null
      */
-    protected $canWrite;
+    public ?bool $canWrite;
     /**
      * @var string|null
      */
-    protected $roleCode;
+    public ?string $roleCode;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'canWrite' => 'canWrite', 'roleCode' => 'roleCode'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -56,17 +50,15 @@ class GrantAccessRequest implements AdditionalPropertiesInterface
      */
     public function getCanWrite(): ?bool
     {
-        return $this->canWrite;
+        return $this->canWrite ?? null;
     }
     /**
      * @param bool|null $canWrite
-     *
-     * @return self
      */
     public function setCanWrite(?bool $canWrite): self
     {
-        $this->initialized['canWrite'] = true;
         $this->canWrite = $canWrite;
+
         return $this;
     }
     /**
@@ -74,21 +66,15 @@ class GrantAccessRequest implements AdditionalPropertiesInterface
      */
     public function getRoleCode(): ?string
     {
-        return $this->roleCode;
+        return $this->roleCode ?? null;
     }
     /**
      * @param string|null $roleCode
-     *
-     * @return self
      */
     public function setRoleCode(?string $roleCode): self
     {
-        $this->initialized['roleCode'] = true;
         $this->roleCode = $roleCode;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'canWrite' => ['canWrite', 'getCanWrite', 'setCanWrite'], 'roleCode' => ['roleCode', 'getRoleCode', 'setRoleCode']];
     }
 }

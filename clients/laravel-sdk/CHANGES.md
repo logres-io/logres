@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+**Breaking changes** (the code generator moved to Jane 8.2, which fixes three advisories in the generated client):
+
+- Laravel 12 or 13 (10 and 11 dropped: their current releases have open security advisories, which Composer refuses).
+- PHP 8.4 or later (was 8.1). Symfony components are `^7.0|^8.0` (6.x dropped); `jane-php/*` `^8.2`.
+  `symfony/http-client` replaces `php-http/guzzle7-adapter`; the php-http (PSR-18) packages are no longer pulled in.
+- `generated()`: an error status now throws `Generated\Exception\<Operation>DefaultException` (before, an `ErrorModel` was returned).
+  The field-worker, field-device, field-policy and field-token resources therefore throw it too (before: a `TypeError`).
+- `generated()`: the `$fetch` argument and `FETCH_OBJECT` / `FETCH_RESPONSE` are gone; use
+  `executeRawEndpoint(new Generated\Endpoint\X(...))`, which returns a Symfony response.
+- `GeneratedClient::create()` takes a Symfony `HttpClientInterface` (was PSR-18). `Client\Auth\OidcHttpPlugin`
+  is replaced by `Client\Auth\OidcHttpClient`; `GeneratedClientFactory::create()` gains an optional transport.
+- Network failures from `generated()` are Symfony transport exceptions (were PSR-18 ones).
+- A request model's field that was never set is left out of the body (a required one was sent as `null`).
+- `Generated\Model\RoleAssignmentDto` is now `RoleAssignmentDTO` (the name in the OpenAPI document).
+- A path argument of `.` or `..` is refused with `InvalidArgumentException`; a string body is always sent as the string, never read as a file.
+
+Also:
+
+- File signatures where PHP cannot verify ML-DSA-65 (its OpenSSL is below 3.5): a hybrid-signed file is accepted under the
+  `classical` policy instead of refused with `invalid_signature`. The `hybrid` and `pq` policies still refuse it there.
+- Generated models keep `getX()` / `setX()` / `isInitialized()` (added by `scripts/add-model-accessors.php`); their properties are also public now.
+- `FieldTokenVerifier` also accepts field access tokens with `typ` `logres-field+jwt` (as well as `fc-field+jwt`); every other check is unchanged.
 - Behaviour change (owner ruling 2026-12-19): an event no longer carries a deduplication id unless you set one. `CreateEventDto::toPayload()` no longer falls back to the outbox row id, and the use-case `OutboxUnitOfWork` no longer sets `"{type}-{id}"`. The event's id now makes a resend the same event: the outbox poller sends the row id as the event's id, and the platform creates nothing for an id it already has. `withDeduplicationId()` is now opt-in value deduplication: set it only when the same business fact may be produced twice under different ids (a webhook delivered twice, an import run again), e.g. `"order-shipped:{$orderId}"`; the platform drops a second event with the same value stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`). `withDeduplicationId('')` (or a blank string) means none. Release order: needs a platform and outbox poller from this release; an older poller does not send the row id as the event's id, so a resend through it is not deduplicated.
 - New: a domain event can supply its own deduplication id by implementing `Logres\UseCase\HasDeduplicationId` (`public function deduplicationId(): string`). The use-case `OutboxUnitOfWork` writes a non-blank value as the event's deduplication id; an empty or blank value, or an event without the interface, writes nothing. The platform checks it against events of the same client and the same application (the event type's first segment) stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`).
 - Behaviour change (owner ruling 2026-12-19): `TsidGenerator::generate()` counts from the Unix epoch (1970-01-01), as the platform and the Seroni frameworks do, instead of odan/tsid's 2020-01-01. The platform reads a dispatch job's creation time from its id and treats a repeated id as the same job, so a job the outbox poller sends twice is now created once. Ids stay 13 upper-case Crockford characters, and every id made now sorts after every id made before (the time component only grows); ids you generate for your own records change scale, not format or order. Layout: 42 bits of milliseconds, a 12-bit sequence (monotonic within a process), 10 random bits.

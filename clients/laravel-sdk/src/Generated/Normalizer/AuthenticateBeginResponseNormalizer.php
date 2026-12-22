@@ -29,39 +29,46 @@ class AuthenticateBeginResponseNormalizer implements DenormalizerInterface, Norm
     {
         $object = new \Logres\Generated\Model\AuthenticateBeginResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\AuthenticateBeginResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('options', $data) && $data['options'] !== null) {
-            $object->setOptions($data['options']);
+            $object->options = $data['options'];
         }
-        elseif (\array_key_exists('options', $data) && $data['options'] === null) {
-            $object->setOptions(null);
+        elseif (\array_key_exists('options', $data)) {
+            $object->options = null;
         }
         if (\array_key_exists('stateId', $data) && $data['stateId'] !== null) {
-            $object->setStateId($data['stateId']);
+            $object->stateId = $data['stateId'];
         }
-        elseif (\array_key_exists('stateId', $data) && $data['stateId'] === null) {
-            $object->setStateId(null);
+        elseif (\array_key_exists('stateId', $data)) {
+            $object->stateId = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['options'] = $data->getOptions();
-        $dataArray['stateId'] = $data->getStateId();
+        if (null !== ($data->options ?? null)) {
+            $dataArray['options'] = $data->options;
+        }
+        if (null !== ($data->stateId ?? null)) {
+            $dataArray['stateId'] = $data->stateId;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

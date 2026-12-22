@@ -29,12 +29,15 @@ class SignatureVerificationNormalizer implements DenormalizerInterface, Normaliz
     {
         $object = new \Logres\Generated\Model\SignatureVerification();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SignatureVerification::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('allowLegacySha1', $data) && \is_int($data['allowLegacySha1'])) {
@@ -47,106 +50,109 @@ class SignatureVerificationNormalizer implements DenormalizerInterface, Normaliz
             $data['trustAsCa'] = (bool) $data['trustAsCa'];
         }
         if (\array_key_exists('allowLegacySha1', $data) && $data['allowLegacySha1'] !== null) {
-            $object->setAllowLegacySha1($data['allowLegacySha1']);
+            $object->allowLegacySha1 = $data['allowLegacySha1'];
         }
-        elseif (\array_key_exists('allowLegacySha1', $data) && $data['allowLegacySha1'] === null) {
-            $object->setAllowLegacySha1(null);
+        elseif (\array_key_exists('allowLegacySha1', $data)) {
+            $object->allowLegacySha1 = null;
         }
         if (\array_key_exists('attached', $data) && $data['attached'] !== null) {
-            $object->setAttached($data['attached']);
+            $object->attached = $data['attached'];
         }
-        elseif (\array_key_exists('attached', $data) && $data['attached'] === null) {
-            $object->setAttached(null);
+        elseif (\array_key_exists('attached', $data)) {
+            $object->attached = null;
         }
         if (\array_key_exists('detachedSuffix', $data) && $data['detachedSuffix'] !== null) {
-            $object->setDetachedSuffix($data['detachedSuffix']);
+            $object->detachedSuffix = $data['detachedSuffix'];
         }
-        elseif (\array_key_exists('detachedSuffix', $data) && $data['detachedSuffix'] === null) {
-            $object->setDetachedSuffix(null);
+        elseif (\array_key_exists('detachedSuffix', $data)) {
+            $object->detachedSuffix = null;
         }
         if (\array_key_exists('expectedIssuer', $data) && $data['expectedIssuer'] !== null) {
-            $object->setExpectedIssuer($data['expectedIssuer']);
+            $object->expectedIssuer = $data['expectedIssuer'];
         }
-        elseif (\array_key_exists('expectedIssuer', $data) && $data['expectedIssuer'] === null) {
-            $object->setExpectedIssuer(null);
+        elseif (\array_key_exists('expectedIssuer', $data)) {
+            $object->expectedIssuer = null;
         }
         if (\array_key_exists('expectedPurpose', $data) && $data['expectedPurpose'] !== null) {
-            $object->setExpectedPurpose($data['expectedPurpose']);
+            $object->expectedPurpose = $data['expectedPurpose'];
         }
-        elseif (\array_key_exists('expectedPurpose', $data) && $data['expectedPurpose'] === null) {
-            $object->setExpectedPurpose(null);
+        elseif (\array_key_exists('expectedPurpose', $data)) {
+            $object->expectedPurpose = null;
         }
         if (\array_key_exists('format', $data) && $data['format'] !== null) {
-            $object->setFormat($data['format']);
+            $object->format = $data['format'];
         }
-        elseif (\array_key_exists('format', $data) && $data['format'] === null) {
-            $object->setFormat(null);
+        elseif (\array_key_exists('format', $data)) {
+            $object->format = null;
         }
         if (\array_key_exists('jwksUrl', $data) && $data['jwksUrl'] !== null) {
-            $object->setJwksUrl($data['jwksUrl']);
+            $object->jwksUrl = $data['jwksUrl'];
         }
-        elseif (\array_key_exists('jwksUrl', $data) && $data['jwksUrl'] === null) {
-            $object->setJwksUrl(null);
+        elseif (\array_key_exists('jwksUrl', $data)) {
+            $object->jwksUrl = null;
         }
         if (\array_key_exists('pinFingerprint', $data) && $data['pinFingerprint'] !== null) {
-            $object->setPinFingerprint($data['pinFingerprint']);
+            $object->pinFingerprint = $data['pinFingerprint'];
         }
-        elseif (\array_key_exists('pinFingerprint', $data) && $data['pinFingerprint'] === null) {
-            $object->setPinFingerprint(null);
+        elseif (\array_key_exists('pinFingerprint', $data)) {
+            $object->pinFingerprint = null;
         }
         if (\array_key_exists('policy', $data) && $data['policy'] !== null) {
-            $object->setPolicy($data['policy']);
+            $object->policy = $data['policy'];
         }
-        elseif (\array_key_exists('policy', $data) && $data['policy'] === null) {
-            $object->setPolicy(null);
+        elseif (\array_key_exists('policy', $data)) {
+            $object->policy = null;
         }
         if (\array_key_exists('trustAsCa', $data) && $data['trustAsCa'] !== null) {
-            $object->setTrustAsCa($data['trustAsCa']);
+            $object->trustAsCa = $data['trustAsCa'];
         }
-        elseif (\array_key_exists('trustAsCa', $data) && $data['trustAsCa'] === null) {
-            $object->setTrustAsCa(null);
+        elseif (\array_key_exists('trustAsCa', $data)) {
+            $object->trustAsCa = null;
         }
         if (\array_key_exists('trustSecret', $data) && $data['trustSecret'] !== null) {
-            $object->setTrustSecret($this->denormalizer->denormalize($data['trustSecret'], \Logres\Generated\Model\SecretRef::class, 'json', $context));
+            $object->trustSecret = $this->denormalizer->denormalize($data['trustSecret'], \Logres\Generated\Model\SecretRef::class, 'json', $context);
         }
-        elseif (\array_key_exists('trustSecret', $data) && $data['trustSecret'] === null) {
-            $object->setTrustSecret(null);
+        elseif (\array_key_exists('trustSecret', $data)) {
+            $object->trustSecret = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('allowLegacySha1') && null !== $data->getAllowLegacySha1()) {
-            $dataArray['allowLegacySha1'] = $data->getAllowLegacySha1();
+        if (array_key_exists('allowLegacySha1', get_object_vars($data)) && null !== ($data->allowLegacySha1 ?? null)) {
+            $dataArray['allowLegacySha1'] = $data->allowLegacySha1;
         }
-        if ($data->isInitialized('attached') && null !== $data->getAttached()) {
-            $dataArray['attached'] = $data->getAttached();
+        if (array_key_exists('attached', get_object_vars($data)) && null !== ($data->attached ?? null)) {
+            $dataArray['attached'] = $data->attached;
         }
-        if ($data->isInitialized('detachedSuffix') && null !== $data->getDetachedSuffix()) {
-            $dataArray['detachedSuffix'] = $data->getDetachedSuffix();
+        if (array_key_exists('detachedSuffix', get_object_vars($data)) && null !== ($data->detachedSuffix ?? null)) {
+            $dataArray['detachedSuffix'] = $data->detachedSuffix;
         }
-        if ($data->isInitialized('expectedIssuer') && null !== $data->getExpectedIssuer()) {
-            $dataArray['expectedIssuer'] = $data->getExpectedIssuer();
+        if (array_key_exists('expectedIssuer', get_object_vars($data)) && null !== ($data->expectedIssuer ?? null)) {
+            $dataArray['expectedIssuer'] = $data->expectedIssuer;
         }
-        if ($data->isInitialized('expectedPurpose') && null !== $data->getExpectedPurpose()) {
-            $dataArray['expectedPurpose'] = $data->getExpectedPurpose();
+        if (array_key_exists('expectedPurpose', get_object_vars($data)) && null !== ($data->expectedPurpose ?? null)) {
+            $dataArray['expectedPurpose'] = $data->expectedPurpose;
         }
-        $dataArray['format'] = $data->getFormat();
-        if ($data->isInitialized('jwksUrl') && null !== $data->getJwksUrl()) {
-            $dataArray['jwksUrl'] = $data->getJwksUrl();
+        if (null !== ($data->format ?? null)) {
+            $dataArray['format'] = $data->format;
         }
-        if ($data->isInitialized('pinFingerprint') && null !== $data->getPinFingerprint()) {
-            $dataArray['pinFingerprint'] = $data->getPinFingerprint();
+        if (array_key_exists('jwksUrl', get_object_vars($data)) && null !== ($data->jwksUrl ?? null)) {
+            $dataArray['jwksUrl'] = $data->jwksUrl;
         }
-        if ($data->isInitialized('policy') && null !== $data->getPolicy()) {
-            $dataArray['policy'] = $data->getPolicy();
+        if (array_key_exists('pinFingerprint', get_object_vars($data)) && null !== ($data->pinFingerprint ?? null)) {
+            $dataArray['pinFingerprint'] = $data->pinFingerprint;
         }
-        if ($data->isInitialized('trustAsCa') && null !== $data->getTrustAsCa()) {
-            $dataArray['trustAsCa'] = $data->getTrustAsCa();
+        if (array_key_exists('policy', get_object_vars($data)) && null !== ($data->policy ?? null)) {
+            $dataArray['policy'] = $data->policy;
         }
-        if ($data->isInitialized('trustSecret') && null !== $data->getTrustSecret()) {
-            $dataArray['trustSecret'] = $data->getTrustSecret() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getTrustSecret(), 'json', $context));
+        if (array_key_exists('trustAsCa', get_object_vars($data)) && null !== ($data->trustAsCa ?? null)) {
+            $dataArray['trustAsCa'] = $data->trustAsCa;
+        }
+        if (array_key_exists('trustSecret', get_object_vars($data)) && null !== ($data->trustSecret ?? null)) {
+            $normalized = $this->normalizer->normalize($data->trustSecret, 'json', $context);
+            $dataArray['trustSecret'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
         }
         return $dataArray;
     }

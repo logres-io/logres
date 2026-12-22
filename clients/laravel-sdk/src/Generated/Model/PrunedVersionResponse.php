@@ -5,37 +5,31 @@ namespace Logres\Generated\Model;
 class PrunedVersionResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $digest;
+    public ?string $digest;
     /**
      * @var int|null
      */
-    protected $number;
+    public ?int $number;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getDigest(): ?string
     {
-        return $this->digest;
+        return $this->digest ?? null;
     }
     /**
      * @param string|null $digest
-     *
-     * @return self
      */
     public function setDigest(?string $digest): self
     {
-        $this->initialized['digest'] = true;
         $this->digest = $digest;
+
         return $this;
     }
     /**
@@ -43,17 +37,15 @@ class PrunedVersionResponse
      */
     public function getNumber(): ?int
     {
-        return $this->number;
+        return $this->number ?? null;
     }
     /**
      * @param int|null $number
-     *
-     * @return self
      */
     public function setNumber(?int $number): self
     {
-        $this->initialized['number'] = true;
         $this->number = $number;
+
         return $this;
     }
 }

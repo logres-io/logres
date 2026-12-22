@@ -8,83 +8,77 @@ class CreateUserRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $clientId;
+    /**
+     * @var string|null
+     */
+    public ?string $email;
+    /**
+     * @var bool|null
+     */
+    public ?bool $enforcePasswordComplexity;
+    /**
+     * @var bool|null
+     */
+    public ?bool $generatePassword;
+    /**
+     * @var string|null
+     */
+    public ?string $inviteRedirectUri;
+    /**
+     * @var string|null
+     */
+    public ?string $name;
+    /**
+     * @var string|null
+     */
+    public ?string $password;
+    /**
+     * @var bool|null
+     */
+    public ?bool $returnInviteLink;
+    /**
+     * @var string|null
+     */
+    public ?string $scope;
+    /**
+     * @var bool|null
+     */
+    public ?bool $sendInvitation;
+    /**
+     * @var bool|null
+     */
+    public ?bool $synthetic;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'clientId' => 'clientId', 'email' => 'email', 'enforcePasswordComplexity' => 'enforcePasswordComplexity', 'generatePassword' => 'generatePassword', 'inviteRedirectUri' => 'inviteRedirectUri', 'name' => 'name', 'password' => 'password', 'returnInviteLink' => 'returnInviteLink', 'scope' => 'scope', 'sendInvitation' => 'sendInvitation', 'synthetic' => 'synthetic'];
+    }
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $clientId;
-    /**
-     * @var string|null
-     */
-    protected $email;
-    /**
-     * @var bool|null
-     */
-    protected $enforcePasswordComplexity;
-    /**
-     * @var bool|null
-     */
-    protected $generatePassword;
-    /**
-     * @var string|null
-     */
-    protected $inviteRedirectUri;
-    /**
-     * @var string|null
-     */
-    protected $name;
-    /**
-     * @var string|null
-     */
-    protected $password;
-    /**
-     * @var bool|null
-     */
-    protected $returnInviteLink;
-    /**
-     * @var string|null
-     */
-    protected $scope;
-    /**
-     * @var bool|null
-     */
-    protected $sendInvitation;
-    /**
-     * @var bool|null
-     */
-    protected $synthetic;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -92,17 +86,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -110,17 +102,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -128,17 +118,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getEnforcePasswordComplexity(): ?bool
     {
-        return $this->enforcePasswordComplexity;
+        return $this->enforcePasswordComplexity ?? null;
     }
     /**
      * @param bool|null $enforcePasswordComplexity
-     *
-     * @return self
      */
     public function setEnforcePasswordComplexity(?bool $enforcePasswordComplexity): self
     {
-        $this->initialized['enforcePasswordComplexity'] = true;
         $this->enforcePasswordComplexity = $enforcePasswordComplexity;
+
         return $this;
     }
     /**
@@ -146,17 +134,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getGeneratePassword(): ?bool
     {
-        return $this->generatePassword;
+        return $this->generatePassword ?? null;
     }
     /**
      * @param bool|null $generatePassword
-     *
-     * @return self
      */
     public function setGeneratePassword(?bool $generatePassword): self
     {
-        $this->initialized['generatePassword'] = true;
         $this->generatePassword = $generatePassword;
+
         return $this;
     }
     /**
@@ -164,17 +150,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getInviteRedirectUri(): ?string
     {
-        return $this->inviteRedirectUri;
+        return $this->inviteRedirectUri ?? null;
     }
     /**
      * @param string|null $inviteRedirectUri
-     *
-     * @return self
      */
     public function setInviteRedirectUri(?string $inviteRedirectUri): self
     {
-        $this->initialized['inviteRedirectUri'] = true;
         $this->inviteRedirectUri = $inviteRedirectUri;
+
         return $this;
     }
     /**
@@ -182,17 +166,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -200,17 +182,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getPassword(): ?string
     {
-        return $this->password;
+        return $this->password ?? null;
     }
     /**
      * @param string|null $password
-     *
-     * @return self
      */
     public function setPassword(?string $password): self
     {
-        $this->initialized['password'] = true;
         $this->password = $password;
+
         return $this;
     }
     /**
@@ -218,17 +198,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getReturnInviteLink(): ?bool
     {
-        return $this->returnInviteLink;
+        return $this->returnInviteLink ?? null;
     }
     /**
      * @param bool|null $returnInviteLink
-     *
-     * @return self
      */
     public function setReturnInviteLink(?bool $returnInviteLink): self
     {
-        $this->initialized['returnInviteLink'] = true;
         $this->returnInviteLink = $returnInviteLink;
+
         return $this;
     }
     /**
@@ -236,17 +214,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getScope(): ?string
     {
-        return $this->scope;
+        return $this->scope ?? null;
     }
     /**
      * @param string|null $scope
-     *
-     * @return self
      */
     public function setScope(?string $scope): self
     {
-        $this->initialized['scope'] = true;
         $this->scope = $scope;
+
         return $this;
     }
     /**
@@ -254,17 +230,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getSendInvitation(): ?bool
     {
-        return $this->sendInvitation;
+        return $this->sendInvitation ?? null;
     }
     /**
      * @param bool|null $sendInvitation
-     *
-     * @return self
      */
     public function setSendInvitation(?bool $sendInvitation): self
     {
-        $this->initialized['sendInvitation'] = true;
         $this->sendInvitation = $sendInvitation;
+
         return $this;
     }
     /**
@@ -272,21 +246,15 @@ class CreateUserRequest implements AdditionalPropertiesInterface
      */
     public function getSynthetic(): ?bool
     {
-        return $this->synthetic;
+        return $this->synthetic ?? null;
     }
     /**
      * @param bool|null $synthetic
-     *
-     * @return self
      */
     public function setSynthetic(?bool $synthetic): self
     {
-        $this->initialized['synthetic'] = true;
         $this->synthetic = $synthetic;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'email' => ['email', 'getEmail', 'setEmail'], 'enforcePasswordComplexity' => ['enforcePasswordComplexity', 'getEnforcePasswordComplexity', 'setEnforcePasswordComplexity'], 'generatePassword' => ['generatePassword', 'getGeneratePassword', 'setGeneratePassword'], 'inviteRedirectUri' => ['inviteRedirectUri', 'getInviteRedirectUri', 'setInviteRedirectUri'], 'name' => ['name', 'getName', 'setName'], 'password' => ['password', 'getPassword', 'setPassword'], 'returnInviteLink' => ['returnInviteLink', 'getReturnInviteLink', 'setReturnInviteLink'], 'scope' => ['scope', 'getScope', 'setScope'], 'sendInvitation' => ['sendInvitation', 'getSendInvitation', 'setSendInvitation'], 'synthetic' => ['synthetic', 'getSynthetic', 'setSynthetic']];
     }
 }

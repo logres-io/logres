@@ -29,39 +29,42 @@ class SyncScheduledJobsRequestNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\SyncScheduledJobsRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncScheduledJobsRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('archiveUnlisted', $data) && \is_int($data['archiveUnlisted'])) {
             $data['archiveUnlisted'] = (bool) $data['archiveUnlisted'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('archiveUnlisted', $data) && $data['archiveUnlisted'] !== null) {
-            $object->setArchiveUnlisted($data['archiveUnlisted']);
+            $object->archiveUnlisted = $data['archiveUnlisted'];
             unset($data['archiveUnlisted']);
         }
-        elseif (\array_key_exists('archiveUnlisted', $data) && $data['archiveUnlisted'] === null) {
-            $object->setArchiveUnlisted(null);
+        elseif (\array_key_exists('archiveUnlisted', $data)) {
+            $object->archiveUnlisted = null;
             unset($data['archiveUnlisted']);
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
             unset($data['clientId']);
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
             unset($data['clientId']);
         }
         if (\array_key_exists('jobs', $data) && $data['jobs'] !== null) {
@@ -69,11 +72,11 @@ class SyncScheduledJobsRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['jobs'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SyncScheduledJobInputRequest::class, 'json', $context);
             }
-            $object->setJobs($values);
+            $object->jobs = $values;
             unset($data['jobs']);
         }
-        elseif (\array_key_exists('jobs', $data) && $data['jobs'] === null) {
-            $object->setJobs(null);
+        elseif (\array_key_exists('jobs', $data)) {
+            $object->jobs = null;
             unset($data['jobs']);
         }
         foreach ($data as $key => $value_1) {
@@ -86,17 +89,20 @@ class SyncScheduledJobsRequestNormalizer implements DenormalizerInterface, Norma
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('archiveUnlisted') && null !== $data->getArchiveUnlisted()) {
-            $dataArray['archiveUnlisted'] = $data->getArchiveUnlisted();
+        if (array_key_exists('archiveUnlisted', get_object_vars($data)) && null !== ($data->archiveUnlisted ?? null)) {
+            $dataArray['archiveUnlisted'] = $data->archiveUnlisted;
         }
-        if ($data->isInitialized('clientId') && null !== $data->getClientId()) {
-            $dataArray['clientId'] = $data->getClientId();
+        if (array_key_exists('clientId', get_object_vars($data)) && null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        $values = [];
-        foreach ($data->getJobs() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->jobs ?? null)) {
+            $values = [];
+            foreach ($data->jobs as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['jobs'] = $values;
         }
-        $dataArray['jobs'] = $values;
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_1;

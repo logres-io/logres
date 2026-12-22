@@ -12,7 +12,7 @@ use Logres\Auth\Support\JwtSignature;
  * Mirrors the Go SDK's `auth.FieldTokenVerifier` and passes the same shared
  * fixtures (`api/field-fixtures`).
  *
- * Token: `Authorization: DPoP <jwt>` — JOSE `typ` `fc-field+jwt`, alg RS256
+ * Token: `Authorization: DPoP <jwt>` — JOSE `typ` `fc-field+jwt` or `logres-field+jwt`, alg RS256
  * ONLY (verified against the platform JWKS), `iss`, `exp`, `token_use` =
  * `field`, `aud` = this application's code, no `pcr`, a `cnf.jkt`.
  * Proof: `DPoP: <jws>` — `typ` `dpop+jwt`, alg ES256 ONLY, an embedded public
@@ -85,7 +85,7 @@ final class FieldTokenVerifier
             throw new FieldTokenException(FieldTokenException::REASON_MALFORMED, 'not a compact JWS');
         }
         $typ = is_string($header['typ'] ?? null) ? $header['typ'] : '';
-        if ($typ !== 'fc-field+jwt') {
+        if ($typ !== 'fc-field+jwt' && $typ !== 'logres-field+jwt') {
             throw new FieldTokenException(FieldTokenException::REASON_WRONG_TYP, "typ is {$typ}");
         }
         // Field access tokens are RS256 only (JwtSignature enforces it again).

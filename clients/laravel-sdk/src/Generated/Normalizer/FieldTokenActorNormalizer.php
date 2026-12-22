@@ -29,33 +29,40 @@ class FieldTokenActorNormalizer implements DenormalizerInterface, NormalizerInte
     {
         $object = new \Logres\Generated\Model\FieldTokenActor();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\FieldTokenActor::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('sub', $data) && $data['sub'] !== null) {
-            $object->setSub($data['sub']);
+            $object->sub = $data['sub'];
         }
-        elseif (\array_key_exists('sub', $data) && $data['sub'] === null) {
-            $object->setSub(null);
+        elseif (\array_key_exists('sub', $data)) {
+            $object->sub = null;
         }
         if (\array_key_exists('typ', $data) && $data['typ'] !== null) {
-            $object->setTyp($data['typ']);
+            $object->typ = $data['typ'];
         }
-        elseif (\array_key_exists('typ', $data) && $data['typ'] === null) {
-            $object->setTyp(null);
+        elseif (\array_key_exists('typ', $data)) {
+            $object->typ = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['sub'] = $data->getSub();
-        $dataArray['typ'] = $data->getTyp();
+        if (null !== ($data->sub ?? null)) {
+            $dataArray['sub'] = $data->sub;
+        }
+        if (null !== ($data->typ ?? null)) {
+            $dataArray['typ'] = $data->typ;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

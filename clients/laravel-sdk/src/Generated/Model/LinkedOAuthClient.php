@@ -5,41 +5,35 @@ namespace Logres\Generated\Model;
 class LinkedOAuthClient
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $clientId;
+    /**
+     * @var string|null
+     */
+    public ?string $clientName;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $clientId;
-    /**
-     * @var string|null
-     */
-    protected $clientName;
-    /**
-     * @var string|null
-     */
-    protected $id;
     /**
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -47,17 +41,15 @@ class LinkedOAuthClient
      */
     public function getClientName(): ?string
     {
-        return $this->clientName;
+        return $this->clientName ?? null;
     }
     /**
      * @param string|null $clientName
-     *
-     * @return self
      */
     public function setClientName(?string $clientName): self
     {
-        $this->initialized['clientName'] = true;
         $this->clientName = $clientName;
+
         return $this;
     }
     /**
@@ -65,17 +57,15 @@ class LinkedOAuthClient
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
 }

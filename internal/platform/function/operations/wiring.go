@@ -56,6 +56,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/platformevents"
 	"github.com/logres-io/logres/internal/platform/processmanager"
+	pmops "github.com/logres-io/logres/internal/platform/processmanager/operations"
 	"github.com/logres-io/logres/internal/platform/scheduledjob"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/subscription"
@@ -74,6 +75,8 @@ type WiringDeps struct {
 	Connections *connection.Repository
 	// ProcessManagers reconciles describe processManagers[] on live promote.
 	ProcessManagers *processmanager.Repository
+	// ProcessManagerGuard decides whose accounts their jobs may be signed by.
+	ProcessManagerGuard pmops.Guard
 	// RunnerURLTemplate is FC_FUNCTIONS_RUNNER_URL: a template containing
 	// "{pool}", e.g. "http://127.0.0.1:8095". Plan §8.5: the full delivery
 	// target is "<runner URL with {pool} substituted>/fn/<address><path>".
@@ -198,6 +201,9 @@ func reconcileWiring(
 	sum.SchedulesCreated, sum.SchedulesUpdated, sum.SchedulesDeleted = created, updated, deleted
 
 	if deps.ProcessManagers != nil && len(d.ProcessManagers) > 0 {
+		if err := pmops.CheckFunctionManagers(ctx, deps.ProcessManagers, deps.ProcessManagerGuard, f, d.ProcessManagers); err != nil {
+			return sum, err
+		}
 		var clientIDs []string
 		if f.ClientID != nil && *f.ClientID != "" {
 			clientIDs = []string{*f.ClientID}

@@ -64,6 +64,13 @@ final class CamelSourceEndpoints implements SourceEndpoints {
   static final int SQS_RECEIVES_WARN = 5;
 
   /**
+   * The most objects one poll lists. A listing also holds what is skipped (detached signature
+   * files), and the poll goes on from where the last one ended, so a small page makes a long round.
+   * The component gets each object only just before it is processed.
+   */
+  static final int S3_MESSAGES_PER_POLL = 100;
+
+  /**
    * The AWS components refuse to build an endpoint that names no credentials, so every endpoint
    * starts as the runtime's own identity and is given an ingestion's access key afterwards.
    */
@@ -319,7 +326,7 @@ final class CamelSourceEndpoints implements SourceEndpoints {
         create(
             camel,
             "aws2-s3",
-            "aws2-s3://" + s3.bucket() + "?delay=" + s3.every().toMillis() + "&maxMessagesPerPoll=5" + OWN_IDENTITY,
+            "aws2-s3://" + s3.bucket() + "?delay=" + s3.every().toMillis() + "&maxMessagesPerPoll=" + S3_MESSAGES_PER_POLL + OWN_IDENTITY,
             AWS2S3Endpoint.class);
     AWS2S3Configuration configuration = endpoint.getConfiguration();
     configuration.setRegion(s3.region());

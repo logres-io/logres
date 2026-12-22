@@ -29,20 +29,23 @@ class ApplyIngestionSetRequestNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\ApplyIngestionSetRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ApplyIngestionSetRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('files', $data) && $data['files'] !== null) {
@@ -50,11 +53,11 @@ class ApplyIngestionSetRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['files'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SetFile::class, 'json', $context);
             }
-            $object->setFiles($values);
+            $object->files = $values;
             unset($data['files']);
         }
-        elseif (\array_key_exists('files', $data) && $data['files'] === null) {
-            $object->setFiles(null);
+        elseif (\array_key_exists('files', $data)) {
+            $object->files = null;
             unset($data['files']);
         }
         if (\array_key_exists('items', $data) && $data['items'] !== null) {
@@ -62,11 +65,11 @@ class ApplyIngestionSetRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['items'] as $value_1) {
                 $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\IngestionSetItem::class, 'json', $context);
             }
-            $object->setItems($values_1);
+            $object->items = $values_1;
             unset($data['items']);
         }
-        elseif (\array_key_exists('items', $data) && $data['items'] === null) {
-            $object->setItems(null);
+        elseif (\array_key_exists('items', $data)) {
+            $object->items = null;
             unset($data['items']);
         }
         foreach ($data as $key => $value_2) {
@@ -79,18 +82,22 @@ class ApplyIngestionSetRequestNormalizer implements DenormalizerInterface, Norma
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('files') && null !== $data->getFiles()) {
+        if (array_key_exists('files', get_object_vars($data)) && null !== ($data->files ?? null)) {
             $values = [];
-            foreach ($data->getFiles() as $value) {
-                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            foreach ($data->files as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
             }
             $dataArray['files'] = $values;
         }
-        $values_1 = [];
-        foreach ($data->getItems() as $value_1) {
-            $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+        if (null !== ($data->items ?? null)) {
+            $values_1 = [];
+            foreach ($data->items as $value_1) {
+                $normalized_1 = $value_1 === null ? null : $this->normalizer->normalize($value_1, 'json', $context);
+                $values_1[] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
+            }
+            $dataArray['items'] = $values_1;
         }
-        $dataArray['items'] = $values_1;
         foreach ($data->additionalPropertyEntries() as $key => $value_2) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_2;

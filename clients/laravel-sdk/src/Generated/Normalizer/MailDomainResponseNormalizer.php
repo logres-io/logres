@@ -29,27 +29,30 @@ class MailDomainResponseNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\MailDomainResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\MailDomainResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('ownershipFound', $data) && \is_int($data['ownershipFound'])) {
             $data['ownershipFound'] = (bool) $data['ownershipFound'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('checkedAt', $data) && $data['checkedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['checkedAt']);
             if (false === $date) {
-                if (is_string($data['checkedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['checkedAt'])) {
+                if (is_string($data['checkedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['checkedAt'])) {
                     try {
                         $date = new \DateTime($data['checkedAt']);
                     } catch (\Exception) {
@@ -59,65 +62,65 @@ class MailDomainResponseNormalizer implements DenormalizerInterface, NormalizerI
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['checkedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCheckedAt($date);
+            $object->checkedAt = $date;
         }
-        elseif (\array_key_exists('checkedAt', $data) && $data['checkedAt'] === null) {
-            $object->setCheckedAt(null);
+        elseif (\array_key_exists('checkedAt', $data)) {
+            $object->checkedAt = null;
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('domain', $data) && $data['domain'] !== null) {
-            $object->setDomain($data['domain']);
+            $object->domain = $data['domain'];
         }
-        elseif (\array_key_exists('domain', $data) && $data['domain'] === null) {
-            $object->setDomain(null);
+        elseif (\array_key_exists('domain', $data)) {
+            $object->domain = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('ownershipFound', $data) && $data['ownershipFound'] !== null) {
-            $object->setOwnershipFound($data['ownershipFound']);
+            $object->ownershipFound = $data['ownershipFound'];
         }
-        elseif (\array_key_exists('ownershipFound', $data) && $data['ownershipFound'] === null) {
-            $object->setOwnershipFound(null);
+        elseif (\array_key_exists('ownershipFound', $data)) {
+            $object->ownershipFound = null;
         }
         if (\array_key_exists('providers', $data) && $data['providers'] !== null) {
             $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['providers'] as $key => $value) {
                 $values[$key] = $value;
             }
-            $object->setProviders($values);
+            $object->providers = $values;
         }
-        elseif (\array_key_exists('providers', $data) && $data['providers'] === null) {
-            $object->setProviders(null);
+        elseif (\array_key_exists('providers', $data)) {
+            $object->providers = null;
         }
         if (\array_key_exists('records', $data) && $data['records'] !== null) {
             $values_1 = [];
             foreach ($data['records'] as $value_1) {
                 $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\DNSRecord::class, 'json', $context);
             }
-            $object->setRecords($values_1);
+            $object->records = $values_1;
         }
-        elseif (\array_key_exists('records', $data) && $data['records'] === null) {
-            $object->setRecords(null);
+        elseif (\array_key_exists('records', $data)) {
+            $object->records = null;
         }
         if (\array_key_exists('status', $data) && $data['status'] !== null) {
-            $object->setStatus($data['status']);
+            $object->status = $data['status'];
         }
-        elseif (\array_key_exists('status', $data) && $data['status'] === null) {
-            $object->setStatus(null);
+        elseif (\array_key_exists('status', $data)) {
+            $object->status = null;
         }
         if (\array_key_exists('verifiedAt', $data) && $data['verifiedAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['verifiedAt']);
             if (false === $date_1) {
-                if (is_string($data['verifiedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['verifiedAt'])) {
+                if (is_string($data['verifiedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['verifiedAt'])) {
                     try {
                         $date_1 = new \DateTime($data['verifiedAt']);
                     } catch (\Exception) {
@@ -127,38 +130,51 @@ class MailDomainResponseNormalizer implements DenormalizerInterface, NormalizerI
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['verifiedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setVerifiedAt($date_1);
+            $object->verifiedAt = $date_1;
         }
-        elseif (\array_key_exists('verifiedAt', $data) && $data['verifiedAt'] === null) {
-            $object->setVerifiedAt(null);
+        elseif (\array_key_exists('verifiedAt', $data)) {
+            $object->verifiedAt = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('checkedAt') && null !== $data->getCheckedAt()) {
-            $dataArray['checkedAt'] = $data->getCheckedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('checkedAt', get_object_vars($data)) && null !== ($data->checkedAt ?? null)) {
+            $dataArray['checkedAt'] = $data->checkedAt->format('000000' === $data->checkedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('clientId') && null !== $data->getClientId()) {
-            $dataArray['clientId'] = $data->getClientId();
+        if (array_key_exists('clientId', get_object_vars($data)) && null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        $dataArray['domain'] = $data->getDomain();
-        $dataArray['id'] = $data->getId();
-        $dataArray['ownershipFound'] = $data->getOwnershipFound();
-        $values = new \Logres\Generated\Runtime\JsonObject();
-        foreach ($data->getProviders() as $key => $value) {
-            $values[$key] = $value;
+        if (null !== ($data->domain ?? null)) {
+            $dataArray['domain'] = $data->domain;
         }
-        $dataArray['providers'] = $values;
-        $values_1 = [];
-        foreach ($data->getRecords() as $value_1) {
-            $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
         }
-        $dataArray['records'] = $values_1;
-        $dataArray['status'] = $data->getStatus();
-        if ($data->isInitialized('verifiedAt') && null !== $data->getVerifiedAt()) {
-            $dataArray['verifiedAt'] = $data->getVerifiedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->ownershipFound ?? null)) {
+            $dataArray['ownershipFound'] = $data->ownershipFound;
+        }
+        if (null !== ($data->providers ?? null)) {
+            $values = new \Logres\Generated\Runtime\JsonObject();
+            foreach ($data->providers as $key => $value) {
+                $values[$key] = $value;
+            }
+            $dataArray['providers'] = $values;
+        }
+        if (null !== ($data->records ?? null)) {
+            $values_1 = [];
+            foreach ($data->records as $value_1) {
+                $normalized = $value_1 === null ? null : $this->normalizer->normalize($value_1, 'json', $context);
+                $values_1[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['records'] = $values_1;
+        }
+        if (null !== ($data->status ?? null)) {
+            $dataArray['status'] = $data->status;
+        }
+        if (array_key_exists('verifiedAt', get_object_vars($data)) && null !== ($data->verifiedAt ?? null)) {
+            $dataArray['verifiedAt'] = $data->verifiedAt->format('000000' === $data->verifiedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
         return $dataArray;
     }

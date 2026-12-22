@@ -5,71 +5,55 @@ namespace Logres\Generated\Model;
 class IngestionSecretListResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * The source's settings are in a config entry and the secret names it binds are withheld: they are shown only to a caller who can update ingestions (ingestion:update)
      *
      * @var bool|null
      */
-    protected $namesHidden;
+    public ?bool $namesHidden;
     /**
      * @var list<IngestionSecretResponse>|null
      */
-    protected $secrets;
+    public ?array $secrets;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * The source's settings are in a config entry and the secret names it binds are withheld: they are shown only to a caller who can update ingestions (ingestion:update)
-     *
      * @return bool|null
      */
     public function getNamesHidden(): ?bool
     {
-        return $this->namesHidden;
+        return $this->namesHidden ?? null;
     }
     /**
-     * The source's settings are in a config entry and the secret names it binds are withheld: they are shown only to a caller who can update ingestions (ingestion:update)
-     *
      * @param bool|null $namesHidden
-     *
-     * @return self
      */
     public function setNamesHidden(?bool $namesHidden): self
     {
-        $this->initialized['namesHidden'] = true;
         $this->namesHidden = $namesHidden;
+
         return $this;
     }
     /**
@@ -77,17 +61,15 @@ class IngestionSecretListResponse
      */
     public function getSecrets(): ?array
     {
-        return $this->secrets;
+        return $this->secrets ?? null;
     }
     /**
      * @param list<IngestionSecretResponse>|null $secrets
-     *
-     * @return self
      */
     public function setSecrets(?array $secrets): self
     {
-        $this->initialized['secrets'] = true;
         $this->secrets = $secrets;
+
         return $this;
     }
 }

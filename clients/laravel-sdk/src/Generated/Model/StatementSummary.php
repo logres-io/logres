@@ -5,57 +5,51 @@ namespace Logres\Generated\Model;
 class StatementSummary
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientIdentifier;
     /**
      * @var string|null
      */
-    protected $clientIdentifier;
-    /**
-     * @var string|null
-     */
-    protected $clientName;
+    public ?string $clientName;
     /**
      * @var \DateTime|null
      */
-    protected $closedAt;
+    public ?\DateTime $closedAt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var int|null
      */
-    protected $lines;
+    public ?int $lines;
     /**
      * @var string|null
      */
-    protected $period;
+    public ?string $period;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -63,17 +57,15 @@ class StatementSummary
      */
     public function getClientIdentifier(): ?string
     {
-        return $this->clientIdentifier;
+        return $this->clientIdentifier ?? null;
     }
     /**
      * @param string|null $clientIdentifier
-     *
-     * @return self
      */
     public function setClientIdentifier(?string $clientIdentifier): self
     {
-        $this->initialized['clientIdentifier'] = true;
         $this->clientIdentifier = $clientIdentifier;
+
         return $this;
     }
     /**
@@ -81,17 +73,15 @@ class StatementSummary
      */
     public function getClientName(): ?string
     {
-        return $this->clientName;
+        return $this->clientName ?? null;
     }
     /**
      * @param string|null $clientName
-     *
-     * @return self
      */
     public function setClientName(?string $clientName): self
     {
-        $this->initialized['clientName'] = true;
         $this->clientName = $clientName;
+
         return $this;
     }
     /**
@@ -99,17 +89,15 @@ class StatementSummary
      */
     public function getClosedAt(): ?\DateTime
     {
-        return $this->closedAt;
+        return $this->closedAt ?? null;
     }
     /**
      * @param \DateTime|null $closedAt
-     *
-     * @return self
      */
     public function setClosedAt(?\DateTime $closedAt): self
     {
-        $this->initialized['closedAt'] = true;
         $this->closedAt = $closedAt;
+
         return $this;
     }
     /**
@@ -117,17 +105,15 @@ class StatementSummary
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -135,17 +121,15 @@ class StatementSummary
      */
     public function getLines(): ?int
     {
-        return $this->lines;
+        return $this->lines ?? null;
     }
     /**
      * @param int|null $lines
-     *
-     * @return self
      */
     public function setLines(?int $lines): self
     {
-        $this->initialized['lines'] = true;
         $this->lines = $lines;
+
         return $this;
     }
     /**
@@ -153,17 +137,15 @@ class StatementSummary
      */
     public function getPeriod(): ?string
     {
-        return $this->period;
+        return $this->period ?? null;
     }
     /**
      * @param string|null $period
-     *
-     * @return self
      */
     public function setPeriod(?string $period): self
     {
-        $this->initialized['period'] = true;
         $this->period = $period;
+
         return $this;
     }
 }

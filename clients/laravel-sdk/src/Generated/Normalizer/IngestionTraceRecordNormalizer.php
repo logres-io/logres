@@ -29,92 +29,95 @@ class IngestionTraceRecordNormalizer implements DenormalizerInterface, Normalize
     {
         $object = new \Logres\Generated\Model\IngestionTraceRecord();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionTraceRecord::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('at', $data) && $data['at'] !== null) {
-            $object->setAt($data['at']);
+            $object->at = $data['at'];
             unset($data['at']);
         }
-        elseif (\array_key_exists('at', $data) && $data['at'] === null) {
-            $object->setAt(null);
+        elseif (\array_key_exists('at', $data)) {
+            $object->at = null;
             unset($data['at']);
         }
         if (\array_key_exists('captureId', $data) && $data['captureId'] !== null) {
-            $object->setCaptureId($data['captureId']);
+            $object->captureId = $data['captureId'];
             unset($data['captureId']);
         }
-        elseif (\array_key_exists('captureId', $data) && $data['captureId'] === null) {
-            $object->setCaptureId(null);
+        elseif (\array_key_exists('captureId', $data)) {
+            $object->captureId = null;
             unset($data['captureId']);
         }
         if (\array_key_exists('data', $data) && $data['data'] !== null) {
-            $object->setData($data['data']);
+            $object->data = $data['data'];
             unset($data['data']);
         }
-        elseif (\array_key_exists('data', $data) && $data['data'] === null) {
-            $object->setData(null);
+        elseif (\array_key_exists('data', $data)) {
+            $object->data = null;
             unset($data['data']);
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
             unset($data['id']);
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
             unset($data['id']);
         }
         if (\array_key_exists('ingestionId', $data) && $data['ingestionId'] !== null) {
-            $object->setIngestionId($data['ingestionId']);
+            $object->ingestionId = $data['ingestionId'];
             unset($data['ingestionId']);
         }
-        elseif (\array_key_exists('ingestionId', $data) && $data['ingestionId'] === null) {
-            $object->setIngestionId(null);
+        elseif (\array_key_exists('ingestionId', $data)) {
+            $object->ingestionId = null;
             unset($data['ingestionId']);
         }
         if (\array_key_exists('kind', $data) && $data['kind'] !== null) {
-            $object->setKind($data['kind']);
+            $object->kind = $data['kind'];
             unset($data['kind']);
         }
-        elseif (\array_key_exists('kind', $data) && $data['kind'] === null) {
-            $object->setKind(null);
+        elseif (\array_key_exists('kind', $data)) {
+            $object->kind = null;
             unset($data['kind']);
         }
         if (\array_key_exists('level', $data) && $data['level'] !== null) {
-            $object->setLevel($data['level']);
+            $object->level = $data['level'];
             unset($data['level']);
         }
-        elseif (\array_key_exists('level', $data) && $data['level'] === null) {
-            $object->setLevel(null);
+        elseif (\array_key_exists('level', $data)) {
+            $object->level = null;
             unset($data['level']);
         }
         if (\array_key_exists('message', $data) && $data['message'] !== null) {
-            $object->setMessage($data['message']);
+            $object->message = $data['message'];
             unset($data['message']);
         }
-        elseif (\array_key_exists('message', $data) && $data['message'] === null) {
-            $object->setMessage(null);
+        elseif (\array_key_exists('message', $data)) {
+            $object->message = null;
             unset($data['message']);
         }
         if (\array_key_exists('version', $data) && $data['version'] !== null) {
-            $object->setVersion($data['version']);
+            $object->version = $data['version'];
             unset($data['version']);
         }
-        elseif (\array_key_exists('version', $data) && $data['version'] === null) {
-            $object->setVersion(null);
+        elseif (\array_key_exists('version', $data)) {
+            $object->version = null;
             unset($data['version']);
         }
         if (\array_key_exists('windowId', $data) && $data['windowId'] !== null) {
-            $object->setWindowId($data['windowId']);
+            $object->windowId = $data['windowId'];
             unset($data['windowId']);
         }
-        elseif (\array_key_exists('windowId', $data) && $data['windowId'] === null) {
-            $object->setWindowId(null);
+        elseif (\array_key_exists('windowId', $data)) {
+            $object->windowId = null;
             unset($data['windowId']);
         }
         foreach ($data as $key => $value) {
@@ -127,20 +130,36 @@ class IngestionTraceRecordNormalizer implements DenormalizerInterface, Normalize
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['at'] = $data->getAt();
-        $dataArray['captureId'] = $data->getCaptureId();
-        if ($data->isInitialized('data') && null !== $data->getData()) {
-            $dataArray['data'] = $data->getData();
+        if (null !== ($data->at ?? null)) {
+            $dataArray['at'] = $data->at;
         }
-        if ($data->isInitialized('id') && null !== $data->getId()) {
-            $dataArray['id'] = $data->getId();
+        if (null !== ($data->captureId ?? null)) {
+            $dataArray['captureId'] = $data->captureId;
         }
-        $dataArray['ingestionId'] = $data->getIngestionId();
-        $dataArray['kind'] = $data->getKind();
-        $dataArray['level'] = $data->getLevel();
-        $dataArray['message'] = $data->getMessage();
-        $dataArray['version'] = $data->getVersion();
-        $dataArray['windowId'] = $data->getWindowId();
+        if (array_key_exists('data', get_object_vars($data)) && null !== ($data->data ?? null)) {
+            $dataArray['data'] = $data->data;
+        }
+        if (array_key_exists('id', get_object_vars($data)) && null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->ingestionId ?? null)) {
+            $dataArray['ingestionId'] = $data->ingestionId;
+        }
+        if (null !== ($data->kind ?? null)) {
+            $dataArray['kind'] = $data->kind;
+        }
+        if (null !== ($data->level ?? null)) {
+            $dataArray['level'] = $data->level;
+        }
+        if (null !== ($data->message ?? null)) {
+            $dataArray['message'] = $data->message;
+        }
+        if (null !== ($data->version ?? null)) {
+            $dataArray['version'] = $data->version;
+        }
+        if (null !== ($data->windowId ?? null)) {
+            $dataArray['windowId'] = $data->windowId;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

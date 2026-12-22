@@ -772,6 +772,9 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	if p == nil {
 		switch {
+		case providerDirect && (optionsMapping == nil || !optionsMapping.AutoCreateUsers):
+			e.refuseNoAccount(w, r, loginState, idp, oidcClient, email, isPortal)
+			return
 		case providerDirect:
 			// Portal JIT provisioning: an INERT identity (null-client, no
 			// roles, no app access — see CreatePortalUser). What this user may

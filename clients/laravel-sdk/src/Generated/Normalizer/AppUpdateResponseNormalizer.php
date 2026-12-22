@@ -29,57 +29,60 @@ class AppUpdateResponseNormalizer implements DenormalizerInterface, NormalizerIn
     {
         $object = new \Logres\Generated\Model\AppUpdateResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\AppUpdateResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('live', $data) && \is_int($data['live'])) {
             $data['live'] = (bool) $data['live'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('appKey', $data) && $data['appKey'] !== null) {
-            $object->setAppKey($data['appKey']);
+            $object->appKey = $data['appKey'];
         }
-        elseif (\array_key_exists('appKey', $data) && $data['appKey'] === null) {
-            $object->setAppKey(null);
+        elseif (\array_key_exists('appKey', $data)) {
+            $object->appKey = null;
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
         }
         if (\array_key_exists('applicationId', $data) && $data['applicationId'] !== null) {
-            $object->setApplicationId($data['applicationId']);
+            $object->applicationId = $data['applicationId'];
         }
-        elseif (\array_key_exists('applicationId', $data) && $data['applicationId'] === null) {
-            $object->setApplicationId(null);
+        elseif (\array_key_exists('applicationId', $data)) {
+            $object->applicationId = null;
         }
         if (\array_key_exists('binariesOnBranch', $data) && $data['binariesOnBranch'] !== null) {
-            $object->setBinariesOnBranch($data['binariesOnBranch']);
+            $object->binariesOnBranch = $data['binariesOnBranch'];
         }
-        elseif (\array_key_exists('binariesOnBranch', $data) && $data['binariesOnBranch'] === null) {
-            $object->setBinariesOnBranch(null);
+        elseif (\array_key_exists('binariesOnBranch', $data)) {
+            $object->binariesOnBranch = null;
         }
         if (\array_key_exists('channel', $data) && $data['channel'] !== null) {
-            $object->setChannel($data['channel']);
+            $object->channel = $data['channel'];
         }
-        elseif (\array_key_exists('channel', $data) && $data['channel'] === null) {
-            $object->setChannel(null);
+        elseif (\array_key_exists('channel', $data)) {
+            $object->channel = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -89,93 +92,93 @@ class AppUpdateResponseNormalizer implements DenormalizerInterface, NormalizerIn
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('kind', $data) && $data['kind'] !== null) {
-            $object->setKind($data['kind']);
+            $object->kind = $data['kind'];
         }
-        elseif (\array_key_exists('kind', $data) && $data['kind'] === null) {
-            $object->setKind(null);
+        elseif (\array_key_exists('kind', $data)) {
+            $object->kind = null;
         }
         if (\array_key_exists('live', $data) && $data['live'] !== null) {
-            $object->setLive($data['live']);
+            $object->live = $data['live'];
         }
-        elseif (\array_key_exists('live', $data) && $data['live'] === null) {
-            $object->setLive(null);
+        elseif (\array_key_exists('live', $data)) {
+            $object->live = null;
         }
         if (\array_key_exists('manifestId', $data) && $data['manifestId'] !== null) {
-            $object->setManifestId($data['manifestId']);
+            $object->manifestId = $data['manifestId'];
         }
-        elseif (\array_key_exists('manifestId', $data) && $data['manifestId'] === null) {
-            $object->setManifestId(null);
+        elseif (\array_key_exists('manifestId', $data)) {
+            $object->manifestId = null;
         }
         if (\array_key_exists('message', $data) && $data['message'] !== null) {
-            $object->setMessage($data['message']);
+            $object->message = $data['message'];
         }
-        elseif (\array_key_exists('message', $data) && $data['message'] === null) {
-            $object->setMessage(null);
+        elseif (\array_key_exists('message', $data)) {
+            $object->message = null;
         }
         if (\array_key_exists('platform', $data) && $data['platform'] !== null) {
-            $object->setPlatform($data['platform']);
+            $object->platform = $data['platform'];
         }
-        elseif (\array_key_exists('platform', $data) && $data['platform'] === null) {
-            $object->setPlatform(null);
+        elseif (\array_key_exists('platform', $data)) {
+            $object->platform = null;
         }
         if (\array_key_exists('publishedBy', $data) && $data['publishedBy'] !== null) {
-            $object->setPublishedBy($data['publishedBy']);
+            $object->publishedBy = $data['publishedBy'];
         }
-        elseif (\array_key_exists('publishedBy', $data) && $data['publishedBy'] === null) {
-            $object->setPublishedBy(null);
+        elseif (\array_key_exists('publishedBy', $data)) {
+            $object->publishedBy = null;
         }
         if (\array_key_exists('publishedByName', $data) && $data['publishedByName'] !== null) {
-            $object->setPublishedByName($data['publishedByName']);
+            $object->publishedByName = $data['publishedByName'];
         }
-        elseif (\array_key_exists('publishedByName', $data) && $data['publishedByName'] === null) {
-            $object->setPublishedByName(null);
+        elseif (\array_key_exists('publishedByName', $data)) {
+            $object->publishedByName = null;
         }
         if (\array_key_exists('republishedFrom', $data) && $data['republishedFrom'] !== null) {
-            $object->setRepublishedFrom($data['republishedFrom']);
+            $object->republishedFrom = $data['republishedFrom'];
         }
-        elseif (\array_key_exists('republishedFrom', $data) && $data['republishedFrom'] === null) {
-            $object->setRepublishedFrom(null);
+        elseif (\array_key_exists('republishedFrom', $data)) {
+            $object->republishedFrom = null;
         }
         if (\array_key_exists('rolloutPercent', $data) && $data['rolloutPercent'] !== null) {
-            $object->setRolloutPercent($data['rolloutPercent']);
+            $object->rolloutPercent = $data['rolloutPercent'];
         }
-        elseif (\array_key_exists('rolloutPercent', $data) && $data['rolloutPercent'] === null) {
-            $object->setRolloutPercent(null);
+        elseif (\array_key_exists('rolloutPercent', $data)) {
+            $object->rolloutPercent = null;
         }
         if (\array_key_exists('runtimeVersion', $data) && $data['runtimeVersion'] !== null) {
-            $object->setRuntimeVersion($data['runtimeVersion']);
+            $object->runtimeVersion = $data['runtimeVersion'];
         }
-        elseif (\array_key_exists('runtimeVersion', $data) && $data['runtimeVersion'] === null) {
-            $object->setRuntimeVersion(null);
+        elseif (\array_key_exists('runtimeVersion', $data)) {
+            $object->runtimeVersion = null;
         }
         if (\array_key_exists('servedPercent', $data) && $data['servedPercent'] !== null) {
-            $object->setServedPercent($data['servedPercent']);
+            $object->servedPercent = $data['servedPercent'];
         }
-        elseif (\array_key_exists('servedPercent', $data) && $data['servedPercent'] === null) {
-            $object->setServedPercent(null);
+        elseif (\array_key_exists('servedPercent', $data)) {
+            $object->servedPercent = null;
         }
         if (\array_key_exists('sourceCommit', $data) && $data['sourceCommit'] !== null) {
-            $object->setSourceCommit($data['sourceCommit']);
+            $object->sourceCommit = $data['sourceCommit'];
         }
-        elseif (\array_key_exists('sourceCommit', $data) && $data['sourceCommit'] === null) {
-            $object->setSourceCommit(null);
+        elseif (\array_key_exists('sourceCommit', $data)) {
+            $object->sourceCommit = null;
         }
         if (\array_key_exists('updatedAt', $data) && $data['updatedAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['updatedAt']);
             if (false === $date_1) {
-                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
+                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
                     try {
                         $date_1 = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
@@ -185,48 +188,76 @@ class AppUpdateResponseNormalizer implements DenormalizerInterface, NormalizerIn
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setUpdatedAt($date_1);
+            $object->updatedAt = $date_1;
         }
-        elseif (\array_key_exists('updatedAt', $data) && $data['updatedAt'] === null) {
-            $object->setUpdatedAt(null);
+        elseif (\array_key_exists('updatedAt', $data)) {
+            $object->updatedAt = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['appKey'] = $data->getAppKey();
-        $dataArray['applicationCode'] = $data->getApplicationCode();
-        $dataArray['applicationId'] = $data->getApplicationId();
-        if ($data->isInitialized('binariesOnBranch') && null !== $data->getBinariesOnBranch()) {
-            $dataArray['binariesOnBranch'] = $data->getBinariesOnBranch();
+        if (null !== ($data->appKey ?? null)) {
+            $dataArray['appKey'] = $data->appKey;
         }
-        $dataArray['channel'] = $data->getChannel();
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['id'] = $data->getId();
-        $dataArray['kind'] = $data->getKind();
-        $dataArray['live'] = $data->getLive();
-        if ($data->isInitialized('manifestId') && null !== $data->getManifestId()) {
-            $dataArray['manifestId'] = $data->getManifestId();
+        if (null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
         }
-        if ($data->isInitialized('message') && null !== $data->getMessage()) {
-            $dataArray['message'] = $data->getMessage();
+        if (null !== ($data->applicationId ?? null)) {
+            $dataArray['applicationId'] = $data->applicationId;
         }
-        $dataArray['platform'] = $data->getPlatform();
-        $dataArray['publishedBy'] = $data->getPublishedBy();
-        if ($data->isInitialized('publishedByName') && null !== $data->getPublishedByName()) {
-            $dataArray['publishedByName'] = $data->getPublishedByName();
+        if (array_key_exists('binariesOnBranch', get_object_vars($data)) && null !== ($data->binariesOnBranch ?? null)) {
+            $dataArray['binariesOnBranch'] = $data->binariesOnBranch;
         }
-        if ($data->isInitialized('republishedFrom') && null !== $data->getRepublishedFrom()) {
-            $dataArray['republishedFrom'] = $data->getRepublishedFrom();
+        if (null !== ($data->channel ?? null)) {
+            $dataArray['channel'] = $data->channel;
         }
-        $dataArray['rolloutPercent'] = $data->getRolloutPercent();
-        $dataArray['runtimeVersion'] = $data->getRuntimeVersion();
-        $dataArray['servedPercent'] = $data->getServedPercent();
-        if ($data->isInitialized('sourceCommit') && null !== $data->getSourceCommit()) {
-            $dataArray['sourceCommit'] = $data->getSourceCommit();
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->kind ?? null)) {
+            $dataArray['kind'] = $data->kind;
+        }
+        if (null !== ($data->live ?? null)) {
+            $dataArray['live'] = $data->live;
+        }
+        if (array_key_exists('manifestId', get_object_vars($data)) && null !== ($data->manifestId ?? null)) {
+            $dataArray['manifestId'] = $data->manifestId;
+        }
+        if (array_key_exists('message', get_object_vars($data)) && null !== ($data->message ?? null)) {
+            $dataArray['message'] = $data->message;
+        }
+        if (null !== ($data->platform ?? null)) {
+            $dataArray['platform'] = $data->platform;
+        }
+        if (null !== ($data->publishedBy ?? null)) {
+            $dataArray['publishedBy'] = $data->publishedBy;
+        }
+        if (array_key_exists('publishedByName', get_object_vars($data)) && null !== ($data->publishedByName ?? null)) {
+            $dataArray['publishedByName'] = $data->publishedByName;
+        }
+        if (array_key_exists('republishedFrom', get_object_vars($data)) && null !== ($data->republishedFrom ?? null)) {
+            $dataArray['republishedFrom'] = $data->republishedFrom;
+        }
+        if (null !== ($data->rolloutPercent ?? null)) {
+            $dataArray['rolloutPercent'] = $data->rolloutPercent;
+        }
+        if (null !== ($data->runtimeVersion ?? null)) {
+            $dataArray['runtimeVersion'] = $data->runtimeVersion;
+        }
+        if (null !== ($data->servedPercent ?? null)) {
+            $dataArray['servedPercent'] = $data->servedPercent;
+        }
+        if (array_key_exists('sourceCommit', get_object_vars($data)) && null !== ($data->sourceCommit ?? null)) {
+            $dataArray['sourceCommit'] = $data->sourceCommit;
+        }
+        if (null !== ($data->updatedAt ?? null)) {
+            $dataArray['updatedAt'] = $data->updatedAt->format('000000' === $data->updatedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

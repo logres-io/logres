@@ -60,7 +60,7 @@ final class FieldMint
     }
 
     /** @param array<string, mixed> $claims overrides */
-    public function token(array $claims = []): string
+    public function token(array $claims = [], string $typ = 'fc-field+jwt'): string
     {
         $claims = array_merge([
             'iss' => self::ISSUER,
@@ -79,7 +79,7 @@ final class FieldMint
             'jti' => bin2hex(random_bytes(8)),
             'cnf' => ['jkt' => $this->jkt()],
         ], $claims);
-        $signing = self::b64u((string) json_encode(['alg' => 'RS256', 'typ' => 'fc-field+jwt', 'kid' => 'mint-key']))
+        $signing = self::b64u((string) json_encode(['alg' => 'RS256', 'typ' => $typ, 'kid' => 'mint-key']))
             . '.' . self::b64u((string) json_encode($claims));
         openssl_sign($signing, $sig, $this->rsa, OPENSSL_ALGO_SHA256);
         return $signing . '.' . self::b64u($sig);

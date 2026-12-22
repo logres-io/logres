@@ -3,13 +3,13 @@ package server
 import (
 	"context"
 	"log/slog"
-	"os"
 	"sync/atomic"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"seroni.logres.io/go/push"
 
+	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/platform/pushgw"
 	"github.com/logres-io/logres/internal/platform/sdksync"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
@@ -44,7 +44,7 @@ func pushConsole(pool *pgxpool.Pool, repos *repoSet) *pages.PushConsole {
 		Apps:      repos.applicationRepo,
 		Clients:   repos.clientRepo,
 		Stats:     &pushgw.StatsRepo{Pool: pool},
-		Log:       pushLogReader(pool, os.Getenv),
+		Log:       pushLogReader(pool, envutil.Get),
 		Traces:    &pushgw.TraceRepo{Pool: pool},
 		Publisher: gatewayPublisher{},
 		Audit: func(ctx context.Context, ac *auth.AuthContext, appID, op string, detail map[string]any) {

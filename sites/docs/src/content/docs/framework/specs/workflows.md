@@ -123,7 +123,7 @@ A workflow is declared with `workflow.NewKind[I, D, O](name, opts...)` and defin
 - `MaxActivePerClient(n)`: default 100 (1..10,000).
 - `MaxTransitions(n)`: default 256 (1..10,000), preventing infinite loops.
 - `DefaultTimeout(d)`: optional overall run deadline (0 = none; up to 365 days).
-- `PurgeWhenFinished()`: wipes `input`, `data`, `output`, `fw_workflow_resumes.payload`, and `fw_workflow_transitions.detail` when the run reaches a terminal state, stamping `purged_at`.
+- `PurgeWhenFinished()`: wipes `input`, `data`, `output`, `fw_workflow_resumes.payload`, and `fw_workflow_transitions.detail` when the run reaches a terminal state, whichever it is (completed, failed or cancelled), stamping `purged_at`, in the transaction that ends the run. *(Until 2026-12-22 Java and Rust purged completed runs only and kept the signal payloads.)*
 - `Stages(Stage{Key, Label}...)`: optional ordered business-facing milestones rendered by `kit.WorkflowProgress`.
 
 Each state is one of three kinds:
@@ -184,6 +184,19 @@ Every registered workflow generates a deterministic Mermaid `stateDiagram-v2` vi
 - **Sleep hopping (`workflow.max-sleep-hop`, default `7d`):** Any sleep or wait timeout further in the future than `max-sleep-hop` schedules a wake-up job at `now + max-sleep-hop`. When that hop fires, if `now < wake_at`, it schedules the next hop.
 - **Repair loop (`workflows-repair`):** Runs every `workflow.repair-interval` (default `5m`, behind `locks` when given), finding active runs whose `wake_at < now - repair-grace` (default `2m`) or that have an unconsumed resume while `WAITING`, and delivers/re-enqueues a wake-up. Increments `fw_workflow_repaired_total{workflow}` and logs `WARN`.
 - **Local driver (`WithLocalDelivery()`):** Refused outside `APP_ENV=local|test` and refused beside an enabled `flowcatalyst` module; polls `outbox_messages` targeting `LocalTarget` (`http://workflows.invalid/dispatch/workflows`) via shared `internal/jobrows`.
+
+### 7a. Failures, repeated deliveries and time limits (2026-12-22; vector `conformance/workflows/failures.json`)
+
+Written after a review found that the four engines had drifted apart here and no shared test covered it. Delivery is at-least-once and an external state runs without the run's lock, so two deliveries of one state can overlap.
+
+1. **A failed attempt leaves nothing behind but its record.** When a transactional state's handler or a signal's handler fails (an error, a throw, a panic, or an SQL error that aborted the transaction), its transaction is rolled back, and the attempt is recorded in a **new** transaction. So the rows it wrote are gone, the attempt is counted even when PostgreSQL refused the handler's SQL, and a signal it had taken is unconsumed again, with its token still owned by the run, for the next attempt.
+2. **A result is recorded only on the entry into the state it belongs to.** Before the outcome of an external state is recorded, success or failure alike, the engine takes the run's lock, reads the run again and compares `current_state` and `transitions` with the values the attempt started from. When either differs, or the run has ended, the outcome is dropped and the delivery acknowledged: no ledger row, no job, no push. Another delivery has already decided that state.
+3. **`StepTimeout` bounds every external attempt.** The handler's cancellation (context, `AbortSignal`, interrupt, dropped future) fires at the step timeout or when the delivery itself is cancelled, whichever is first. An attempt that passes its step timeout is a failed attempt (`STEP_FAILED`, retried as any other), whether or not the handler reacts; what a handler that ignores cancellation returns later is dropped.
+4. **Application code never escapes the engine.** A panic or throw in a wait's function or in its timeout-data function ends the run as an error from it does (`DATA_DECODE_FAILED`). One in a state's or a signal's handler is a failed attempt. Neither ends the repair loop, and one run's failure never stops a repair pass from reaching the next run.
+5. **A repeated delivery to a run already waiting changes nothing.** With no stored signal and no timeout due it writes no ledger row, does not count a transition and does not write the wait again.
+6. **A wait token another active run owns** fails the run with `WORKFLOW_TOKEN_IN_USE` when the wait is entered.
+7. **A signal and a run entering its wait cannot miss each other.** `Resume` locks the wait row (`FOR UPDATE`) before it decides whether to write a wake-up.
+8. **Repair also finds a stranded `RUNNING` run**: one not updated for the repair grace plus the longest step timeout the language accepts (5 minutes in Go and TypeScript, 10 minutes in Java and Rust), whose hand-over job was lost.
 
 ## 8. Signed `POST` webhook callbacks (external third parties only)
 

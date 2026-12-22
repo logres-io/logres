@@ -29,44 +29,47 @@ class WriteInstanceLogRequestNormalizer implements DenormalizerInterface, Normal
     {
         $object = new \Logres\Generated\Model\WriteInstanceLogRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\WriteInstanceLogRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('level', $data) && $data['level'] !== null) {
-            $object->setLevel($data['level']);
+            $object->level = $data['level'];
             unset($data['level']);
         }
-        elseif (\array_key_exists('level', $data) && $data['level'] === null) {
-            $object->setLevel(null);
+        elseif (\array_key_exists('level', $data)) {
+            $object->level = null;
             unset($data['level']);
         }
         if (\array_key_exists('message', $data) && $data['message'] !== null) {
-            $object->setMessage($data['message']);
+            $object->message = $data['message'];
             unset($data['message']);
         }
-        elseif (\array_key_exists('message', $data) && $data['message'] === null) {
-            $object->setMessage(null);
+        elseif (\array_key_exists('message', $data)) {
+            $object->message = null;
             unset($data['message']);
         }
         if (\array_key_exists('metadata', $data) && $data['metadata'] !== null) {
-            $object->setMetadata($data['metadata']);
+            $object->metadata = $data['metadata'];
             unset($data['metadata']);
         }
-        elseif (\array_key_exists('metadata', $data) && $data['metadata'] === null) {
-            $object->setMetadata(null);
+        elseif (\array_key_exists('metadata', $data)) {
+            $object->metadata = null;
             unset($data['metadata']);
         }
         foreach ($data as $key => $value) {
@@ -79,10 +82,14 @@ class WriteInstanceLogRequestNormalizer implements DenormalizerInterface, Normal
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['level'] = $data->getLevel();
-        $dataArray['message'] = $data->getMessage();
-        if ($data->isInitialized('metadata') && null !== $data->getMetadata()) {
-            $dataArray['metadata'] = $data->getMetadata();
+        if (null !== ($data->level ?? null)) {
+            $dataArray['level'] = $data->level;
+        }
+        if (null !== ($data->message ?? null)) {
+            $dataArray['message'] = $data->message;
+        }
+        if (array_key_exists('metadata', get_object_vars($data)) && null !== ($data->metadata ?? null)) {
+            $dataArray['metadata'] = $data->metadata;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

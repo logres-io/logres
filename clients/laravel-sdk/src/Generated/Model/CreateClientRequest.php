@@ -8,71 +8,59 @@ class CreateClientRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * URL-safe identifier (lowercase alphanumeric, hyphens)
      *
      * @var string|null
      */
-    protected $identifier;
+    public ?string $identifier;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'identifier' => 'identifier', 'name' => 'name'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * URL-safe identifier (lowercase alphanumeric, hyphens)
-     *
      * @return string|null
      */
     public function getIdentifier(): ?string
     {
-        return $this->identifier;
+        return $this->identifier ?? null;
     }
     /**
-     * URL-safe identifier (lowercase alphanumeric, hyphens)
-     *
      * @param string|null $identifier
-     *
-     * @return self
      */
     public function setIdentifier(?string $identifier): self
     {
-        $this->initialized['identifier'] = true;
         $this->identifier = $identifier;
+
         return $this;
     }
     /**
@@ -80,21 +68,15 @@ class CreateClientRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'identifier' => ['identifier', 'getIdentifier', 'setIdentifier'], 'name' => ['name', 'getName', 'setName']];
     }
 }

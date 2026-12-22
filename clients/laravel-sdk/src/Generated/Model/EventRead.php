@@ -5,89 +5,83 @@ namespace Logres\Generated\Model;
 class EventRead
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $aggregate;
     /**
      * @var string|null
      */
-    protected $aggregate;
+    public ?string $application;
     /**
      * @var string|null
      */
-    protected $application;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientId;
-    /**
-     * @var string|null
-     */
-    protected $correlationId;
+    public ?string $correlationId;
     /**
      * True when a list left the data out because it is held in the payload store; the event's detail route returns it. Absent otherwise.
      *
      * @var bool|null
      */
-    protected $dataOffloaded;
+    public ?bool $dataOffloaded;
     /**
      * The data's length in bytes, whether it is held in the database or in the payload store. Absent when the event has no data.
      *
      * @var int|null
      */
-    protected $dataSize;
+    public ?int $dataSize;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $messageGroup;
+    public ?string $messageGroup;
     /**
      * @var \DateTime|null
      */
-    protected $projectedAt;
+    public ?\DateTime $projectedAt;
     /**
      * @var string|null
      */
-    protected $source;
+    public ?string $source;
     /**
      * @var string|null
      */
-    protected $subdomain;
+    public ?string $subdomain;
     /**
      * @var string|null
      */
-    protected $subject;
+    public ?string $subject;
     /**
      * @var \DateTime|null
      */
-    protected $time;
+    public ?\DateTime $time;
     /**
      * @var string|null
      */
-    protected $type;
+    public ?string $type;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAggregate(): ?string
     {
-        return $this->aggregate;
+        return $this->aggregate ?? null;
     }
     /**
      * @param string|null $aggregate
-     *
-     * @return self
      */
     public function setAggregate(?string $aggregate): self
     {
-        $this->initialized['aggregate'] = true;
         $this->aggregate = $aggregate;
+
         return $this;
     }
     /**
@@ -95,17 +89,15 @@ class EventRead
      */
     public function getApplication(): ?string
     {
-        return $this->application;
+        return $this->application ?? null;
     }
     /**
      * @param string|null $application
-     *
-     * @return self
      */
     public function setApplication(?string $application): self
     {
-        $this->initialized['application'] = true;
         $this->application = $application;
+
         return $this;
     }
     /**
@@ -113,17 +105,15 @@ class EventRead
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -131,61 +121,47 @@ class EventRead
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
-     * True when a list left the data out because it is held in the payload store; the event's detail route returns it. Absent otherwise.
-     *
      * @return bool|null
      */
     public function getDataOffloaded(): ?bool
     {
-        return $this->dataOffloaded;
+        return $this->dataOffloaded ?? null;
     }
     /**
-     * True when a list left the data out because it is held in the payload store; the event's detail route returns it. Absent otherwise.
-     *
      * @param bool|null $dataOffloaded
-     *
-     * @return self
      */
     public function setDataOffloaded(?bool $dataOffloaded): self
     {
-        $this->initialized['dataOffloaded'] = true;
         $this->dataOffloaded = $dataOffloaded;
+
         return $this;
     }
     /**
-     * The data's length in bytes, whether it is held in the database or in the payload store. Absent when the event has no data.
-     *
      * @return int|null
      */
     public function getDataSize(): ?int
     {
-        return $this->dataSize;
+        return $this->dataSize ?? null;
     }
     /**
-     * The data's length in bytes, whether it is held in the database or in the payload store. Absent when the event has no data.
-     *
      * @param int|null $dataSize
-     *
-     * @return self
      */
     public function setDataSize(?int $dataSize): self
     {
-        $this->initialized['dataSize'] = true;
         $this->dataSize = $dataSize;
+
         return $this;
     }
     /**
@@ -193,17 +169,15 @@ class EventRead
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -211,17 +185,15 @@ class EventRead
      */
     public function getMessageGroup(): ?string
     {
-        return $this->messageGroup;
+        return $this->messageGroup ?? null;
     }
     /**
      * @param string|null $messageGroup
-     *
-     * @return self
      */
     public function setMessageGroup(?string $messageGroup): self
     {
-        $this->initialized['messageGroup'] = true;
         $this->messageGroup = $messageGroup;
+
         return $this;
     }
     /**
@@ -229,17 +201,15 @@ class EventRead
      */
     public function getProjectedAt(): ?\DateTime
     {
-        return $this->projectedAt;
+        return $this->projectedAt ?? null;
     }
     /**
      * @param \DateTime|null $projectedAt
-     *
-     * @return self
      */
     public function setProjectedAt(?\DateTime $projectedAt): self
     {
-        $this->initialized['projectedAt'] = true;
         $this->projectedAt = $projectedAt;
+
         return $this;
     }
     /**
@@ -247,17 +217,15 @@ class EventRead
      */
     public function getSource(): ?string
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
      * @param string|null $source
-     *
-     * @return self
      */
     public function setSource(?string $source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
@@ -265,17 +233,15 @@ class EventRead
      */
     public function getSubdomain(): ?string
     {
-        return $this->subdomain;
+        return $this->subdomain ?? null;
     }
     /**
      * @param string|null $subdomain
-     *
-     * @return self
      */
     public function setSubdomain(?string $subdomain): self
     {
-        $this->initialized['subdomain'] = true;
         $this->subdomain = $subdomain;
+
         return $this;
     }
     /**
@@ -283,17 +249,15 @@ class EventRead
      */
     public function getSubject(): ?string
     {
-        return $this->subject;
+        return $this->subject ?? null;
     }
     /**
      * @param string|null $subject
-     *
-     * @return self
      */
     public function setSubject(?string $subject): self
     {
-        $this->initialized['subject'] = true;
         $this->subject = $subject;
+
         return $this;
     }
     /**
@@ -301,17 +265,15 @@ class EventRead
      */
     public function getTime(): ?\DateTime
     {
-        return $this->time;
+        return $this->time ?? null;
     }
     /**
      * @param \DateTime|null $time
-     *
-     * @return self
      */
     public function setTime(?\DateTime $time): self
     {
-        $this->initialized['time'] = true;
         $this->time = $time;
+
         return $this;
     }
     /**
@@ -319,17 +281,15 @@ class EventRead
      */
     public function getType(): ?string
     {
-        return $this->type;
+        return $this->type ?? null;
     }
     /**
      * @param string|null $type
-     *
-     * @return self
      */
     public function setType(?string $type): self
     {
-        $this->initialized['type'] = true;
         $this->type = $type;
+
         return $this;
     }
 }

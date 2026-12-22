@@ -5,55 +5,45 @@ namespace Logres\Generated\Model;
 class BulkImportResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var int|null
      */
-    protected $created;
+    public ?int $created;
     /**
      * @var int|null
      */
-    protected $failed;
+    public ?int $failed;
     /**
      * @var list<BulkImportResult>|null
      */
-    protected $results;
+    public ?array $results;
     /**
      * @var int|null
      */
-    protected $skipped;
+    public ?int $skipped;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -61,17 +51,15 @@ class BulkImportResponse
      */
     public function getCreated(): ?int
     {
-        return $this->created;
+        return $this->created ?? null;
     }
     /**
      * @param int|null $created
-     *
-     * @return self
      */
     public function setCreated(?int $created): self
     {
-        $this->initialized['created'] = true;
         $this->created = $created;
+
         return $this;
     }
     /**
@@ -79,17 +67,15 @@ class BulkImportResponse
      */
     public function getFailed(): ?int
     {
-        return $this->failed;
+        return $this->failed ?? null;
     }
     /**
      * @param int|null $failed
-     *
-     * @return self
      */
     public function setFailed(?int $failed): self
     {
-        $this->initialized['failed'] = true;
         $this->failed = $failed;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class BulkImportResponse
      */
     public function getResults(): ?array
     {
-        return $this->results;
+        return $this->results ?? null;
     }
     /**
      * @param list<BulkImportResult>|null $results
-     *
-     * @return self
      */
     public function setResults(?array $results): self
     {
-        $this->initialized['results'] = true;
         $this->results = $results;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class BulkImportResponse
      */
     public function getSkipped(): ?int
     {
-        return $this->skipped;
+        return $this->skipped ?? null;
     }
     /**
      * @param int|null $skipped
-     *
-     * @return self
      */
     public function setSkipped(?int $skipped): self
     {
-        $this->initialized['skipped'] = true;
         $this->skipped = $skipped;
+
         return $this;
     }
 }

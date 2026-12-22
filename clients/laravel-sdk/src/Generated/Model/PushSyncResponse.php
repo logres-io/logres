@@ -5,59 +5,49 @@ namespace Logres\Generated\Model;
 class PushSyncResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $applicationCode;
+    /**
+     * @var PushSyncCounts|null
+     */
+    public ?PushSyncCounts $keys;
+    /**
+     * @var PushSyncCounts|null
+     */
+    public ?PushSyncCounts $rules;
+    /**
+     * @var list<string>|null
+     */
+    public ?array $syncedKids;
+    /**
+     * @var list<string>|null
+     */
+    public ?array $syncedPatterns;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $applicationCode;
-    /**
-     * @var PushSyncCounts|null
-     */
-    protected $keys;
-    /**
-     * @var PushSyncCounts|null
-     */
-    protected $rules;
-    /**
-     * @var list<string>|null
-     */
-    protected $syncedKids;
-    /**
-     * @var list<string>|null
-     */
-    protected $syncedPatterns;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -65,53 +55,47 @@ class PushSyncResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
      * @return PushSyncCounts|null
      */
-    public function getKeys(): ?PushSyncCounts
+    public function getKeys(): ?\Logres\Generated\Model\PushSyncCounts
     {
-        return $this->keys;
+        return $this->keys ?? null;
     }
     /**
      * @param PushSyncCounts|null $keys
-     *
-     * @return self
      */
-    public function setKeys(?PushSyncCounts $keys): self
+    public function setKeys(?\Logres\Generated\Model\PushSyncCounts $keys): self
     {
-        $this->initialized['keys'] = true;
         $this->keys = $keys;
+
         return $this;
     }
     /**
      * @return PushSyncCounts|null
      */
-    public function getRules(): ?PushSyncCounts
+    public function getRules(): ?\Logres\Generated\Model\PushSyncCounts
     {
-        return $this->rules;
+        return $this->rules ?? null;
     }
     /**
      * @param PushSyncCounts|null $rules
-     *
-     * @return self
      */
-    public function setRules(?PushSyncCounts $rules): self
+    public function setRules(?\Logres\Generated\Model\PushSyncCounts $rules): self
     {
-        $this->initialized['rules'] = true;
         $this->rules = $rules;
+
         return $this;
     }
     /**
@@ -119,17 +103,15 @@ class PushSyncResponse
      */
     public function getSyncedKids(): ?array
     {
-        return $this->syncedKids;
+        return $this->syncedKids ?? null;
     }
     /**
      * @param list<string>|null $syncedKids
-     *
-     * @return self
      */
     public function setSyncedKids(?array $syncedKids): self
     {
-        $this->initialized['syncedKids'] = true;
         $this->syncedKids = $syncedKids;
+
         return $this;
     }
     /**
@@ -137,17 +119,15 @@ class PushSyncResponse
      */
     public function getSyncedPatterns(): ?array
     {
-        return $this->syncedPatterns;
+        return $this->syncedPatterns ?? null;
     }
     /**
      * @param list<string>|null $syncedPatterns
-     *
-     * @return self
      */
     public function setSyncedPatterns(?array $syncedPatterns): self
     {
-        $this->initialized['syncedPatterns'] = true;
         $this->syncedPatterns = $syncedPatterns;
+
         return $this;
     }
 }

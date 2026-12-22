@@ -5,121 +5,115 @@ namespace Logres\Generated\Model;
 class FieldUnlockKeyAttestation
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $attestationSecurityLevel;
+    public ?string $attestationSecurityLevel;
     /**
      * @var int|null
      */
-    protected $attestationVersion;
+    public ?int $attestationVersion;
     /**
      * Secure hardware requires user authentication for every use of the key
      *
      * @var bool|null
      */
-    protected $authPerUse;
+    public ?bool $authPerUse;
     /**
      * Only a strong biometric unlocks the key (no device PIN or pattern)
      *
      * @var bool|null
      */
-    protected $biometricOnly;
+    public ?bool $biometricOnly;
     /**
      * The attestation was made for the session that registered the key
      *
      * @var bool|null
      */
-    protected $challengeMatches;
+    public ?bool $challengeMatches;
     /**
      * When the chain was checked (the registration)
      *
      * @var \DateTime|null
      */
-    protected $checkedAt;
+    public ?\DateTime $checkedAt;
     /**
      * The chain's certificates were within their validity at registration (checked once)
      *
      * @var string|null
      */
-    protected $dates;
+    public ?string $dates;
     /**
      * @var string|null
      */
-    protected $datesProblem;
+    public ?string $datesProblem;
     /**
      * @var string|null
      */
-    protected $format;
+    public ?string $format;
     /**
      * @var bool|null
      */
-    protected $meetsRequirement;
+    public ?bool $meetsRequirement;
     /**
      * Why a chain is MALFORMED
      *
      * @var string|null
      */
-    protected $problem;
+    public ?string $problem;
     /**
      * How the attestation key reached the phone: FACTORY (expired certificates still trusted) or REMOTE (Remote Key Provisioning, dates always checked)
      *
      * @var string|null
      */
-    protected $provisioning;
+    public ?string $provisioning;
     /**
      * What the attestation key status list said at registration
      *
      * @var string|null
      */
-    protected $revocation;
+    public ?string $revocation;
     /**
      * Hex SHA-256 of the chain root's public key
      *
      * @var string|null
      */
-    protected $rootFingerprint;
+    public ?string $rootFingerprint;
     /**
      * Where Android says the key lives
      *
      * @var string|null
      */
-    protected $securityLevel;
+    public ?string $securityLevel;
     /**
      * A P-256 signing key in secure hardware
      *
      * @var bool|null
      */
-    protected $signP256;
+    public ?bool $signP256;
     /**
      * NONE: no chain was sent (iOS has none). MALFORMED: the chain could not be checked. UNTRUSTED: well formed, root not configured. TRUSTED: the root is one of FC_FIELD_ATTESTATION_ROOTS
      *
      * @var string|null
      */
-    protected $verdict;
+    public ?string $verdict;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAttestationSecurityLevel(): ?string
     {
-        return $this->attestationSecurityLevel;
+        return $this->attestationSecurityLevel ?? null;
     }
     /**
      * @param string|null $attestationSecurityLevel
-     *
-     * @return self
      */
     public function setAttestationSecurityLevel(?string $attestationSecurityLevel): self
     {
-        $this->initialized['attestationSecurityLevel'] = true;
         $this->attestationSecurityLevel = $attestationSecurityLevel;
+
         return $this;
     }
     /**
@@ -127,127 +121,95 @@ class FieldUnlockKeyAttestation
      */
     public function getAttestationVersion(): ?int
     {
-        return $this->attestationVersion;
+        return $this->attestationVersion ?? null;
     }
     /**
      * @param int|null $attestationVersion
-     *
-     * @return self
      */
     public function setAttestationVersion(?int $attestationVersion): self
     {
-        $this->initialized['attestationVersion'] = true;
         $this->attestationVersion = $attestationVersion;
+
         return $this;
     }
     /**
-     * Secure hardware requires user authentication for every use of the key
-     *
      * @return bool|null
      */
     public function getAuthPerUse(): ?bool
     {
-        return $this->authPerUse;
+        return $this->authPerUse ?? null;
     }
     /**
-     * Secure hardware requires user authentication for every use of the key
-     *
      * @param bool|null $authPerUse
-     *
-     * @return self
      */
     public function setAuthPerUse(?bool $authPerUse): self
     {
-        $this->initialized['authPerUse'] = true;
         $this->authPerUse = $authPerUse;
+
         return $this;
     }
     /**
-     * Only a strong biometric unlocks the key (no device PIN or pattern)
-     *
      * @return bool|null
      */
     public function getBiometricOnly(): ?bool
     {
-        return $this->biometricOnly;
+        return $this->biometricOnly ?? null;
     }
     /**
-     * Only a strong biometric unlocks the key (no device PIN or pattern)
-     *
      * @param bool|null $biometricOnly
-     *
-     * @return self
      */
     public function setBiometricOnly(?bool $biometricOnly): self
     {
-        $this->initialized['biometricOnly'] = true;
         $this->biometricOnly = $biometricOnly;
+
         return $this;
     }
     /**
-     * The attestation was made for the session that registered the key
-     *
      * @return bool|null
      */
     public function getChallengeMatches(): ?bool
     {
-        return $this->challengeMatches;
+        return $this->challengeMatches ?? null;
     }
     /**
-     * The attestation was made for the session that registered the key
-     *
      * @param bool|null $challengeMatches
-     *
-     * @return self
      */
     public function setChallengeMatches(?bool $challengeMatches): self
     {
-        $this->initialized['challengeMatches'] = true;
         $this->challengeMatches = $challengeMatches;
+
         return $this;
     }
     /**
-     * When the chain was checked (the registration)
-     *
      * @return \DateTime|null
      */
     public function getCheckedAt(): ?\DateTime
     {
-        return $this->checkedAt;
+        return $this->checkedAt ?? null;
     }
     /**
-     * When the chain was checked (the registration)
-     *
      * @param \DateTime|null $checkedAt
-     *
-     * @return self
      */
     public function setCheckedAt(?\DateTime $checkedAt): self
     {
-        $this->initialized['checkedAt'] = true;
         $this->checkedAt = $checkedAt;
+
         return $this;
     }
     /**
-     * The chain's certificates were within their validity at registration (checked once)
-     *
      * @return string|null
      */
     public function getDates(): ?string
     {
-        return $this->dates;
+        return $this->dates ?? null;
     }
     /**
-     * The chain's certificates were within their validity at registration (checked once)
-     *
      * @param string|null $dates
-     *
-     * @return self
      */
     public function setDates(?string $dates): self
     {
-        $this->initialized['dates'] = true;
         $this->dates = $dates;
+
         return $this;
     }
     /**
@@ -255,17 +217,15 @@ class FieldUnlockKeyAttestation
      */
     public function getDatesProblem(): ?string
     {
-        return $this->datesProblem;
+        return $this->datesProblem ?? null;
     }
     /**
      * @param string|null $datesProblem
-     *
-     * @return self
      */
     public function setDatesProblem(?string $datesProblem): self
     {
-        $this->initialized['datesProblem'] = true;
         $this->datesProblem = $datesProblem;
+
         return $this;
     }
     /**
@@ -273,17 +233,15 @@ class FieldUnlockKeyAttestation
      */
     public function getFormat(): ?string
     {
-        return $this->format;
+        return $this->format ?? null;
     }
     /**
      * @param string|null $format
-     *
-     * @return self
      */
     public function setFormat(?string $format): self
     {
-        $this->initialized['format'] = true;
         $this->format = $format;
+
         return $this;
     }
     /**
@@ -291,171 +249,127 @@ class FieldUnlockKeyAttestation
      */
     public function getMeetsRequirement(): ?bool
     {
-        return $this->meetsRequirement;
+        return $this->meetsRequirement ?? null;
     }
     /**
      * @param bool|null $meetsRequirement
-     *
-     * @return self
      */
     public function setMeetsRequirement(?bool $meetsRequirement): self
     {
-        $this->initialized['meetsRequirement'] = true;
         $this->meetsRequirement = $meetsRequirement;
+
         return $this;
     }
     /**
-     * Why a chain is MALFORMED
-     *
      * @return string|null
      */
     public function getProblem(): ?string
     {
-        return $this->problem;
+        return $this->problem ?? null;
     }
     /**
-     * Why a chain is MALFORMED
-     *
      * @param string|null $problem
-     *
-     * @return self
      */
     public function setProblem(?string $problem): self
     {
-        $this->initialized['problem'] = true;
         $this->problem = $problem;
+
         return $this;
     }
     /**
-     * How the attestation key reached the phone: FACTORY (expired certificates still trusted) or REMOTE (Remote Key Provisioning, dates always checked)
-     *
      * @return string|null
      */
     public function getProvisioning(): ?string
     {
-        return $this->provisioning;
+        return $this->provisioning ?? null;
     }
     /**
-     * How the attestation key reached the phone: FACTORY (expired certificates still trusted) or REMOTE (Remote Key Provisioning, dates always checked)
-     *
      * @param string|null $provisioning
-     *
-     * @return self
      */
     public function setProvisioning(?string $provisioning): self
     {
-        $this->initialized['provisioning'] = true;
         $this->provisioning = $provisioning;
+
         return $this;
     }
     /**
-     * What the attestation key status list said at registration
-     *
      * @return string|null
      */
     public function getRevocation(): ?string
     {
-        return $this->revocation;
+        return $this->revocation ?? null;
     }
     /**
-     * What the attestation key status list said at registration
-     *
      * @param string|null $revocation
-     *
-     * @return self
      */
     public function setRevocation(?string $revocation): self
     {
-        $this->initialized['revocation'] = true;
         $this->revocation = $revocation;
+
         return $this;
     }
     /**
-     * Hex SHA-256 of the chain root's public key
-     *
      * @return string|null
      */
     public function getRootFingerprint(): ?string
     {
-        return $this->rootFingerprint;
+        return $this->rootFingerprint ?? null;
     }
     /**
-     * Hex SHA-256 of the chain root's public key
-     *
      * @param string|null $rootFingerprint
-     *
-     * @return self
      */
     public function setRootFingerprint(?string $rootFingerprint): self
     {
-        $this->initialized['rootFingerprint'] = true;
         $this->rootFingerprint = $rootFingerprint;
+
         return $this;
     }
     /**
-     * Where Android says the key lives
-     *
      * @return string|null
      */
     public function getSecurityLevel(): ?string
     {
-        return $this->securityLevel;
+        return $this->securityLevel ?? null;
     }
     /**
-     * Where Android says the key lives
-     *
      * @param string|null $securityLevel
-     *
-     * @return self
      */
     public function setSecurityLevel(?string $securityLevel): self
     {
-        $this->initialized['securityLevel'] = true;
         $this->securityLevel = $securityLevel;
+
         return $this;
     }
     /**
-     * A P-256 signing key in secure hardware
-     *
      * @return bool|null
      */
     public function getSignP256(): ?bool
     {
-        return $this->signP256;
+        return $this->signP256 ?? null;
     }
     /**
-     * A P-256 signing key in secure hardware
-     *
      * @param bool|null $signP256
-     *
-     * @return self
      */
     public function setSignP256(?bool $signP256): self
     {
-        $this->initialized['signP256'] = true;
         $this->signP256 = $signP256;
+
         return $this;
     }
     /**
-     * NONE: no chain was sent (iOS has none). MALFORMED: the chain could not be checked. UNTRUSTED: well formed, root not configured. TRUSTED: the root is one of FC_FIELD_ATTESTATION_ROOTS
-     *
      * @return string|null
      */
     public function getVerdict(): ?string
     {
-        return $this->verdict;
+        return $this->verdict ?? null;
     }
     /**
-     * NONE: no chain was sent (iOS has none). MALFORMED: the chain could not be checked. UNTRUSTED: well formed, root not configured. TRUSTED: the root is one of FC_FIELD_ATTESTATION_ROOTS
-     *
      * @param string|null $verdict
-     *
-     * @return self
      */
     public function setVerdict(?string $verdict): self
     {
-        $this->initialized['verdict'] = true;
         $this->verdict = $verdict;
+
         return $this;
     }
 }

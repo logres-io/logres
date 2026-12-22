@@ -8,43 +8,37 @@ class SyncDocsRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<SyncDocInputRequest>|null
      */
-    protected $docs;
+    public ?array $docs;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'docs' => 'docs'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -52,21 +46,15 @@ class SyncDocsRequest implements AdditionalPropertiesInterface
      */
     public function getDocs(): ?array
     {
-        return $this->docs;
+        return $this->docs ?? null;
     }
     /**
      * @param list<SyncDocInputRequest>|null $docs
-     *
-     * @return self
      */
     public function setDocs(?array $docs): self
     {
-        $this->initialized['docs'] = true;
         $this->docs = $docs;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'docs' => ['docs', 'getDocs', 'setDocs']];
     }
 }

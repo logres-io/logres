@@ -5,63 +5,53 @@ namespace Logres\Generated\Model;
 class IngestionDefinition
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * Keep the first 2 KB of a payload that failed. Off unless the client has agreed.
      *
      * @var bool|null
      */
-    protected $keepFailedPayloads;
+    public ?bool $keepFailedPayloads;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var SignatureVerification|null
      */
-    protected $signatureVerification;
+    public ?SignatureVerification $signatureVerification;
     /**
      * Where the data comes from: {kind: http|sftp|s3|sqs|rabbitmq|database-poll|api-poll|custom, ...}
      *
      * @var mixed|null
      */
-    protected $source;
+    public $source;
     /**
      * How a payload becomes records: {kind: none|csv|json|xml, ...}
      *
      * @var mixed|null
      */
-    protected $split;
+    public $split;
     /**
      * @var Target|null
      */
-    protected $target;
+    public ?Target $target;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * Keep the first 2 KB of a payload that failed. Off unless the client has agreed.
-     *
      * @return bool|null
      */
     public function getKeepFailedPayloads(): ?bool
     {
-        return $this->keepFailedPayloads;
+        return $this->keepFailedPayloads ?? null;
     }
     /**
-     * Keep the first 2 KB of a payload that failed. Off unless the client has agreed.
-     *
      * @param bool|null $keepFailedPayloads
-     *
-     * @return self
      */
     public function setKeepFailedPayloads(?bool $keepFailedPayloads): self
     {
-        $this->initialized['keepFailedPayloads'] = true;
         $this->keepFailedPayloads = $keepFailedPayloads;
+
         return $this;
     }
     /**
@@ -69,97 +59,79 @@ class IngestionDefinition
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
      * @return SignatureVerification|null
      */
-    public function getSignatureVerification(): ?SignatureVerification
+    public function getSignatureVerification(): ?\Logres\Generated\Model\SignatureVerification
     {
-        return $this->signatureVerification;
+        return $this->signatureVerification ?? null;
     }
     /**
      * @param SignatureVerification|null $signatureVerification
-     *
-     * @return self
      */
-    public function setSignatureVerification(?SignatureVerification $signatureVerification): self
+    public function setSignatureVerification(?\Logres\Generated\Model\SignatureVerification $signatureVerification): self
     {
-        $this->initialized['signatureVerification'] = true;
         $this->signatureVerification = $signatureVerification;
+
         return $this;
     }
     /**
-     * Where the data comes from: {kind: http|sftp|s3|sqs|rabbitmq|database-poll|api-poll|custom, ...}
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getSource()
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
-     * Where the data comes from: {kind: http|sftp|s3|sqs|rabbitmq|database-poll|api-poll|custom, ...}
-     *
-     * @param mixed $source
-     *
-     * @return self
+     * @param mixed|null $source
      */
     public function setSource($source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
-     * How a payload becomes records: {kind: none|csv|json|xml, ...}
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getSplit()
     {
-        return $this->split;
+        return $this->split ?? null;
     }
     /**
-     * How a payload becomes records: {kind: none|csv|json|xml, ...}
-     *
-     * @param mixed $split
-     *
-     * @return self
+     * @param mixed|null $split
      */
     public function setSplit($split): self
     {
-        $this->initialized['split'] = true;
         $this->split = $split;
+
         return $this;
     }
     /**
      * @return Target|null
      */
-    public function getTarget(): ?Target
+    public function getTarget(): ?\Logres\Generated\Model\Target
     {
-        return $this->target;
+        return $this->target ?? null;
     }
     /**
      * @param Target|null $target
-     *
-     * @return self
      */
-    public function setTarget(?Target $target): self
+    public function setTarget(?\Logres\Generated\Model\Target $target): self
     {
-        $this->initialized['target'] = true;
         $this->target = $target;
+
         return $this;
     }
 }

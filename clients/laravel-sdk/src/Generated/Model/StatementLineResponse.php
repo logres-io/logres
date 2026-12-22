@@ -5,83 +5,73 @@ namespace Logres\Generated\Model;
 class StatementLineResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * The sum of the adjustments landed on this statement, apart from quantity
      *
      * @var int|null
      */
-    protected $adjustmentQuantity;
+    public ?int $adjustmentQuantity;
     /**
      * @var int|null
      */
-    protected $adjustments;
+    public ?int $adjustments;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var int|null
      */
-    protected $entries;
+    public ?int $entries;
     /**
      * @var int|null
      */
-    protected $lateEntries;
+    public ?int $lateEntries;
     /**
      * The part of quantity that arrived late (it happened in an earlier, closed month, or too far ahead)
      *
      * @var int|null
      */
-    protected $lateQuantity;
+    public ?int $lateQuantity;
     /**
      * @var string|null
      */
-    protected $meter;
+    public ?string $meter;
     /**
      * @var string|null
      */
-    protected $meterName;
+    public ?string $meterName;
     /**
      * Counted in the month, late entries included
      *
      * @var int|null
      */
-    protected $quantity;
+    public ?int $quantity;
     /**
      * @var string|null
      */
-    protected $subdomain;
+    public ?string $subdomain;
     /**
      * @var string|null
      */
-    protected $unit;
+    public ?string $unit;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * The sum of the adjustments landed on this statement, apart from quantity
-     *
      * @return int|null
      */
     public function getAdjustmentQuantity(): ?int
     {
-        return $this->adjustmentQuantity;
+        return $this->adjustmentQuantity ?? null;
     }
     /**
-     * The sum of the adjustments landed on this statement, apart from quantity
-     *
      * @param int|null $adjustmentQuantity
-     *
-     * @return self
      */
     public function setAdjustmentQuantity(?int $adjustmentQuantity): self
     {
-        $this->initialized['adjustmentQuantity'] = true;
         $this->adjustmentQuantity = $adjustmentQuantity;
+
         return $this;
     }
     /**
@@ -89,17 +79,15 @@ class StatementLineResponse
      */
     public function getAdjustments(): ?int
     {
-        return $this->adjustments;
+        return $this->adjustments ?? null;
     }
     /**
      * @param int|null $adjustments
-     *
-     * @return self
      */
     public function setAdjustments(?int $adjustments): self
     {
-        $this->initialized['adjustments'] = true;
         $this->adjustments = $adjustments;
+
         return $this;
     }
     /**
@@ -107,17 +95,15 @@ class StatementLineResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -125,17 +111,15 @@ class StatementLineResponse
      */
     public function getEntries(): ?int
     {
-        return $this->entries;
+        return $this->entries ?? null;
     }
     /**
      * @param int|null $entries
-     *
-     * @return self
      */
     public function setEntries(?int $entries): self
     {
-        $this->initialized['entries'] = true;
         $this->entries = $entries;
+
         return $this;
     }
     /**
@@ -143,39 +127,31 @@ class StatementLineResponse
      */
     public function getLateEntries(): ?int
     {
-        return $this->lateEntries;
+        return $this->lateEntries ?? null;
     }
     /**
      * @param int|null $lateEntries
-     *
-     * @return self
      */
     public function setLateEntries(?int $lateEntries): self
     {
-        $this->initialized['lateEntries'] = true;
         $this->lateEntries = $lateEntries;
+
         return $this;
     }
     /**
-     * The part of quantity that arrived late (it happened in an earlier, closed month, or too far ahead)
-     *
      * @return int|null
      */
     public function getLateQuantity(): ?int
     {
-        return $this->lateQuantity;
+        return $this->lateQuantity ?? null;
     }
     /**
-     * The part of quantity that arrived late (it happened in an earlier, closed month, or too far ahead)
-     *
      * @param int|null $lateQuantity
-     *
-     * @return self
      */
     public function setLateQuantity(?int $lateQuantity): self
     {
-        $this->initialized['lateQuantity'] = true;
         $this->lateQuantity = $lateQuantity;
+
         return $this;
     }
     /**
@@ -183,17 +159,15 @@ class StatementLineResponse
      */
     public function getMeter(): ?string
     {
-        return $this->meter;
+        return $this->meter ?? null;
     }
     /**
      * @param string|null $meter
-     *
-     * @return self
      */
     public function setMeter(?string $meter): self
     {
-        $this->initialized['meter'] = true;
         $this->meter = $meter;
+
         return $this;
     }
     /**
@@ -201,39 +175,31 @@ class StatementLineResponse
      */
     public function getMeterName(): ?string
     {
-        return $this->meterName;
+        return $this->meterName ?? null;
     }
     /**
      * @param string|null $meterName
-     *
-     * @return self
      */
     public function setMeterName(?string $meterName): self
     {
-        $this->initialized['meterName'] = true;
         $this->meterName = $meterName;
+
         return $this;
     }
     /**
-     * Counted in the month, late entries included
-     *
      * @return int|null
      */
     public function getQuantity(): ?int
     {
-        return $this->quantity;
+        return $this->quantity ?? null;
     }
     /**
-     * Counted in the month, late entries included
-     *
      * @param int|null $quantity
-     *
-     * @return self
      */
     public function setQuantity(?int $quantity): self
     {
-        $this->initialized['quantity'] = true;
         $this->quantity = $quantity;
+
         return $this;
     }
     /**
@@ -241,17 +207,15 @@ class StatementLineResponse
      */
     public function getSubdomain(): ?string
     {
-        return $this->subdomain;
+        return $this->subdomain ?? null;
     }
     /**
      * @param string|null $subdomain
-     *
-     * @return self
      */
     public function setSubdomain(?string $subdomain): self
     {
-        $this->initialized['subdomain'] = true;
         $this->subdomain = $subdomain;
+
         return $this;
     }
     /**
@@ -259,17 +223,15 @@ class StatementLineResponse
      */
     public function getUnit(): ?string
     {
-        return $this->unit;
+        return $this->unit ?? null;
     }
     /**
      * @param string|null $unit
-     *
-     * @return self
      */
     public function setUnit(?string $unit): self
     {
-        $this->initialized['unit'] = true;
         $this->unit = $unit;
+
         return $this;
     }
 }

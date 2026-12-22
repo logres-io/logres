@@ -5,143 +5,137 @@ namespace Logres\Generated\Model;
 class DispatchJobRead
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $aggregate;
     /**
      * @var string|null
      */
-    protected $aggregate;
-    /**
-     * @var string|null
-     */
-    protected $application;
+    public ?string $application;
     /**
      * Delivery attempts made, the final one included; deferrals (ack=false, 429) are not attempts
      *
      * @var int|null
      */
-    protected $attemptCount;
+    public ?int $attemptCount;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientIdentifier;
+    public ?string $clientIdentifier;
     /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var \DateTime|null
      */
-    protected $completedAt;
+    public ?\DateTime $completedAt;
     /**
      * @var string|null
      */
-    protected $correlationId;
+    public ?string $correlationId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $descriptor;
+    public ?string $descriptor;
     /**
      * @var string|null
      */
-    protected $dispatchMode;
+    public ?string $dispatchMode;
     /**
      * @var string|null
      */
-    protected $eventId;
+    public ?string $eventId;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $kind;
+    public ?string $kind;
     /**
      * @var \DateTime|null
      */
-    protected $lastAttemptAt;
+    public ?\DateTime $lastAttemptAt;
     /**
      * @var string|null
      */
-    protected $messageGroup;
+    public ?string $messageGroup;
     /**
      * @var list<MetadataDTO>|null
      */
-    protected $metadata;
+    public ?array $metadata;
     /**
      * @var string|null
      */
-    protected $mode;
+    public ?string $mode;
     /**
      * @var int|null
      */
-    protected $priority;
+    public ?int $priority;
     /**
      * @var \DateTime|null
      */
-    protected $scheduledFor;
+    public ?\DateTime $scheduledFor;
     /**
      * @var string|null
      */
-    protected $serviceAccountId;
+    public ?string $serviceAccountId;
     /**
      * @var string|null
      */
-    protected $source;
+    public ?string $source;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var string|null
      */
-    protected $subdomain;
+    public ?string $subdomain;
     /**
      * @var string|null
      */
-    protected $subject;
+    public ?string $subject;
     /**
      * @var string|null
      */
-    protected $subscriptionId;
+    public ?string $subscriptionId;
     /**
      * @var string|null
      */
-    protected $targetUrl;
+    public ?string $targetUrl;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAggregate(): ?string
     {
-        return $this->aggregate;
+        return $this->aggregate ?? null;
     }
     /**
      * @param string|null $aggregate
-     *
-     * @return self
      */
     public function setAggregate(?string $aggregate): self
     {
-        $this->initialized['aggregate'] = true;
         $this->aggregate = $aggregate;
+
         return $this;
     }
     /**
@@ -149,39 +143,31 @@ class DispatchJobRead
      */
     public function getApplication(): ?string
     {
-        return $this->application;
+        return $this->application ?? null;
     }
     /**
      * @param string|null $application
-     *
-     * @return self
      */
     public function setApplication(?string $application): self
     {
-        $this->initialized['application'] = true;
         $this->application = $application;
+
         return $this;
     }
     /**
-     * Delivery attempts made, the final one included; deferrals (ack=false, 429) are not attempts
-     *
      * @return int|null
      */
     public function getAttemptCount(): ?int
     {
-        return $this->attemptCount;
+        return $this->attemptCount ?? null;
     }
     /**
-     * Delivery attempts made, the final one included; deferrals (ack=false, 429) are not attempts
-     *
      * @param int|null $attemptCount
-     *
-     * @return self
      */
     public function setAttemptCount(?int $attemptCount): self
     {
-        $this->initialized['attemptCount'] = true;
         $this->attemptCount = $attemptCount;
+
         return $this;
     }
     /**
@@ -189,17 +175,15 @@ class DispatchJobRead
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -207,17 +191,15 @@ class DispatchJobRead
      */
     public function getClientIdentifier(): ?string
     {
-        return $this->clientIdentifier;
+        return $this->clientIdentifier ?? null;
     }
     /**
      * @param string|null $clientIdentifier
-     *
-     * @return self
      */
     public function setClientIdentifier(?string $clientIdentifier): self
     {
-        $this->initialized['clientIdentifier'] = true;
         $this->clientIdentifier = $clientIdentifier;
+
         return $this;
     }
     /**
@@ -225,17 +207,15 @@ class DispatchJobRead
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -243,17 +223,15 @@ class DispatchJobRead
      */
     public function getCompletedAt(): ?\DateTime
     {
-        return $this->completedAt;
+        return $this->completedAt ?? null;
     }
     /**
      * @param \DateTime|null $completedAt
-     *
-     * @return self
      */
     public function setCompletedAt(?\DateTime $completedAt): self
     {
-        $this->initialized['completedAt'] = true;
         $this->completedAt = $completedAt;
+
         return $this;
     }
     /**
@@ -261,17 +239,15 @@ class DispatchJobRead
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
@@ -279,17 +255,15 @@ class DispatchJobRead
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -297,17 +271,15 @@ class DispatchJobRead
      */
     public function getDescriptor(): ?string
     {
-        return $this->descriptor;
+        return $this->descriptor ?? null;
     }
     /**
      * @param string|null $descriptor
-     *
-     * @return self
      */
     public function setDescriptor(?string $descriptor): self
     {
-        $this->initialized['descriptor'] = true;
         $this->descriptor = $descriptor;
+
         return $this;
     }
     /**
@@ -315,17 +287,15 @@ class DispatchJobRead
      */
     public function getDispatchMode(): ?string
     {
-        return $this->dispatchMode;
+        return $this->dispatchMode ?? null;
     }
     /**
      * @param string|null $dispatchMode
-     *
-     * @return self
      */
     public function setDispatchMode(?string $dispatchMode): self
     {
-        $this->initialized['dispatchMode'] = true;
         $this->dispatchMode = $dispatchMode;
+
         return $this;
     }
     /**
@@ -333,17 +303,15 @@ class DispatchJobRead
      */
     public function getEventId(): ?string
     {
-        return $this->eventId;
+        return $this->eventId ?? null;
     }
     /**
      * @param string|null $eventId
-     *
-     * @return self
      */
     public function setEventId(?string $eventId): self
     {
-        $this->initialized['eventId'] = true;
         $this->eventId = $eventId;
+
         return $this;
     }
     /**
@@ -351,17 +319,15 @@ class DispatchJobRead
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -369,17 +335,15 @@ class DispatchJobRead
      */
     public function getKind(): ?string
     {
-        return $this->kind;
+        return $this->kind ?? null;
     }
     /**
      * @param string|null $kind
-     *
-     * @return self
      */
     public function setKind(?string $kind): self
     {
-        $this->initialized['kind'] = true;
         $this->kind = $kind;
+
         return $this;
     }
     /**
@@ -387,17 +351,15 @@ class DispatchJobRead
      */
     public function getLastAttemptAt(): ?\DateTime
     {
-        return $this->lastAttemptAt;
+        return $this->lastAttemptAt ?? null;
     }
     /**
      * @param \DateTime|null $lastAttemptAt
-     *
-     * @return self
      */
     public function setLastAttemptAt(?\DateTime $lastAttemptAt): self
     {
-        $this->initialized['lastAttemptAt'] = true;
         $this->lastAttemptAt = $lastAttemptAt;
+
         return $this;
     }
     /**
@@ -405,17 +367,15 @@ class DispatchJobRead
      */
     public function getMessageGroup(): ?string
     {
-        return $this->messageGroup;
+        return $this->messageGroup ?? null;
     }
     /**
      * @param string|null $messageGroup
-     *
-     * @return self
      */
     public function setMessageGroup(?string $messageGroup): self
     {
-        $this->initialized['messageGroup'] = true;
         $this->messageGroup = $messageGroup;
+
         return $this;
     }
     /**
@@ -423,17 +383,15 @@ class DispatchJobRead
      */
     public function getMetadata(): ?array
     {
-        return $this->metadata;
+        return $this->metadata ?? null;
     }
     /**
      * @param list<MetadataDTO>|null $metadata
-     *
-     * @return self
      */
     public function setMetadata(?array $metadata): self
     {
-        $this->initialized['metadata'] = true;
         $this->metadata = $metadata;
+
         return $this;
     }
     /**
@@ -441,17 +399,15 @@ class DispatchJobRead
      */
     public function getMode(): ?string
     {
-        return $this->mode;
+        return $this->mode ?? null;
     }
     /**
      * @param string|null $mode
-     *
-     * @return self
      */
     public function setMode(?string $mode): self
     {
-        $this->initialized['mode'] = true;
         $this->mode = $mode;
+
         return $this;
     }
     /**
@@ -459,17 +415,15 @@ class DispatchJobRead
      */
     public function getPriority(): ?int
     {
-        return $this->priority;
+        return $this->priority ?? null;
     }
     /**
      * @param int|null $priority
-     *
-     * @return self
      */
     public function setPriority(?int $priority): self
     {
-        $this->initialized['priority'] = true;
         $this->priority = $priority;
+
         return $this;
     }
     /**
@@ -477,17 +431,15 @@ class DispatchJobRead
      */
     public function getScheduledFor(): ?\DateTime
     {
-        return $this->scheduledFor;
+        return $this->scheduledFor ?? null;
     }
     /**
      * @param \DateTime|null $scheduledFor
-     *
-     * @return self
      */
     public function setScheduledFor(?\DateTime $scheduledFor): self
     {
-        $this->initialized['scheduledFor'] = true;
         $this->scheduledFor = $scheduledFor;
+
         return $this;
     }
     /**
@@ -495,17 +447,15 @@ class DispatchJobRead
      */
     public function getServiceAccountId(): ?string
     {
-        return $this->serviceAccountId;
+        return $this->serviceAccountId ?? null;
     }
     /**
      * @param string|null $serviceAccountId
-     *
-     * @return self
      */
     public function setServiceAccountId(?string $serviceAccountId): self
     {
-        $this->initialized['serviceAccountId'] = true;
         $this->serviceAccountId = $serviceAccountId;
+
         return $this;
     }
     /**
@@ -513,17 +463,15 @@ class DispatchJobRead
      */
     public function getSource(): ?string
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
      * @param string|null $source
-     *
-     * @return self
      */
     public function setSource(?string $source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
@@ -531,17 +479,15 @@ class DispatchJobRead
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -549,17 +495,15 @@ class DispatchJobRead
      */
     public function getSubdomain(): ?string
     {
-        return $this->subdomain;
+        return $this->subdomain ?? null;
     }
     /**
      * @param string|null $subdomain
-     *
-     * @return self
      */
     public function setSubdomain(?string $subdomain): self
     {
-        $this->initialized['subdomain'] = true;
         $this->subdomain = $subdomain;
+
         return $this;
     }
     /**
@@ -567,17 +511,15 @@ class DispatchJobRead
      */
     public function getSubject(): ?string
     {
-        return $this->subject;
+        return $this->subject ?? null;
     }
     /**
      * @param string|null $subject
-     *
-     * @return self
      */
     public function setSubject(?string $subject): self
     {
-        $this->initialized['subject'] = true;
         $this->subject = $subject;
+
         return $this;
     }
     /**
@@ -585,17 +527,15 @@ class DispatchJobRead
      */
     public function getSubscriptionId(): ?string
     {
-        return $this->subscriptionId;
+        return $this->subscriptionId ?? null;
     }
     /**
      * @param string|null $subscriptionId
-     *
-     * @return self
      */
     public function setSubscriptionId(?string $subscriptionId): self
     {
-        $this->initialized['subscriptionId'] = true;
         $this->subscriptionId = $subscriptionId;
+
         return $this;
     }
     /**
@@ -603,17 +543,15 @@ class DispatchJobRead
      */
     public function getTargetUrl(): ?string
     {
-        return $this->targetUrl;
+        return $this->targetUrl ?? null;
     }
     /**
      * @param string|null $targetUrl
-     *
-     * @return self
      */
     public function setTargetUrl(?string $targetUrl): self
     {
-        $this->initialized['targetUrl'] = true;
         $this->targetUrl = $targetUrl;
+
         return $this;
     }
     /**
@@ -621,17 +559,15 @@ class DispatchJobRead
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

@@ -275,7 +275,12 @@ func (s *State) PasswordLogin(w http.ResponseWriter, r *http.Request) {
 	// authenticates by password — even one set via a stray invite. The org's
 	// IdP is the authority (suspend there = suspended here); allowing the
 	// password would be an SSO bypass.
-	if idp, ierr := s.portalIdPForDomain(r, emailDomainOf(body.Email)); ierr == nil && idp != nil {
+	idp, ierr := s.portalIdPForDomain(r, emailDomainOf(body.Email))
+	if ierr != nil {
+		httperror.Write(w, usecase.Internal("IDP", "identity provider lookup failed", ierr))
+		return
+	}
+	if idp != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -379,7 +384,13 @@ func (s *State) RequestPasswordReset(w http.ResponseWriter, r *http.Request) {
 
 	// SSO-owned domains never get password resets (nothing to reset that
 	// should be usable). Silent success — same anti-enumeration shape.
-	if idp, ierr := s.portalIdPForDomain(r, emailDomainOf(emailAddr)); ierr == nil && idp != nil {
+	// (The lookup is by domain alone, so its failure reveals no account.)
+	idp, ierr := s.portalIdPForDomain(r, emailDomainOf(emailAddr))
+	if ierr != nil {
+		httperror.Write(w, usecase.Internal("IDP", "identity provider lookup failed", ierr))
+		return
+	}
+	if idp != nil {
 		writeJSON(w, map[string]string{
 			"message": "If an account exists, a reset email has been sent.",
 		})

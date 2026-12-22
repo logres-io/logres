@@ -188,6 +188,7 @@ func (s *Store) Lookup(ctx context.Context, raw string) (*Token, error) {
 		}, nil
 	}
 
+	gen := s.cache.Generation() // before the read it guards
 	row, err := s.q.AccessTokenFindLive(ctx, dbq.AccessTokenFindLiveParams{
 		TokenHash: hash,
 		ExpiresAt: time.Now().UTC(),
@@ -215,7 +216,7 @@ func (s *Store) Lookup(ctx context.Context, raw string) (*Token, error) {
 		ScopeMask:     tok.ScopeMask,
 		CreatedAt:     tok.CreatedAt,
 		ExpiresAt:     tok.ExpiresAt,
-	})
+	}, gen)
 	return tok, nil
 }
 

@@ -5,61 +5,55 @@ namespace Logres\Generated\Model;
 class ScheduledJobInstanceLogResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $instanceId;
+    public ?string $instanceId;
     /**
      * @var string|null
      */
-    protected $level;
+    public ?string $level;
     /**
      * @var string|null
      */
-    protected $message;
+    public ?string $message;
     /**
      * @var mixed|null
      */
-    protected $metadata;
+    public $metadata;
     /**
      * @var string|null
      */
-    protected $scheduledJobId;
+    public ?string $scheduledJobId;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -67,17 +61,15 @@ class ScheduledJobInstanceLogResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -85,17 +77,15 @@ class ScheduledJobInstanceLogResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -103,17 +93,15 @@ class ScheduledJobInstanceLogResponse
      */
     public function getInstanceId(): ?string
     {
-        return $this->instanceId;
+        return $this->instanceId ?? null;
     }
     /**
      * @param string|null $instanceId
-     *
-     * @return self
      */
     public function setInstanceId(?string $instanceId): self
     {
-        $this->initialized['instanceId'] = true;
         $this->instanceId = $instanceId;
+
         return $this;
     }
     /**
@@ -121,17 +109,15 @@ class ScheduledJobInstanceLogResponse
      */
     public function getLevel(): ?string
     {
-        return $this->level;
+        return $this->level ?? null;
     }
     /**
      * @param string|null $level
-     *
-     * @return self
      */
     public function setLevel(?string $level): self
     {
-        $this->initialized['level'] = true;
         $this->level = $level;
+
         return $this;
     }
     /**
@@ -139,35 +125,31 @@ class ScheduledJobInstanceLogResponse
      */
     public function getMessage(): ?string
     {
-        return $this->message;
+        return $this->message ?? null;
     }
     /**
      * @param string|null $message
-     *
-     * @return self
      */
     public function setMessage(?string $message): self
     {
-        $this->initialized['message'] = true;
         $this->message = $message;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getMetadata()
     {
-        return $this->metadata;
+        return $this->metadata ?? null;
     }
     /**
-     * @param mixed $metadata
-     *
-     * @return self
+     * @param mixed|null $metadata
      */
     public function setMetadata($metadata): self
     {
-        $this->initialized['metadata'] = true;
         $this->metadata = $metadata;
+
         return $this;
     }
     /**
@@ -175,17 +157,15 @@ class ScheduledJobInstanceLogResponse
      */
     public function getScheduledJobId(): ?string
     {
-        return $this->scheduledJobId;
+        return $this->scheduledJobId ?? null;
     }
     /**
      * @param string|null $scheduledJobId
-     *
-     * @return self
      */
     public function setScheduledJobId(?string $scheduledJobId): self
     {
-        $this->initialized['scheduledJobId'] = true;
         $this->scheduledJobId = $scheduledJobId;
+
         return $this;
     }
 }

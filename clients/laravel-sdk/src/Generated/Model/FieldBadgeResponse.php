@@ -5,71 +5,61 @@ namespace Logres\Generated\Model;
 class FieldBadgeResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $createdAt;
+    /**
+     * @var string|null
+     */
+    public ?string $createdBy;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var string|null
+     */
+    public ?string $label;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $lastUsedAt;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $revokedAt;
+    /**
+     * @var string|null
+     */
+    public ?string $status;
+    /**
+     * @var string|null
+     */
+    public ?string $workerId;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var \DateTime|null
-     */
-    protected $createdAt;
-    /**
-     * @var string|null
-     */
-    protected $createdBy;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var string|null
-     */
-    protected $label;
-    /**
-     * @var \DateTime|null
-     */
-    protected $lastUsedAt;
-    /**
-     * @var \DateTime|null
-     */
-    protected $revokedAt;
-    /**
-     * @var string|null
-     */
-    protected $status;
-    /**
-     * @var string|null
-     */
-    protected $workerId;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -77,17 +67,15 @@ class FieldBadgeResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -95,17 +83,15 @@ class FieldBadgeResponse
      */
     public function getCreatedBy(): ?string
     {
-        return $this->createdBy;
+        return $this->createdBy ?? null;
     }
     /**
      * @param string|null $createdBy
-     *
-     * @return self
      */
     public function setCreatedBy(?string $createdBy): self
     {
-        $this->initialized['createdBy'] = true;
         $this->createdBy = $createdBy;
+
         return $this;
     }
     /**
@@ -113,17 +99,15 @@ class FieldBadgeResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -131,17 +115,15 @@ class FieldBadgeResponse
      */
     public function getLabel(): ?string
     {
-        return $this->label;
+        return $this->label ?? null;
     }
     /**
      * @param string|null $label
-     *
-     * @return self
      */
     public function setLabel(?string $label): self
     {
-        $this->initialized['label'] = true;
         $this->label = $label;
+
         return $this;
     }
     /**
@@ -149,17 +131,15 @@ class FieldBadgeResponse
      */
     public function getLastUsedAt(): ?\DateTime
     {
-        return $this->lastUsedAt;
+        return $this->lastUsedAt ?? null;
     }
     /**
      * @param \DateTime|null $lastUsedAt
-     *
-     * @return self
      */
     public function setLastUsedAt(?\DateTime $lastUsedAt): self
     {
-        $this->initialized['lastUsedAt'] = true;
         $this->lastUsedAt = $lastUsedAt;
+
         return $this;
     }
     /**
@@ -167,17 +147,15 @@ class FieldBadgeResponse
      */
     public function getRevokedAt(): ?\DateTime
     {
-        return $this->revokedAt;
+        return $this->revokedAt ?? null;
     }
     /**
      * @param \DateTime|null $revokedAt
-     *
-     * @return self
      */
     public function setRevokedAt(?\DateTime $revokedAt): self
     {
-        $this->initialized['revokedAt'] = true;
         $this->revokedAt = $revokedAt;
+
         return $this;
     }
     /**
@@ -185,17 +163,15 @@ class FieldBadgeResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -203,17 +179,15 @@ class FieldBadgeResponse
      */
     public function getWorkerId(): ?string
     {
-        return $this->workerId;
+        return $this->workerId ?? null;
     }
     /**
      * @param string|null $workerId
-     *
-     * @return self
      */
     public function setWorkerId(?string $workerId): self
     {
-        $this->initialized['workerId'] = true;
         $this->workerId = $workerId;
+
         return $this;
     }
 }

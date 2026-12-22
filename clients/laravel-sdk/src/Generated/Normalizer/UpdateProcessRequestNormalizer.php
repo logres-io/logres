@@ -29,52 +29,55 @@ class UpdateProcessRequestNormalizer implements DenormalizerInterface, Normalize
     {
         $object = new \Logres\Generated\Model\UpdateProcessRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\UpdateProcessRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('body', $data) && $data['body'] !== null) {
-            $object->setBody($data['body']);
+            $object->body = $data['body'];
             unset($data['body']);
         }
-        elseif (\array_key_exists('body', $data) && $data['body'] === null) {
-            $object->setBody(null);
+        elseif (\array_key_exists('body', $data)) {
+            $object->body = null;
             unset($data['body']);
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
             unset($data['description']);
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
             unset($data['description']);
         }
         if (\array_key_exists('diagramType', $data) && $data['diagramType'] !== null) {
-            $object->setDiagramType($data['diagramType']);
+            $object->diagramType = $data['diagramType'];
             unset($data['diagramType']);
         }
-        elseif (\array_key_exists('diagramType', $data) && $data['diagramType'] === null) {
-            $object->setDiagramType(null);
+        elseif (\array_key_exists('diagramType', $data)) {
+            $object->diagramType = null;
             unset($data['diagramType']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
             unset($data['name']);
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
             unset($data['name']);
         }
         if (\array_key_exists('tags', $data) && $data['tags'] !== null) {
@@ -82,11 +85,11 @@ class UpdateProcessRequestNormalizer implements DenormalizerInterface, Normalize
             foreach ($data['tags'] as $value) {
                 $values[] = $value;
             }
-            $object->setTags($values);
+            $object->tags = $values;
             unset($data['tags']);
         }
-        elseif (\array_key_exists('tags', $data) && $data['tags'] === null) {
-            $object->setTags(null);
+        elseif (\array_key_exists('tags', $data)) {
+            $object->tags = null;
             unset($data['tags']);
         }
         foreach ($data as $key => $value_1) {
@@ -99,21 +102,21 @@ class UpdateProcessRequestNormalizer implements DenormalizerInterface, Normalize
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('body') && null !== $data->getBody()) {
-            $dataArray['body'] = $data->getBody();
+        if (array_key_exists('body', get_object_vars($data)) && null !== ($data->body ?? null)) {
+            $dataArray['body'] = $data->body;
         }
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        if ($data->isInitialized('diagramType') && null !== $data->getDiagramType()) {
-            $dataArray['diagramType'] = $data->getDiagramType();
+        if (array_key_exists('diagramType', get_object_vars($data)) && null !== ($data->diagramType ?? null)) {
+            $dataArray['diagramType'] = $data->diagramType;
         }
-        if ($data->isInitialized('name') && null !== $data->getName()) {
-            $dataArray['name'] = $data->getName();
+        if (array_key_exists('name', get_object_vars($data)) && null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
         }
-        if ($data->isInitialized('tags') && null !== $data->getTags()) {
+        if (array_key_exists('tags', get_object_vars($data)) && null !== ($data->tags ?? null)) {
             $values = [];
-            foreach ($data->getTags() as $value) {
+            foreach ($data->tags as $value) {
                 $values[] = $value;
             }
             $dataArray['tags'] = $values;

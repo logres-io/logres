@@ -8,107 +8,101 @@ class CreateMappingRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<string>|null
      */
-    protected $additionalClientIds;
+    public ?array $additionalClientIds;
     /**
      * Permitted 2FA methods (TOTP, EMAIL_PIN). ≥1 required when require2fa is set.
      *
      * @var list<string>|null
      */
-    protected $allowed2faMethods;
+    public ?array $allowed2faMethods;
     /**
      * Create a user on first SSO sign-in when the person has no account. Default false: users must be created or invited first.
      *
      * @var bool|null
      */
-    protected $autoCreateUsers;
+    public ?bool $autoCreateUsers;
     /**
      * DNS-like email domain (e.g. example.com)
      *
      * @var string|null
      */
-    protected $emailDomain;
+    public ?string $emailDomain;
     /**
      * Send OIDC prompt=login so the identity provider asks for credentials even when it already has a session. Default false.
      *
      * @var bool|null
      */
-    protected $forceIdpLogin;
+    public ?bool $forceIdpLogin;
     /**
      * @var list<string>|null
      */
-    protected $grantedClientIds;
+    public ?array $grantedClientIds;
     /**
      * @var string|null
      */
-    protected $identityProviderId;
+    public ?string $identityProviderId;
     /**
      * Refuse an SSO login when the identity provider returns a user other than the requested email (typed, or an app's login_hint). Default true.
      *
      * @var bool|null
      */
-    protected $matchRequestedEmail;
+    public ?bool $matchRequestedEmail;
     /**
      * @var string|null
      */
-    protected $primaryClientId;
+    public ?string $primaryClientId;
     /**
      * @var int|null
      */
-    protected $rememberDeviceDays;
+    public ?int $rememberDeviceDays;
     /**
      * @var bool|null
      */
-    protected $rememberDeviceEnabled;
+    public ?bool $rememberDeviceEnabled;
     /**
      * @var bool|null
      */
-    protected $require2fa;
+    public ?bool $require2fa;
     /**
      * @var string|null
      */
-    protected $requiredOidcTenantId;
+    public ?string $requiredOidcTenantId;
     /**
      * Scope of mapping (ANCHOR, PARTNER, CLIENT)
      *
      * @var string|null
      */
-    protected $scopeType;
+    public ?string $scopeType;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'additionalClientIds' => 'additionalClientIds', 'allowed2faMethods' => 'allowed2faMethods', 'autoCreateUsers' => 'autoCreateUsers', 'emailDomain' => 'emailDomain', 'forceIdpLogin' => 'forceIdpLogin', 'grantedClientIds' => 'grantedClientIds', 'identityProviderId' => 'identityProviderId', 'matchRequestedEmail' => 'matchRequestedEmail', 'primaryClientId' => 'primaryClientId', 'rememberDeviceDays' => 'rememberDeviceDays', 'rememberDeviceEnabled' => 'rememberDeviceEnabled', 'require2fa' => 'require2fa', 'requiredOidcTenantId' => 'requiredOidcTenantId', 'scopeType' => 'scopeType'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -116,105 +110,79 @@ class CreateMappingRequest implements AdditionalPropertiesInterface
      */
     public function getAdditionalClientIds(): ?array
     {
-        return $this->additionalClientIds;
+        return $this->additionalClientIds ?? null;
     }
     /**
      * @param list<string>|null $additionalClientIds
-     *
-     * @return self
      */
     public function setAdditionalClientIds(?array $additionalClientIds): self
     {
-        $this->initialized['additionalClientIds'] = true;
         $this->additionalClientIds = $additionalClientIds;
+
         return $this;
     }
     /**
-     * Permitted 2FA methods (TOTP, EMAIL_PIN). ≥1 required when require2fa is set.
-     *
      * @return list<string>|null
      */
     public function getAllowed2faMethods(): ?array
     {
-        return $this->allowed2faMethods;
+        return $this->allowed2faMethods ?? null;
     }
     /**
-     * Permitted 2FA methods (TOTP, EMAIL_PIN). ≥1 required when require2fa is set.
-     *
      * @param list<string>|null $allowed2faMethods
-     *
-     * @return self
      */
     public function setAllowed2faMethods(?array $allowed2faMethods): self
     {
-        $this->initialized['allowed2faMethods'] = true;
         $this->allowed2faMethods = $allowed2faMethods;
+
         return $this;
     }
     /**
-     * Create a user on first SSO sign-in when the person has no account. Default false: users must be created or invited first.
-     *
      * @return bool|null
      */
     public function getAutoCreateUsers(): ?bool
     {
-        return $this->autoCreateUsers;
+        return $this->autoCreateUsers ?? null;
     }
     /**
-     * Create a user on first SSO sign-in when the person has no account. Default false: users must be created or invited first.
-     *
      * @param bool|null $autoCreateUsers
-     *
-     * @return self
      */
     public function setAutoCreateUsers(?bool $autoCreateUsers): self
     {
-        $this->initialized['autoCreateUsers'] = true;
         $this->autoCreateUsers = $autoCreateUsers;
+
         return $this;
     }
     /**
-     * DNS-like email domain (e.g. example.com)
-     *
      * @return string|null
      */
     public function getEmailDomain(): ?string
     {
-        return $this->emailDomain;
+        return $this->emailDomain ?? null;
     }
     /**
-     * DNS-like email domain (e.g. example.com)
-     *
      * @param string|null $emailDomain
-     *
-     * @return self
      */
     public function setEmailDomain(?string $emailDomain): self
     {
-        $this->initialized['emailDomain'] = true;
         $this->emailDomain = $emailDomain;
+
         return $this;
     }
     /**
-     * Send OIDC prompt=login so the identity provider asks for credentials even when it already has a session. Default false.
-     *
      * @return bool|null
      */
     public function getForceIdpLogin(): ?bool
     {
-        return $this->forceIdpLogin;
+        return $this->forceIdpLogin ?? null;
     }
     /**
-     * Send OIDC prompt=login so the identity provider asks for credentials even when it already has a session. Default false.
-     *
      * @param bool|null $forceIdpLogin
-     *
-     * @return self
      */
     public function setForceIdpLogin(?bool $forceIdpLogin): self
     {
-        $this->initialized['forceIdpLogin'] = true;
         $this->forceIdpLogin = $forceIdpLogin;
+
         return $this;
     }
     /**
@@ -222,17 +190,15 @@ class CreateMappingRequest implements AdditionalPropertiesInterface
      */
     public function getGrantedClientIds(): ?array
     {
-        return $this->grantedClientIds;
+        return $this->grantedClientIds ?? null;
     }
     /**
      * @param list<string>|null $grantedClientIds
-     *
-     * @return self
      */
     public function setGrantedClientIds(?array $grantedClientIds): self
     {
-        $this->initialized['grantedClientIds'] = true;
         $this->grantedClientIds = $grantedClientIds;
+
         return $this;
     }
     /**
@@ -240,39 +206,31 @@ class CreateMappingRequest implements AdditionalPropertiesInterface
      */
     public function getIdentityProviderId(): ?string
     {
-        return $this->identityProviderId;
+        return $this->identityProviderId ?? null;
     }
     /**
      * @param string|null $identityProviderId
-     *
-     * @return self
      */
     public function setIdentityProviderId(?string $identityProviderId): self
     {
-        $this->initialized['identityProviderId'] = true;
         $this->identityProviderId = $identityProviderId;
+
         return $this;
     }
     /**
-     * Refuse an SSO login when the identity provider returns a user other than the requested email (typed, or an app's login_hint). Default true.
-     *
      * @return bool|null
      */
     public function getMatchRequestedEmail(): ?bool
     {
-        return $this->matchRequestedEmail;
+        return $this->matchRequestedEmail ?? null;
     }
     /**
-     * Refuse an SSO login when the identity provider returns a user other than the requested email (typed, or an app's login_hint). Default true.
-     *
      * @param bool|null $matchRequestedEmail
-     *
-     * @return self
      */
     public function setMatchRequestedEmail(?bool $matchRequestedEmail): self
     {
-        $this->initialized['matchRequestedEmail'] = true;
         $this->matchRequestedEmail = $matchRequestedEmail;
+
         return $this;
     }
     /**
@@ -280,17 +238,15 @@ class CreateMappingRequest implements AdditionalPropertiesInterface
      */
     public function getPrimaryClientId(): ?string
     {
-        return $this->primaryClientId;
+        return $this->primaryClientId ?? null;
     }
     /**
      * @param string|null $primaryClientId
-     *
-     * @return self
      */
     public function setPrimaryClientId(?string $primaryClientId): self
     {
-        $this->initialized['primaryClientId'] = true;
         $this->primaryClientId = $primaryClientId;
+
         return $this;
     }
     /**
@@ -298,17 +254,15 @@ class CreateMappingRequest implements AdditionalPropertiesInterface
      */
     public function getRememberDeviceDays(): ?int
     {
-        return $this->rememberDeviceDays;
+        return $this->rememberDeviceDays ?? null;
     }
     /**
      * @param int|null $rememberDeviceDays
-     *
-     * @return self
      */
     public function setRememberDeviceDays(?int $rememberDeviceDays): self
     {
-        $this->initialized['rememberDeviceDays'] = true;
         $this->rememberDeviceDays = $rememberDeviceDays;
+
         return $this;
     }
     /**
@@ -316,17 +270,15 @@ class CreateMappingRequest implements AdditionalPropertiesInterface
      */
     public function getRememberDeviceEnabled(): ?bool
     {
-        return $this->rememberDeviceEnabled;
+        return $this->rememberDeviceEnabled ?? null;
     }
     /**
      * @param bool|null $rememberDeviceEnabled
-     *
-     * @return self
      */
     public function setRememberDeviceEnabled(?bool $rememberDeviceEnabled): self
     {
-        $this->initialized['rememberDeviceEnabled'] = true;
         $this->rememberDeviceEnabled = $rememberDeviceEnabled;
+
         return $this;
     }
     /**
@@ -334,17 +286,15 @@ class CreateMappingRequest implements AdditionalPropertiesInterface
      */
     public function getRequire2fa(): ?bool
     {
-        return $this->require2fa;
+        return $this->require2fa ?? null;
     }
     /**
      * @param bool|null $require2fa
-     *
-     * @return self
      */
     public function setRequire2fa(?bool $require2fa): self
     {
-        $this->initialized['require2fa'] = true;
         $this->require2fa = $require2fa;
+
         return $this;
     }
     /**
@@ -352,43 +302,31 @@ class CreateMappingRequest implements AdditionalPropertiesInterface
      */
     public function getRequiredOidcTenantId(): ?string
     {
-        return $this->requiredOidcTenantId;
+        return $this->requiredOidcTenantId ?? null;
     }
     /**
      * @param string|null $requiredOidcTenantId
-     *
-     * @return self
      */
     public function setRequiredOidcTenantId(?string $requiredOidcTenantId): self
     {
-        $this->initialized['requiredOidcTenantId'] = true;
         $this->requiredOidcTenantId = $requiredOidcTenantId;
+
         return $this;
     }
     /**
-     * Scope of mapping (ANCHOR, PARTNER, CLIENT)
-     *
      * @return string|null
      */
     public function getScopeType(): ?string
     {
-        return $this->scopeType;
+        return $this->scopeType ?? null;
     }
     /**
-     * Scope of mapping (ANCHOR, PARTNER, CLIENT)
-     *
      * @param string|null $scopeType
-     *
-     * @return self
      */
     public function setScopeType(?string $scopeType): self
     {
-        $this->initialized['scopeType'] = true;
         $this->scopeType = $scopeType;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'additionalClientIds' => ['additionalClientIds', 'getAdditionalClientIds', 'setAdditionalClientIds'], 'allowed2faMethods' => ['allowed2faMethods', 'getAllowed2faMethods', 'setAllowed2faMethods'], 'autoCreateUsers' => ['autoCreateUsers', 'getAutoCreateUsers', 'setAutoCreateUsers'], 'emailDomain' => ['emailDomain', 'getEmailDomain', 'setEmailDomain'], 'forceIdpLogin' => ['forceIdpLogin', 'getForceIdpLogin', 'setForceIdpLogin'], 'grantedClientIds' => ['grantedClientIds', 'getGrantedClientIds', 'setGrantedClientIds'], 'identityProviderId' => ['identityProviderId', 'getIdentityProviderId', 'setIdentityProviderId'], 'matchRequestedEmail' => ['matchRequestedEmail', 'getMatchRequestedEmail', 'setMatchRequestedEmail'], 'primaryClientId' => ['primaryClientId', 'getPrimaryClientId', 'setPrimaryClientId'], 'rememberDeviceDays' => ['rememberDeviceDays', 'getRememberDeviceDays', 'setRememberDeviceDays'], 'rememberDeviceEnabled' => ['rememberDeviceEnabled', 'getRememberDeviceEnabled', 'setRememberDeviceEnabled'], 'require2fa' => ['require2fa', 'getRequire2fa', 'setRequire2fa'], 'requiredOidcTenantId' => ['requiredOidcTenantId', 'getRequiredOidcTenantId', 'setRequiredOidcTenantId'], 'scopeType' => ['scopeType', 'getScopeType', 'setScopeType']];
     }
 }

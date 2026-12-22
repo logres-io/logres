@@ -29,36 +29,39 @@ class ItemResponseNormalizer implements DenormalizerInterface, NormalizerInterfa
     {
         $object = new \Logres\Generated\Model\ItemResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ItemResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('attempts', $data) && $data['attempts'] !== null) {
-            $object->setAttempts($data['attempts']);
+            $object->attempts = $data['attempts'];
         }
-        elseif (\array_key_exists('attempts', $data) && $data['attempts'] === null) {
-            $object->setAttempts(null);
+        elseif (\array_key_exists('attempts', $data)) {
+            $object->attempts = null;
         }
         if (\array_key_exists('credential', $data) && $data['credential'] !== null) {
-            $object->setCredential($data['credential']);
+            $object->credential = $data['credential'];
         }
-        elseif (\array_key_exists('credential', $data) && $data['credential'] === null) {
-            $object->setCredential(null);
+        elseif (\array_key_exists('credential', $data)) {
+            $object->credential = null;
         }
         if (\array_key_exists('lastError', $data) && $data['lastError'] !== null) {
-            $object->setLastError($data['lastError']);
+            $object->lastError = $data['lastError'];
         }
-        elseif (\array_key_exists('lastError', $data) && $data['lastError'] === null) {
-            $object->setLastError(null);
+        elseif (\array_key_exists('lastError', $data)) {
+            $object->lastError = null;
         }
         if (\array_key_exists('nextAttemptAt', $data) && $data['nextAttemptAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['nextAttemptAt']);
             if (false === $date) {
-                if (is_string($data['nextAttemptAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['nextAttemptAt'])) {
+                if (is_string($data['nextAttemptAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['nextAttemptAt'])) {
                     try {
                         $date = new \DateTime($data['nextAttemptAt']);
                     } catch (\Exception) {
@@ -68,21 +71,21 @@ class ItemResponseNormalizer implements DenormalizerInterface, NormalizerInterfa
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['nextAttemptAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setNextAttemptAt($date);
+            $object->nextAttemptAt = $date;
         }
-        elseif (\array_key_exists('nextAttemptAt', $data) && $data['nextAttemptAt'] === null) {
-            $object->setNextAttemptAt(null);
+        elseif (\array_key_exists('nextAttemptAt', $data)) {
+            $object->nextAttemptAt = null;
         }
         if (\array_key_exists('path', $data) && $data['path'] !== null) {
-            $object->setPath($data['path']);
+            $object->path = $data['path'];
         }
-        elseif (\array_key_exists('path', $data) && $data['path'] === null) {
-            $object->setPath(null);
+        elseif (\array_key_exists('path', $data)) {
+            $object->path = null;
         }
         if (\array_key_exists('publishedAt', $data) && $data['publishedAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['publishedAt']);
             if (false === $date_1) {
-                if (is_string($data['publishedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['publishedAt'])) {
+                if (is_string($data['publishedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['publishedAt'])) {
                     try {
                         $date_1 = new \DateTime($data['publishedAt']);
                     } catch (\Exception) {
@@ -92,42 +95,52 @@ class ItemResponseNormalizer implements DenormalizerInterface, NormalizerInterfa
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['publishedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setPublishedAt($date_1);
+            $object->publishedAt = $date_1;
         }
-        elseif (\array_key_exists('publishedAt', $data) && $data['publishedAt'] === null) {
-            $object->setPublishedAt(null);
+        elseif (\array_key_exists('publishedAt', $data)) {
+            $object->publishedAt = null;
         }
         if (\array_key_exists('reference', $data) && $data['reference'] !== null) {
-            $object->setReference($data['reference']);
+            $object->reference = $data['reference'];
         }
-        elseif (\array_key_exists('reference', $data) && $data['reference'] === null) {
-            $object->setReference(null);
+        elseif (\array_key_exists('reference', $data)) {
+            $object->reference = null;
         }
         if (\array_key_exists('state', $data) && $data['state'] !== null) {
-            $object->setState($data['state']);
+            $object->state = $data['state'];
         }
-        elseif (\array_key_exists('state', $data) && $data['state'] === null) {
-            $object->setState(null);
+        elseif (\array_key_exists('state', $data)) {
+            $object->state = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['attempts'] = $data->getAttempts();
-        $dataArray['credential'] = $data->getCredential();
-        if ($data->isInitialized('lastError') && null !== $data->getLastError()) {
-            $dataArray['lastError'] = $data->getLastError();
+        if (null !== ($data->attempts ?? null)) {
+            $dataArray['attempts'] = $data->attempts;
         }
-        if ($data->isInitialized('nextAttemptAt') && null !== $data->getNextAttemptAt()) {
-            $dataArray['nextAttemptAt'] = $data->getNextAttemptAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->credential ?? null)) {
+            $dataArray['credential'] = $data->credential;
         }
-        $dataArray['path'] = $data->getPath();
-        if ($data->isInitialized('publishedAt') && null !== $data->getPublishedAt()) {
-            $dataArray['publishedAt'] = $data->getPublishedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('lastError', get_object_vars($data)) && null !== ($data->lastError ?? null)) {
+            $dataArray['lastError'] = $data->lastError;
         }
-        $dataArray['reference'] = $data->getReference();
-        $dataArray['state'] = $data->getState();
+        if (array_key_exists('nextAttemptAt', get_object_vars($data)) && null !== ($data->nextAttemptAt ?? null)) {
+            $dataArray['nextAttemptAt'] = $data->nextAttemptAt->format('000000' === $data->nextAttemptAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->path ?? null)) {
+            $dataArray['path'] = $data->path;
+        }
+        if (array_key_exists('publishedAt', get_object_vars($data)) && null !== ($data->publishedAt ?? null)) {
+            $dataArray['publishedAt'] = $data->publishedAt->format('000000' === $data->publishedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->reference ?? null)) {
+            $dataArray['reference'] = $data->reference;
+        }
+        if (null !== ($data->state ?? null)) {
+            $dataArray['state'] = $data->state;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

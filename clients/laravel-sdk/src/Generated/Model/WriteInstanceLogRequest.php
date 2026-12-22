@@ -8,75 +8,63 @@ class WriteInstanceLogRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * DEBUG | INFO | WARN | ERROR
      *
      * @var string|null
      */
-    protected $level;
+    public ?string $level;
     /**
      * @var string|null
      */
-    protected $message;
+    public ?string $message;
     /**
      * @var mixed|null
      */
-    protected $metadata;
+    public $metadata;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'level' => 'level', 'message' => 'message', 'metadata' => 'metadata'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * DEBUG | INFO | WARN | ERROR
-     *
      * @return string|null
      */
     public function getLevel(): ?string
     {
-        return $this->level;
+        return $this->level ?? null;
     }
     /**
-     * DEBUG | INFO | WARN | ERROR
-     *
      * @param string|null $level
-     *
-     * @return self
      */
     public function setLevel(?string $level): self
     {
-        $this->initialized['level'] = true;
         $this->level = $level;
+
         return $this;
     }
     /**
@@ -84,39 +72,31 @@ class WriteInstanceLogRequest implements AdditionalPropertiesInterface
      */
     public function getMessage(): ?string
     {
-        return $this->message;
+        return $this->message ?? null;
     }
     /**
      * @param string|null $message
-     *
-     * @return self
      */
     public function setMessage(?string $message): self
     {
-        $this->initialized['message'] = true;
         $this->message = $message;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getMetadata()
     {
-        return $this->metadata;
+        return $this->metadata ?? null;
     }
     /**
-     * @param mixed $metadata
-     *
-     * @return self
+     * @param mixed|null $metadata
      */
     public function setMetadata($metadata): self
     {
-        $this->initialized['metadata'] = true;
         $this->metadata = $metadata;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'level' => ['level', 'getLevel', 'setLevel'], 'message' => ['message', 'getMessage', 'setMessage'], 'metadata' => ['metadata', 'getMetadata', 'setMetadata']];
     }
 }

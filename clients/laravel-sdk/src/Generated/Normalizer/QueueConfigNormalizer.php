@@ -29,47 +29,58 @@ class QueueConfigNormalizer implements DenormalizerInterface, NormalizerInterfac
     {
         $object = new \Logres\Generated\Model\QueueConfig();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\QueueConfig::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('connections', $data) && $data['connections'] !== null) {
-            $object->setConnections($data['connections']);
+            $object->connections = $data['connections'];
         }
-        elseif (\array_key_exists('connections', $data) && $data['connections'] === null) {
-            $object->setConnections(null);
+        elseif (\array_key_exists('connections', $data)) {
+            $object->connections = null;
         }
         if (\array_key_exists('queueName', $data) && $data['queueName'] !== null) {
-            $object->setQueueName($data['queueName']);
+            $object->queueName = $data['queueName'];
         }
-        elseif (\array_key_exists('queueName', $data) && $data['queueName'] === null) {
-            $object->setQueueName(null);
+        elseif (\array_key_exists('queueName', $data)) {
+            $object->queueName = null;
         }
         if (\array_key_exists('queueUri', $data) && $data['queueUri'] !== null) {
-            $object->setQueueUri($data['queueUri']);
+            $object->queueUri = $data['queueUri'];
         }
-        elseif (\array_key_exists('queueUri', $data) && $data['queueUri'] === null) {
-            $object->setQueueUri(null);
+        elseif (\array_key_exists('queueUri', $data)) {
+            $object->queueUri = null;
         }
         if (\array_key_exists('visibilityTimeout', $data) && $data['visibilityTimeout'] !== null) {
-            $object->setVisibilityTimeout($data['visibilityTimeout']);
+            $object->visibilityTimeout = $data['visibilityTimeout'];
         }
-        elseif (\array_key_exists('visibilityTimeout', $data) && $data['visibilityTimeout'] === null) {
-            $object->setVisibilityTimeout(null);
+        elseif (\array_key_exists('visibilityTimeout', $data)) {
+            $object->visibilityTimeout = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['connections'] = $data->getConnections();
-        $dataArray['queueName'] = $data->getQueueName();
-        $dataArray['queueUri'] = $data->getQueueUri();
-        $dataArray['visibilityTimeout'] = $data->getVisibilityTimeout();
+        if (null !== ($data->connections ?? null)) {
+            $dataArray['connections'] = $data->connections;
+        }
+        if (null !== ($data->queueName ?? null)) {
+            $dataArray['queueName'] = $data->queueName;
+        }
+        if (null !== ($data->queueUri ?? null)) {
+            $dataArray['queueUri'] = $data->queueUri;
+        }
+        if (null !== ($data->visibilityTimeout ?? null)) {
+            $dataArray['visibilityTimeout'] = $data->visibilityTimeout;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

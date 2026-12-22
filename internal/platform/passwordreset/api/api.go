@@ -659,8 +659,14 @@ func (s *State) tryIssuePasswordSetupInvite(ctx context.Context, email string, r
 	}
 	// Mirrors handleCheckDomain's authMethod=="internal" resolution: an
 	// unmapped domain, or one mapped to a non-OIDC identity provider.
-	if s.Policy.Mappings != nil && !s.Policy.Evaluate(ctx, email).Internal {
-		return nil
+	if s.Policy.Mappings != nil {
+		ev, err := s.Policy.Evaluate(ctx, email)
+		if err != nil {
+			return err
+		}
+		if !ev.Internal {
+			return nil
+		}
 	}
 
 	var redirect *string
@@ -1016,8 +1022,16 @@ func (s *State) maybeEstablishSession(w http.ResponseWriter, r *http.Request, pr
 	if p.UserIdentity != nil {
 		emailAddr = p.UserIdentity.Email
 	}
-	if s.Policy.Mappings != nil && s.Policy.Evaluate(ctx, emailAddr).Requires2FA() {
-		return
+	if s.Policy.Mappings != nil {
+		// An unreadable policy may require 2FA: no session.
+		ev, err := s.Policy.Evaluate(ctx, emailAddr)
+		if err != nil {
+			slog.Warn("post-invite session: 2FA policy lookup failed", "principal", principalID, "err", err)
+			return
+		}
+		if ev.Requires2FA() {
+			return
+		}
 	}
 	establishSession(w, r, s.Sessions, s.CookieSecure, string(p.ID), resp)
 }
@@ -1072,8 +1086,10 @@ func (s *State) postResetTwoFactor(ctx context.Context, t *passwordreset.Token) 
 		return ok
 	}
 	emailAddr := ""
+	var passwordHash *string // the new one: p was loaded after the write
 	if p.UserIdentity != nil {
 		emailAddr = p.UserIdentity.Email
+		passwordHash = p.UserIdentity.PasswordHash
 	}
 
 	if s.MFA != nil {
@@ -1105,7 +1121,13 @@ func (s *State) postResetTwoFactor(ctx context.Context, t *passwordreset.Token) 
 	if s.MFA == nil || s.MFATokens == nil {
 		return ok
 	}
-	ev := s.Policy.Evaluate(ctx, emailAddr)
+	ev, err := s.Policy.Evaluate(ctx, emailAddr)
+	if err != nil {
+		// The password is set and no session is issued here; sign-in evaluates
+		// the policy again and fails closed.
+		slog.Warn("2FA policy lookup after reset failed", "principal", p.ID, "err", err)
+		return ok
+	}
 	if !ev.Requires2FA() {
 		return ok
 	}
@@ -1117,7 +1139,7 @@ func (s *State) postResetTwoFactor(ctx context.Context, t *passwordreset.Token) 
 	if enrolled {
 		return ok
 	}
-	tok, err := s.MFATokens.Mint(string(p.ID), mfatoken.PurposeEnroll, s.enrollTTL())
+	tok, err := s.MFATokens.MintBound(string(p.ID), mfatoken.PurposeEnroll, s.enrollTTL(), passwordHash)
 	if err != nil {
 		slog.Error("mint enroll token failed", "principal", p.ID, "err", err)
 		return ok

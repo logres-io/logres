@@ -164,9 +164,13 @@ func (f *fakeMFA) RevokeTrustedDevice(_ context.Context, pid, id string) error {
 // fakeTokens accepts (and mints) "pending:<id>" and "enroll:<id>" tokens.
 type fakeTokens struct{}
 
-func (fakeTokens) Mint(subject string, purpose mfatoken.Purpose, _ time.Duration) (string, error) {
+func (fakeTokens) MintBound(subject string, purpose mfatoken.Purpose, _ time.Duration, _ *string) (string, error) {
 	return map[mfatoken.Purpose]string{mfatoken.PurposePending: "pending:", mfatoken.PurposeEnroll: "enroll:"}[purpose] + subject, nil
 }
+
+// claimsIssuer makes the claims Parse returns: bound to no password hash, as a
+// token for one of these password-less test users is.
+var claimsIssuer = mfatoken.NewIssuerWithSecrets([]byte("ui-test-mfa-secret"), nil, "ui-test")
 
 func (fakeTokens) Parse(token string, want mfatoken.Purpose) (*mfatoken.Claims, error) {
 	prefix := map[mfatoken.Purpose]string{mfatoken.PurposePending: "pending:", mfatoken.PurposeEnroll: "enroll:"}[want]
@@ -174,9 +178,11 @@ func (fakeTokens) Parse(token string, want mfatoken.Purpose) (*mfatoken.Claims, 
 	if !ok || id == "" {
 		return nil, errors.New("bad token")
 	}
-	c := &mfatoken.Claims{}
-	c.Subject = id
-	return c, nil
+	real, err := claimsIssuer.MintBound(id, want, time.Minute, nil)
+	if err != nil {
+		return nil, err
+	}
+	return claimsIssuer.Parse(real, want)
 }
 
 type fakePrincipals map[string]*principal.Principal
@@ -187,7 +193,7 @@ func (f fakePrincipals) FindByID(_ context.Context, id ids.PrincipalID) (*princi
 
 type fakePolicy struct{ ev twofa.Eval }
 
-func (f fakePolicy) Evaluate(context.Context, string) twofa.Eval { return f.ev }
+func (f fakePolicy) Evaluate(context.Context, string) (twofa.Eval, error) { return f.ev, nil }
 
 type fakeSessions struct{ minted []string }
 

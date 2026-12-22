@@ -5,57 +5,51 @@ namespace Logres\Generated\Model;
 class MailSenderResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $applicationId;
+    /**
+     * @var string|null
+     */
+    public ?string $clientId;
+    /**
+     * @var string|null
+     */
+    public ?string $code;
+    /**
+     * @var string|null
+     */
+    public ?string $displayName;
+    /**
+     * @var string|null
+     */
+    public ?string $domainId;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var string|null
+     */
+    public ?string $localPart;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $applicationId;
-    /**
-     * @var string|null
-     */
-    protected $clientId;
-    /**
-     * @var string|null
-     */
-    protected $code;
-    /**
-     * @var string|null
-     */
-    protected $displayName;
-    /**
-     * @var string|null
-     */
-    protected $domainId;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var string|null
-     */
-    protected $localPart;
     /**
      * @return string|null
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -63,17 +57,15 @@ class MailSenderResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -81,17 +73,15 @@ class MailSenderResponse
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -99,17 +89,15 @@ class MailSenderResponse
      */
     public function getDisplayName(): ?string
     {
-        return $this->displayName;
+        return $this->displayName ?? null;
     }
     /**
      * @param string|null $displayName
-     *
-     * @return self
      */
     public function setDisplayName(?string $displayName): self
     {
-        $this->initialized['displayName'] = true;
         $this->displayName = $displayName;
+
         return $this;
     }
     /**
@@ -117,17 +105,15 @@ class MailSenderResponse
      */
     public function getDomainId(): ?string
     {
-        return $this->domainId;
+        return $this->domainId ?? null;
     }
     /**
      * @param string|null $domainId
-     *
-     * @return self
      */
     public function setDomainId(?string $domainId): self
     {
-        $this->initialized['domainId'] = true;
         $this->domainId = $domainId;
+
         return $this;
     }
     /**
@@ -135,17 +121,15 @@ class MailSenderResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -153,17 +137,15 @@ class MailSenderResponse
      */
     public function getLocalPart(): ?string
     {
-        return $this->localPart;
+        return $this->localPart ?? null;
     }
     /**
      * @param string|null $localPart
-     *
-     * @return self
      */
     public function setLocalPart(?string $localPart): self
     {
-        $this->initialized['localPart'] = true;
         $this->localPart = $localPart;
+
         return $this;
     }
 }

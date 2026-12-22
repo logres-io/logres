@@ -29,12 +29,15 @@ class IngestionSetItemNormalizer implements DenormalizerInterface, NormalizerInt
     {
         $object = new \Logres\Generated\Model\IngestionSetItem();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionSetItem::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('active', $data) && \is_int($data['active'])) {
@@ -44,86 +47,102 @@ class IngestionSetItemNormalizer implements DenormalizerInterface, NormalizerInt
             $data['keepFailedPayloads'] = (bool) $data['keepFailedPayloads'];
         }
         if (\array_key_exists('active', $data) && $data['active'] !== null) {
-            $object->setActive($data['active']);
+            $object->active = $data['active'];
         }
-        elseif (\array_key_exists('active', $data) && $data['active'] === null) {
-            $object->setActive(null);
+        elseif (\array_key_exists('active', $data)) {
+            $object->active = null;
         }
         if (\array_key_exists('application', $data) && $data['application'] !== null) {
-            $object->setApplication($data['application']);
+            $object->application = $data['application'];
         }
-        elseif (\array_key_exists('application', $data) && $data['application'] === null) {
-            $object->setApplication(null);
+        elseif (\array_key_exists('application', $data)) {
+            $object->application = null;
         }
         if (\array_key_exists('client', $data) && $data['client'] !== null) {
-            $object->setClient($data['client']);
+            $object->client = $data['client'];
         }
-        elseif (\array_key_exists('client', $data) && $data['client'] === null) {
-            $object->setClient(null);
+        elseif (\array_key_exists('client', $data)) {
+            $object->client = null;
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
         }
         if (\array_key_exists('keepFailedPayloads', $data) && $data['keepFailedPayloads'] !== null) {
-            $object->setKeepFailedPayloads($data['keepFailedPayloads']);
+            $object->keepFailedPayloads = $data['keepFailedPayloads'];
         }
-        elseif (\array_key_exists('keepFailedPayloads', $data) && $data['keepFailedPayloads'] === null) {
-            $object->setKeepFailedPayloads(null);
+        elseif (\array_key_exists('keepFailedPayloads', $data)) {
+            $object->keepFailedPayloads = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('signatureVerification', $data) && $data['signatureVerification'] !== null) {
-            $object->setSignatureVerification($this->denormalizer->denormalize($data['signatureVerification'], \Logres\Generated\Model\SignatureVerification::class, 'json', $context));
+            $object->signatureVerification = $this->denormalizer->denormalize($data['signatureVerification'], \Logres\Generated\Model\SignatureVerification::class, 'json', $context);
         }
-        elseif (\array_key_exists('signatureVerification', $data) && $data['signatureVerification'] === null) {
-            $object->setSignatureVerification(null);
+        elseif (\array_key_exists('signatureVerification', $data)) {
+            $object->signatureVerification = null;
         }
         if (\array_key_exists('source', $data) && $data['source'] !== null) {
-            $object->setSource($data['source']);
+            $object->source = $data['source'];
         }
-        elseif (\array_key_exists('source', $data) && $data['source'] === null) {
-            $object->setSource(null);
+        elseif (\array_key_exists('source', $data)) {
+            $object->source = null;
         }
         if (\array_key_exists('split', $data) && $data['split'] !== null) {
-            $object->setSplit($data['split']);
+            $object->split = $data['split'];
         }
-        elseif (\array_key_exists('split', $data) && $data['split'] === null) {
-            $object->setSplit(null);
+        elseif (\array_key_exists('split', $data)) {
+            $object->split = null;
         }
         if (\array_key_exists('target', $data) && $data['target'] !== null) {
-            $object->setTarget($this->denormalizer->denormalize($data['target'], \Logres\Generated\Model\Target::class, 'json', $context));
+            $object->target = $this->denormalizer->denormalize($data['target'], \Logres\Generated\Model\Target::class, 'json', $context);
         }
-        elseif (\array_key_exists('target', $data) && $data['target'] === null) {
-            $object->setTarget(null);
+        elseif (\array_key_exists('target', $data)) {
+            $object->target = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('active') && null !== $data->getActive()) {
-            $dataArray['active'] = $data->getActive();
+        if (array_key_exists('active', get_object_vars($data)) && null !== ($data->active ?? null)) {
+            $dataArray['active'] = $data->active;
         }
-        $dataArray['application'] = $data->getApplication();
-        $dataArray['client'] = $data->getClient();
-        $dataArray['code'] = $data->getCode();
-        if ($data->isInitialized('keepFailedPayloads') && null !== $data->getKeepFailedPayloads()) {
-            $dataArray['keepFailedPayloads'] = $data->getKeepFailedPayloads();
+        if (null !== ($data->application ?? null)) {
+            $dataArray['application'] = $data->application;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('signatureVerification') && null !== $data->getSignatureVerification()) {
-            $dataArray['signatureVerification'] = $data->getSignatureVerification() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSignatureVerification(), 'json', $context));
+        if (null !== ($data->client ?? null)) {
+            $dataArray['client'] = $data->client;
         }
-        $dataArray['source'] = $data->getSource();
-        $dataArray['split'] = $data->getSplit();
-        $dataArray['target'] = $data->getTarget() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getTarget(), 'json', $context));
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
+        }
+        if (array_key_exists('keepFailedPayloads', get_object_vars($data)) && null !== ($data->keepFailedPayloads ?? null)) {
+            $dataArray['keepFailedPayloads'] = $data->keepFailedPayloads;
+        }
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (array_key_exists('signatureVerification', get_object_vars($data)) && null !== ($data->signatureVerification ?? null)) {
+            $normalized = $this->normalizer->normalize($data->signatureVerification, 'json', $context);
+            $dataArray['signatureVerification'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+        }
+        if (null !== ($data->source ?? null)) {
+            $dataArray['source'] = $data->source;
+        }
+        if (null !== ($data->split ?? null)) {
+            $dataArray['split'] = $data->split;
+        }
+        if (null !== ($data->target ?? null)) {
+            $normalized_1 = $this->normalizer->normalize($data->target, 'json', $context);
+            $dataArray['target'] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

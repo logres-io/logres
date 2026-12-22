@@ -5,43 +5,33 @@ namespace Logres\Generated\Model;
 class RegisterCompleteResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $credentialId;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $credentialId;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -49,17 +39,15 @@ class RegisterCompleteResponse
      */
     public function getCredentialId(): ?string
     {
-        return $this->credentialId;
+        return $this->credentialId ?? null;
     }
     /**
      * @param string|null $credentialId
-     *
-     * @return self
      */
     public function setCredentialId(?string $credentialId): self
     {
-        $this->initialized['credentialId'] = true;
         $this->credentialId = $credentialId;
+
         return $this;
     }
 }

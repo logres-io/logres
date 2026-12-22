@@ -5,153 +5,143 @@ namespace Logres\Generated\Model;
 class SubscriptionResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientIdentifier;
+    public ?string $clientIdentifier;
     /**
      * @var bool|null
      */
-    protected $clientScoped;
+    public ?bool $clientScoped;
     /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var string|null
      */
-    protected $connectionId;
+    public ?string $connectionId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $createdBy;
+    public ?string $createdBy;
     /**
      * @var list<ConfigEntryDTO>|null
      */
-    protected $customConfig;
+    public ?array $customConfig;
     /**
      * @var bool|null
      */
-    protected $dataOnly;
+    public ?bool $dataOnly;
     /**
      * @var int|null
      */
-    protected $delaySeconds;
+    public ?int $delaySeconds;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $dispatchPoolCode;
+    public ?string $dispatchPoolCode;
     /**
      * @var string|null
      */
-    protected $dispatchPoolId;
+    public ?string $dispatchPoolId;
     /**
      * @var string|null
      */
-    protected $endpoint;
+    public ?string $endpoint;
     /**
      * @var list<EventTypeBindingDTO>|null
      */
-    protected $eventTypes;
+    public ?array $eventTypes;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var int|null
      */
-    protected $maxAgeSeconds;
+    public ?int $maxAgeSeconds;
     /**
      * @var int|null
      */
-    protected $maxRetries;
+    public ?int $maxRetries;
     /**
      * @var string|null
      */
-    protected $mode;
+    public ?string $mode;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $queue;
+    public ?string $queue;
     /**
      * @var int|null
      */
-    protected $sequence;
+    public ?int $sequence;
     /**
      * @var string|null
      */
-    protected $serviceAccountId;
+    public ?string $serviceAccountId;
     /**
      * @var string|null
      */
-    protected $source;
+    public ?string $source;
     /**
      * ACTIVE; PAUSED (its jobs are made and held until resumed); DISABLED (its events make no jobs until enabled)
      *
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var int|null
      */
-    protected $timeoutSeconds;
+    public ?int $timeoutSeconds;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -159,17 +149,15 @@ class SubscriptionResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -177,17 +165,15 @@ class SubscriptionResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -195,17 +181,15 @@ class SubscriptionResponse
      */
     public function getClientIdentifier(): ?string
     {
-        return $this->clientIdentifier;
+        return $this->clientIdentifier ?? null;
     }
     /**
      * @param string|null $clientIdentifier
-     *
-     * @return self
      */
     public function setClientIdentifier(?string $clientIdentifier): self
     {
-        $this->initialized['clientIdentifier'] = true;
         $this->clientIdentifier = $clientIdentifier;
+
         return $this;
     }
     /**
@@ -213,17 +197,15 @@ class SubscriptionResponse
      */
     public function getClientScoped(): ?bool
     {
-        return $this->clientScoped;
+        return $this->clientScoped ?? null;
     }
     /**
      * @param bool|null $clientScoped
-     *
-     * @return self
      */
     public function setClientScoped(?bool $clientScoped): self
     {
-        $this->initialized['clientScoped'] = true;
         $this->clientScoped = $clientScoped;
+
         return $this;
     }
     /**
@@ -231,17 +213,15 @@ class SubscriptionResponse
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -249,17 +229,15 @@ class SubscriptionResponse
      */
     public function getConnectionId(): ?string
     {
-        return $this->connectionId;
+        return $this->connectionId ?? null;
     }
     /**
      * @param string|null $connectionId
-     *
-     * @return self
      */
     public function setConnectionId(?string $connectionId): self
     {
-        $this->initialized['connectionId'] = true;
         $this->connectionId = $connectionId;
+
         return $this;
     }
     /**
@@ -267,17 +245,15 @@ class SubscriptionResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -285,17 +261,15 @@ class SubscriptionResponse
      */
     public function getCreatedBy(): ?string
     {
-        return $this->createdBy;
+        return $this->createdBy ?? null;
     }
     /**
      * @param string|null $createdBy
-     *
-     * @return self
      */
     public function setCreatedBy(?string $createdBy): self
     {
-        $this->initialized['createdBy'] = true;
         $this->createdBy = $createdBy;
+
         return $this;
     }
     /**
@@ -303,17 +277,15 @@ class SubscriptionResponse
      */
     public function getCustomConfig(): ?array
     {
-        return $this->customConfig;
+        return $this->customConfig ?? null;
     }
     /**
      * @param list<ConfigEntryDTO>|null $customConfig
-     *
-     * @return self
      */
     public function setCustomConfig(?array $customConfig): self
     {
-        $this->initialized['customConfig'] = true;
         $this->customConfig = $customConfig;
+
         return $this;
     }
     /**
@@ -321,17 +293,15 @@ class SubscriptionResponse
      */
     public function getDataOnly(): ?bool
     {
-        return $this->dataOnly;
+        return $this->dataOnly ?? null;
     }
     /**
      * @param bool|null $dataOnly
-     *
-     * @return self
      */
     public function setDataOnly(?bool $dataOnly): self
     {
-        $this->initialized['dataOnly'] = true;
         $this->dataOnly = $dataOnly;
+
         return $this;
     }
     /**
@@ -339,17 +309,15 @@ class SubscriptionResponse
      */
     public function getDelaySeconds(): ?int
     {
-        return $this->delaySeconds;
+        return $this->delaySeconds ?? null;
     }
     /**
      * @param int|null $delaySeconds
-     *
-     * @return self
      */
     public function setDelaySeconds(?int $delaySeconds): self
     {
-        $this->initialized['delaySeconds'] = true;
         $this->delaySeconds = $delaySeconds;
+
         return $this;
     }
     /**
@@ -357,17 +325,15 @@ class SubscriptionResponse
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -375,17 +341,15 @@ class SubscriptionResponse
      */
     public function getDispatchPoolCode(): ?string
     {
-        return $this->dispatchPoolCode;
+        return $this->dispatchPoolCode ?? null;
     }
     /**
      * @param string|null $dispatchPoolCode
-     *
-     * @return self
      */
     public function setDispatchPoolCode(?string $dispatchPoolCode): self
     {
-        $this->initialized['dispatchPoolCode'] = true;
         $this->dispatchPoolCode = $dispatchPoolCode;
+
         return $this;
     }
     /**
@@ -393,17 +357,15 @@ class SubscriptionResponse
      */
     public function getDispatchPoolId(): ?string
     {
-        return $this->dispatchPoolId;
+        return $this->dispatchPoolId ?? null;
     }
     /**
      * @param string|null $dispatchPoolId
-     *
-     * @return self
      */
     public function setDispatchPoolId(?string $dispatchPoolId): self
     {
-        $this->initialized['dispatchPoolId'] = true;
         $this->dispatchPoolId = $dispatchPoolId;
+
         return $this;
     }
     /**
@@ -411,17 +373,15 @@ class SubscriptionResponse
      */
     public function getEndpoint(): ?string
     {
-        return $this->endpoint;
+        return $this->endpoint ?? null;
     }
     /**
      * @param string|null $endpoint
-     *
-     * @return self
      */
     public function setEndpoint(?string $endpoint): self
     {
-        $this->initialized['endpoint'] = true;
         $this->endpoint = $endpoint;
+
         return $this;
     }
     /**
@@ -429,17 +389,15 @@ class SubscriptionResponse
      */
     public function getEventTypes(): ?array
     {
-        return $this->eventTypes;
+        return $this->eventTypes ?? null;
     }
     /**
      * @param list<EventTypeBindingDTO>|null $eventTypes
-     *
-     * @return self
      */
     public function setEventTypes(?array $eventTypes): self
     {
-        $this->initialized['eventTypes'] = true;
         $this->eventTypes = $eventTypes;
+
         return $this;
     }
     /**
@@ -447,17 +405,15 @@ class SubscriptionResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -465,17 +421,15 @@ class SubscriptionResponse
      */
     public function getMaxAgeSeconds(): ?int
     {
-        return $this->maxAgeSeconds;
+        return $this->maxAgeSeconds ?? null;
     }
     /**
      * @param int|null $maxAgeSeconds
-     *
-     * @return self
      */
     public function setMaxAgeSeconds(?int $maxAgeSeconds): self
     {
-        $this->initialized['maxAgeSeconds'] = true;
         $this->maxAgeSeconds = $maxAgeSeconds;
+
         return $this;
     }
     /**
@@ -483,17 +437,15 @@ class SubscriptionResponse
      */
     public function getMaxRetries(): ?int
     {
-        return $this->maxRetries;
+        return $this->maxRetries ?? null;
     }
     /**
      * @param int|null $maxRetries
-     *
-     * @return self
      */
     public function setMaxRetries(?int $maxRetries): self
     {
-        $this->initialized['maxRetries'] = true;
         $this->maxRetries = $maxRetries;
+
         return $this;
     }
     /**
@@ -501,17 +453,15 @@ class SubscriptionResponse
      */
     public function getMode(): ?string
     {
-        return $this->mode;
+        return $this->mode ?? null;
     }
     /**
      * @param string|null $mode
-     *
-     * @return self
      */
     public function setMode(?string $mode): self
     {
-        $this->initialized['mode'] = true;
         $this->mode = $mode;
+
         return $this;
     }
     /**
@@ -519,17 +469,15 @@ class SubscriptionResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -537,17 +485,15 @@ class SubscriptionResponse
      */
     public function getQueue(): ?string
     {
-        return $this->queue;
+        return $this->queue ?? null;
     }
     /**
      * @param string|null $queue
-     *
-     * @return self
      */
     public function setQueue(?string $queue): self
     {
-        $this->initialized['queue'] = true;
         $this->queue = $queue;
+
         return $this;
     }
     /**
@@ -555,17 +501,15 @@ class SubscriptionResponse
      */
     public function getSequence(): ?int
     {
-        return $this->sequence;
+        return $this->sequence ?? null;
     }
     /**
      * @param int|null $sequence
-     *
-     * @return self
      */
     public function setSequence(?int $sequence): self
     {
-        $this->initialized['sequence'] = true;
         $this->sequence = $sequence;
+
         return $this;
     }
     /**
@@ -573,17 +517,15 @@ class SubscriptionResponse
      */
     public function getServiceAccountId(): ?string
     {
-        return $this->serviceAccountId;
+        return $this->serviceAccountId ?? null;
     }
     /**
      * @param string|null $serviceAccountId
-     *
-     * @return self
      */
     public function setServiceAccountId(?string $serviceAccountId): self
     {
-        $this->initialized['serviceAccountId'] = true;
         $this->serviceAccountId = $serviceAccountId;
+
         return $this;
     }
     /**
@@ -591,39 +533,31 @@ class SubscriptionResponse
      */
     public function getSource(): ?string
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
      * @param string|null $source
-     *
-     * @return self
      */
     public function setSource(?string $source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
-     * ACTIVE; PAUSED (its jobs are made and held until resumed); DISABLED (its events make no jobs until enabled)
-     *
      * @return string|null
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
-     * ACTIVE; PAUSED (its jobs are made and held until resumed); DISABLED (its events make no jobs until enabled)
-     *
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -631,17 +565,15 @@ class SubscriptionResponse
      */
     public function getTimeoutSeconds(): ?int
     {
-        return $this->timeoutSeconds;
+        return $this->timeoutSeconds ?? null;
     }
     /**
      * @param int|null $timeoutSeconds
-     *
-     * @return self
      */
     public function setTimeoutSeconds(?int $timeoutSeconds): self
     {
-        $this->initialized['timeoutSeconds'] = true;
         $this->timeoutSeconds = $timeoutSeconds;
+
         return $this;
     }
     /**
@@ -649,17 +581,15 @@ class SubscriptionResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

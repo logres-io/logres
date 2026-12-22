@@ -29,40 +29,47 @@ class PutAliasResponseNormalizer implements DenormalizerInterface, NormalizerInt
     {
         $object = new \Logres\Generated\Model\PutAliasResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\PutAliasResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('alias', $data) && $data['alias'] !== null) {
-            $object->setAlias($this->denormalizer->denormalize($data['alias'], \Logres\Generated\Model\AliasResponse::class, 'json', $context));
+            $object->alias = $this->denormalizer->denormalize($data['alias'], \Logres\Generated\Model\AliasResponse::class, 'json', $context);
         }
-        elseif (\array_key_exists('alias', $data) && $data['alias'] === null) {
-            $object->setAlias(null);
+        elseif (\array_key_exists('alias', $data)) {
+            $object->alias = null;
         }
         if (\array_key_exists('wiring', $data) && $data['wiring'] !== null) {
-            $object->setWiring($this->denormalizer->denormalize($data['wiring'], \Logres\Generated\Model\WiringResponse::class, 'json', $context));
+            $object->wiring = $this->denormalizer->denormalize($data['wiring'], \Logres\Generated\Model\WiringResponse::class, 'json', $context);
         }
-        elseif (\array_key_exists('wiring', $data) && $data['wiring'] === null) {
-            $object->setWiring(null);
+        elseif (\array_key_exists('wiring', $data)) {
+            $object->wiring = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['alias'] = $data->getAlias() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getAlias(), 'json', $context));
-        if ($data->isInitialized('wiring') && null !== $data->getWiring()) {
-            $dataArray['wiring'] = $data->getWiring() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWiring(), 'json', $context));
+        if (null !== ($data->alias ?? null)) {
+            $normalized = $this->normalizer->normalize($data->alias, 'json', $context);
+            $dataArray['alias'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+        }
+        if (array_key_exists('wiring', get_object_vars($data)) && null !== ($data->wiring ?? null)) {
+            $normalized_1 = $this->normalizer->normalize($data->wiring, 'json', $context);
+            $dataArray['wiring'] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
         }
         return $dataArray;
     }

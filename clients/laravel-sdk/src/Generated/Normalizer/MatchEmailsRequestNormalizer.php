@@ -29,20 +29,23 @@ class MatchEmailsRequestNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\MatchEmailsRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\MatchEmailsRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('emails', $data) && $data['emails'] !== null) {
@@ -50,19 +53,19 @@ class MatchEmailsRequestNormalizer implements DenormalizerInterface, NormalizerI
             foreach ($data['emails'] as $value) {
                 $values[] = $value;
             }
-            $object->setEmails($values);
+            $object->emails = $values;
             unset($data['emails']);
         }
-        elseif (\array_key_exists('emails', $data) && $data['emails'] === null) {
-            $object->setEmails(null);
+        elseif (\array_key_exists('emails', $data)) {
+            $object->emails = null;
             unset($data['emails']);
         }
         if (\array_key_exists('text', $data) && $data['text'] !== null) {
-            $object->setText($data['text']);
+            $object->text = $data['text'];
             unset($data['text']);
         }
-        elseif (\array_key_exists('text', $data) && $data['text'] === null) {
-            $object->setText(null);
+        elseif (\array_key_exists('text', $data)) {
+            $object->text = null;
             unset($data['text']);
         }
         foreach ($data as $key => $value_1) {
@@ -75,15 +78,15 @@ class MatchEmailsRequestNormalizer implements DenormalizerInterface, NormalizerI
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('emails') && null !== $data->getEmails()) {
+        if (array_key_exists('emails', get_object_vars($data)) && null !== ($data->emails ?? null)) {
             $values = [];
-            foreach ($data->getEmails() as $value) {
+            foreach ($data->emails as $value) {
                 $values[] = $value;
             }
             $dataArray['emails'] = $values;
         }
-        if ($data->isInitialized('text') && null !== $data->getText()) {
-            $dataArray['text'] = $data->getText();
+        if (array_key_exists('text', get_object_vars($data)) && null !== ($data->text ?? null)) {
+            $dataArray['text'] = $data->text;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {

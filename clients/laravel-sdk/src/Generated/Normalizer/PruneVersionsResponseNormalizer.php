@@ -29,71 +29,85 @@ class PruneVersionsResponseNormalizer implements DenormalizerInterface, Normaliz
     {
         $object = new \Logres\Generated\Model\PruneVersionsResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\PruneVersionsResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('dryRun', $data) && \is_int($data['dryRun'])) {
             $data['dryRun'] = (bool) $data['dryRun'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('artifactsDeleted', $data) && $data['artifactsDeleted'] !== null) {
-            $object->setArtifactsDeleted($data['artifactsDeleted']);
+            $object->artifactsDeleted = $data['artifactsDeleted'];
         }
-        elseif (\array_key_exists('artifactsDeleted', $data) && $data['artifactsDeleted'] === null) {
-            $object->setArtifactsDeleted(null);
+        elseif (\array_key_exists('artifactsDeleted', $data)) {
+            $object->artifactsDeleted = null;
         }
         if (\array_key_exists('dryRun', $data) && $data['dryRun'] !== null) {
-            $object->setDryRun($data['dryRun']);
+            $object->dryRun = $data['dryRun'];
         }
-        elseif (\array_key_exists('dryRun', $data) && $data['dryRun'] === null) {
-            $object->setDryRun(null);
+        elseif (\array_key_exists('dryRun', $data)) {
+            $object->dryRun = null;
         }
         if (\array_key_exists('keep', $data) && $data['keep'] !== null) {
-            $object->setKeep($data['keep']);
+            $object->keep = $data['keep'];
         }
-        elseif (\array_key_exists('keep', $data) && $data['keep'] === null) {
-            $object->setKeep(null);
+        elseif (\array_key_exists('keep', $data)) {
+            $object->keep = null;
         }
         if (\array_key_exists('pruned', $data) && $data['pruned'] !== null) {
             $values = [];
             foreach ($data['pruned'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\PrunedVersionResponse::class, 'json', $context);
             }
-            $object->setPruned($values);
+            $object->pruned = $values;
         }
-        elseif (\array_key_exists('pruned', $data) && $data['pruned'] === null) {
-            $object->setPruned(null);
+        elseif (\array_key_exists('pruned', $data)) {
+            $object->pruned = null;
         }
         if (\array_key_exists('untagged', $data) && $data['untagged'] !== null) {
-            $object->setUntagged($data['untagged']);
+            $object->untagged = $data['untagged'];
         }
-        elseif (\array_key_exists('untagged', $data) && $data['untagged'] === null) {
-            $object->setUntagged(null);
+        elseif (\array_key_exists('untagged', $data)) {
+            $object->untagged = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['artifactsDeleted'] = $data->getArtifactsDeleted();
-        $dataArray['dryRun'] = $data->getDryRun();
-        $dataArray['keep'] = $data->getKeep();
-        $values = [];
-        foreach ($data->getPruned() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->artifactsDeleted ?? null)) {
+            $dataArray['artifactsDeleted'] = $data->artifactsDeleted;
         }
-        $dataArray['pruned'] = $values;
-        $dataArray['untagged'] = $data->getUntagged();
+        if (null !== ($data->dryRun ?? null)) {
+            $dataArray['dryRun'] = $data->dryRun;
+        }
+        if (null !== ($data->keep ?? null)) {
+            $dataArray['keep'] = $data->keep;
+        }
+        if (null !== ($data->pruned ?? null)) {
+            $values = [];
+            foreach ($data->pruned as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['pruned'] = $values;
+        }
+        if (null !== ($data->untagged ?? null)) {
+            $dataArray['untagged'] = $data->untagged;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

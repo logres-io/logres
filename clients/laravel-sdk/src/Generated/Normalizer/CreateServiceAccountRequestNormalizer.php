@@ -29,12 +29,15 @@ class CreateServiceAccountRequestNormalizer implements DenormalizerInterface, No
     {
         $object = new \Logres\Generated\Model\CreateServiceAccountRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\CreateServiceAccountRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('allApplications', $data) && \is_int($data['allApplications'])) {
@@ -44,27 +47,27 @@ class CreateServiceAccountRequestNormalizer implements DenormalizerInterface, No
             $data['publishCredentials'] = (bool) $data['publishCredentials'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('allApplications', $data) && $data['allApplications'] !== null) {
-            $object->setAllApplications($data['allApplications']);
+            $object->allApplications = $data['allApplications'];
             unset($data['allApplications']);
         }
-        elseif (\array_key_exists('allApplications', $data) && $data['allApplications'] === null) {
-            $object->setAllApplications(null);
+        elseif (\array_key_exists('allApplications', $data)) {
+            $object->allApplications = null;
             unset($data['allApplications']);
         }
         if (\array_key_exists('applicationId', $data) && $data['applicationId'] !== null) {
-            $object->setApplicationId($data['applicationId']);
+            $object->applicationId = $data['applicationId'];
             unset($data['applicationId']);
         }
-        elseif (\array_key_exists('applicationId', $data) && $data['applicationId'] === null) {
-            $object->setApplicationId(null);
+        elseif (\array_key_exists('applicationId', $data)) {
+            $object->applicationId = null;
             unset($data['applicationId']);
         }
         if (\array_key_exists('clientIds', $data) && $data['clientIds'] !== null) {
@@ -72,67 +75,67 @@ class CreateServiceAccountRequestNormalizer implements DenormalizerInterface, No
             foreach ($data['clientIds'] as $value) {
                 $values[] = $value;
             }
-            $object->setClientIds($values);
+            $object->clientIds = $values;
             unset($data['clientIds']);
         }
-        elseif (\array_key_exists('clientIds', $data) && $data['clientIds'] === null) {
-            $object->setClientIds(null);
+        elseif (\array_key_exists('clientIds', $data)) {
+            $object->clientIds = null;
             unset($data['clientIds']);
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
             unset($data['code']);
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
             unset($data['code']);
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
             unset($data['description']);
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
             unset($data['description']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
             unset($data['name']);
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
             unset($data['name']);
         }
         if (\array_key_exists('publishBasePath', $data) && $data['publishBasePath'] !== null) {
-            $object->setPublishBasePath($data['publishBasePath']);
+            $object->publishBasePath = $data['publishBasePath'];
             unset($data['publishBasePath']);
         }
-        elseif (\array_key_exists('publishBasePath', $data) && $data['publishBasePath'] === null) {
-            $object->setPublishBasePath(null);
+        elseif (\array_key_exists('publishBasePath', $data)) {
+            $object->publishBasePath = null;
             unset($data['publishBasePath']);
         }
         if (\array_key_exists('publishCredentials', $data) && $data['publishCredentials'] !== null) {
-            $object->setPublishCredentials($data['publishCredentials']);
+            $object->publishCredentials = $data['publishCredentials'];
             unset($data['publishCredentials']);
         }
-        elseif (\array_key_exists('publishCredentials', $data) && $data['publishCredentials'] === null) {
-            $object->setPublishCredentials(null);
+        elseif (\array_key_exists('publishCredentials', $data)) {
+            $object->publishCredentials = null;
             unset($data['publishCredentials']);
         }
         if (\array_key_exists('scope', $data) && $data['scope'] !== null) {
-            $object->setScope($data['scope']);
+            $object->scope = $data['scope'];
             unset($data['scope']);
         }
-        elseif (\array_key_exists('scope', $data) && $data['scope'] === null) {
-            $object->setScope(null);
+        elseif (\array_key_exists('scope', $data)) {
+            $object->scope = null;
             unset($data['scope']);
         }
         if (\array_key_exists('webhookCredentials', $data) && $data['webhookCredentials'] !== null) {
-            $object->setWebhookCredentials($this->denormalizer->denormalize($data['webhookCredentials'], \Logres\Generated\Model\WebhookCredentialsDTO::class, 'json', $context));
+            $object->webhookCredentials = $this->denormalizer->denormalize($data['webhookCredentials'], \Logres\Generated\Model\WebhookCredentialsDTO::class, 'json', $context);
             unset($data['webhookCredentials']);
         }
-        elseif (\array_key_exists('webhookCredentials', $data) && $data['webhookCredentials'] === null) {
-            $object->setWebhookCredentials(null);
+        elseif (\array_key_exists('webhookCredentials', $data)) {
+            $object->webhookCredentials = null;
             unset($data['webhookCredentials']);
         }
         foreach ($data as $key => $value_1) {
@@ -145,35 +148,40 @@ class CreateServiceAccountRequestNormalizer implements DenormalizerInterface, No
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('allApplications') && null !== $data->getAllApplications()) {
-            $dataArray['allApplications'] = $data->getAllApplications();
+        if (array_key_exists('allApplications', get_object_vars($data)) && null !== ($data->allApplications ?? null)) {
+            $dataArray['allApplications'] = $data->allApplications;
         }
-        if ($data->isInitialized('applicationId') && null !== $data->getApplicationId()) {
-            $dataArray['applicationId'] = $data->getApplicationId();
+        if (array_key_exists('applicationId', get_object_vars($data)) && null !== ($data->applicationId ?? null)) {
+            $dataArray['applicationId'] = $data->applicationId;
         }
-        if ($data->isInitialized('clientIds') && null !== $data->getClientIds()) {
+        if (array_key_exists('clientIds', get_object_vars($data)) && null !== ($data->clientIds ?? null)) {
             $values = [];
-            foreach ($data->getClientIds() as $value) {
+            foreach ($data->clientIds as $value) {
                 $values[] = $value;
             }
             $dataArray['clientIds'] = $values;
         }
-        $dataArray['code'] = $data->getCode();
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('publishBasePath') && null !== $data->getPublishBasePath()) {
-            $dataArray['publishBasePath'] = $data->getPublishBasePath();
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        if ($data->isInitialized('publishCredentials') && null !== $data->getPublishCredentials()) {
-            $dataArray['publishCredentials'] = $data->getPublishCredentials();
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
         }
-        if ($data->isInitialized('scope') && null !== $data->getScope()) {
-            $dataArray['scope'] = $data->getScope();
+        if (array_key_exists('publishBasePath', get_object_vars($data)) && null !== ($data->publishBasePath ?? null)) {
+            $dataArray['publishBasePath'] = $data->publishBasePath;
         }
-        if ($data->isInitialized('webhookCredentials') && null !== $data->getWebhookCredentials()) {
-            $dataArray['webhookCredentials'] = $data->getWebhookCredentials() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWebhookCredentials(), 'json', $context));
+        if (array_key_exists('publishCredentials', get_object_vars($data)) && null !== ($data->publishCredentials ?? null)) {
+            $dataArray['publishCredentials'] = $data->publishCredentials;
+        }
+        if (array_key_exists('scope', get_object_vars($data)) && null !== ($data->scope ?? null)) {
+            $dataArray['scope'] = $data->scope;
+        }
+        if (array_key_exists('webhookCredentials', get_object_vars($data)) && null !== ($data->webhookCredentials ?? null)) {
+            $normalized = $this->normalizer->normalize($data->webhookCredentials, 'json', $context);
+            $dataArray['webhookCredentials'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {

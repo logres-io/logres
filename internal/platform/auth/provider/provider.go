@@ -228,15 +228,16 @@ func flattenPermissionsCached(ctx context.Context, roles *role.Repository, cache
 			}
 			perms = cached
 		} else {
+			gen := cache.Generation() // before the read it guards
 			r, err := roles.FindByName(ctx, name)
 			if err != nil {
 				return nil, err
 			}
 			if r == nil {
-				cache.SetRole(name, nil, false)
+				cache.SetRole(name, nil, false, gen)
 				continue
 			}
-			cache.SetRole(name, r.Permissions, true)
+			cache.SetRole(name, r.Permissions, true, gen)
 			perms = r.Permissions
 		}
 		for _, perm := range perms {
@@ -394,6 +395,7 @@ func (p *Provider) resolveAuthority(ctx context.Context, principalID string) (*a
 		}
 		return a, nil
 	}
+	gen := p.cfg.AuthCache.Generation() // before the reads it guards
 	pr, err := p.principals.FindByID(ctx, ids.PrincipalID(principalID))
 	if err != nil {
 		return nil, err
@@ -405,7 +407,7 @@ func (p *Provider) resolveAuthority(ctx context.Context, principalID string) (*a
 		p.cfg.AuthCache.SetAuthority(&authcache.Authority{
 			PrincipalID: string(pr.ID),
 			Active:      false,
-		})
+		}, gen)
 		return nil, errors.New("principal is deactivated")
 	}
 	roleNames := make([]string, 0, len(pr.Roles))
@@ -443,7 +445,7 @@ func (p *Provider) resolveAuthority(ctx context.Context, principalID string) (*a
 		Name:               pr.Name,
 		SessionsValidAfter: pr.SessionsValidAfter,
 	}
-	p.cfg.AuthCache.SetAuthority(a)
+	p.cfg.AuthCache.SetAuthority(a, gen)
 	return a, nil
 }
 

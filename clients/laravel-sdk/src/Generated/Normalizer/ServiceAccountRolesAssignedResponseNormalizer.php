@@ -29,70 +29,80 @@ class ServiceAccountRolesAssignedResponseNormalizer implements DenormalizerInter
     {
         $object = new \Logres\Generated\Model\ServiceAccountRolesAssignedResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ServiceAccountRolesAssignedResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('addedRoles', $data) && $data['addedRoles'] !== null) {
             $values = [];
             foreach ($data['addedRoles'] as $value) {
                 $values[] = $value;
             }
-            $object->setAddedRoles($values);
+            $object->addedRoles = $values;
         }
-        elseif (\array_key_exists('addedRoles', $data) && $data['addedRoles'] === null) {
-            $object->setAddedRoles(null);
+        elseif (\array_key_exists('addedRoles', $data)) {
+            $object->addedRoles = null;
         }
         if (\array_key_exists('removedRoles', $data) && $data['removedRoles'] !== null) {
             $values_1 = [];
             foreach ($data['removedRoles'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setRemovedRoles($values_1);
+            $object->removedRoles = $values_1;
         }
-        elseif (\array_key_exists('removedRoles', $data) && $data['removedRoles'] === null) {
-            $object->setRemovedRoles(null);
+        elseif (\array_key_exists('removedRoles', $data)) {
+            $object->removedRoles = null;
         }
         if (\array_key_exists('roles', $data) && $data['roles'] !== null) {
             $values_2 = [];
             foreach ($data['roles'] as $value_2) {
                 $values_2[] = $this->denormalizer->denormalize($value_2, \Logres\Generated\Model\RoleAssignmentDTO::class, 'json', $context);
             }
-            $object->setRoles($values_2);
+            $object->roles = $values_2;
         }
-        elseif (\array_key_exists('roles', $data) && $data['roles'] === null) {
-            $object->setRoles(null);
+        elseif (\array_key_exists('roles', $data)) {
+            $object->roles = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getAddedRoles() as $value) {
-            $values[] = $value;
+        if (null !== ($data->addedRoles ?? null)) {
+            $values = [];
+            foreach ($data->addedRoles as $value) {
+                $values[] = $value;
+            }
+            $dataArray['addedRoles'] = $values;
         }
-        $dataArray['addedRoles'] = $values;
-        $values_1 = [];
-        foreach ($data->getRemovedRoles() as $value_1) {
-            $values_1[] = $value_1;
+        if (null !== ($data->removedRoles ?? null)) {
+            $values_1 = [];
+            foreach ($data->removedRoles as $value_1) {
+                $values_1[] = $value_1;
+            }
+            $dataArray['removedRoles'] = $values_1;
         }
-        $dataArray['removedRoles'] = $values_1;
-        $values_2 = [];
-        foreach ($data->getRoles() as $value_2) {
-            $values_2[] = $value_2 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
+        if (null !== ($data->roles ?? null)) {
+            $values_2 = [];
+            foreach ($data->roles as $value_2) {
+                $normalized = $value_2 === null ? null : $this->normalizer->normalize($value_2, 'json', $context);
+                $values_2[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['roles'] = $values_2;
         }
-        $dataArray['roles'] = $values_2;
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

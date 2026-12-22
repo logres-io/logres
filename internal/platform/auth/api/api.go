@@ -367,6 +367,9 @@ func (s *State) rotateOAuthClientSecret(ctx context.Context, in *rotateOAuthClie
 	if in.Body != nil {
 		cmd.GraceSeconds = in.Body.GraceSeconds
 	}
+	if err := RequireRotatable(ctx, s.Repo.OAuthClients, s.principalFinder(), s.rolePerms(), in.ID); err != nil {
+		return nil, err
+	}
 	ec := platformauth.NewExecutionContext(ctx)
 	event, err := usecaseop.Run(ctx, s.UoW, operations.RotateOAuthClientSecret(s.Repo.OAuthClients), cmd, ec)
 	if err != nil {
@@ -697,12 +700,47 @@ func (s *State) roleRepo() *role.Repository {
 	return nil
 }
 
-func (s *State) validateLinkedPrincipal(ctx context.Context, principalID *string) error {
-	var perms role.PermissionsOf
+func (s *State) rolePerms() role.PermissionsOf {
 	if rr := s.roleRepo(); rr != nil {
-		perms = role.PermissionsFrom(rr)
+		return role.PermissionsFrom(rr)
 	}
-	return ValidateLinkedPrincipal(ctx, s.principalFinder(), perms, principalID)
+	return nil
+}
+
+func (s *State) validateLinkedPrincipal(ctx context.Context, principalID *string) error {
+	return ValidateLinkedPrincipal(ctx, s.principalFinder(), s.rolePerms(), principalID)
+}
+
+// ClientFinder reads an OAuth client by its row id.
+type ClientFinder interface {
+	FindByID(ctx context.Context, id string) (*auth.OAuthClient, error)
+}
+
+// RequireRotatable refuses a secret rotation that would hand the caller more
+// than it holds: the new secret is the linked service account's credential
+// (client_credentials signs in as it), so the caller needs what linking that
+// account needs (ValidateLinkedPrincipal). A client with no service account,
+// including one linked to a user before that was refused, signs in as nobody
+// and is not restricted. An unknown client is the operation's to answer.
+func RequireRotatable(ctx context.Context, clients ClientFinder, principals PrincipalFinder, rolePerms role.PermissionsOf, id string) error {
+	c, err := clients.FindByID(ctx, id)
+	if err != nil {
+		return usecase.Internal("REPO", "find_by_id failed", err)
+	}
+	if c == nil || c.PrincipalID == nil || strings.TrimSpace(*c.PrincipalID) == "" {
+		return nil
+	}
+	if principals == nil || rolePerms == nil {
+		return usecase.Internal("ROLES", "the linked principal check is not wired", nil)
+	}
+	p, err := principals.FindByID(ctx, ids.PrincipalID(strings.TrimSpace(*c.PrincipalID)))
+	if err != nil {
+		return usecase.Internal("REPO", "find_principal failed", err)
+	}
+	if p == nil || p.Type != principal.TypeService {
+		return nil
+	}
+	return ValidateLinkedPrincipal(ctx, principals, rolePerms, c.PrincipalID)
 }
 
 // ValidateLinkedPrincipal enforces SEC-01 when linking an OAuth client to a

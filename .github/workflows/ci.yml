@@ -50,8 +50,17 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.2"
+          go-version: "1.27.5"
           cache: true
+
+      # The tests start an embedded PostgreSQL. Its archive is kept between runs;
+      # without it the script fetches it, with retries and a second source.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.embedded-postgres-go
+          key: embedded-postgres-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-test-postgres.sh') }}
+      - name: Fetch the PostgreSQL the tests use
+        run: scripts/fetch-test-postgres.sh
 
       # `make build` builds the Go binaries, the ingestor runtime jar and the JVM function API (ingestor/mvnw).
       # Build Seroni (from its pinned tag in ingestor/pom.xml) and the Java SDK it pins into ~/.m2 so CI
@@ -179,7 +188,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.2"
+          go-version: "1.27.5"
           cache: true
       # The action installs golangci-lint v2 (matches the v2 .golangci.yml). Timeout
       # comes from .golangci.yml (run.timeout).
@@ -204,6 +213,24 @@ jobs:
           version: v2.15.0
           install-mode: goinstall
           working-directory: clients/fn-go
+
+  # Known vulnerabilities the code calls, in the platform's binaries and the Go
+  # SDK (the standard library of the toolchain below included).
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+          cache: true
+      - name: Install govulncheck (pinned)
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      - name: Platform binaries
+        run: govulncheck ./cmd/...
+      - name: Go SDK
+        working-directory: pkg/fcsdk
+        run: govulncheck ./...
 
   parity-spec:
     runs-on: ubuntu-latest

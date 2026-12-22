@@ -29,43 +29,48 @@ class ResetFieldWorkerPinResponseNormalizer implements DenormalizerInterface, No
     {
         $object = new \Logres\Generated\Model\ResetFieldWorkerPinResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ResetFieldWorkerPinResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('pinChangeRequired', $data) && \is_int($data['pinChangeRequired'])) {
             $data['pinChangeRequired'] = (bool) $data['pinChangeRequired'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('pinChangeRequired', $data) && $data['pinChangeRequired'] !== null) {
-            $object->setPinChangeRequired($data['pinChangeRequired']);
+            $object->pinChangeRequired = $data['pinChangeRequired'];
         }
-        elseif (\array_key_exists('pinChangeRequired', $data) && $data['pinChangeRequired'] === null) {
-            $object->setPinChangeRequired(null);
+        elseif (\array_key_exists('pinChangeRequired', $data)) {
+            $object->pinChangeRequired = null;
         }
         if (\array_key_exists('temporaryPin', $data) && $data['temporaryPin'] !== null) {
-            $object->setTemporaryPin($data['temporaryPin']);
+            $object->temporaryPin = $data['temporaryPin'];
         }
-        elseif (\array_key_exists('temporaryPin', $data) && $data['temporaryPin'] === null) {
-            $object->setTemporaryPin(null);
+        elseif (\array_key_exists('temporaryPin', $data)) {
+            $object->temporaryPin = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['pinChangeRequired'] = $data->getPinChangeRequired();
-        if ($data->isInitialized('temporaryPin') && null !== $data->getTemporaryPin()) {
-            $dataArray['temporaryPin'] = $data->getTemporaryPin();
+        if (null !== ($data->pinChangeRequired ?? null)) {
+            $dataArray['pinChangeRequired'] = $data->pinChangeRequired;
+        }
+        if (array_key_exists('temporaryPin', get_object_vars($data)) && null !== ($data->temporaryPin ?? null)) {
+            $dataArray['temporaryPin'] = $data->temporaryPin;
         }
         return $dataArray;
     }

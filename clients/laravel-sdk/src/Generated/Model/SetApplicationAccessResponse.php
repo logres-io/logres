@@ -5,55 +5,45 @@ namespace Logres\Generated\Model;
 class SetApplicationAccessResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var int|null
      */
-    protected $added;
+    public ?int $added;
     /**
      * @var bool|null
      */
-    protected $allApplications;
+    public ?bool $allApplications;
     /**
      * @var list<ApplicationAccessResponse>|null
      */
-    protected $applications;
+    public ?array $applications;
     /**
      * @var int|null
      */
-    protected $removed;
+    public ?int $removed;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -61,17 +51,15 @@ class SetApplicationAccessResponse
      */
     public function getAdded(): ?int
     {
-        return $this->added;
+        return $this->added ?? null;
     }
     /**
      * @param int|null $added
-     *
-     * @return self
      */
     public function setAdded(?int $added): self
     {
-        $this->initialized['added'] = true;
         $this->added = $added;
+
         return $this;
     }
     /**
@@ -79,17 +67,15 @@ class SetApplicationAccessResponse
      */
     public function getAllApplications(): ?bool
     {
-        return $this->allApplications;
+        return $this->allApplications ?? null;
     }
     /**
      * @param bool|null $allApplications
-     *
-     * @return self
      */
     public function setAllApplications(?bool $allApplications): self
     {
-        $this->initialized['allApplications'] = true;
         $this->allApplications = $allApplications;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class SetApplicationAccessResponse
      */
     public function getApplications(): ?array
     {
-        return $this->applications;
+        return $this->applications ?? null;
     }
     /**
      * @param list<ApplicationAccessResponse>|null $applications
-     *
-     * @return self
      */
     public function setApplications(?array $applications): self
     {
-        $this->initialized['applications'] = true;
         $this->applications = $applications;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class SetApplicationAccessResponse
      */
     public function getRemoved(): ?int
     {
-        return $this->removed;
+        return $this->removed ?? null;
     }
     /**
      * @param int|null $removed
-     *
-     * @return self
      */
     public function setRemoved(?int $removed): self
     {
-        $this->initialized['removed'] = true;
         $this->removed = $removed;
+
         return $this;
     }
 }

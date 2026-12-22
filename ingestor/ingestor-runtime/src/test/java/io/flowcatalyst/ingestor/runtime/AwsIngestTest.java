@@ -9,6 +9,8 @@ import io.flowcatalyst.ingestor.contract.RuntimeReport.RouteState;
 import io.flowcatalyst.ingestor.contract.SecretRef;
 import io.flowcatalyst.ingestor.contract.Source;
 import io.flowcatalyst.ingestor.contract.Split;
+import io.flowcatalyst.ingestor.contract.VerifySignatureAnswer;
+import io.flowcatalyst.ingestor.contract.SignatureVerification;
 import io.flowcatalyst.ingestor.extension.Backoff;
 import io.flowcatalyst.ingestor.extension.FailureLog;
 import java.lang.reflect.InvocationTargetException;
@@ -209,6 +211,75 @@ class AwsIngestTest {
     harness.platformDown = false;
     await(() -> keys().contains(".done/in/orders.csv"));
     assertThat(harness.payloads()).containsExactly("1,A", "2,B");
+  }
+
+  private Ingestion signedFromBucket() {
+    Ingestion plain = fromBucket(new Split.Csv(false));
+    SignatureVerification detached =
+        new SignatureVerification(
+            SignatureVerification.FORMAT_CMS, null, false, ".p7s", null, new SecretRef("aws"), true, null, null, null, false);
+    return new Ingestion(
+        plain.id(), plain.version(), plain.clientId(), plain.clientIdentifier(), plain.applicationCode(), plain.code(), plain.name(),
+        plain.source(), plain.split(), plain.target(), false, detached);
+  }
+
+  private void verifiedWhenSignedGood() {
+    harness.verifier =
+        (ingestion, payload, signature, filename) -> {
+          if (!new String(signature, java.nio.charset.StandardCharsets.UTF_8).equals("good")) {
+            throw new SignatureRejectedException("untrusted signer");
+          }
+          return new VerifySignatureAnswer(true, "cms", false, "kid", List.of(), null);
+        };
+  }
+
+  @Test
+  void anObjectWaitsForItsSignatureAndBothAreMovedOnceItArrives() throws Exception {
+    verifiedWhenSignedGood();
+    put("in/orders.csv", "1,A\n");
+    harness.reconciler.reconcile(List.of(signedFromBucket()));
+
+    Thread.sleep(3500);
+    assertThat(keys()).containsExactly("in/orders.csv");
+    assertThat(harness.payloads()).isEmpty();
+    assertThat(harness.counters.drain(java.time.Instant.now()).failures()).isEmpty();
+
+    put("in/orders.csv.p7s", "good");
+
+    await(() -> keys().equals(List.of(".done/in/orders.csv", ".done/in/orders.csv.p7s")));
+    assertThat(harness.payloads()).containsExactly("1,A");
+  }
+
+  @Test
+  void anObjectStillUnsignedAfterTheWaitIsRejectedAndABadSignatureAtOnce() throws Exception {
+    verifiedWhenSignedGood();
+    harness.signatureWait = Duration.ofSeconds(3);
+    put("in/bad.csv", "1,A\n");
+    put("in/bad.csv.p7s", "forged");
+    put("in/unsigned.csv", "2,B\n");
+    harness.reconciler.reconcile(List.of(signedFromBucket()));
+
+    await(() -> keys().contains(".rejected/in/bad.csv.p7s") && !keys().contains("in/bad.csv"));
+    assertThat(keys()).contains("in/unsigned.csv");
+
+    await(() -> keys().equals(List.of(".rejected/in/bad.csv", ".rejected/in/bad.csv.p7s", ".rejected/in/unsigned.csv")));
+    assertThat(harness.payloads()).isEmpty();
+  }
+
+  @Test
+  void leftoverSignatureFilesDoNotMakeAnObjectWaitThroughManyPolls() throws Exception {
+    verifiedWhenSignedGood();
+    for (int i = 0; i < 180; i++) {
+      put("in/a" + i + ".csv.p7s", "good");
+    }
+    put("in/z.csv", "1,A\n");
+    put("in/z.csv.p7s", "good");
+
+    harness.reconciler.reconcile(List.of(signedFromBucket()));
+
+    // Five a poll, one poll a second, would take longer than the wait here allows.
+    await(() -> keys().contains(".done/in/z.csv"));
+    assertThat(harness.payloads()).containsExactly("1,A");
   }
 
   @Test

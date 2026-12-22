@@ -4,7 +4,9 @@ import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +41,29 @@ final class OutboundGuard {
 
   /** {@code jdbc:sub[:sub]://host[:port][,host[:port]]...}: the hosts, up to the path, the query or a ';'. */
   private static final Pattern JDBC_AUTHORITY = Pattern.compile("^jdbc:[A-Za-z0-9]+(?::[A-Za-z0-9]+)*://([^/?;]*)");
+
+  /**
+   * pgjdbc's addresses: every comma-separated one up to the path or the query, whatever it holds; a
+   * ';' or '@' is part of a name to it.
+   */
+  private static final Pattern POSTGRES_AUTHORITY = Pattern.compile("^jdbc:postgresql://([^/?]*)");
+
+  /** A property a JDBC URL sets, and its value when it has one. */
+  private static final Pattern JDBC_PROPERTY = Pattern.compile("[;?&(]\\s*([^=;?&()\\s]+)\\s*(?:=\\s*([^;&)\\s]*))?");
+
+  /** Properties whose value names the server. */
+  private static final Set<String> HOST_PROPERTIES = Set.of("host", "servername", "server");
+
+  /** pgjdbc properties that replace the URL's host or port: they are not to be set. */
+  private static final Set<String> REDIRECTING = Set.of("pghost", "pgport", "service");
+
+  /** Properties that make a driver load code, or read or write files here (as the platform refuses them). */
+  private static final Set<String> UNSAFE =
+      Set.of(
+          "socketfactory", "socketfactoryarg", "sslfactory", "sslfactoryarg", "sslhostnameverifier", "sslpasswordcallback",
+          "authenticationpluginclassname", "loggerfile", "xmlfactoryfactory", "connectexecutor", "connectexecutorarg",
+          "allowloadlocalinfile", "allowloadlocalinfileinpath", "allowurlinlocalinfile", "autodeserialize", "queryinterceptors",
+          "statementinterceptors", "exceptioninterceptors", "connectionlifecycleinterceptors", "init");
 
   /** Oracle's {@code jdbc:oracle:thin:@host:port...} and {@code @//host:port/service}. */
   private static final Pattern JDBC_AT = Pattern.compile("^jdbc:oracle:[a-z]+:@(?://)?(\\[[^\\]]+\\]|[^:/?]+)");
@@ -102,12 +127,21 @@ final class OutboundGuard {
   }
 
   /**
-   * Refuses every host of a JDBC URL in the {@code //host} form or Oracle's {@code @host} form; a
+   * Refuses a JDBC URL that sets a property which moves the connection or loads code, and every host
+   * of one in the {@code //host} form or Oracle's {@code @host} form, or that a host property names; a
    * URL in another form names no host this can read and is not checked.
    *
    * @param jdbcUrl the URL
    */
   void checkJdbc(String jdbcUrl) {
+    Matcher property = JDBC_PROPERTY.matcher(jdbcUrl);
+    while (property.find()) {
+      String name = decoded(property.group(1)).strip();
+      String lower = name.toLowerCase(Locale.ROOT);
+      if (REDIRECTING.contains(lower) || UNSAFE.contains(lower)) {
+        throw new UnsupportedIngestionException("the database url may not set " + name);
+      }
+    }
     for (String host : jdbcHosts(jdbcUrl)) {
       check(host, "the database host");
     }
@@ -131,20 +165,44 @@ final class OutboundGuard {
     }
   }
 
-  /** The hosts of a JDBC URL, without ports. */
+  private static String decoded(String text) {
+    try {
+      return URLDecoder.decode(text, StandardCharsets.UTF_8);
+    } catch (IllegalArgumentException e) {
+      return text;
+    }
+  }
+
+  /**
+   * The hosts of a JDBC URL, without ports. A PostgreSQL address with no host is kept as the empty
+   * name, which is this machine to the driver.
+   */
   static List<String> jdbcHosts(String jdbcUrl) {
     List<String> hosts = new ArrayList<>();
+    Matcher property = JDBC_PROPERTY.matcher(jdbcUrl);
+    while (property.find()) {
+      String value = property.group(2);
+      if (value != null && !value.isEmpty() && HOST_PROPERTIES.contains(property.group(1).toLowerCase(Locale.ROOT))) {
+        for (String host : decoded(value).split(",")) {
+          hosts.add(host.strip());
+        }
+      }
+    }
     Matcher at = JDBC_AT.matcher(jdbcUrl);
     if (at.find()) {
       hosts.add(at.group(1));
       return hosts;
     }
-    Matcher authority = JDBC_AUTHORITY.matcher(jdbcUrl);
-    if (!authority.find()) {
-      return hosts;
+    Matcher authority = POSTGRES_AUTHORITY.matcher(jdbcUrl);
+    boolean postgres = authority.find();
+    if (!postgres) {
+      authority = JDBC_AUTHORITY.matcher(jdbcUrl);
+      if (!authority.find()) {
+        return hosts;
+      }
     }
     String all = authority.group(1);
-    int login = all.lastIndexOf('@');
+    int login = postgres ? -1 : all.lastIndexOf('@');
     if (login >= 0) {
       all = all.substring(login + 1);
     }
@@ -157,7 +215,7 @@ final class OutboundGuard {
         int colon = host.indexOf(':');
         host = colon >= 0 ? host.substring(0, colon) : host;
       }
-      if (!host.isEmpty()) {
+      if (!host.isEmpty() || (postgres && !all.isEmpty())) {
         hosts.add(host);
       }
     }

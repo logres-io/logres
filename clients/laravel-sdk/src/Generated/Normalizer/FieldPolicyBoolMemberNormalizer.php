@@ -29,12 +29,15 @@ class FieldPolicyBoolMemberNormalizer implements DenormalizerInterface, Normaliz
     {
         $object = new \Logres\Generated\Model\FieldPolicyBoolMember();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\FieldPolicyBoolMember::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('effective', $data) && \is_int($data['effective'])) {
@@ -50,45 +53,59 @@ class FieldPolicyBoolMemberNormalizer implements DenormalizerInterface, Normaliz
             $data['overruled'] = (bool) $data['overruled'];
         }
         if (\array_key_exists('effective', $data) && $data['effective'] !== null) {
-            $object->setEffective($data['effective']);
+            $object->effective = $data['effective'];
         }
-        elseif (\array_key_exists('effective', $data) && $data['effective'] === null) {
-            $object->setEffective(null);
+        elseif (\array_key_exists('effective', $data)) {
+            $object->effective = null;
         }
         if (\array_key_exists('locked', $data) && $data['locked'] !== null) {
-            $object->setLocked($data['locked']);
+            $object->locked = $data['locked'];
         }
-        elseif (\array_key_exists('locked', $data) && $data['locked'] === null) {
-            $object->setLocked(null);
+        elseif (\array_key_exists('locked', $data)) {
+            $object->locked = null;
         }
         if (\array_key_exists('override', $data) && $data['override'] !== null) {
-            $object->setOverride($data['override']);
+            $object->override = $data['override'];
         }
-        elseif (\array_key_exists('override', $data) && $data['override'] === null) {
-            $object->setOverride(null);
+        elseif (\array_key_exists('override', $data)) {
+            $object->override = null;
         }
         if (\array_key_exists('overruled', $data) && $data['overruled'] !== null) {
-            $object->setOverruled($data['overruled']);
+            $object->overruled = $data['overruled'];
         }
-        elseif (\array_key_exists('overruled', $data) && $data['overruled'] === null) {
-            $object->setOverruled(null);
+        elseif (\array_key_exists('overruled', $data)) {
+            $object->overruled = null;
         }
         if (\array_key_exists('source', $data) && $data['source'] !== null) {
-            $object->setSource($data['source']);
+            $object->source = $data['source'];
         }
-        elseif (\array_key_exists('source', $data) && $data['source'] === null) {
-            $object->setSource(null);
+        elseif (\array_key_exists('source', $data)) {
+            $object->source = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['effective'] = $data->getEffective();
-        $dataArray['locked'] = $data->getLocked();
-        $dataArray['override'] = $data->getOverride();
-        $dataArray['overruled'] = $data->getOverruled();
-        $dataArray['source'] = $data->getSource();
+        if (null !== ($data->effective ?? null)) {
+            $dataArray['effective'] = $data->effective;
+        }
+        if (null !== ($data->locked ?? null)) {
+            $dataArray['locked'] = $data->locked;
+        }
+        if (array_key_exists('override', get_object_vars($data))) {
+            if (null !== $data->override) {
+                $dataArray['override'] = $data->override;
+            } else {
+                $dataArray['override'] = null;
+            }
+        }
+        if (null !== ($data->overruled ?? null)) {
+            $dataArray['overruled'] = $data->overruled;
+        }
+        if (null !== ($data->source ?? null)) {
+            $dataArray['source'] = $data->source;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

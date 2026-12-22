@@ -5,43 +5,33 @@ namespace Logres\Generated\Model;
 class MailDeliveriesResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<MailDeliveryResponse>|null
      */
-    protected $deliveries;
+    public ?array $deliveries;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -49,17 +39,15 @@ class MailDeliveriesResponse
      */
     public function getDeliveries(): ?array
     {
-        return $this->deliveries;
+        return $this->deliveries ?? null;
     }
     /**
      * @param list<MailDeliveryResponse>|null $deliveries
-     *
-     * @return self
      */
     public function setDeliveries(?array $deliveries): self
     {
-        $this->initialized['deliveries'] = true;
         $this->deliveries = $deliveries;
+
         return $this;
     }
 }

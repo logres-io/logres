@@ -5,45 +5,39 @@ namespace Logres\Generated\Model;
 class Limits
 {
     /**
-     * @var array
+     * @var int|null
      */
-    protected $initialized = [];
+    public ?int $maxBodyBytes;
+    /**
+     * @var int|null
+     */
+    public ?int $maxConcurrency;
+    /**
+     * @var int|null
+     */
+    public ?int $memoryMb;
+    /**
+     * @var int|null
+     */
+    public ?int $timeoutMs;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var int|null
-     */
-    protected $maxBodyBytes;
-    /**
-     * @var int|null
-     */
-    protected $maxConcurrency;
-    /**
-     * @var int|null
-     */
-    protected $memoryMb;
-    /**
-     * @var int|null
-     */
-    protected $timeoutMs;
     /**
      * @return int|null
      */
     public function getMaxBodyBytes(): ?int
     {
-        return $this->maxBodyBytes;
+        return $this->maxBodyBytes ?? null;
     }
     /**
      * @param int|null $maxBodyBytes
-     *
-     * @return self
      */
     public function setMaxBodyBytes(?int $maxBodyBytes): self
     {
-        $this->initialized['maxBodyBytes'] = true;
         $this->maxBodyBytes = $maxBodyBytes;
+
         return $this;
     }
     /**
@@ -51,17 +45,15 @@ class Limits
      */
     public function getMaxConcurrency(): ?int
     {
-        return $this->maxConcurrency;
+        return $this->maxConcurrency ?? null;
     }
     /**
      * @param int|null $maxConcurrency
-     *
-     * @return self
      */
     public function setMaxConcurrency(?int $maxConcurrency): self
     {
-        $this->initialized['maxConcurrency'] = true;
         $this->maxConcurrency = $maxConcurrency;
+
         return $this;
     }
     /**
@@ -69,17 +61,15 @@ class Limits
      */
     public function getMemoryMb(): ?int
     {
-        return $this->memoryMb;
+        return $this->memoryMb ?? null;
     }
     /**
      * @param int|null $memoryMb
-     *
-     * @return self
      */
     public function setMemoryMb(?int $memoryMb): self
     {
-        $this->initialized['memoryMb'] = true;
         $this->memoryMb = $memoryMb;
+
         return $this;
     }
     /**
@@ -87,17 +77,15 @@ class Limits
      */
     public function getTimeoutMs(): ?int
     {
-        return $this->timeoutMs;
+        return $this->timeoutMs ?? null;
     }
     /**
      * @param int|null $timeoutMs
-     *
-     * @return self
      */
     public function setTimeoutMs(?int $timeoutMs): self
     {
-        $this->initialized['timeoutMs'] = true;
         $this->timeoutMs = $timeoutMs;
+
         return $this;
     }
 }

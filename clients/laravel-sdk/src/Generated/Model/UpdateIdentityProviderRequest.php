@@ -8,117 +8,105 @@ class UpdateIdentityProviderRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Desired set of domains routed to this provider; additions are mapped/claimed, removals fall back to internal auth
      *
      * @var list<string>|null
      */
-    protected $allowedEmailDomains;
+    public ?array $allowedEmailDomains;
     /**
      * @var list<string>|null
      */
-    protected $allowedRoleIds;
+    public ?array $allowedRoleIds;
     /**
      * Scope for email-domain mappings this request creates: ANCHOR (platform administrators) or CLIENT (requires primaryClientId). Required when the request creates a new mapping. Existing mappings keep their scope; with CLIENT the client is linked on any mapping that has no primary client yet.
      *
      * @var string|null
      */
-    protected $mappingScope;
+    public ?string $mappingScope;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * How the token request authenticates (OIDC only): CLIENT_SECRET (default), CERTIFICATE or FEDERATED. Certificates are generated in the console; a stored secret is kept when switching away.
      *
      * @var string|null
      */
-    protected $oidcClientAuthMethod;
+    public ?string $oidcClientAuthMethod;
     /**
      * @var string|null
      */
-    protected $oidcClientId;
+    public ?string $oidcClientId;
     /**
      * @var string|null
      */
-    protected $oidcClientSecretRef;
+    public ?string $oidcClientSecretRef;
     /**
      * @var string|null
      */
-    protected $oidcIssuerPattern;
+    public ?string $oidcIssuerPattern;
     /**
      * @var string|null
      */
-    protected $oidcIssuerUrl;
+    public ?string $oidcIssuerUrl;
     /**
      * @var bool|null
      */
-    protected $oidcMultiTenant;
+    public ?bool $oidcMultiTenant;
     /**
      * Client to link on mappings that are new or not yet linked to a primary client
      *
      * @var string|null
      */
-    protected $primaryClientId;
+    public ?string $primaryClientId;
     /**
      * @var bool|null
      */
-    protected $syncRolesFromIdp;
+    public ?bool $syncRolesFromIdp;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'allowedEmailDomains' => 'allowedEmailDomains', 'allowedRoleIds' => 'allowedRoleIds', 'mappingScope' => 'mappingScope', 'name' => 'name', 'oidcClientAuthMethod' => 'oidcClientAuthMethod', 'oidcClientId' => 'oidcClientId', 'oidcClientSecretRef' => 'oidcClientSecretRef', 'oidcIssuerPattern' => 'oidcIssuerPattern', 'oidcIssuerUrl' => 'oidcIssuerUrl', 'oidcMultiTenant' => 'oidcMultiTenant', 'primaryClientId' => 'primaryClientId', 'syncRolesFromIdp' => 'syncRolesFromIdp'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Desired set of domains routed to this provider; additions are mapped/claimed, removals fall back to internal auth
-     *
      * @return list<string>|null
      */
     public function getAllowedEmailDomains(): ?array
     {
-        return $this->allowedEmailDomains;
+        return $this->allowedEmailDomains ?? null;
     }
     /**
-     * Desired set of domains routed to this provider; additions are mapped/claimed, removals fall back to internal auth
-     *
      * @param list<string>|null $allowedEmailDomains
-     *
-     * @return self
      */
     public function setAllowedEmailDomains(?array $allowedEmailDomains): self
     {
-        $this->initialized['allowedEmailDomains'] = true;
         $this->allowedEmailDomains = $allowedEmailDomains;
+
         return $this;
     }
     /**
@@ -126,39 +114,31 @@ class UpdateIdentityProviderRequest implements AdditionalPropertiesInterface
      */
     public function getAllowedRoleIds(): ?array
     {
-        return $this->allowedRoleIds;
+        return $this->allowedRoleIds ?? null;
     }
     /**
      * @param list<string>|null $allowedRoleIds
-     *
-     * @return self
      */
     public function setAllowedRoleIds(?array $allowedRoleIds): self
     {
-        $this->initialized['allowedRoleIds'] = true;
         $this->allowedRoleIds = $allowedRoleIds;
+
         return $this;
     }
     /**
-     * Scope for email-domain mappings this request creates: ANCHOR (platform administrators) or CLIENT (requires primaryClientId). Required when the request creates a new mapping. Existing mappings keep their scope; with CLIENT the client is linked on any mapping that has no primary client yet.
-     *
      * @return string|null
      */
     public function getMappingScope(): ?string
     {
-        return $this->mappingScope;
+        return $this->mappingScope ?? null;
     }
     /**
-     * Scope for email-domain mappings this request creates: ANCHOR (platform administrators) or CLIENT (requires primaryClientId). Required when the request creates a new mapping. Existing mappings keep their scope; with CLIENT the client is linked on any mapping that has no primary client yet.
-     *
      * @param string|null $mappingScope
-     *
-     * @return self
      */
     public function setMappingScope(?string $mappingScope): self
     {
-        $this->initialized['mappingScope'] = true;
         $this->mappingScope = $mappingScope;
+
         return $this;
     }
     /**
@@ -166,39 +146,31 @@ class UpdateIdentityProviderRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * How the token request authenticates (OIDC only): CLIENT_SECRET (default), CERTIFICATE or FEDERATED. Certificates are generated in the console; a stored secret is kept when switching away.
-     *
      * @return string|null
      */
     public function getOidcClientAuthMethod(): ?string
     {
-        return $this->oidcClientAuthMethod;
+        return $this->oidcClientAuthMethod ?? null;
     }
     /**
-     * How the token request authenticates (OIDC only): CLIENT_SECRET (default), CERTIFICATE or FEDERATED. Certificates are generated in the console; a stored secret is kept when switching away.
-     *
      * @param string|null $oidcClientAuthMethod
-     *
-     * @return self
      */
     public function setOidcClientAuthMethod(?string $oidcClientAuthMethod): self
     {
-        $this->initialized['oidcClientAuthMethod'] = true;
         $this->oidcClientAuthMethod = $oidcClientAuthMethod;
+
         return $this;
     }
     /**
@@ -206,17 +178,15 @@ class UpdateIdentityProviderRequest implements AdditionalPropertiesInterface
      */
     public function getOidcClientId(): ?string
     {
-        return $this->oidcClientId;
+        return $this->oidcClientId ?? null;
     }
     /**
      * @param string|null $oidcClientId
-     *
-     * @return self
      */
     public function setOidcClientId(?string $oidcClientId): self
     {
-        $this->initialized['oidcClientId'] = true;
         $this->oidcClientId = $oidcClientId;
+
         return $this;
     }
     /**
@@ -224,17 +194,15 @@ class UpdateIdentityProviderRequest implements AdditionalPropertiesInterface
      */
     public function getOidcClientSecretRef(): ?string
     {
-        return $this->oidcClientSecretRef;
+        return $this->oidcClientSecretRef ?? null;
     }
     /**
      * @param string|null $oidcClientSecretRef
-     *
-     * @return self
      */
     public function setOidcClientSecretRef(?string $oidcClientSecretRef): self
     {
-        $this->initialized['oidcClientSecretRef'] = true;
         $this->oidcClientSecretRef = $oidcClientSecretRef;
+
         return $this;
     }
     /**
@@ -242,17 +210,15 @@ class UpdateIdentityProviderRequest implements AdditionalPropertiesInterface
      */
     public function getOidcIssuerPattern(): ?string
     {
-        return $this->oidcIssuerPattern;
+        return $this->oidcIssuerPattern ?? null;
     }
     /**
      * @param string|null $oidcIssuerPattern
-     *
-     * @return self
      */
     public function setOidcIssuerPattern(?string $oidcIssuerPattern): self
     {
-        $this->initialized['oidcIssuerPattern'] = true;
         $this->oidcIssuerPattern = $oidcIssuerPattern;
+
         return $this;
     }
     /**
@@ -260,17 +226,15 @@ class UpdateIdentityProviderRequest implements AdditionalPropertiesInterface
      */
     public function getOidcIssuerUrl(): ?string
     {
-        return $this->oidcIssuerUrl;
+        return $this->oidcIssuerUrl ?? null;
     }
     /**
      * @param string|null $oidcIssuerUrl
-     *
-     * @return self
      */
     public function setOidcIssuerUrl(?string $oidcIssuerUrl): self
     {
-        $this->initialized['oidcIssuerUrl'] = true;
         $this->oidcIssuerUrl = $oidcIssuerUrl;
+
         return $this;
     }
     /**
@@ -278,39 +242,31 @@ class UpdateIdentityProviderRequest implements AdditionalPropertiesInterface
      */
     public function getOidcMultiTenant(): ?bool
     {
-        return $this->oidcMultiTenant;
+        return $this->oidcMultiTenant ?? null;
     }
     /**
      * @param bool|null $oidcMultiTenant
-     *
-     * @return self
      */
     public function setOidcMultiTenant(?bool $oidcMultiTenant): self
     {
-        $this->initialized['oidcMultiTenant'] = true;
         $this->oidcMultiTenant = $oidcMultiTenant;
+
         return $this;
     }
     /**
-     * Client to link on mappings that are new or not yet linked to a primary client
-     *
      * @return string|null
      */
     public function getPrimaryClientId(): ?string
     {
-        return $this->primaryClientId;
+        return $this->primaryClientId ?? null;
     }
     /**
-     * Client to link on mappings that are new or not yet linked to a primary client
-     *
      * @param string|null $primaryClientId
-     *
-     * @return self
      */
     public function setPrimaryClientId(?string $primaryClientId): self
     {
-        $this->initialized['primaryClientId'] = true;
         $this->primaryClientId = $primaryClientId;
+
         return $this;
     }
     /**
@@ -318,21 +274,15 @@ class UpdateIdentityProviderRequest implements AdditionalPropertiesInterface
      */
     public function getSyncRolesFromIdp(): ?bool
     {
-        return $this->syncRolesFromIdp;
+        return $this->syncRolesFromIdp ?? null;
     }
     /**
      * @param bool|null $syncRolesFromIdp
-     *
-     * @return self
      */
     public function setSyncRolesFromIdp(?bool $syncRolesFromIdp): self
     {
-        $this->initialized['syncRolesFromIdp'] = true;
         $this->syncRolesFromIdp = $syncRolesFromIdp;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'allowedEmailDomains' => ['allowedEmailDomains', 'getAllowedEmailDomains', 'setAllowedEmailDomains'], 'allowedRoleIds' => ['allowedRoleIds', 'getAllowedRoleIds', 'setAllowedRoleIds'], 'mappingScope' => ['mappingScope', 'getMappingScope', 'setMappingScope'], 'name' => ['name', 'getName', 'setName'], 'oidcClientAuthMethod' => ['oidcClientAuthMethod', 'getOidcClientAuthMethod', 'setOidcClientAuthMethod'], 'oidcClientId' => ['oidcClientId', 'getOidcClientId', 'setOidcClientId'], 'oidcClientSecretRef' => ['oidcClientSecretRef', 'getOidcClientSecretRef', 'setOidcClientSecretRef'], 'oidcIssuerPattern' => ['oidcIssuerPattern', 'getOidcIssuerPattern', 'setOidcIssuerPattern'], 'oidcIssuerUrl' => ['oidcIssuerUrl', 'getOidcIssuerUrl', 'setOidcIssuerUrl'], 'oidcMultiTenant' => ['oidcMultiTenant', 'getOidcMultiTenant', 'setOidcMultiTenant'], 'primaryClientId' => ['primaryClientId', 'getPrimaryClientId', 'setPrimaryClientId'], 'syncRolesFromIdp' => ['syncRolesFromIdp', 'getSyncRolesFromIdp', 'setSyncRolesFromIdp']];
     }
 }

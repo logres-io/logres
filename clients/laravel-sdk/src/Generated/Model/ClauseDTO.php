@@ -5,41 +5,35 @@ namespace Logres\Generated\Model;
 class ClauseDTO
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $attribute;
     /**
      * @var string|null
      */
-    protected $attribute;
-    /**
-     * @var string|null
-     */
-    protected $op;
+    public ?string $op;
     /**
      * @var list<string>|null
      */
-    protected $values;
+    public ?array $values;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAttribute(): ?string
     {
-        return $this->attribute;
+        return $this->attribute ?? null;
     }
     /**
      * @param string|null $attribute
-     *
-     * @return self
      */
     public function setAttribute(?string $attribute): self
     {
-        $this->initialized['attribute'] = true;
         $this->attribute = $attribute;
+
         return $this;
     }
     /**
@@ -47,17 +41,15 @@ class ClauseDTO
      */
     public function getOp(): ?string
     {
-        return $this->op;
+        return $this->op ?? null;
     }
     /**
      * @param string|null $op
-     *
-     * @return self
      */
     public function setOp(?string $op): self
     {
-        $this->initialized['op'] = true;
         $this->op = $op;
+
         return $this;
     }
     /**
@@ -65,17 +57,15 @@ class ClauseDTO
      */
     public function getValues(): ?array
     {
-        return $this->values;
+        return $this->values ?? null;
     }
     /**
      * @param list<string>|null $values
-     *
-     * @return self
      */
     public function setValues(?array $values): self
     {
-        $this->initialized['values'] = true;
         $this->values = $values;
+
         return $this;
     }
 }

@@ -29,68 +29,71 @@ class DispatchRequestNormalizer implements DenormalizerInterface, NormalizerInte
     {
         $object = new \Logres\Generated\Model\DispatchRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\DispatchRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('dispatch', $data) && $data['dispatch'] !== null) {
-            $object->setDispatch($this->denormalizer->denormalize($data['dispatch'], \Logres\Generated\Model\Dispatch::class, 'json', $context));
+            $object->dispatch = $this->denormalizer->denormalize($data['dispatch'], \Logres\Generated\Model\Dispatch::class, 'json', $context);
             unset($data['dispatch']);
         }
-        elseif (\array_key_exists('dispatch', $data) && $data['dispatch'] === null) {
-            $object->setDispatch(null);
+        elseif (\array_key_exists('dispatch', $data)) {
+            $object->dispatch = null;
             unset($data['dispatch']);
         }
         if (\array_key_exists('functionId', $data) && $data['functionId'] !== null) {
-            $object->setFunctionId($data['functionId']);
+            $object->functionId = $data['functionId'];
             unset($data['functionId']);
         }
-        elseif (\array_key_exists('functionId', $data) && $data['functionId'] === null) {
-            $object->setFunctionId(null);
+        elseif (\array_key_exists('functionId', $data)) {
+            $object->functionId = null;
             unset($data['functionId']);
         }
         if (\array_key_exists('invocationId', $data) && $data['invocationId'] !== null) {
-            $object->setInvocationId($data['invocationId']);
+            $object->invocationId = $data['invocationId'];
             unset($data['invocationId']);
         }
-        elseif (\array_key_exists('invocationId', $data) && $data['invocationId'] === null) {
-            $object->setInvocationId(null);
+        elseif (\array_key_exists('invocationId', $data)) {
+            $object->invocationId = null;
             unset($data['invocationId']);
         }
         if (\array_key_exists('payload', $data) && $data['payload'] !== null) {
-            $object->setPayload($data['payload']);
+            $object->payload = $data['payload'];
             unset($data['payload']);
         }
-        elseif (\array_key_exists('payload', $data) && $data['payload'] === null) {
-            $object->setPayload(null);
+        elseif (\array_key_exists('payload', $data)) {
+            $object->payload = null;
             unset($data['payload']);
         }
         if (\array_key_exists('requestCorrelationId', $data) && $data['requestCorrelationId'] !== null) {
-            $object->setRequestCorrelationId($data['requestCorrelationId']);
+            $object->requestCorrelationId = $data['requestCorrelationId'];
             unset($data['requestCorrelationId']);
         }
-        elseif (\array_key_exists('requestCorrelationId', $data) && $data['requestCorrelationId'] === null) {
-            $object->setRequestCorrelationId(null);
+        elseif (\array_key_exists('requestCorrelationId', $data)) {
+            $object->requestCorrelationId = null;
             unset($data['requestCorrelationId']);
         }
         if (\array_key_exists('version', $data) && $data['version'] !== null) {
-            $object->setVersion($data['version']);
+            $object->version = $data['version'];
             unset($data['version']);
         }
-        elseif (\array_key_exists('version', $data) && $data['version'] === null) {
-            $object->setVersion(null);
+        elseif (\array_key_exists('version', $data)) {
+            $object->version = null;
             unset($data['version']);
         }
         foreach ($data as $key => $value) {
@@ -103,16 +106,25 @@ class DispatchRequestNormalizer implements DenormalizerInterface, NormalizerInte
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['dispatch'] = $data->getDispatch() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getDispatch(), 'json', $context));
-        $dataArray['functionId'] = $data->getFunctionId();
-        if ($data->isInitialized('invocationId') && null !== $data->getInvocationId()) {
-            $dataArray['invocationId'] = $data->getInvocationId();
+        if (null !== ($data->dispatch ?? null)) {
+            $normalized = $this->normalizer->normalize($data->dispatch, 'json', $context);
+            $dataArray['dispatch'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
         }
-        $dataArray['payload'] = $data->getPayload();
-        if ($data->isInitialized('requestCorrelationId') && null !== $data->getRequestCorrelationId()) {
-            $dataArray['requestCorrelationId'] = $data->getRequestCorrelationId();
+        if (null !== ($data->functionId ?? null)) {
+            $dataArray['functionId'] = $data->functionId;
         }
-        $dataArray['version'] = $data->getVersion();
+        if (array_key_exists('invocationId', get_object_vars($data)) && null !== ($data->invocationId ?? null)) {
+            $dataArray['invocationId'] = $data->invocationId;
+        }
+        if (null !== ($data->payload ?? null)) {
+            $dataArray['payload'] = $data->payload;
+        }
+        if (array_key_exists('requestCorrelationId', get_object_vars($data)) && null !== ($data->requestCorrelationId ?? null)) {
+            $dataArray['requestCorrelationId'] = $data->requestCorrelationId;
+        }
+        if (null !== ($data->version ?? null)) {
+            $dataArray['version'] = $data->version;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

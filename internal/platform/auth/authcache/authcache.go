@@ -158,7 +158,11 @@ type Cache struct {
 	log *slog.Logger
 	now func() time.Time
 
-	mu         sync.RWMutex
+	mu sync.RWMutex
+	// generation counts evictions (guarded by mu). A reader takes it before
+	// its database read and Set* discards the value if it has moved since, so
+	// an invalidation that lands between the read and the Set is not undone.
+	generation uint64
 	principals map[string]cachedAuthority
 	roles      map[string]cachedRole
 	tokens     map[string]cachedToken
@@ -198,6 +202,17 @@ func (c *Cache) Listening() <-chan struct{} {
 	return c.listening
 }
 
+// Generation is the current eviction count. Take it BEFORE reading from the
+// database and pass it to Set*.
+func (c *Cache) Generation() uint64 {
+	if c == nil {
+		return 0
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.generation
+}
+
 // GetAuthority returns the cached Authority for principalID if present and fresh.
 func (c *Cache) GetAuthority(principalID string) (*Authority, bool) {
 	if !c.Enabled() || principalID == "" {
@@ -212,15 +227,19 @@ func (c *Cache) GetAuthority(principalID string) (*Authority, bool) {
 	return entry.val.clone(), true
 }
 
-// SetAuthority stores a principal's Authority snapshot in the cache.
-func (c *Cache) SetAuthority(a *Authority) {
+// SetAuthority stores a principal's Authority snapshot in the cache, unless
+// anything was evicted since generation was taken.
+func (c *Cache) SetAuthority(a *Authority, generation uint64) {
 	if !c.Enabled() || a == nil || a.PrincipalID == "" {
 		return
 	}
 	exp := c.now().Add(c.ttl)
 	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.generation != generation {
+		return
+	}
 	c.principals[a.PrincipalID] = cachedAuthority{val: a.clone(), expiresAt: exp}
-	c.mu.Unlock()
 }
 
 // GetRole returns cached permissions for roleName. hit is false on cache miss or
@@ -239,15 +258,19 @@ func (c *Cache) GetRole(roleName string) (perms []string, found bool, hit bool) 
 	return slices.Clone(entry.perms), entry.found, true
 }
 
-// SetRole caches a role's permissions (or its absence when found is false).
-func (c *Cache) SetRole(roleName string, perms []string, found bool) {
+// SetRole caches a role's permissions (or its absence when found is false),
+// unless anything was evicted since generation was taken.
+func (c *Cache) SetRole(roleName string, perms []string, found bool, generation uint64) {
 	if !c.Enabled() || roleName == "" {
 		return
 	}
 	exp := c.now().Add(c.ttl)
 	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.generation != generation {
+		return
+	}
 	c.roles[roleName] = cachedRole{perms: slices.Clone(perms), found: found, expiresAt: exp}
-	c.mu.Unlock()
 }
 
 // GetToken returns a cached opaque access token record if present, fresh, and
@@ -266,8 +289,9 @@ func (c *Cache) GetToken(tokenHash string) (*TokenRecord, bool) {
 	return entry.val.clone(), true
 }
 
-// SetToken stores an opaque access token record, clamped to its own ExpiresAt.
-func (c *Cache) SetToken(rec *TokenRecord) {
+// SetToken stores an opaque access token record, clamped to its own ExpiresAt,
+// unless anything was evicted since generation was taken.
+func (c *Cache) SetToken(rec *TokenRecord, generation uint64) {
 	if !c.Enabled() || rec == nil || rec.TokenHash == "" {
 		return
 	}
@@ -280,8 +304,11 @@ func (c *Cache) SetToken(rec *TokenRecord) {
 		exp = rec.ExpiresAt
 	}
 	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.generation != generation {
+		return
+	}
 	c.tokens[rec.TokenHash] = cachedToken{val: rec.clone(), expiresAt: exp}
-	c.mu.Unlock()
 }
 
 // EvictPrincipal drops principalID's cached authority and any cached opaque
@@ -291,6 +318,7 @@ func (c *Cache) EvictPrincipal(principalID string) {
 		return
 	}
 	c.mu.Lock()
+	c.generation++
 	delete(c.principals, principalID)
 	for hash, tok := range c.tokens {
 		if tok.val != nil && tok.val.PrincipalID == principalID {
@@ -307,6 +335,7 @@ func (c *Cache) EvictRole(roleName string) {
 		return
 	}
 	c.mu.Lock()
+	c.generation++
 	delete(c.roles, roleName)
 	for pid, entry := range c.principals {
 		if entry.val != nil && slices.Contains(entry.val.Roles, roleName) {
@@ -322,6 +351,7 @@ func (c *Cache) EvictTokenHash(tokenHash string) {
 		return
 	}
 	c.mu.Lock()
+	c.generation++
 	delete(c.tokens, tokenHash)
 	c.mu.Unlock()
 }
@@ -332,6 +362,7 @@ func (c *Cache) EvictFamily(tokenFamily string) {
 		return
 	}
 	c.mu.Lock()
+	c.generation++
 	for hash, tok := range c.tokens {
 		if tok.val != nil && tok.val.TokenFamily == tokenFamily {
 			delete(c.tokens, hash)
@@ -346,6 +377,7 @@ func (c *Cache) Clear() {
 		return
 	}
 	c.mu.Lock()
+	c.generation++
 	clear(c.principals)
 	clear(c.roles)
 	clear(c.tokens)

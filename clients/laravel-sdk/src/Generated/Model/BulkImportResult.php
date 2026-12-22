@@ -5,47 +5,41 @@ namespace Logres\Generated\Model;
 class BulkImportResult
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $email;
     /**
      * @var string|null
      */
-    protected $email;
-    /**
-     * @var string|null
-     */
-    protected $message;
+    public ?string $message;
     /**
      * @var int|null
      */
-    protected $row;
+    public ?int $row;
     /**
      * created | exists | dropped | error
      *
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -53,17 +47,15 @@ class BulkImportResult
      */
     public function getMessage(): ?string
     {
-        return $this->message;
+        return $this->message ?? null;
     }
     /**
      * @param string|null $message
-     *
-     * @return self
      */
     public function setMessage(?string $message): self
     {
-        $this->initialized['message'] = true;
         $this->message = $message;
+
         return $this;
     }
     /**
@@ -71,39 +63,31 @@ class BulkImportResult
      */
     public function getRow(): ?int
     {
-        return $this->row;
+        return $this->row ?? null;
     }
     /**
      * @param int|null $row
-     *
-     * @return self
      */
     public function setRow(?int $row): self
     {
-        $this->initialized['row'] = true;
         $this->row = $row;
+
         return $this;
     }
     /**
-     * created | exists | dropped | error
-     *
      * @return string|null
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
-     * created | exists | dropped | error
-     *
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
 }

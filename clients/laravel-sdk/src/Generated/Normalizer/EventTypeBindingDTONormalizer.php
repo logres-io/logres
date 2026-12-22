@@ -29,52 +29,57 @@ class EventTypeBindingDTONormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\EventTypeBindingDTO();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\EventTypeBindingDTO::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('eventTypeCode', $data) && $data['eventTypeCode'] !== null) {
-            $object->setEventTypeCode($data['eventTypeCode']);
+            $object->eventTypeCode = $data['eventTypeCode'];
         }
-        elseif (\array_key_exists('eventTypeCode', $data) && $data['eventTypeCode'] === null) {
-            $object->setEventTypeCode(null);
+        elseif (\array_key_exists('eventTypeCode', $data)) {
+            $object->eventTypeCode = null;
         }
         if (\array_key_exists('eventTypeId', $data) && $data['eventTypeId'] !== null) {
-            $object->setEventTypeId($data['eventTypeId']);
+            $object->eventTypeId = $data['eventTypeId'];
         }
-        elseif (\array_key_exists('eventTypeId', $data) && $data['eventTypeId'] === null) {
-            $object->setEventTypeId(null);
+        elseif (\array_key_exists('eventTypeId', $data)) {
+            $object->eventTypeId = null;
         }
         if (\array_key_exists('filter', $data) && $data['filter'] !== null) {
-            $object->setFilter($data['filter']);
+            $object->filter = $data['filter'];
         }
-        elseif (\array_key_exists('filter', $data) && $data['filter'] === null) {
-            $object->setFilter(null);
+        elseif (\array_key_exists('filter', $data)) {
+            $object->filter = null;
         }
         if (\array_key_exists('specVersion', $data) && $data['specVersion'] !== null) {
-            $object->setSpecVersion($data['specVersion']);
+            $object->specVersion = $data['specVersion'];
         }
-        elseif (\array_key_exists('specVersion', $data) && $data['specVersion'] === null) {
-            $object->setSpecVersion(null);
+        elseif (\array_key_exists('specVersion', $data)) {
+            $object->specVersion = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['eventTypeCode'] = $data->getEventTypeCode();
-        if ($data->isInitialized('eventTypeId') && null !== $data->getEventTypeId()) {
-            $dataArray['eventTypeId'] = $data->getEventTypeId();
+        if (null !== ($data->eventTypeCode ?? null)) {
+            $dataArray['eventTypeCode'] = $data->eventTypeCode;
         }
-        if ($data->isInitialized('filter') && null !== $data->getFilter()) {
-            $dataArray['filter'] = $data->getFilter();
+        if (array_key_exists('eventTypeId', get_object_vars($data)) && null !== ($data->eventTypeId ?? null)) {
+            $dataArray['eventTypeId'] = $data->eventTypeId;
         }
-        if ($data->isInitialized('specVersion') && null !== $data->getSpecVersion()) {
-            $dataArray['specVersion'] = $data->getSpecVersion();
+        if (array_key_exists('filter', get_object_vars($data)) && null !== ($data->filter ?? null)) {
+            $dataArray['filter'] = $data->filter;
+        }
+        if (array_key_exists('specVersion', get_object_vars($data)) && null !== ($data->specVersion ?? null)) {
+            $dataArray['specVersion'] = $data->specVersion;
         }
         return $dataArray;
     }

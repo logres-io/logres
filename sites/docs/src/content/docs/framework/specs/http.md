@@ -332,7 +332,7 @@ that register routes. `ContextResolver` is optional and found with `App.find`. S
 | `http.host` | string | `0.0.0.0` |
 | `http.port` | integer | `8080` (`0` = any free port; `HttpServer.port()` returns the bound one) |
 | `http.max-body-bytes` | long | `5242880` (5 MiB) |
-| `http.request-timeout` | duration | `30s` (idle and total read) |
+| `http.request-timeout` | duration | `30s` (idle and total read; Rust answers a body that arrives too late with 408 `REQUEST_TIMEOUT`) |
 | `http.shutdown-grace` | duration | falls back to `app.shutdown.drain` |
 
 - Single Vert.x 5 event loop (`setEventLoopPoolSize(1)`) for socket I/O, framing and response writes;
@@ -358,6 +358,11 @@ that register routes. `ContextResolver` is optional and found with `App.find`. S
   letting in-flight requests finish up to `http.shutdown-grace` before interrupting the rest. Any
   request arriving once shutdown has begun gets 503 `UNAVAILABLE` with `Connection: close`.
   `/health/ready` returns 503 from the moment shutdown begins.
+
+**A streamed response that fails part-way is cut off, not ended (2026-12-22).** Once the status line is sent
+an error cannot become an error response. The server then closes the connection (HTTP/2: resets the
+stream) without the normal end of the body, so the client sees a broken transfer and not a short, complete
+one. The error is logged. This holds with compression too. A client that went away is not an error.
 
 ## 9. Test support
 
@@ -506,8 +511,9 @@ A framework stream for `text/event-stream`: headers `Content-Type: text/event-st
 `Cache-Control: no-cache`, `X-Accel-Buffering: no`; a `retry:` field first (3 s); with
 `Last-Event-ID` (the header, or the `lastEventId` query parameter) and an application-supplied replay,
 the events after that id; then the live events, each once and in id order (ids already sent are
-skipped); a `: ping` comment after 25 s idle; the end when the client goes, when the replay fails and
-when the drain begins (13.1). An event is an increasing integer id, a type without line breaks, and
+skipped); a `: ping` comment after 25 s idle; the end when the client goes and
+when the drain begins (13.1). A replay or a live source that fails cuts the connection off (section 8), and
+the client connects again. An event is an increasing integer id, a type without line breaks, and
 data written one `data:` line per line. The shapes stay idiomatic:
 
 - Go `sse.Serve(w, r, live, sse.Options{...})`: the handler passes a channel of live events (closing it

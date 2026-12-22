@@ -29,63 +29,66 @@ class IngestionResponseNormalizer implements DenormalizerInterface, NormalizerIn
     {
         $object = new \Logres\Generated\Model\IngestionResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('keepFailedPayloads', $data) && \is_int($data['keepFailedPayloads'])) {
             $data['keepFailedPayloads'] = (bool) $data['keepFailedPayloads'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
         }
         if (\array_key_exists('applicationId', $data) && $data['applicationId'] !== null) {
-            $object->setApplicationId($data['applicationId']);
+            $object->applicationId = $data['applicationId'];
         }
-        elseif (\array_key_exists('applicationId', $data) && $data['applicationId'] === null) {
-            $object->setApplicationId(null);
+        elseif (\array_key_exists('applicationId', $data)) {
+            $object->applicationId = null;
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('clientIdentifier', $data) && $data['clientIdentifier'] !== null) {
-            $object->setClientIdentifier($data['clientIdentifier']);
+            $object->clientIdentifier = $data['clientIdentifier'];
         }
-        elseif (\array_key_exists('clientIdentifier', $data) && $data['clientIdentifier'] === null) {
-            $object->setClientIdentifier(null);
+        elseif (\array_key_exists('clientIdentifier', $data)) {
+            $object->clientIdentifier = null;
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
         }
         if (\array_key_exists('config', $data) && $data['config'] !== null) {
-            $object->setConfig($this->denormalizer->denormalize($data['config'], \Logres\Generated\Model\IngestionConfigStatus::class, 'json', $context));
+            $object->config = $this->denormalizer->denormalize($data['config'], \Logres\Generated\Model\IngestionConfigStatus::class, 'json', $context);
         }
-        elseif (\array_key_exists('config', $data) && $data['config'] === null) {
-            $object->setConfig(null);
+        elseif (\array_key_exists('config', $data)) {
+            $object->config = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -95,33 +98,33 @@ class IngestionResponseNormalizer implements DenormalizerInterface, NormalizerIn
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('keepFailedPayloads', $data) && $data['keepFailedPayloads'] !== null) {
-            $object->setKeepFailedPayloads($data['keepFailedPayloads']);
+            $object->keepFailedPayloads = $data['keepFailedPayloads'];
         }
-        elseif (\array_key_exists('keepFailedPayloads', $data) && $data['keepFailedPayloads'] === null) {
-            $object->setKeepFailedPayloads(null);
+        elseif (\array_key_exists('keepFailedPayloads', $data)) {
+            $object->keepFailedPayloads = null;
         }
         if (\array_key_exists('latestNotice', $data) && $data['latestNotice'] !== null) {
-            $object->setLatestNotice($data['latestNotice']);
+            $object->latestNotice = $data['latestNotice'];
         }
-        elseif (\array_key_exists('latestNotice', $data) && $data['latestNotice'] === null) {
-            $object->setLatestNotice(null);
+        elseif (\array_key_exists('latestNotice', $data)) {
+            $object->latestNotice = null;
         }
         if (\array_key_exists('latestNoticeAt', $data) && $data['latestNoticeAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['latestNoticeAt']);
             if (false === $date_1) {
-                if (is_string($data['latestNoticeAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['latestNoticeAt'])) {
+                if (is_string($data['latestNoticeAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['latestNoticeAt'])) {
                     try {
                         $date_1 = new \DateTime($data['latestNoticeAt']);
                     } catch (\Exception) {
@@ -131,81 +134,81 @@ class IngestionResponseNormalizer implements DenormalizerInterface, NormalizerIn
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['latestNoticeAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setLatestNoticeAt($date_1);
+            $object->latestNoticeAt = $date_1;
         }
-        elseif (\array_key_exists('latestNoticeAt', $data) && $data['latestNoticeAt'] === null) {
-            $object->setLatestNoticeAt(null);
+        elseif (\array_key_exists('latestNoticeAt', $data)) {
+            $object->latestNoticeAt = null;
         }
         if (\array_key_exists('latestVersion', $data) && $data['latestVersion'] !== null) {
-            $object->setLatestVersion($data['latestVersion']);
+            $object->latestVersion = $data['latestVersion'];
         }
-        elseif (\array_key_exists('latestVersion', $data) && $data['latestVersion'] === null) {
-            $object->setLatestVersion(null);
+        elseif (\array_key_exists('latestVersion', $data)) {
+            $object->latestVersion = null;
         }
         if (\array_key_exists('managedBy', $data) && $data['managedBy'] !== null) {
-            $object->setManagedBy($data['managedBy']);
+            $object->managedBy = $data['managedBy'];
         }
-        elseif (\array_key_exists('managedBy', $data) && $data['managedBy'] === null) {
-            $object->setManagedBy(null);
+        elseif (\array_key_exists('managedBy', $data)) {
+            $object->managedBy = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('notices', $data) && $data['notices'] !== null) {
-            $object->setNotices($data['notices']);
+            $object->notices = $data['notices'];
         }
-        elseif (\array_key_exists('notices', $data) && $data['notices'] === null) {
-            $object->setNotices(null);
+        elseif (\array_key_exists('notices', $data)) {
+            $object->notices = null;
         }
         if (\array_key_exists('runtimeNotice', $data) && $data['runtimeNotice'] !== null) {
-            $object->setRuntimeNotice($data['runtimeNotice']);
+            $object->runtimeNotice = $data['runtimeNotice'];
         }
-        elseif (\array_key_exists('runtimeNotice', $data) && $data['runtimeNotice'] === null) {
-            $object->setRuntimeNotice(null);
+        elseif (\array_key_exists('runtimeNotice', $data)) {
+            $object->runtimeNotice = null;
         }
         if (\array_key_exists('save', $data) && $data['save'] !== null) {
-            $object->setSave($this->denormalizer->denormalize($data['save'], \Logres\Generated\Model\IngestionSaveOutcome::class, 'json', $context));
+            $object->save = $this->denormalizer->denormalize($data['save'], \Logres\Generated\Model\IngestionSaveOutcome::class, 'json', $context);
         }
-        elseif (\array_key_exists('save', $data) && $data['save'] === null) {
-            $object->setSave(null);
+        elseif (\array_key_exists('save', $data)) {
+            $object->save = null;
         }
         if (\array_key_exists('signatureVerification', $data) && $data['signatureVerification'] !== null) {
-            $object->setSignatureVerification($this->denormalizer->denormalize($data['signatureVerification'], \Logres\Generated\Model\SignatureVerification::class, 'json', $context));
+            $object->signatureVerification = $this->denormalizer->denormalize($data['signatureVerification'], \Logres\Generated\Model\SignatureVerification::class, 'json', $context);
         }
-        elseif (\array_key_exists('signatureVerification', $data) && $data['signatureVerification'] === null) {
-            $object->setSignatureVerification(null);
+        elseif (\array_key_exists('signatureVerification', $data)) {
+            $object->signatureVerification = null;
         }
         if (\array_key_exists('source', $data) && $data['source'] !== null) {
-            $object->setSource($data['source']);
+            $object->source = $data['source'];
         }
-        elseif (\array_key_exists('source', $data) && $data['source'] === null) {
-            $object->setSource(null);
+        elseif (\array_key_exists('source', $data)) {
+            $object->source = null;
         }
         if (\array_key_exists('split', $data) && $data['split'] !== null) {
-            $object->setSplit($data['split']);
+            $object->split = $data['split'];
         }
-        elseif (\array_key_exists('split', $data) && $data['split'] === null) {
-            $object->setSplit(null);
+        elseif (\array_key_exists('split', $data)) {
+            $object->split = null;
         }
         if (\array_key_exists('status', $data) && $data['status'] !== null) {
-            $object->setStatus($data['status']);
+            $object->status = $data['status'];
         }
-        elseif (\array_key_exists('status', $data) && $data['status'] === null) {
-            $object->setStatus(null);
+        elseif (\array_key_exists('status', $data)) {
+            $object->status = null;
         }
         if (\array_key_exists('target', $data) && $data['target'] !== null) {
-            $object->setTarget($this->denormalizer->denormalize($data['target'], \Logres\Generated\Model\Target::class, 'json', $context));
+            $object->target = $this->denormalizer->denormalize($data['target'], \Logres\Generated\Model\Target::class, 'json', $context);
         }
-        elseif (\array_key_exists('target', $data) && $data['target'] === null) {
-            $object->setTarget(null);
+        elseif (\array_key_exists('target', $data)) {
+            $object->target = null;
         }
         if (\array_key_exists('updatedAt', $data) && $data['updatedAt'] !== null) {
             $date_2 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['updatedAt']);
             if (false === $date_2) {
-                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
+                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
                     try {
                         $date_2 = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
@@ -215,73 +218,111 @@ class IngestionResponseNormalizer implements DenormalizerInterface, NormalizerIn
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setUpdatedAt($date_2);
+            $object->updatedAt = $date_2;
         }
-        elseif (\array_key_exists('updatedAt', $data) && $data['updatedAt'] === null) {
-            $object->setUpdatedAt(null);
+        elseif (\array_key_exists('updatedAt', $data)) {
+            $object->updatedAt = null;
         }
         if (\array_key_exists('version', $data) && $data['version'] !== null) {
-            $object->setVersion($data['version']);
+            $object->version = $data['version'];
         }
-        elseif (\array_key_exists('version', $data) && $data['version'] === null) {
-            $object->setVersion(null);
+        elseif (\array_key_exists('version', $data)) {
+            $object->version = null;
         }
         if (\array_key_exists('warnings', $data) && $data['warnings'] !== null) {
             $values = [];
             foreach ($data['warnings'] as $value) {
                 $values[] = $value;
             }
-            $object->setWarnings($values);
+            $object->warnings = $values;
         }
-        elseif (\array_key_exists('warnings', $data) && $data['warnings'] === null) {
-            $object->setWarnings(null);
+        elseif (\array_key_exists('warnings', $data)) {
+            $object->warnings = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['applicationCode'] = $data->getApplicationCode();
-        $dataArray['applicationId'] = $data->getApplicationId();
-        $dataArray['clientId'] = $data->getClientId();
-        $dataArray['clientIdentifier'] = $data->getClientIdentifier();
-        $dataArray['code'] = $data->getCode();
-        $dataArray['config'] = $data->getConfig() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getConfig(), 'json', $context));
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['id'] = $data->getId();
-        if ($data->isInitialized('keepFailedPayloads') && null !== $data->getKeepFailedPayloads()) {
-            $dataArray['keepFailedPayloads'] = $data->getKeepFailedPayloads();
+        if (null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
         }
-        if ($data->isInitialized('latestNotice') && null !== $data->getLatestNotice()) {
-            $dataArray['latestNotice'] = $data->getLatestNotice();
+        if (null !== ($data->applicationId ?? null)) {
+            $dataArray['applicationId'] = $data->applicationId;
         }
-        if ($data->isInitialized('latestNoticeAt') && null !== $data->getLatestNoticeAt()) {
-            $dataArray['latestNoticeAt'] = $data->getLatestNoticeAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        $dataArray['latestVersion'] = $data->getLatestVersion();
-        if ($data->isInitialized('managedBy') && null !== $data->getManagedBy()) {
-            $dataArray['managedBy'] = $data->getManagedBy();
+        if (null !== ($data->clientIdentifier ?? null)) {
+            $dataArray['clientIdentifier'] = $data->clientIdentifier;
         }
-        $dataArray['name'] = $data->getName();
-        $dataArray['notices'] = $data->getNotices();
-        if ($data->isInitialized('runtimeNotice') && null !== $data->getRuntimeNotice()) {
-            $dataArray['runtimeNotice'] = $data->getRuntimeNotice();
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
         }
-        if ($data->isInitialized('save') && null !== $data->getSave()) {
-            $dataArray['save'] = $data->getSave() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSave(), 'json', $context));
+        if (null !== ($data->config ?? null)) {
+            $normalized = $this->normalizer->normalize($data->config, 'json', $context);
+            $dataArray['config'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
         }
-        if ($data->isInitialized('signatureVerification') && null !== $data->getSignatureVerification()) {
-            $dataArray['signatureVerification'] = $data->getSignatureVerification() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSignatureVerification(), 'json', $context));
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['source'] = $data->getSource();
-        $dataArray['split'] = $data->getSplit();
-        $dataArray['status'] = $data->getStatus();
-        $dataArray['target'] = $data->getTarget() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getTarget(), 'json', $context));
-        $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['version'] = $data->getVersion();
-        if ($data->isInitialized('warnings') && null !== $data->getWarnings()) {
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (array_key_exists('keepFailedPayloads', get_object_vars($data)) && null !== ($data->keepFailedPayloads ?? null)) {
+            $dataArray['keepFailedPayloads'] = $data->keepFailedPayloads;
+        }
+        if (array_key_exists('latestNotice', get_object_vars($data)) && null !== ($data->latestNotice ?? null)) {
+            $dataArray['latestNotice'] = $data->latestNotice;
+        }
+        if (array_key_exists('latestNoticeAt', get_object_vars($data)) && null !== ($data->latestNoticeAt ?? null)) {
+            $dataArray['latestNoticeAt'] = $data->latestNoticeAt->format('000000' === $data->latestNoticeAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->latestVersion ?? null)) {
+            $dataArray['latestVersion'] = $data->latestVersion;
+        }
+        if (array_key_exists('managedBy', get_object_vars($data)) && null !== ($data->managedBy ?? null)) {
+            $dataArray['managedBy'] = $data->managedBy;
+        }
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (null !== ($data->notices ?? null)) {
+            $dataArray['notices'] = $data->notices;
+        }
+        if (array_key_exists('runtimeNotice', get_object_vars($data)) && null !== ($data->runtimeNotice ?? null)) {
+            $dataArray['runtimeNotice'] = $data->runtimeNotice;
+        }
+        if (array_key_exists('save', get_object_vars($data)) && null !== ($data->save ?? null)) {
+            $normalized_1 = $this->normalizer->normalize($data->save, 'json', $context);
+            $dataArray['save'] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
+        }
+        if (array_key_exists('signatureVerification', get_object_vars($data)) && null !== ($data->signatureVerification ?? null)) {
+            $normalized_2 = $this->normalizer->normalize($data->signatureVerification, 'json', $context);
+            $dataArray['signatureVerification'] = \is_iterable($normalized_2) ? new \Logres\Generated\Runtime\JsonObject($normalized_2) : $normalized_2;
+        }
+        if (null !== ($data->source ?? null)) {
+            $dataArray['source'] = $data->source;
+        }
+        if (null !== ($data->split ?? null)) {
+            $dataArray['split'] = $data->split;
+        }
+        if (null !== ($data->status ?? null)) {
+            $dataArray['status'] = $data->status;
+        }
+        if (null !== ($data->target ?? null)) {
+            $normalized_3 = $this->normalizer->normalize($data->target, 'json', $context);
+            $dataArray['target'] = \is_iterable($normalized_3) ? new \Logres\Generated\Runtime\JsonObject($normalized_3) : $normalized_3;
+        }
+        if (null !== ($data->updatedAt ?? null)) {
+            $dataArray['updatedAt'] = $data->updatedAt->format('000000' === $data->updatedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->version ?? null)) {
+            $dataArray['version'] = $data->version;
+        }
+        if (array_key_exists('warnings', get_object_vars($data)) && null !== ($data->warnings ?? null)) {
             $values = [];
-            foreach ($data->getWarnings() as $value) {
+            foreach ($data->warnings as $value) {
                 $values[] = $value;
             }
             $dataArray['warnings'] = $values;

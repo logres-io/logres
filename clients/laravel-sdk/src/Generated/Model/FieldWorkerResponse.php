@@ -5,135 +5,125 @@ namespace Logres\Generated\Model;
 class FieldWorkerResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<FieldWorkerAppRef>|null
      */
-    protected $apps;
+    public ?array $apps;
     /**
      * @var FieldWorkerBadgeRef|null
      */
-    protected $badge;
+    public ?FieldWorkerBadgeRef $badge;
     /**
      * @var bool|null
      */
-    protected $canImpersonate;
+    public ?bool $canImpersonate;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var bool|null
      */
-    protected $created;
+    public ?bool $created;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $email;
+    public ?string $email;
     /**
      * @var int|null
      */
-    protected $failedSinceSuccess;
+    public ?int $failedSinceSuccess;
     /**
      * @var bool|null
      */
-    protected $hardLocked;
+    public ?bool $hardLocked;
     /**
      * @var bool|null
      */
-    protected $hasPin;
+    public ?bool $hasPin;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var bool|null
      */
-    protected $isShared;
+    public ?bool $isShared;
     /**
      * @var bool|null
      */
-    protected $isTest;
+    public ?bool $isTest;
     /**
      * @var \DateTime|null
      */
-    protected $lastLoginAt;
+    public ?\DateTime $lastLoginAt;
     /**
      * @var FieldLinkedPrincipalRef|null
      */
-    protected $linkedPrincipal;
+    public ?FieldLinkedPrincipalRef $linkedPrincipal;
     /**
      * @var bool|null
      */
-    protected $locked;
+    public ?bool $locked;
     /**
      * @var \DateTime|null
      */
-    protected $lockedUntil;
+    public ?\DateTime $lockedUntil;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $phone;
+    public ?string $phone;
     /**
      * @var FieldWorkerPhoto|null
      */
-    protected $photo;
+    public ?FieldWorkerPhoto $photo;
     /**
      * @var bool|null
      */
-    protected $pinChangeRequired;
+    public ?bool $pinChangeRequired;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var string|null
      */
-    protected $workerCode;
+    public ?string $workerCode;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -141,35 +131,31 @@ class FieldWorkerResponse
      */
     public function getApps(): ?array
     {
-        return $this->apps;
+        return $this->apps ?? null;
     }
     /**
      * @param list<FieldWorkerAppRef>|null $apps
-     *
-     * @return self
      */
     public function setApps(?array $apps): self
     {
-        $this->initialized['apps'] = true;
         $this->apps = $apps;
+
         return $this;
     }
     /**
      * @return FieldWorkerBadgeRef|null
      */
-    public function getBadge(): ?FieldWorkerBadgeRef
+    public function getBadge(): ?\Logres\Generated\Model\FieldWorkerBadgeRef
     {
-        return $this->badge;
+        return $this->badge ?? null;
     }
     /**
      * @param FieldWorkerBadgeRef|null $badge
-     *
-     * @return self
      */
-    public function setBadge(?FieldWorkerBadgeRef $badge): self
+    public function setBadge(?\Logres\Generated\Model\FieldWorkerBadgeRef $badge): self
     {
-        $this->initialized['badge'] = true;
         $this->badge = $badge;
+
         return $this;
     }
     /**
@@ -177,17 +163,15 @@ class FieldWorkerResponse
      */
     public function getCanImpersonate(): ?bool
     {
-        return $this->canImpersonate;
+        return $this->canImpersonate ?? null;
     }
     /**
      * @param bool|null $canImpersonate
-     *
-     * @return self
      */
     public function setCanImpersonate(?bool $canImpersonate): self
     {
-        $this->initialized['canImpersonate'] = true;
         $this->canImpersonate = $canImpersonate;
+
         return $this;
     }
     /**
@@ -195,17 +179,15 @@ class FieldWorkerResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -213,17 +195,15 @@ class FieldWorkerResponse
      */
     public function getCreated(): ?bool
     {
-        return $this->created;
+        return $this->created ?? null;
     }
     /**
      * @param bool|null $created
-     *
-     * @return self
      */
     public function setCreated(?bool $created): self
     {
-        $this->initialized['created'] = true;
         $this->created = $created;
+
         return $this;
     }
     /**
@@ -231,17 +211,15 @@ class FieldWorkerResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -249,17 +227,15 @@ class FieldWorkerResponse
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -267,17 +243,15 @@ class FieldWorkerResponse
      */
     public function getFailedSinceSuccess(): ?int
     {
-        return $this->failedSinceSuccess;
+        return $this->failedSinceSuccess ?? null;
     }
     /**
      * @param int|null $failedSinceSuccess
-     *
-     * @return self
      */
     public function setFailedSinceSuccess(?int $failedSinceSuccess): self
     {
-        $this->initialized['failedSinceSuccess'] = true;
         $this->failedSinceSuccess = $failedSinceSuccess;
+
         return $this;
     }
     /**
@@ -285,17 +259,15 @@ class FieldWorkerResponse
      */
     public function getHardLocked(): ?bool
     {
-        return $this->hardLocked;
+        return $this->hardLocked ?? null;
     }
     /**
      * @param bool|null $hardLocked
-     *
-     * @return self
      */
     public function setHardLocked(?bool $hardLocked): self
     {
-        $this->initialized['hardLocked'] = true;
         $this->hardLocked = $hardLocked;
+
         return $this;
     }
     /**
@@ -303,17 +275,15 @@ class FieldWorkerResponse
      */
     public function getHasPin(): ?bool
     {
-        return $this->hasPin;
+        return $this->hasPin ?? null;
     }
     /**
      * @param bool|null $hasPin
-     *
-     * @return self
      */
     public function setHasPin(?bool $hasPin): self
     {
-        $this->initialized['hasPin'] = true;
         $this->hasPin = $hasPin;
+
         return $this;
     }
     /**
@@ -321,17 +291,15 @@ class FieldWorkerResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -339,17 +307,15 @@ class FieldWorkerResponse
      */
     public function getIsShared(): ?bool
     {
-        return $this->isShared;
+        return $this->isShared ?? null;
     }
     /**
      * @param bool|null $isShared
-     *
-     * @return self
      */
     public function setIsShared(?bool $isShared): self
     {
-        $this->initialized['isShared'] = true;
         $this->isShared = $isShared;
+
         return $this;
     }
     /**
@@ -357,17 +323,15 @@ class FieldWorkerResponse
      */
     public function getIsTest(): ?bool
     {
-        return $this->isTest;
+        return $this->isTest ?? null;
     }
     /**
      * @param bool|null $isTest
-     *
-     * @return self
      */
     public function setIsTest(?bool $isTest): self
     {
-        $this->initialized['isTest'] = true;
         $this->isTest = $isTest;
+
         return $this;
     }
     /**
@@ -375,35 +339,31 @@ class FieldWorkerResponse
      */
     public function getLastLoginAt(): ?\DateTime
     {
-        return $this->lastLoginAt;
+        return $this->lastLoginAt ?? null;
     }
     /**
      * @param \DateTime|null $lastLoginAt
-     *
-     * @return self
      */
     public function setLastLoginAt(?\DateTime $lastLoginAt): self
     {
-        $this->initialized['lastLoginAt'] = true;
         $this->lastLoginAt = $lastLoginAt;
+
         return $this;
     }
     /**
      * @return FieldLinkedPrincipalRef|null
      */
-    public function getLinkedPrincipal(): ?FieldLinkedPrincipalRef
+    public function getLinkedPrincipal(): ?\Logres\Generated\Model\FieldLinkedPrincipalRef
     {
-        return $this->linkedPrincipal;
+        return $this->linkedPrincipal ?? null;
     }
     /**
      * @param FieldLinkedPrincipalRef|null $linkedPrincipal
-     *
-     * @return self
      */
-    public function setLinkedPrincipal(?FieldLinkedPrincipalRef $linkedPrincipal): self
+    public function setLinkedPrincipal(?\Logres\Generated\Model\FieldLinkedPrincipalRef $linkedPrincipal): self
     {
-        $this->initialized['linkedPrincipal'] = true;
         $this->linkedPrincipal = $linkedPrincipal;
+
         return $this;
     }
     /**
@@ -411,17 +371,15 @@ class FieldWorkerResponse
      */
     public function getLocked(): ?bool
     {
-        return $this->locked;
+        return $this->locked ?? null;
     }
     /**
      * @param bool|null $locked
-     *
-     * @return self
      */
     public function setLocked(?bool $locked): self
     {
-        $this->initialized['locked'] = true;
         $this->locked = $locked;
+
         return $this;
     }
     /**
@@ -429,17 +387,15 @@ class FieldWorkerResponse
      */
     public function getLockedUntil(): ?\DateTime
     {
-        return $this->lockedUntil;
+        return $this->lockedUntil ?? null;
     }
     /**
      * @param \DateTime|null $lockedUntil
-     *
-     * @return self
      */
     public function setLockedUntil(?\DateTime $lockedUntil): self
     {
-        $this->initialized['lockedUntil'] = true;
         $this->lockedUntil = $lockedUntil;
+
         return $this;
     }
     /**
@@ -447,17 +403,15 @@ class FieldWorkerResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -465,35 +419,31 @@ class FieldWorkerResponse
      */
     public function getPhone(): ?string
     {
-        return $this->phone;
+        return $this->phone ?? null;
     }
     /**
      * @param string|null $phone
-     *
-     * @return self
      */
     public function setPhone(?string $phone): self
     {
-        $this->initialized['phone'] = true;
         $this->phone = $phone;
+
         return $this;
     }
     /**
      * @return FieldWorkerPhoto|null
      */
-    public function getPhoto(): ?FieldWorkerPhoto
+    public function getPhoto(): ?\Logres\Generated\Model\FieldWorkerPhoto
     {
-        return $this->photo;
+        return $this->photo ?? null;
     }
     /**
      * @param FieldWorkerPhoto|null $photo
-     *
-     * @return self
      */
-    public function setPhoto(?FieldWorkerPhoto $photo): self
+    public function setPhoto(?\Logres\Generated\Model\FieldWorkerPhoto $photo): self
     {
-        $this->initialized['photo'] = true;
         $this->photo = $photo;
+
         return $this;
     }
     /**
@@ -501,17 +451,15 @@ class FieldWorkerResponse
      */
     public function getPinChangeRequired(): ?bool
     {
-        return $this->pinChangeRequired;
+        return $this->pinChangeRequired ?? null;
     }
     /**
      * @param bool|null $pinChangeRequired
-     *
-     * @return self
      */
     public function setPinChangeRequired(?bool $pinChangeRequired): self
     {
-        $this->initialized['pinChangeRequired'] = true;
         $this->pinChangeRequired = $pinChangeRequired;
+
         return $this;
     }
     /**
@@ -519,17 +467,15 @@ class FieldWorkerResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -537,17 +483,15 @@ class FieldWorkerResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -555,17 +499,15 @@ class FieldWorkerResponse
      */
     public function getWorkerCode(): ?string
     {
-        return $this->workerCode;
+        return $this->workerCode ?? null;
     }
     /**
      * @param string|null $workerCode
-     *
-     * @return self
      */
     public function setWorkerCode(?string $workerCode): self
     {
-        $this->initialized['workerCode'] = true;
         $this->workerCode = $workerCode;
+
         return $this;
     }
 }

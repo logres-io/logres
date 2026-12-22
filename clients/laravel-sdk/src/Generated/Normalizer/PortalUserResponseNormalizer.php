@@ -29,12 +29,15 @@ class PortalUserResponseNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\PortalUserResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\PortalUserResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('created', $data) && \is_int($data['created'])) {
@@ -50,78 +53,88 @@ class PortalUserResponseNormalizer implements DenormalizerInterface, NormalizerI
             $data['ssoManaged'] = (bool) $data['ssoManaged'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('created', $data) && $data['created'] !== null) {
-            $object->setCreated($data['created']);
+            $object->created = $data['created'];
         }
-        elseif (\array_key_exists('created', $data) && $data['created'] === null) {
-            $object->setCreated(null);
+        elseif (\array_key_exists('created', $data)) {
+            $object->created = null;
         }
         if (\array_key_exists('hasPassword', $data) && $data['hasPassword'] !== null) {
-            $object->setHasPassword($data['hasPassword']);
+            $object->hasPassword = $data['hasPassword'];
         }
-        elseif (\array_key_exists('hasPassword', $data) && $data['hasPassword'] === null) {
-            $object->setHasPassword(null);
+        elseif (\array_key_exists('hasPassword', $data)) {
+            $object->hasPassword = null;
         }
         if (\array_key_exists('identityId', $data) && $data['identityId'] !== null) {
-            $object->setIdentityId($data['identityId']);
+            $object->identityId = $data['identityId'];
         }
-        elseif (\array_key_exists('identityId', $data) && $data['identityId'] === null) {
-            $object->setIdentityId(null);
+        elseif (\array_key_exists('identityId', $data)) {
+            $object->identityId = null;
         }
         if (\array_key_exists('inviteUrl', $data) && $data['inviteUrl'] !== null) {
-            $object->setInviteUrl($data['inviteUrl']);
+            $object->inviteUrl = $data['inviteUrl'];
         }
-        elseif (\array_key_exists('inviteUrl', $data) && $data['inviteUrl'] === null) {
-            $object->setInviteUrl(null);
+        elseif (\array_key_exists('inviteUrl', $data)) {
+            $object->inviteUrl = null;
         }
         if (\array_key_exists('invited', $data) && $data['invited'] !== null) {
-            $object->setInvited($data['invited']);
+            $object->invited = $data['invited'];
         }
-        elseif (\array_key_exists('invited', $data) && $data['invited'] === null) {
-            $object->setInvited(null);
+        elseif (\array_key_exists('invited', $data)) {
+            $object->invited = null;
         }
         if (\array_key_exists('portalAppCode', $data) && $data['portalAppCode'] !== null) {
-            $object->setPortalAppCode($data['portalAppCode']);
+            $object->portalAppCode = $data['portalAppCode'];
         }
-        elseif (\array_key_exists('portalAppCode', $data) && $data['portalAppCode'] === null) {
-            $object->setPortalAppCode(null);
+        elseif (\array_key_exists('portalAppCode', $data)) {
+            $object->portalAppCode = null;
         }
         if (\array_key_exists('ssoManaged', $data) && $data['ssoManaged'] !== null) {
-            $object->setSsoManaged($data['ssoManaged']);
+            $object->ssoManaged = $data['ssoManaged'];
         }
-        elseif (\array_key_exists('ssoManaged', $data) && $data['ssoManaged'] === null) {
-            $object->setSsoManaged(null);
+        elseif (\array_key_exists('ssoManaged', $data)) {
+            $object->ssoManaged = null;
         }
         if (\array_key_exists('state', $data) && $data['state'] !== null) {
-            $object->setState($data['state']);
+            $object->state = $data['state'];
         }
-        elseif (\array_key_exists('state', $data) && $data['state'] === null) {
-            $object->setState(null);
+        elseif (\array_key_exists('state', $data)) {
+            $object->state = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['created'] = $data->getCreated();
-        $dataArray['hasPassword'] = $data->getHasPassword();
-        $dataArray['identityId'] = $data->getIdentityId();
-        if ($data->isInitialized('inviteUrl') && null !== $data->getInviteUrl()) {
-            $dataArray['inviteUrl'] = $data->getInviteUrl();
+        if (null !== ($data->created ?? null)) {
+            $dataArray['created'] = $data->created;
         }
-        $dataArray['invited'] = $data->getInvited();
-        if ($data->isInitialized('portalAppCode') && null !== $data->getPortalAppCode()) {
-            $dataArray['portalAppCode'] = $data->getPortalAppCode();
+        if (null !== ($data->hasPassword ?? null)) {
+            $dataArray['hasPassword'] = $data->hasPassword;
         }
-        if ($data->isInitialized('ssoManaged') && null !== $data->getSsoManaged()) {
-            $dataArray['ssoManaged'] = $data->getSsoManaged();
+        if (null !== ($data->identityId ?? null)) {
+            $dataArray['identityId'] = $data->identityId;
         }
-        $dataArray['state'] = $data->getState();
+        if (array_key_exists('inviteUrl', get_object_vars($data)) && null !== ($data->inviteUrl ?? null)) {
+            $dataArray['inviteUrl'] = $data->inviteUrl;
+        }
+        if (null !== ($data->invited ?? null)) {
+            $dataArray['invited'] = $data->invited;
+        }
+        if (array_key_exists('portalAppCode', get_object_vars($data)) && null !== ($data->portalAppCode ?? null)) {
+            $dataArray['portalAppCode'] = $data->portalAppCode;
+        }
+        if (array_key_exists('ssoManaged', get_object_vars($data)) && null !== ($data->ssoManaged ?? null)) {
+            $dataArray['ssoManaged'] = $data->ssoManaged;
+        }
+        if (null !== ($data->state ?? null)) {
+            $dataArray['state'] = $data->state;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

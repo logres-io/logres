@@ -12,6 +12,7 @@ import (
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/deliveryhold"
 	"github.com/logres-io/logres/internal/platform/shared/repocommon"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
@@ -104,7 +105,7 @@ func (r *Repository) FindWithFilters(ctx context.Context, status, clientID *stri
 
 // Persist implements usecasepgx.Persist[DispatchPool].
 func (r *Repository) Persist(ctx context.Context, p *DispatchPool, tx *usecasepgx.DbTx) error {
-	return r.q.WithTx(tx.Inner()).DispatchPoolUpsert(ctx, dbq.DispatchPoolUpsertParams{
+	if err := r.q.WithTx(tx.Inner()).DispatchPoolUpsert(ctx, dbq.DispatchPoolUpsertParams{
 		ID:               p.ID,
 		Code:             p.Code,
 		Name:             p.Name,
@@ -117,12 +118,18 @@ func (r *Repository) Persist(ctx context.Context, p *DispatchPool, tx *usecasepg
 		CreatedAt:        p.CreatedAt,
 		UpdatedAt:        time.Now().UTC(),
 		ApplicationID:    p.ApplicationID,
-	})
+	}); err != nil {
+		return err
+	}
+	return deliveryhold.Record(ctx, tx.Inner(), deliveryhold.Pool, p.ID, p.Status != StatusActive)
 }
 
 // Delete removes the row.
 func (r *Repository) Delete(ctx context.Context, p *DispatchPool, tx *usecasepgx.DbTx) error {
-	return r.q.WithTx(tx.Inner()).DispatchPoolDelete(ctx, p.ID)
+	if err := r.q.WithTx(tx.Inner()).DispatchPoolDelete(ctx, p.ID); err != nil {
+		return err
+	}
+	return deliveryhold.Record(ctx, tx.Inner(), deliveryhold.Pool, p.ID, false)
 }
 
 // rowToDispatchPool hydrates the entity from its row. A status value that

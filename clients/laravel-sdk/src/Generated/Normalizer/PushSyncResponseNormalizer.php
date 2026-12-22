@@ -29,76 +29,91 @@ class PushSyncResponseNormalizer implements DenormalizerInterface, NormalizerInt
     {
         $object = new \Logres\Generated\Model\PushSyncResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\PushSyncResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
         }
         if (\array_key_exists('keys', $data) && $data['keys'] !== null) {
-            $object->setKeys($this->denormalizer->denormalize($data['keys'], \Logres\Generated\Model\PushSyncCounts::class, 'json', $context));
+            $object->keys = $this->denormalizer->denormalize($data['keys'], \Logres\Generated\Model\PushSyncCounts::class, 'json', $context);
         }
-        elseif (\array_key_exists('keys', $data) && $data['keys'] === null) {
-            $object->setKeys(null);
+        elseif (\array_key_exists('keys', $data)) {
+            $object->keys = null;
         }
         if (\array_key_exists('rules', $data) && $data['rules'] !== null) {
-            $object->setRules($this->denormalizer->denormalize($data['rules'], \Logres\Generated\Model\PushSyncCounts::class, 'json', $context));
+            $object->rules = $this->denormalizer->denormalize($data['rules'], \Logres\Generated\Model\PushSyncCounts::class, 'json', $context);
         }
-        elseif (\array_key_exists('rules', $data) && $data['rules'] === null) {
-            $object->setRules(null);
+        elseif (\array_key_exists('rules', $data)) {
+            $object->rules = null;
         }
         if (\array_key_exists('syncedKids', $data) && $data['syncedKids'] !== null) {
             $values = [];
             foreach ($data['syncedKids'] as $value) {
                 $values[] = $value;
             }
-            $object->setSyncedKids($values);
+            $object->syncedKids = $values;
         }
-        elseif (\array_key_exists('syncedKids', $data) && $data['syncedKids'] === null) {
-            $object->setSyncedKids(null);
+        elseif (\array_key_exists('syncedKids', $data)) {
+            $object->syncedKids = null;
         }
         if (\array_key_exists('syncedPatterns', $data) && $data['syncedPatterns'] !== null) {
             $values_1 = [];
             foreach ($data['syncedPatterns'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setSyncedPatterns($values_1);
+            $object->syncedPatterns = $values_1;
         }
-        elseif (\array_key_exists('syncedPatterns', $data) && $data['syncedPatterns'] === null) {
-            $object->setSyncedPatterns(null);
+        elseif (\array_key_exists('syncedPatterns', $data)) {
+            $object->syncedPatterns = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['applicationCode'] = $data->getApplicationCode();
-        $dataArray['keys'] = $data->getKeys() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getKeys(), 'json', $context));
-        $dataArray['rules'] = $data->getRules() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRules(), 'json', $context));
-        $values = [];
-        foreach ($data->getSyncedKids() as $value) {
-            $values[] = $value;
+        if (null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
         }
-        $dataArray['syncedKids'] = $values;
-        $values_1 = [];
-        foreach ($data->getSyncedPatterns() as $value_1) {
-            $values_1[] = $value_1;
+        if (null !== ($data->keys ?? null)) {
+            $normalized = $this->normalizer->normalize($data->keys, 'json', $context);
+            $dataArray['keys'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
         }
-        $dataArray['syncedPatterns'] = $values_1;
+        if (null !== ($data->rules ?? null)) {
+            $normalized_1 = $this->normalizer->normalize($data->rules, 'json', $context);
+            $dataArray['rules'] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
+        }
+        if (null !== ($data->syncedKids ?? null)) {
+            $values = [];
+            foreach ($data->syncedKids as $value) {
+                $values[] = $value;
+            }
+            $dataArray['syncedKids'] = $values;
+        }
+        if (null !== ($data->syncedPatterns ?? null)) {
+            $values_1 = [];
+            foreach ($data->syncedPatterns as $value_1) {
+                $values_1[] = $value_1;
+            }
+            $dataArray['syncedPatterns'] = $values_1;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

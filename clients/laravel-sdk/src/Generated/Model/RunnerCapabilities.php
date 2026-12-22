@@ -5,49 +5,43 @@ namespace Logres\Generated\Model;
 class RunnerCapabilities
 {
     /**
-     * @var array
+     * @var iterable<string, mixed>|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
-     * @var array<string, mixed>|null
-     */
-    protected $extra;
+    public ?iterable $extra;
     /**
      * @var int|null
      */
-    protected $protocol;
+    public ?int $protocol;
     /**
      * @var string|null
      */
-    protected $runnerKind;
+    public ?string $runnerKind;
     /**
      * @var list<string>|null
      */
-    protected $runtimes;
+    public ?array $runtimes;
     /**
      * @var string|null
      */
-    protected $version;
+    public ?string $version;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * @return array<string, mixed>|null
+     * @return iterable<string, mixed>|null
      */
     public function getExtra(): ?iterable
     {
-        return $this->extra;
+        return $this->extra ?? null;
     }
     /**
-     * @param array<string, mixed>|null $extra
-     *
-     * @return self
+     * @param iterable<string, mixed>|null $extra
      */
     public function setExtra(?iterable $extra): self
     {
-        $this->initialized['extra'] = true;
         $this->extra = $extra;
+
         return $this;
     }
     /**
@@ -55,17 +49,15 @@ class RunnerCapabilities
      */
     public function getProtocol(): ?int
     {
-        return $this->protocol;
+        return $this->protocol ?? null;
     }
     /**
      * @param int|null $protocol
-     *
-     * @return self
      */
     public function setProtocol(?int $protocol): self
     {
-        $this->initialized['protocol'] = true;
         $this->protocol = $protocol;
+
         return $this;
     }
     /**
@@ -73,17 +65,15 @@ class RunnerCapabilities
      */
     public function getRunnerKind(): ?string
     {
-        return $this->runnerKind;
+        return $this->runnerKind ?? null;
     }
     /**
      * @param string|null $runnerKind
-     *
-     * @return self
      */
     public function setRunnerKind(?string $runnerKind): self
     {
-        $this->initialized['runnerKind'] = true;
         $this->runnerKind = $runnerKind;
+
         return $this;
     }
     /**
@@ -91,17 +81,15 @@ class RunnerCapabilities
      */
     public function getRuntimes(): ?array
     {
-        return $this->runtimes;
+        return $this->runtimes ?? null;
     }
     /**
      * @param list<string>|null $runtimes
-     *
-     * @return self
      */
     public function setRuntimes(?array $runtimes): self
     {
-        $this->initialized['runtimes'] = true;
         $this->runtimes = $runtimes;
+
         return $this;
     }
     /**
@@ -109,17 +97,15 @@ class RunnerCapabilities
      */
     public function getVersion(): ?string
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param string|null $version
-     *
-     * @return self
      */
     public function setVersion(?string $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

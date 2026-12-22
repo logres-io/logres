@@ -28,16 +28,19 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import org.apache.camel.CamelContext;
 import org.apache.camel.Endpoint;
 import org.apache.camel.Exchange;
 import org.apache.camel.Expression;
+import org.apache.camel.Ordered;
 import org.apache.camel.Route;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.component.aws2.s3.AWS2S3Constants;
@@ -48,6 +51,7 @@ import org.apache.camel.component.file.FileConstants;
 import org.apache.camel.component.file.GenericFile;
 import org.apache.camel.component.file.GenericFileEndpoint;
 import org.apache.camel.component.file.GenericFileOperationFailedException;
+import org.apache.camel.component.file.GenericFileOperations;
 import org.apache.camel.component.file.remote.RemoteFileOperations;
 import org.apache.camel.component.file.remote.SftpEndpoint;
 import org.apache.camel.component.kamelet.KameletEndpoint;
@@ -62,6 +66,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -77,6 +84,11 @@ import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
  * not acknowledged). A payload that cannot be read is rejected instead: the exchange ends, and the
  * source lets go of it. So is one whose jobs the platform refuses for good (a client error it would
  * repeat): kept, it would be offered and refused forever, and nothing behind it would move.
+ *
+ * <p>A database poll's payload is many rows, each marked as read on its own, so it is never rejected
+ * whole: a row that is too large or that the platform refuses is skipped, with a failure notice that
+ * names its key, and every other row is still sent. Any other failure fails the exchange, and no row
+ * is marked.
  *
  * <p>Each record carries an idempotency key made from where its payload came from ({@link
  * PayloadIdentity}) and its position in the payload, when the source can say where; the jobs of a
@@ -110,6 +122,18 @@ final class IngestionRoute extends RouteBuilder {
 
   /** Maximum detached signature envelope/sidecar size buffered in memory (512 KiB). */
   static final int MAX_SIGNATURE_BYTES = 512 * 1024;
+
+  /**
+   * The environment variable saying how long a file or object is left in place for its detached
+   * signature file to arrive, as an ISO-8601 duration; {@code PT0S} rejects it at once.
+   */
+  static final String SIGNATURE_WAIT = "INGEST_SIGNATURE_WAIT";
+
+  /** How long that is when {@link #SIGNATURE_WAIT} is not set. */
+  static final Duration DEFAULT_SIGNATURE_WAIT = Duration.ofMinutes(15);
+
+  /** How long a payload not seen again is remembered past its wait. */
+  private static final Duration FORGET_AWAITED = Duration.ofDays(1);
 
   /** Exchange property: how many records the payload was split into, once it has been. */
   static final String RECORDS = "ingestRecords";
@@ -173,6 +197,12 @@ final class IngestionRoute extends RouteBuilder {
     final @Nullable String identity;
     final @Nullable List<?> rowIdentities;
     final List<JobRecord> jobs = new ArrayList<>();
+    /** A database poll's row keys, one per job of {@code jobs}. */
+    final List<String> keys = new ArrayList<>();
+    /** The rows of a database poll that are skipped, by why. */
+    final Map<Refusal, List<String>> refused = new LinkedHashMap<>();
+    /** The first row skipped, for the notice's excerpt. */
+    @Nullable String refusedRecord;
     /** The ids of the records sent, kept only for an HTTP source; null once the platform did not give one. */
     @Nullable List<String> ids;
     boolean events;
@@ -198,6 +228,15 @@ final class IngestionRoute extends RouteBuilder {
     }
   }
 
+  /** Why a row is skipped. */
+  private record Refusal(String reason, Failure.Category category) {}
+
+  /** The most characters of row keys one notice names; a message is cut at 2000. */
+  private static final int NOTICE_KEYS = 1400;
+
+  /** The most characters of the reason a notice repeats. */
+  private static final int NOTICE_REASON = 400;
+
   private final Ingestion ingestion;
   private final SourceEndpoints endpoints;
   private final JobSink sink;
@@ -214,6 +253,9 @@ final class IngestionRoute extends RouteBuilder {
   private @Nullable ReportingPollStrategy polls;
   /** When an SQS message received again and again was last reported to the platform. */
   private volatile Instant receivesReported = Instant.MIN;
+  private Duration signatureWait = signatureWait(System.getenv(SIGNATURE_WAIT));
+  /** When each payload still waiting for its detached signature was first found without one. */
+  private final Map<String, Instant> awaited = new ConcurrentHashMap<>();
 
   IngestionRoute(
       Ingestion ingestion, SourceEndpoints endpoints, JobSink sink, ExchangeCounters counters) {
@@ -269,6 +311,29 @@ final class IngestionRoute extends RouteBuilder {
     this.counters = counters;
     this.health = health;
     this.signatureVerifier = signatureVerifier;
+  }
+
+  /** The wait a value of {@link #SIGNATURE_WAIT} asks for: the default when unset or unreadable. */
+  static Duration signatureWait(@Nullable String value) {
+    if (value == null || value.isBlank()) {
+      return DEFAULT_SIGNATURE_WAIT;
+    }
+    try {
+      Duration wait = Duration.parse(value.strip());
+      if (!wait.isNegative()) {
+        return wait;
+      }
+    } catch (DateTimeParseException e) {
+      // Said below.
+    }
+    LOG.warn("{} is not an ISO-8601 duration such as PT15M; {} is used", SIGNATURE_WAIT, DEFAULT_SIGNATURE_WAIT);
+    return DEFAULT_SIGNATURE_WAIT;
+  }
+
+  /** Sets the wait for a detached signature file, in place of the environment's. */
+  IngestionRoute signatureWaiting(Duration wait) {
+    this.signatureWait = wait;
+    return this;
   }
 
   /** Where a polled source's failures go: the counts and the ingestion's health, a secret taken out. */
@@ -345,7 +410,8 @@ final class IngestionRoute extends RouteBuilder {
     }
     work.process(this::finish)
         .doCatch(Exception.class)
-        .onWhen(IngestionRoute::payloadIsAtFault)
+        // A database poll's rows are refused one by one (add, send); what else fails keeps them all.
+        .onWhen(exchange -> !(ingestion.source() instanceof Source.DatabasePoll) && payloadIsAtFault(exchange))
         .process(this::reject)
         .end();
   }
@@ -391,7 +457,7 @@ final class IngestionRoute extends RouteBuilder {
       dispatch |= t instanceof DispatchFailedException;
     }
     // Jobs the platform did not take were reported by the ingestion's route already.
-    if (!dispatch) {
+    if (!dispatch && !awaitingSignature(cause)) {
       String message = cause == null || cause.getMessage() == null ? "a step of the route failed" : cause.getMessage();
       failures.failed(ingestion.id() + ":poll", "ingestion " + ingestion.id() + ": a step of its route failed: " + ExchangeCounters.clean(message), cause);
       pacer.sourceFailed();
@@ -406,6 +472,15 @@ final class IngestionRoute extends RouteBuilder {
       throw e;
     }
     throw new IllegalStateException("a step of the route failed", cause);
+  }
+
+  private static boolean awaitingSignature(@Nullable Throwable thrown) {
+    for (Throwable t = thrown; t != null; t = t.getCause()) {
+      if (t instanceof SignatureAwaitedException) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void split(TryDefinition work) {
@@ -434,7 +509,7 @@ final class IngestionRoute extends RouteBuilder {
     if (!sv.attached()) {
       sigBytes = exchange.getProperty(SIGNATURE, byte[].class);
       if (sigBytes == null || sigBytes.length == 0) {
-        sigBytes = loadDetachedSidecar(exchange, sv);
+        sigBytes = sidecar(exchange, sv);
       }
       if (sigBytes == null || sigBytes.length == 0) {
         throw new SignatureRejectedException("signature is required");
@@ -469,6 +544,46 @@ final class IngestionRoute extends RouteBuilder {
       // Restore the buffered bytes in case reading the payload consumed a one-shot stream.
       exchange.getMessage().setBody(payloadBytes);
     }
+  }
+
+  /**
+   * The detached signature beside the payload, or null when the source has no such files. One that
+   * is missing or empty is waited for: the payload is left in place until it has been without one
+   * for {@link #signatureWait}, and is then rejected.
+   */
+  private byte @Nullable [] sidecar(Exchange exchange, SignatureVerification sv) throws Exception {
+    String key = awaitedKey(exchange);
+    try {
+      byte[] signature = loadDetachedSidecar(exchange, sv);
+      if (signature != null && signature.length == 0) {
+        throw new SidecarMissingException("the detached signature sidecar is empty");
+      }
+      if (key != null) {
+        awaited.remove(key);
+      }
+      return signature;
+    } catch (SidecarMissingException missing) {
+      if (key != null) {
+        Instant now = clock.instant();
+        awaited.values().removeIf(since -> now.isAfter(since.plus(signatureWait).plus(FORGET_AWAITED)));
+        Instant since = awaited.computeIfAbsent(key, k -> now);
+        if (now.isBefore(since.plus(signatureWait))) {
+          throw new SignatureAwaitedException(String.valueOf(missing.getMessage()));
+        }
+        awaited.remove(key);
+      }
+      throw missing;
+    }
+  }
+
+  /** What names a file or object from one poll to the next, or null when nothing does. */
+  private static @Nullable String awaitedKey(Exchange exchange) {
+    Pending pending = pending(exchange);
+    if (pending.identity != null) {
+      return pending.identity;
+    }
+    String path = exchange.getMessage().getHeader(FileConstants.FILE_ABSOLUTE_PATH, String.class);
+    return path != null ? path : resolveFilename(exchange);
   }
 
   private static byte[] readBoundedPayload(Exchange exchange) throws IOException, SignatureRejectedException {
@@ -567,12 +682,101 @@ final class IngestionRoute extends RouteBuilder {
     }
     Endpoint from = exchange.getFromEndpoint();
     if (from instanceof SftpEndpoint sftpEndpoint) {
-      return readSftpSidecar(sftpEndpoint, exchange, suffix);
+      byte[] signature = readSftpSidecar(sftpEndpoint, exchange, suffix);
+      moveWithPayload(exchange, done -> moveSftpSidecar(sftpEndpoint, done, suffix));
+      return signature;
     }
     if (from instanceof AWS2S3Endpoint s3Endpoint) {
-      return readS3Sidecar(s3Endpoint, exchange, suffix);
+      byte[] signature = readS3Sidecar(s3Endpoint, exchange, suffix);
+      moveWithPayload(exchange, done -> moveS3Sidecar(s3Endpoint, done, suffix));
+      return signature;
     }
     return null;
+  }
+
+  /** Moves a signature file once the source has moved its payload, and not before. */
+  private interface SidecarMove {
+    void run(Exchange done) throws Exception;
+  }
+
+  private void moveWithPayload(Exchange exchange, SidecarMove move) {
+    exchange
+        .getExchangeExtension()
+        .addOnCompletion(
+            new SynchronizationAdapter() {
+              @Override
+              public void onComplete(Exchange done) {
+                try {
+                  move.run(done);
+                } catch (Exception e) {
+                  // Left where it is: it is not read as a payload.
+                  LOG.warn("ingestion {}: a signature file could not be moved with its payload: {}", ingestion.id(), ExchangeCounters.clean(e.getMessage()));
+                }
+              }
+
+              @Override
+              public int getOrder() {
+                // After the source's own completion, which moves the payload.
+                return Ordered.LOWEST;
+              }
+            });
+  }
+
+  private static void moveS3Sidecar(AWS2S3Endpoint endpoint, Exchange done, String suffix) {
+    String bucket = done.getMessage().getHeader(AWS2S3Constants.BUCKET_NAME, String.class);
+    String key = done.getMessage().getHeader(AWS2S3Constants.KEY, String.class);
+    String folder = done.getProperty(FOLDER, String.class);
+    S3Client client = endpoint.getS3Client();
+    try {
+      client.headObject(HeadObjectRequest.builder().bucket(bucket).key(key).build());
+      // The payload is still there: it is read again, and needs its signature.
+      return;
+    } catch (NoSuchKeyException e) {
+      // Moved.
+    }
+    String sidecar = key + suffix;
+    client.copyObject(
+        CopyObjectRequest.builder().sourceBucket(bucket).sourceKey(sidecar).destinationBucket(bucket).destinationKey(folder + "/" + sidecar).build());
+    client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(sidecar).build());
+  }
+
+  private void moveSftpSidecar(SftpEndpoint endpoint, Exchange done, String suffix) throws Exception {
+    String path = done.getMessage().getHeader(FileConstants.FILE_ABSOLUTE_PATH, String.class);
+    if (path == null || path.isBlank()) {
+      path = done.getMessage().getHeader(FileConstants.FILE_PATH, String.class);
+    }
+    String folder = done.getProperty(FOLDER, String.class);
+    if (path == null || folder == null) {
+      return;
+    }
+    RemoteFileOperations<?> ops = endpoint.createRemoteFileOperations();
+    Exchange connection = new DefaultExchange(getContext());
+    if (!ops.connect(endpoint.getConfiguration(), connection)) {
+      throw new IOException("could not connect to SFTP server to move the signature sidecar");
+    }
+    try {
+      moveSidecar(ops, path, folder, suffix);
+    } finally {
+      ops.disconnect();
+    }
+  }
+
+  /** Moves {@code path + suffix} into {@code folder} beside it, once {@code path} is no longer there. */
+  static void moveSidecar(GenericFileOperations<?> files, String path, String folder, String suffix) {
+    if (files.existsFile(path)) {
+      // The payload is still there: it is read again, and needs its signature.
+      return;
+    }
+    int slash = path.lastIndexOf('/');
+    String into = path.substring(0, slash + 1) + folder;
+    String target = into + "/" + path.substring(slash + 1) + suffix;
+    files.buildDirectory(into, path.startsWith("/"));
+    if (files.existsFile(target)) {
+      files.deleteFile(target);
+    }
+    if (!files.renameFile(path + suffix, target)) {
+      throw new GenericFileOperationFailedException("the signature sidecar could not be renamed to " + target);
+    }
   }
 
   private static byte[] readLocalSidecar(Path payloadPath, String suffix) throws IOException, SignatureRejectedException {
@@ -582,7 +786,7 @@ final class IngestionRoute extends RouteBuilder {
     }
     Path sidecar = payloadPath.resolveSibling(fileName.toString() + suffix);
     if (!Files.isRegularFile(sidecar)) {
-      throw new SignatureRejectedException("missing detached signature sidecar: " + sidecar.getFileName());
+      throw new SidecarMissingException("missing detached signature sidecar: " + sidecar.getFileName());
     }
     long size = Files.size(sidecar);
     if (size > MAX_SIGNATURE_BYTES) {
@@ -609,11 +813,11 @@ final class IngestionRoute extends RouteBuilder {
         throw new IOException("could not connect to SFTP server to read signature sidecar");
       }
       if (!ops.existsFile(sidecarPath)) {
-        throw new SignatureRejectedException("missing detached signature sidecar: " + basename(sidecarPath));
+        throw new SidecarMissingException("missing detached signature sidecar: " + basename(sidecarPath));
       }
       boolean retrieved = ops.retrieveFile(sidecarPath, sidecarExchange, -1);
       if (!retrieved) {
-        throw new SignatureRejectedException("missing detached signature sidecar: " + basename(sidecarPath));
+        throw new SidecarMissingException("missing detached signature sidecar: " + basename(sidecarPath));
       }
       InputStream in = sidecarExchange.getIn().getBody(InputStream.class);
       if (in != null) {
@@ -621,7 +825,7 @@ final class IngestionRoute extends RouteBuilder {
       }
       byte[] bytes = sidecarExchange.getIn().getBody(byte[].class);
       if (bytes == null || bytes.length == 0) {
-        throw new SignatureRejectedException("detached signature sidecar is empty: " + basename(sidecarPath));
+        throw new SidecarMissingException("detached signature sidecar is empty: " + basename(sidecarPath));
       }
       if (bytes.length > MAX_SIGNATURE_BYTES) {
         throw new SignatureRejectedException("detached signature sidecar exceeds maximum allowed size of " + MAX_SIGNATURE_BYTES + " bytes");
@@ -657,10 +861,10 @@ final class IngestionRoute extends RouteBuilder {
     try (InputStream in = client.getObject(GetObjectRequest.builder().bucket(bucket).key(sidecarKey).build())) {
       return readBoundedStream(in, MAX_SIGNATURE_BYTES, "detached signature sidecar");
     } catch (NoSuchKeyException e) {
-      throw new SignatureRejectedException("missing detached signature sidecar: " + basename(sidecarKey), e);
+      throw new SidecarMissingException("missing detached signature sidecar: " + basename(sidecarKey), e);
     } catch (S3Exception e) {
       if (e.statusCode() == 404) {
-        throw new SignatureRejectedException("missing detached signature sidecar: " + basename(sidecarKey), e);
+        throw new SidecarMissingException("missing detached signature sidecar: " + basename(sidecarKey), e);
       }
       throw new IOException("failed to read detached signature sidecar from S3: " + e.getMessage(), e);
     }
@@ -693,6 +897,7 @@ final class IngestionRoute extends RouteBuilder {
       }
       if (t instanceof DispatchFailedException
           || t instanceof PlatformUnavailableException
+          || t instanceof SignatureAwaitedException
           || t instanceof InterruptedException
           || transientRead(t)) {
         return false;
@@ -734,6 +939,7 @@ final class IngestionRoute extends RouteBuilder {
     Pending pending = pending(exchange);
     pending.rejected = true;
     pending.jobs.clear();
+    pending.keys.clear();
     pending.bytes = 0;
     exchange.setProperty(RECORDS, (long) pending.read);
     exchange.setProperty(REJECTED, reason);
@@ -808,6 +1014,12 @@ final class IngestionRoute extends RouteBuilder {
 
               @Override
               public void onFailure(Exchange done) {
+                Exception waiting = done.getException();
+                if (waiting != null && awaitingSignature(waiting)) {
+                  // Nothing failed: the payload stays for the next poll.
+                  LOG.debug("ingestion {}: a payload waits for its detached signature: {}", ingestion.id(), waiting.getMessage());
+                  return;
+                }
                 counters.exchangeFailed(ingestion);
                 // Camel wraps it; the platform's own reason is under the DispatchFailedException.
                 Throwable cause = done.getException();
@@ -822,13 +1034,18 @@ final class IngestionRoute extends RouteBuilder {
                   }
                 }
                 failedExchange(cause, dispatch);
+                boolean refused = false;
+                for (Throwable t = done.getException(); t != null; t = t.getCause()) {
+                  refused |= t instanceof PlatformRefusedException;
+                }
                 counters.failure(
                     ingestion,
                     // Not taken by the platform, or a read cut off: either way the source keeps the payload.
-                    dispatch ? Failure.Kind.NOT_DISPATCHED : Failure.Kind.SOURCE,
+                    refused ? Failure.Kind.REJECTED : dispatch ? Failure.Kind.NOT_DISPATCHED : Failure.Kind.SOURCE,
                     cause == null ? "the payload was not taken" : cause.getMessage(),
                     (long) pending.read,
-                    excerpt(done, pending));
+                    excerpt(done, pending),
+                    refused ? Failure.Category.REJECTED : null);
                 traced(capture, pending, sourceHeaders, heldBody, done, "failed", cause == null ? "the payload was not taken" : cause.getMessage());
               }
             });
@@ -1135,18 +1352,34 @@ final class IngestionRoute extends RouteBuilder {
     Target target = ingestion.target();
     int position = pending.read;
     pending.read++;
+    @Nullable String row = null;
+    if (pending.rowIdentities != null) {
+      row = rowKey(exchange, pending);
+      if (row == null) {
+        // Nothing could mark it as read, and two such rows would share one idempotency key.
+        unmarkable(pending);
+        return;
+      }
+    }
     JobRecord job =
         new JobRecord(record.strip(), contentType(exchange), pending.messageGroup, externalId(exchange, pending, position), pending.correlationId, null);
     long size = Identities.encodedSize(job) + 1L;
     if (size + ENVELOPE > JobRecord.MAX_REQUEST_BYTES) {
-      throw new IllegalArgumentException(
-          "record " + pending.read + " is " + size + " bytes as JSON; the platform takes at most " + JobRecord.MAX_REQUEST_BYTES + " in one request");
+      String why = " bytes as JSON; the platform takes at most " + JobRecord.MAX_REQUEST_BYTES + " in one request";
+      if (row != null) {
+        refuse(pending, row, record, "the row is over " + JobRecord.MAX_REQUEST_BYTES + " bytes as JSON", Failure.Category.PAYLOAD);
+        return;
+      }
+      throw new IllegalArgumentException("record " + pending.read + " is " + size + why);
     }
     // Within the size the platform takes, measured as it is sent; a record past the target goes on its own.
     if (!pending.jobs.isEmpty() && pending.bytes + size + ENVELOPE > JobRecord.TARGET_REQUEST_BYTES) {
       flush(pending);
     }
     pending.jobs.add(job);
+    if (row != null) {
+      pending.keys.add(row);
+    }
     pending.bytes += size;
     if (pending.jobs.size() >= Math.clamp(target.batchSize(), 1, JobRecord.MAX_PER_REQUEST)) {
       flush(pending);
@@ -1169,9 +1402,66 @@ final class IngestionRoute extends RouteBuilder {
     };
   }
 
+  /** A database row's key as a notice names it ({@code column=value}), or null when it has none. */
+  private static @Nullable String rowKey(Exchange exchange, Pending pending) {
+    List<?> rows = pending.rowIdentities;
+    Integer index = exchange.getProperty(Exchange.SPLIT_INDEX, Integer.class);
+    if (rows == null || index == null || index < 0 || index >= rows.size() || rows.get(index) == null) {
+      return null;
+    }
+    String identity = String.valueOf(rows.get(index));
+    return identity.substring(identity.indexOf('|') + 1);
+  }
+
+  /** A row with no key is left as it is, not sent, and said so: in the log a line a minute at most. */
+  private void unmarkable(Pending pending) {
+    String message = "a row whose key column is NULL cannot be marked as read; it is not sent and stays pending";
+    failures.failed(ingestion.id() + ":rows", "ingestion " + ingestion.id() + ": " + message, null);
+    pending.refused.computeIfAbsent(new Refusal(message, Failure.Category.PAYLOAD), k -> new ArrayList<>());
+  }
+
+  private void refuse(Pending pending, String row, String record, String reason, Failure.Category category) {
+    pending.refused.computeIfAbsent(new Refusal(Text.cut(reason, NOTICE_REASON), category), k -> new ArrayList<>()).add(row);
+    if (pending.refusedRecord == null) {
+      pending.refusedRecord = record;
+    }
+  }
+
+  /**
+   * One notice for each reason rows were skipped, naming their keys, and as many as it takes to
+   * name them all. Only when the poll's other rows were sent: until then nothing is skipped.
+   */
+  private void noticeRefused(Pending pending) {
+    for (Map.Entry<Refusal, List<String>> entry : pending.refused.entrySet()) {
+      Refusal refusal = entry.getKey();
+      List<String> rows = entry.getValue();
+      if (rows.isEmpty()) {
+        notice(pending, refusal, refusal.reason());
+        continue;
+      }
+      StringBuilder keys = new StringBuilder();
+      int named = 0;
+      for (int i = 0; i < rows.size(); i++) {
+        keys.append(keys.isEmpty() ? "" : ", ").append(rows.get(i));
+        named++;
+        if (keys.length() >= NOTICE_KEYS || i == rows.size() - 1) {
+          notice(pending, refusal, "skipped " + named + " row(s), not read again: " + keys + ": " + refusal.reason());
+          keys.setLength(0);
+          named = 0;
+        }
+      }
+    }
+  }
+
+  private void notice(Pending pending, Refusal refusal, String message) {
+    LOG.warn("ingestion {}: {}", ingestion.id(), ExchangeCounters.clean(message));
+    counters.failure(ingestion, Failure.Kind.REJECTED, message, (long) pending.read, pending.refusedRecord, refusal.category());
+  }
+
   private void finish(Exchange exchange) throws Exception {
     Pending pending = pending(exchange);
     flush(pending);
+    noticeRefused(pending);
     exchange.setProperty(RECORDS, (long) pending.read);
     if (ingestion.source() instanceof Source.Http) {
       exchange.setProperty(CREATED, new Created(pending.events, pending.ids));
@@ -1192,8 +1482,18 @@ final class IngestionRoute extends RouteBuilder {
       return;
     }
     List<JobRecord> batch = List.copyOf(pending.jobs);
+    List<String> rows = List.copyOf(pending.keys);
     pending.jobs.clear();
+    pending.keys.clear();
     pending.bytes = 0;
+    send(pending, batch, rows);
+  }
+
+  /**
+   * Sends one batch ({@link #flush}). {@code rows} are a database poll's row keys, one per record,
+   * and empty for every other source.
+   */
+  private void send(Pending pending, List<JobRecord> batch, List<String> rows) throws Exception {
     Duration wait = FIRST_BACKOFF;
     Exception lastFailure = null;
     for (int attempt = 1; ; attempt++) {
@@ -1214,9 +1514,15 @@ final class IngestionRoute extends RouteBuilder {
         throw new DispatchFailedException(e);
       } catch (RejectedException e) {
         sink.settled(e);
-        throw new PlatformRefusedException(e);
+        if (rows.isEmpty()) {
+          throw new PlatformRefusedException(e);
+        }
+        refusedRows(pending, batch, rows, e);
+        return;
       } catch (Exception e) {
-        if (attempt >= ATTEMPTS) {
+        // The platform took the other records of this batch: one without a key would be made again.
+        boolean again = !(e instanceof PayloadStoreUnavailableException) || batch.stream().allMatch(job -> job.externalId() != null);
+        if (attempt >= ATTEMPTS || !again) {
           sink.settled(e);
           throw new DispatchFailedException(e);
         }
@@ -1227,8 +1533,45 @@ final class IngestionRoute extends RouteBuilder {
         wait = wait.multipliedBy(3);
       }
     }
-    pending.sent += batch.size();
-    counters.dispatched(ingestion, batch.size());
+    sent(pending, batch.size());
+  }
+
+  private void sent(Pending pending, int count) {
+    if (count > 0) {
+      pending.sent += count;
+      counters.dispatched(ingestion, count);
+    }
+  }
+
+  /**
+   * A database batch the platform refused. Records it named are skipped and the rest were taken. A
+   * whole request refused for what may be one row's fault is sent again a row at a time, and a row
+   * refused on its own is skipped. Any other refusal is not a row's: the exchange fails and the
+   * rows are kept.
+   */
+  private void refusedRows(Pending pending, List<JobRecord> batch, List<String> rows, RejectedException refused) throws Exception {
+    List<JobResult> records = refused.records();
+    if (!records.isEmpty()) {
+      for (JobResult result : records) {
+        int i = result.index();
+        if (i < 0 || i >= batch.size()) {
+          throw new PlatformRefusedException(refused);
+        }
+        refuse(pending, rows.get(i), batch.get(i).payload(), "the platform refused it: " + result.error(), Failure.Category.REJECTED);
+      }
+      sent(pending, batch.size() - records.size());
+      return;
+    }
+    if (refused.status() != 400 && refused.status() != 413 && refused.status() != 422) {
+      throw new PlatformRefusedException(refused);
+    }
+    if (batch.size() > 1) {
+      for (int i = 0; i < batch.size(); i++) {
+        send(pending, List.of(batch.get(i)), List.of(rows.get(i)));
+      }
+      return;
+    }
+    refuse(pending, rows.getFirst(), batch.getFirst().payload(), "the platform refused it: " + refused.getMessage(), Failure.Category.REJECTED);
   }
 
   /** Keeps the ids of an HTTP payload's records, in order, to answer the caller with. */

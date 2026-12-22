@@ -5,89 +5,71 @@ namespace Logres\Generated\Model;
 class RollbackResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * false when the branch was already rolled back to the embedded bundle
      *
      * @var bool|null
      */
-    protected $created;
+    public ?bool $created;
     /**
      * @var AppUpdateResponse|null
      */
-    protected $update;
+    public ?AppUpdateResponse $update;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * false when the branch was already rolled back to the embedded bundle
-     *
      * @return bool|null
      */
     public function getCreated(): ?bool
     {
-        return $this->created;
+        return $this->created ?? null;
     }
     /**
-     * false when the branch was already rolled back to the embedded bundle
-     *
      * @param bool|null $created
-     *
-     * @return self
      */
     public function setCreated(?bool $created): self
     {
-        $this->initialized['created'] = true;
         $this->created = $created;
+
         return $this;
     }
     /**
      * @return AppUpdateResponse|null
      */
-    public function getUpdate(): ?AppUpdateResponse
+    public function getUpdate(): ?\Logres\Generated\Model\AppUpdateResponse
     {
-        return $this->update;
+        return $this->update ?? null;
     }
     /**
      * @param AppUpdateResponse|null $update
-     *
-     * @return self
      */
-    public function setUpdate(?AppUpdateResponse $update): self
+    public function setUpdate(?\Logres\Generated\Model\AppUpdateResponse $update): self
     {
-        $this->initialized['update'] = true;
         $this->update = $update;
+
         return $this;
     }
 }

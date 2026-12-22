@@ -29,12 +29,15 @@ class CreateIdentityProviderRequestNormalizer implements DenormalizerInterface, 
     {
         $object = new \Logres\Generated\Model\CreateIdentityProviderRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\CreateIdentityProviderRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('oidcMultiTenant', $data) && \is_int($data['oidcMultiTenant'])) {
@@ -44,11 +47,11 @@ class CreateIdentityProviderRequestNormalizer implements DenormalizerInterface, 
             $data['syncRolesFromIdp'] = (bool) $data['syncRolesFromIdp'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('allowedEmailDomains', $data) && $data['allowedEmailDomains'] !== null) {
@@ -56,11 +59,11 @@ class CreateIdentityProviderRequestNormalizer implements DenormalizerInterface, 
             foreach ($data['allowedEmailDomains'] as $value) {
                 $values[] = $value;
             }
-            $object->setAllowedEmailDomains($values);
+            $object->allowedEmailDomains = $values;
             unset($data['allowedEmailDomains']);
         }
-        elseif (\array_key_exists('allowedEmailDomains', $data) && $data['allowedEmailDomains'] === null) {
-            $object->setAllowedEmailDomains(null);
+        elseif (\array_key_exists('allowedEmailDomains', $data)) {
+            $object->allowedEmailDomains = null;
             unset($data['allowedEmailDomains']);
         }
         if (\array_key_exists('allowedRoleIds', $data) && $data['allowedRoleIds'] !== null) {
@@ -68,107 +71,107 @@ class CreateIdentityProviderRequestNormalizer implements DenormalizerInterface, 
             foreach ($data['allowedRoleIds'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setAllowedRoleIds($values_1);
+            $object->allowedRoleIds = $values_1;
             unset($data['allowedRoleIds']);
         }
-        elseif (\array_key_exists('allowedRoleIds', $data) && $data['allowedRoleIds'] === null) {
-            $object->setAllowedRoleIds(null);
+        elseif (\array_key_exists('allowedRoleIds', $data)) {
+            $object->allowedRoleIds = null;
             unset($data['allowedRoleIds']);
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
             unset($data['code']);
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
             unset($data['code']);
         }
         if (\array_key_exists('mappingScope', $data) && $data['mappingScope'] !== null) {
-            $object->setMappingScope($data['mappingScope']);
+            $object->mappingScope = $data['mappingScope'];
             unset($data['mappingScope']);
         }
-        elseif (\array_key_exists('mappingScope', $data) && $data['mappingScope'] === null) {
-            $object->setMappingScope(null);
+        elseif (\array_key_exists('mappingScope', $data)) {
+            $object->mappingScope = null;
             unset($data['mappingScope']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
             unset($data['name']);
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
             unset($data['name']);
         }
         if (\array_key_exists('oidcClientAuthMethod', $data) && $data['oidcClientAuthMethod'] !== null) {
-            $object->setOidcClientAuthMethod($data['oidcClientAuthMethod']);
+            $object->oidcClientAuthMethod = $data['oidcClientAuthMethod'];
             unset($data['oidcClientAuthMethod']);
         }
-        elseif (\array_key_exists('oidcClientAuthMethod', $data) && $data['oidcClientAuthMethod'] === null) {
-            $object->setOidcClientAuthMethod(null);
+        elseif (\array_key_exists('oidcClientAuthMethod', $data)) {
+            $object->oidcClientAuthMethod = null;
             unset($data['oidcClientAuthMethod']);
         }
         if (\array_key_exists('oidcClientId', $data) && $data['oidcClientId'] !== null) {
-            $object->setOidcClientId($data['oidcClientId']);
+            $object->oidcClientId = $data['oidcClientId'];
             unset($data['oidcClientId']);
         }
-        elseif (\array_key_exists('oidcClientId', $data) && $data['oidcClientId'] === null) {
-            $object->setOidcClientId(null);
+        elseif (\array_key_exists('oidcClientId', $data)) {
+            $object->oidcClientId = null;
             unset($data['oidcClientId']);
         }
         if (\array_key_exists('oidcClientSecretRef', $data) && $data['oidcClientSecretRef'] !== null) {
-            $object->setOidcClientSecretRef($data['oidcClientSecretRef']);
+            $object->oidcClientSecretRef = $data['oidcClientSecretRef'];
             unset($data['oidcClientSecretRef']);
         }
-        elseif (\array_key_exists('oidcClientSecretRef', $data) && $data['oidcClientSecretRef'] === null) {
-            $object->setOidcClientSecretRef(null);
+        elseif (\array_key_exists('oidcClientSecretRef', $data)) {
+            $object->oidcClientSecretRef = null;
             unset($data['oidcClientSecretRef']);
         }
         if (\array_key_exists('oidcIssuerPattern', $data) && $data['oidcIssuerPattern'] !== null) {
-            $object->setOidcIssuerPattern($data['oidcIssuerPattern']);
+            $object->oidcIssuerPattern = $data['oidcIssuerPattern'];
             unset($data['oidcIssuerPattern']);
         }
-        elseif (\array_key_exists('oidcIssuerPattern', $data) && $data['oidcIssuerPattern'] === null) {
-            $object->setOidcIssuerPattern(null);
+        elseif (\array_key_exists('oidcIssuerPattern', $data)) {
+            $object->oidcIssuerPattern = null;
             unset($data['oidcIssuerPattern']);
         }
         if (\array_key_exists('oidcIssuerUrl', $data) && $data['oidcIssuerUrl'] !== null) {
-            $object->setOidcIssuerUrl($data['oidcIssuerUrl']);
+            $object->oidcIssuerUrl = $data['oidcIssuerUrl'];
             unset($data['oidcIssuerUrl']);
         }
-        elseif (\array_key_exists('oidcIssuerUrl', $data) && $data['oidcIssuerUrl'] === null) {
-            $object->setOidcIssuerUrl(null);
+        elseif (\array_key_exists('oidcIssuerUrl', $data)) {
+            $object->oidcIssuerUrl = null;
             unset($data['oidcIssuerUrl']);
         }
         if (\array_key_exists('oidcMultiTenant', $data) && $data['oidcMultiTenant'] !== null) {
-            $object->setOidcMultiTenant($data['oidcMultiTenant']);
+            $object->oidcMultiTenant = $data['oidcMultiTenant'];
             unset($data['oidcMultiTenant']);
         }
-        elseif (\array_key_exists('oidcMultiTenant', $data) && $data['oidcMultiTenant'] === null) {
-            $object->setOidcMultiTenant(null);
+        elseif (\array_key_exists('oidcMultiTenant', $data)) {
+            $object->oidcMultiTenant = null;
             unset($data['oidcMultiTenant']);
         }
         if (\array_key_exists('primaryClientId', $data) && $data['primaryClientId'] !== null) {
-            $object->setPrimaryClientId($data['primaryClientId']);
+            $object->primaryClientId = $data['primaryClientId'];
             unset($data['primaryClientId']);
         }
-        elseif (\array_key_exists('primaryClientId', $data) && $data['primaryClientId'] === null) {
-            $object->setPrimaryClientId(null);
+        elseif (\array_key_exists('primaryClientId', $data)) {
+            $object->primaryClientId = null;
             unset($data['primaryClientId']);
         }
         if (\array_key_exists('syncRolesFromIdp', $data) && $data['syncRolesFromIdp'] !== null) {
-            $object->setSyncRolesFromIdp($data['syncRolesFromIdp']);
+            $object->syncRolesFromIdp = $data['syncRolesFromIdp'];
             unset($data['syncRolesFromIdp']);
         }
-        elseif (\array_key_exists('syncRolesFromIdp', $data) && $data['syncRolesFromIdp'] === null) {
-            $object->setSyncRolesFromIdp(null);
+        elseif (\array_key_exists('syncRolesFromIdp', $data)) {
+            $object->syncRolesFromIdp = null;
             unset($data['syncRolesFromIdp']);
         }
         if (\array_key_exists('type', $data) && $data['type'] !== null) {
-            $object->setType($data['type']);
+            $object->type = $data['type'];
             unset($data['type']);
         }
-        elseif (\array_key_exists('type', $data) && $data['type'] === null) {
-            $object->setType(null);
+        elseif (\array_key_exists('type', $data)) {
+            $object->type = null;
             unset($data['type']);
         }
         foreach ($data as $key => $value_2) {
@@ -181,50 +184,56 @@ class CreateIdentityProviderRequestNormalizer implements DenormalizerInterface, 
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('allowedEmailDomains') && null !== $data->getAllowedEmailDomains()) {
+        if (array_key_exists('allowedEmailDomains', get_object_vars($data)) && null !== ($data->allowedEmailDomains ?? null)) {
             $values = [];
-            foreach ($data->getAllowedEmailDomains() as $value) {
+            foreach ($data->allowedEmailDomains as $value) {
                 $values[] = $value;
             }
             $dataArray['allowedEmailDomains'] = $values;
         }
-        if ($data->isInitialized('allowedRoleIds') && null !== $data->getAllowedRoleIds()) {
+        if (array_key_exists('allowedRoleIds', get_object_vars($data)) && null !== ($data->allowedRoleIds ?? null)) {
             $values_1 = [];
-            foreach ($data->getAllowedRoleIds() as $value_1) {
+            foreach ($data->allowedRoleIds as $value_1) {
                 $values_1[] = $value_1;
             }
             $dataArray['allowedRoleIds'] = $values_1;
         }
-        $dataArray['code'] = $data->getCode();
-        if ($data->isInitialized('mappingScope') && null !== $data->getMappingScope()) {
-            $dataArray['mappingScope'] = $data->getMappingScope();
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('oidcClientAuthMethod') && null !== $data->getOidcClientAuthMethod()) {
-            $dataArray['oidcClientAuthMethod'] = $data->getOidcClientAuthMethod();
+        if (array_key_exists('mappingScope', get_object_vars($data)) && null !== ($data->mappingScope ?? null)) {
+            $dataArray['mappingScope'] = $data->mappingScope;
         }
-        if ($data->isInitialized('oidcClientId') && null !== $data->getOidcClientId()) {
-            $dataArray['oidcClientId'] = $data->getOidcClientId();
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
         }
-        if ($data->isInitialized('oidcClientSecretRef') && null !== $data->getOidcClientSecretRef()) {
-            $dataArray['oidcClientSecretRef'] = $data->getOidcClientSecretRef();
+        if (array_key_exists('oidcClientAuthMethod', get_object_vars($data)) && null !== ($data->oidcClientAuthMethod ?? null)) {
+            $dataArray['oidcClientAuthMethod'] = $data->oidcClientAuthMethod;
         }
-        if ($data->isInitialized('oidcIssuerPattern') && null !== $data->getOidcIssuerPattern()) {
-            $dataArray['oidcIssuerPattern'] = $data->getOidcIssuerPattern();
+        if (array_key_exists('oidcClientId', get_object_vars($data)) && null !== ($data->oidcClientId ?? null)) {
+            $dataArray['oidcClientId'] = $data->oidcClientId;
         }
-        if ($data->isInitialized('oidcIssuerUrl') && null !== $data->getOidcIssuerUrl()) {
-            $dataArray['oidcIssuerUrl'] = $data->getOidcIssuerUrl();
+        if (array_key_exists('oidcClientSecretRef', get_object_vars($data)) && null !== ($data->oidcClientSecretRef ?? null)) {
+            $dataArray['oidcClientSecretRef'] = $data->oidcClientSecretRef;
         }
-        if ($data->isInitialized('oidcMultiTenant') && null !== $data->getOidcMultiTenant()) {
-            $dataArray['oidcMultiTenant'] = $data->getOidcMultiTenant();
+        if (array_key_exists('oidcIssuerPattern', get_object_vars($data)) && null !== ($data->oidcIssuerPattern ?? null)) {
+            $dataArray['oidcIssuerPattern'] = $data->oidcIssuerPattern;
         }
-        if ($data->isInitialized('primaryClientId') && null !== $data->getPrimaryClientId()) {
-            $dataArray['primaryClientId'] = $data->getPrimaryClientId();
+        if (array_key_exists('oidcIssuerUrl', get_object_vars($data)) && null !== ($data->oidcIssuerUrl ?? null)) {
+            $dataArray['oidcIssuerUrl'] = $data->oidcIssuerUrl;
         }
-        if ($data->isInitialized('syncRolesFromIdp') && null !== $data->getSyncRolesFromIdp()) {
-            $dataArray['syncRolesFromIdp'] = $data->getSyncRolesFromIdp();
+        if (array_key_exists('oidcMultiTenant', get_object_vars($data)) && null !== ($data->oidcMultiTenant ?? null)) {
+            $dataArray['oidcMultiTenant'] = $data->oidcMultiTenant;
         }
-        $dataArray['type'] = $data->getType();
+        if (array_key_exists('primaryClientId', get_object_vars($data)) && null !== ($data->primaryClientId ?? null)) {
+            $dataArray['primaryClientId'] = $data->primaryClientId;
+        }
+        if (array_key_exists('syncRolesFromIdp', get_object_vars($data)) && null !== ($data->syncRolesFromIdp ?? null)) {
+            $dataArray['syncRolesFromIdp'] = $data->syncRolesFromIdp;
+        }
+        if (null !== ($data->type ?? null)) {
+            $dataArray['type'] = $data->type;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value_2) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_2;

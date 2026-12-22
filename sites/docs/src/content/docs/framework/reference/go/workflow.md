@@ -2508,7 +2508,7 @@ RunTimeout overrides the workflow kind's DefaultTimeout for this run (0 disables
 func Unique(key string) StartOption
 ```
 
-Unique enforces that at most one active run of this workflow kind exists for (client, key). By default a duplicate start fails the use case with BUSINESS\_RULE / WORKFLOW\_ALREADY\_ACTIVE; pass [UniqueSkipIfActive](#UniqueSkipIfActive) to instead succeed as a no-op referencing the active run.
+Unique enforces that at most one active run of this workflow kind exists for (client, key). By default a duplicate start fails the use case with BUSINESS\_RULE / WORKFLOW\_ALREADY\_ACTIVE; its detail existingRunId names the active run. Pass [UniqueSkipIfActive](#UniqueSkipIfActive) to start nothing instead.
 
 <p class="fc-api-src">Declared in <code>go/workflow/plan.go</code></p>
 
@@ -2523,7 +2523,9 @@ Unique enforces that at most one active run of this workflow kind exists for (cl
 func UniqueSkipIfActive() StartOption
 ```
 
-UniqueSkipIfActive makes a duplicate [Unique](#Unique) start a safe no-op instead of a BUSINESS\_RULE error.
+UniqueSkipIfActive makes a duplicate [Unique](#Unique) start do nothing instead of failing the use case: the use case commits, no run is started, and the active run is left as it is. The input, claims and attributes of the duplicate are dropped.
+
+[Started.ID](#Started.ID) is then the id of a run that does not exist and never will: it is made before the key is looked at, and neither [Start](#Start) nor the use case says that the start was skipped. Do not store the id or put it in an event as if it named the run; [Workflows.View](#Workflows.View) does not find it. Where the caller needs the run, leave this option out: the refusal names the active run.
 
 <p class="fc-api-src">Declared in <code>go/workflow/plan.go</code></p>
 
@@ -2594,7 +2596,7 @@ _, _ = requestReturn.Run(context.Background(), cx, RequestReturn{OrderID: "ord_1
 func (s Started) ID() string
 ```
 
-ID returns the run id (wfr\_\<TSID>) that will be written when the plan commits.
+ID returns the run id (wfr\_\<TSID>) that will be written when the plan commits, unless the start is a duplicate skipped by [UniqueSkipIfActive](#UniqueSkipIfActive): then no run ever has this id.
 
 <p class="fc-api-src">Declared in <code>go/workflow/plan.go</code></p>
 

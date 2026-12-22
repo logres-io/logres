@@ -95,7 +95,7 @@ func (v *TokenValidator) Validate(ctx context.Context, token string) (*AuthConte
 	if err != nil {
 		return nil, err
 	}
-	set, err := v.cache.Get(ctx, jwksURL)
+	set, err := v.cache.getForKid(ctx, jwksURL, kid)
 	if err != nil {
 		return nil, newErr(KindDiscovery, "fetch JWKS: "+err.Error())
 	}
@@ -181,9 +181,26 @@ type JwksCache struct {
 	rwInt      time.Duration
 	httpClient *http.Client
 
-	mu        sync.Mutex
-	attempted map[string]bool // URLs whose first fetch has been tried
+	mu           sync.Mutex
+	fetches      map[string]*jwksFetch // the latest on-demand fetch of each URL
+	refetchEvery time.Duration         // jwksRefetchInterval unless a test sets it
 }
+
+// jwksFetch is one on-demand fetch of a key set, shared by every caller that
+// needs it. err and finished are written before done is closed.
+type jwksFetch struct {
+	done     chan struct{}
+	err      error
+	finished time.Time
+}
+
+// jwksRefetchInterval is the shortest time between two on-demand fetches of one
+// URL: a token that names an unknown key id, or a key set not yet fetched,
+// causes at most one request in this long, however many tokens arrive.
+const (
+	jwksRefetchInterval = 5 * time.Second
+	jwksFetchTimeout    = 15 * time.Second
+)
 
 // NewJwksCache builds a cache with the given refresh interval.
 func NewJwksCache(httpClient *http.Client, refreshInterval time.Duration) *JwksCache {
@@ -229,27 +246,77 @@ func (c *JwksCache) Register(url string) error {
 	)
 }
 
-// Get returns the current key set for the URL, fetching on first call.
+// Get returns the current key set for the URL, fetching it if there is none
+// yet. A failed fetch is tried again by a later Get, after a short wait.
 func (c *JwksCache) Get(ctx context.Context, url string) (jwk.Set, error) {
+	return c.getForKid(ctx, url, "")
+}
+
+// getForKid is Get that also fetches again when kid is not in the cached set, so
+// that a key rotated in without notice is picked up before the next periodic
+// refresh. The fetch is rate limited (jwksRefetchInterval); a set that still
+// lacks the key id is returned as it is, for verification to refuse.
+func (c *JwksCache) getForKid(ctx context.Context, url, kid string) (jwk.Set, error) {
 	if err := c.init(); err != nil {
 		return nil, err
 	}
-	// Registration does not wait for its background fetch, so the first Get
-	// for a URL fetches. If that fails, and the background fetch failed too,
-	// the entry stays empty and later Gets keep failing until a refresh
-	// succeeds (an explicit one, or the cache's own at the refresh interval).
-	c.mu.Lock()
-	if !c.attempted[url] {
-		// Hold the lock across the first fetch so concurrent first callers wait for it.
-		defer c.mu.Unlock()
-		if c.attempted == nil {
-			c.attempted = map[string]bool{}
+	set, err := c.inner.Lookup(ctx, url)
+	if err == nil {
+		if kid == "" {
+			return set, nil
 		}
-		c.attempted[url] = true
-		return c.inner.Refresh(ctx, url)
+		if _, ok := set.LookupKeyID(kid); ok {
+			return set, nil
+		}
+	}
+	fetchErr := c.fetchShared(ctx, url)
+	set, err = c.inner.Lookup(ctx, url)
+	if err != nil && fetchErr != nil {
+		return nil, fetchErr
+	}
+	return set, err
+}
+
+// fetchShared fetches url's key set, or joins the fetch already in flight. A
+// fetch that finished less than the rate limit ago stands for this call.
+func (c *JwksCache) fetchShared(ctx context.Context, url string) error {
+	c.mu.Lock()
+	f := c.fetches[url]
+	if f != nil {
+		every := c.refetchEvery
+		if every == 0 {
+			every = jwksRefetchInterval
+		}
+		select {
+		case <-f.done:
+			if time.Since(f.finished) >= every {
+				f = nil
+			}
+		default:
+		}
+	}
+	if f == nil {
+		f = &jwksFetch{done: make(chan struct{})}
+		if c.fetches == nil {
+			c.fetches = map[string]*jwksFetch{}
+		}
+		c.fetches[url] = f
+		// Not the caller's context: other callers wait for this fetch too.
+		fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), jwksFetchTimeout)
+		go func() {
+			defer cancel()
+			_, f.err = c.inner.Refresh(fetchCtx, url)
+			f.finished = time.Now()
+			close(f.done)
+		}()
 	}
 	c.mu.Unlock()
-	return c.inner.Lookup(ctx, url)
+	select {
+	case <-f.done:
+		return f.err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // Refresh forces a re-fetch for the URL.

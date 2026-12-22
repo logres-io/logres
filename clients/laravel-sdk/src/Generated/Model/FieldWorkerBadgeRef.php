@@ -5,45 +5,39 @@ namespace Logres\Generated\Model;
 class FieldWorkerBadgeRef
 {
     /**
-     * @var array
+     * @var \DateTime|null
      */
-    protected $initialized = [];
+    public ?\DateTime $createdAt;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $lastUsedAt;
+    /**
+     * @var string|null
+     */
+    public ?string $status;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var \DateTime|null
-     */
-    protected $createdAt;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var \DateTime|null
-     */
-    protected $lastUsedAt;
-    /**
-     * @var string|null
-     */
-    protected $status;
     /**
      * @return \DateTime|null
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -51,17 +45,15 @@ class FieldWorkerBadgeRef
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -69,17 +61,15 @@ class FieldWorkerBadgeRef
      */
     public function getLastUsedAt(): ?\DateTime
     {
-        return $this->lastUsedAt;
+        return $this->lastUsedAt ?? null;
     }
     /**
      * @param \DateTime|null $lastUsedAt
-     *
-     * @return self
      */
     public function setLastUsedAt(?\DateTime $lastUsedAt): self
     {
-        $this->initialized['lastUsedAt'] = true;
         $this->lastUsedAt = $lastUsedAt;
+
         return $this;
     }
     /**
@@ -87,17 +77,15 @@ class FieldWorkerBadgeRef
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
 }

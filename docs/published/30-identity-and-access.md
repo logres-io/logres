@@ -72,7 +72,8 @@ flowchart TD
 - **JIT provisioning** creates principals on first federated login using
   the domain mapping's scope and client, only when the domain mapping has
   `autoCreateUsers` on (off by default); otherwise the sign-in is refused
-  with `NO_ACCOUNT` until the user is created or invited.
+  with `NO_ACCOUNT` until the user is created or invited. This holds however
+  the sign-in started, by email domain or by naming the identity provider.
 - **Shared accounts** (`sharedAccount` on a user) always sign in afresh at
   the identity provider (`prompt=login`).
 

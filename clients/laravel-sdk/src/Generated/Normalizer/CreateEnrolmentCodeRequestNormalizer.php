@@ -29,20 +29,23 @@ class CreateEnrolmentCodeRequestNormalizer implements DenormalizerInterface, Nor
     {
         $object = new \Logres\Generated\Model\CreateEnrolmentCodeRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\CreateEnrolmentCodeRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('appCodes', $data) && $data['appCodes'] !== null) {
@@ -50,43 +53,43 @@ class CreateEnrolmentCodeRequestNormalizer implements DenormalizerInterface, Nor
             foreach ($data['appCodes'] as $value) {
                 $values[] = $value;
             }
-            $object->setAppCodes($values);
+            $object->appCodes = $values;
             unset($data['appCodes']);
         }
-        elseif (\array_key_exists('appCodes', $data) && $data['appCodes'] === null) {
-            $object->setAppCodes(null);
+        elseif (\array_key_exists('appCodes', $data)) {
+            $object->appCodes = null;
             unset($data['appCodes']);
         }
         if (\array_key_exists('assignedWorkerId', $data) && $data['assignedWorkerId'] !== null) {
-            $object->setAssignedWorkerId($data['assignedWorkerId']);
+            $object->assignedWorkerId = $data['assignedWorkerId'];
             unset($data['assignedWorkerId']);
         }
-        elseif (\array_key_exists('assignedWorkerId', $data) && $data['assignedWorkerId'] === null) {
-            $object->setAssignedWorkerId(null);
+        elseif (\array_key_exists('assignedWorkerId', $data)) {
+            $object->assignedWorkerId = null;
             unset($data['assignedWorkerId']);
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
             unset($data['clientId']);
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
             unset($data['clientId']);
         }
         if (\array_key_exists('label', $data) && $data['label'] !== null) {
-            $object->setLabel($data['label']);
+            $object->label = $data['label'];
             unset($data['label']);
         }
-        elseif (\array_key_exists('label', $data) && $data['label'] === null) {
-            $object->setLabel(null);
+        elseif (\array_key_exists('label', $data)) {
+            $object->label = null;
             unset($data['label']);
         }
         if (\array_key_exists('mode', $data) && $data['mode'] !== null) {
-            $object->setMode($data['mode']);
+            $object->mode = $data['mode'];
             unset($data['mode']);
         }
-        elseif (\array_key_exists('mode', $data) && $data['mode'] === null) {
-            $object->setMode(null);
+        elseif (\array_key_exists('mode', $data)) {
+            $object->mode = null;
             unset($data['mode']);
         }
         foreach ($data as $key => $value_1) {
@@ -99,19 +102,25 @@ class CreateEnrolmentCodeRequestNormalizer implements DenormalizerInterface, Nor
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getAppCodes() as $value) {
-            $values[] = $value;
+        if (null !== ($data->appCodes ?? null)) {
+            $values = [];
+            foreach ($data->appCodes as $value) {
+                $values[] = $value;
+            }
+            $dataArray['appCodes'] = $values;
         }
-        $dataArray['appCodes'] = $values;
-        if ($data->isInitialized('assignedWorkerId') && null !== $data->getAssignedWorkerId()) {
-            $dataArray['assignedWorkerId'] = $data->getAssignedWorkerId();
+        if (array_key_exists('assignedWorkerId', get_object_vars($data)) && null !== ($data->assignedWorkerId ?? null)) {
+            $dataArray['assignedWorkerId'] = $data->assignedWorkerId;
         }
-        $dataArray['clientId'] = $data->getClientId();
-        if ($data->isInitialized('label') && null !== $data->getLabel()) {
-            $dataArray['label'] = $data->getLabel();
+        if (null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        $dataArray['mode'] = $data->getMode();
+        if (array_key_exists('label', get_object_vars($data)) && null !== ($data->label ?? null)) {
+            $dataArray['label'] = $data->label;
+        }
+        if (null !== ($data->mode ?? null)) {
+            $dataArray['mode'] = $data->mode;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_1;

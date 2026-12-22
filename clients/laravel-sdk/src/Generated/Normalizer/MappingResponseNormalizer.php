@@ -29,12 +29,15 @@ class MappingResponseNormalizer implements DenormalizerInterface, NormalizerInte
     {
         $object = new \Logres\Generated\Model\MappingResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\MappingResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('autoCreateUsers', $data) && \is_int($data['autoCreateUsers'])) {
@@ -53,41 +56,41 @@ class MappingResponseNormalizer implements DenormalizerInterface, NormalizerInte
             $data['require2fa'] = (bool) $data['require2fa'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('additionalClientIds', $data) && $data['additionalClientIds'] !== null) {
             $values = [];
             foreach ($data['additionalClientIds'] as $value) {
                 $values[] = $value;
             }
-            $object->setAdditionalClientIds($values);
+            $object->additionalClientIds = $values;
         }
-        elseif (\array_key_exists('additionalClientIds', $data) && $data['additionalClientIds'] === null) {
-            $object->setAdditionalClientIds(null);
+        elseif (\array_key_exists('additionalClientIds', $data)) {
+            $object->additionalClientIds = null;
         }
         if (\array_key_exists('allowed2faMethods', $data) && $data['allowed2faMethods'] !== null) {
             $values_1 = [];
             foreach ($data['allowed2faMethods'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setAllowed2faMethods($values_1);
+            $object->allowed2faMethods = $values_1;
         }
-        elseif (\array_key_exists('allowed2faMethods', $data) && $data['allowed2faMethods'] === null) {
-            $object->setAllowed2faMethods(null);
+        elseif (\array_key_exists('allowed2faMethods', $data)) {
+            $object->allowed2faMethods = null;
         }
         if (\array_key_exists('autoCreateUsers', $data) && $data['autoCreateUsers'] !== null) {
-            $object->setAutoCreateUsers($data['autoCreateUsers']);
+            $object->autoCreateUsers = $data['autoCreateUsers'];
         }
-        elseif (\array_key_exists('autoCreateUsers', $data) && $data['autoCreateUsers'] === null) {
-            $object->setAutoCreateUsers(null);
+        elseif (\array_key_exists('autoCreateUsers', $data)) {
+            $object->autoCreateUsers = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -97,97 +100,97 @@ class MappingResponseNormalizer implements DenormalizerInterface, NormalizerInte
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('emailDomain', $data) && $data['emailDomain'] !== null) {
-            $object->setEmailDomain($data['emailDomain']);
+            $object->emailDomain = $data['emailDomain'];
         }
-        elseif (\array_key_exists('emailDomain', $data) && $data['emailDomain'] === null) {
-            $object->setEmailDomain(null);
+        elseif (\array_key_exists('emailDomain', $data)) {
+            $object->emailDomain = null;
         }
         if (\array_key_exists('forceIdpLogin', $data) && $data['forceIdpLogin'] !== null) {
-            $object->setForceIdpLogin($data['forceIdpLogin']);
+            $object->forceIdpLogin = $data['forceIdpLogin'];
         }
-        elseif (\array_key_exists('forceIdpLogin', $data) && $data['forceIdpLogin'] === null) {
-            $object->setForceIdpLogin(null);
+        elseif (\array_key_exists('forceIdpLogin', $data)) {
+            $object->forceIdpLogin = null;
         }
         if (\array_key_exists('grantedClientIds', $data) && $data['grantedClientIds'] !== null) {
             $values_2 = [];
             foreach ($data['grantedClientIds'] as $value_2) {
                 $values_2[] = $value_2;
             }
-            $object->setGrantedClientIds($values_2);
+            $object->grantedClientIds = $values_2;
         }
-        elseif (\array_key_exists('grantedClientIds', $data) && $data['grantedClientIds'] === null) {
-            $object->setGrantedClientIds(null);
+        elseif (\array_key_exists('grantedClientIds', $data)) {
+            $object->grantedClientIds = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('identityProviderId', $data) && $data['identityProviderId'] !== null) {
-            $object->setIdentityProviderId($data['identityProviderId']);
+            $object->identityProviderId = $data['identityProviderId'];
         }
-        elseif (\array_key_exists('identityProviderId', $data) && $data['identityProviderId'] === null) {
-            $object->setIdentityProviderId(null);
+        elseif (\array_key_exists('identityProviderId', $data)) {
+            $object->identityProviderId = null;
         }
         if (\array_key_exists('identityProviderName', $data) && $data['identityProviderName'] !== null) {
-            $object->setIdentityProviderName($data['identityProviderName']);
+            $object->identityProviderName = $data['identityProviderName'];
         }
-        elseif (\array_key_exists('identityProviderName', $data) && $data['identityProviderName'] === null) {
-            $object->setIdentityProviderName(null);
+        elseif (\array_key_exists('identityProviderName', $data)) {
+            $object->identityProviderName = null;
         }
         if (\array_key_exists('matchRequestedEmail', $data) && $data['matchRequestedEmail'] !== null) {
-            $object->setMatchRequestedEmail($data['matchRequestedEmail']);
+            $object->matchRequestedEmail = $data['matchRequestedEmail'];
         }
-        elseif (\array_key_exists('matchRequestedEmail', $data) && $data['matchRequestedEmail'] === null) {
-            $object->setMatchRequestedEmail(null);
+        elseif (\array_key_exists('matchRequestedEmail', $data)) {
+            $object->matchRequestedEmail = null;
         }
         if (\array_key_exists('primaryClientId', $data) && $data['primaryClientId'] !== null) {
-            $object->setPrimaryClientId($data['primaryClientId']);
+            $object->primaryClientId = $data['primaryClientId'];
         }
-        elseif (\array_key_exists('primaryClientId', $data) && $data['primaryClientId'] === null) {
-            $object->setPrimaryClientId(null);
+        elseif (\array_key_exists('primaryClientId', $data)) {
+            $object->primaryClientId = null;
         }
         if (\array_key_exists('rememberDeviceDays', $data) && $data['rememberDeviceDays'] !== null) {
-            $object->setRememberDeviceDays($data['rememberDeviceDays']);
+            $object->rememberDeviceDays = $data['rememberDeviceDays'];
         }
-        elseif (\array_key_exists('rememberDeviceDays', $data) && $data['rememberDeviceDays'] === null) {
-            $object->setRememberDeviceDays(null);
+        elseif (\array_key_exists('rememberDeviceDays', $data)) {
+            $object->rememberDeviceDays = null;
         }
         if (\array_key_exists('rememberDeviceEnabled', $data) && $data['rememberDeviceEnabled'] !== null) {
-            $object->setRememberDeviceEnabled($data['rememberDeviceEnabled']);
+            $object->rememberDeviceEnabled = $data['rememberDeviceEnabled'];
         }
-        elseif (\array_key_exists('rememberDeviceEnabled', $data) && $data['rememberDeviceEnabled'] === null) {
-            $object->setRememberDeviceEnabled(null);
+        elseif (\array_key_exists('rememberDeviceEnabled', $data)) {
+            $object->rememberDeviceEnabled = null;
         }
         if (\array_key_exists('require2fa', $data) && $data['require2fa'] !== null) {
-            $object->setRequire2fa($data['require2fa']);
+            $object->require2fa = $data['require2fa'];
         }
-        elseif (\array_key_exists('require2fa', $data) && $data['require2fa'] === null) {
-            $object->setRequire2fa(null);
+        elseif (\array_key_exists('require2fa', $data)) {
+            $object->require2fa = null;
         }
         if (\array_key_exists('requiredOidcTenantId', $data) && $data['requiredOidcTenantId'] !== null) {
-            $object->setRequiredOidcTenantId($data['requiredOidcTenantId']);
+            $object->requiredOidcTenantId = $data['requiredOidcTenantId'];
         }
-        elseif (\array_key_exists('requiredOidcTenantId', $data) && $data['requiredOidcTenantId'] === null) {
-            $object->setRequiredOidcTenantId(null);
+        elseif (\array_key_exists('requiredOidcTenantId', $data)) {
+            $object->requiredOidcTenantId = null;
         }
         if (\array_key_exists('scopeType', $data) && $data['scopeType'] !== null) {
-            $object->setScopeType($data['scopeType']);
+            $object->scopeType = $data['scopeType'];
         }
-        elseif (\array_key_exists('scopeType', $data) && $data['scopeType'] === null) {
-            $object->setScopeType(null);
+        elseif (\array_key_exists('scopeType', $data)) {
+            $object->scopeType = null;
         }
         if (\array_key_exists('updatedAt', $data) && $data['updatedAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['updatedAt']);
             if (false === $date_1) {
-                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
+                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
                     try {
                         $date_1 = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
@@ -197,52 +200,82 @@ class MappingResponseNormalizer implements DenormalizerInterface, NormalizerInte
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setUpdatedAt($date_1);
+            $object->updatedAt = $date_1;
         }
-        elseif (\array_key_exists('updatedAt', $data) && $data['updatedAt'] === null) {
-            $object->setUpdatedAt(null);
+        elseif (\array_key_exists('updatedAt', $data)) {
+            $object->updatedAt = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getAdditionalClientIds() as $value) {
-            $values[] = $value;
+        if (null !== ($data->additionalClientIds ?? null)) {
+            $values = [];
+            foreach ($data->additionalClientIds as $value) {
+                $values[] = $value;
+            }
+            $dataArray['additionalClientIds'] = $values;
         }
-        $dataArray['additionalClientIds'] = $values;
-        $values_1 = [];
-        foreach ($data->getAllowed2faMethods() as $value_1) {
-            $values_1[] = $value_1;
+        if (null !== ($data->allowed2faMethods ?? null)) {
+            $values_1 = [];
+            foreach ($data->allowed2faMethods as $value_1) {
+                $values_1[] = $value_1;
+            }
+            $dataArray['allowed2faMethods'] = $values_1;
         }
-        $dataArray['allowed2faMethods'] = $values_1;
-        $dataArray['autoCreateUsers'] = $data->getAutoCreateUsers();
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['emailDomain'] = $data->getEmailDomain();
-        $dataArray['forceIdpLogin'] = $data->getForceIdpLogin();
-        $values_2 = [];
-        foreach ($data->getGrantedClientIds() as $value_2) {
-            $values_2[] = $value_2;
+        if (null !== ($data->autoCreateUsers ?? null)) {
+            $dataArray['autoCreateUsers'] = $data->autoCreateUsers;
         }
-        $dataArray['grantedClientIds'] = $values_2;
-        $dataArray['id'] = $data->getId();
-        $dataArray['identityProviderId'] = $data->getIdentityProviderId();
-        if ($data->isInitialized('identityProviderName') && null !== $data->getIdentityProviderName()) {
-            $dataArray['identityProviderName'] = $data->getIdentityProviderName();
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['matchRequestedEmail'] = $data->getMatchRequestedEmail();
-        if ($data->isInitialized('primaryClientId') && null !== $data->getPrimaryClientId()) {
-            $dataArray['primaryClientId'] = $data->getPrimaryClientId();
+        if (null !== ($data->emailDomain ?? null)) {
+            $dataArray['emailDomain'] = $data->emailDomain;
         }
-        $dataArray['rememberDeviceDays'] = $data->getRememberDeviceDays();
-        $dataArray['rememberDeviceEnabled'] = $data->getRememberDeviceEnabled();
-        $dataArray['require2fa'] = $data->getRequire2fa();
-        if ($data->isInitialized('requiredOidcTenantId') && null !== $data->getRequiredOidcTenantId()) {
-            $dataArray['requiredOidcTenantId'] = $data->getRequiredOidcTenantId();
+        if (null !== ($data->forceIdpLogin ?? null)) {
+            $dataArray['forceIdpLogin'] = $data->forceIdpLogin;
         }
-        $dataArray['scopeType'] = $data->getScopeType();
-        $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->grantedClientIds ?? null)) {
+            $values_2 = [];
+            foreach ($data->grantedClientIds as $value_2) {
+                $values_2[] = $value_2;
+            }
+            $dataArray['grantedClientIds'] = $values_2;
+        }
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->identityProviderId ?? null)) {
+            $dataArray['identityProviderId'] = $data->identityProviderId;
+        }
+        if (array_key_exists('identityProviderName', get_object_vars($data)) && null !== ($data->identityProviderName ?? null)) {
+            $dataArray['identityProviderName'] = $data->identityProviderName;
+        }
+        if (null !== ($data->matchRequestedEmail ?? null)) {
+            $dataArray['matchRequestedEmail'] = $data->matchRequestedEmail;
+        }
+        if (array_key_exists('primaryClientId', get_object_vars($data)) && null !== ($data->primaryClientId ?? null)) {
+            $dataArray['primaryClientId'] = $data->primaryClientId;
+        }
+        if (null !== ($data->rememberDeviceDays ?? null)) {
+            $dataArray['rememberDeviceDays'] = $data->rememberDeviceDays;
+        }
+        if (null !== ($data->rememberDeviceEnabled ?? null)) {
+            $dataArray['rememberDeviceEnabled'] = $data->rememberDeviceEnabled;
+        }
+        if (null !== ($data->require2fa ?? null)) {
+            $dataArray['require2fa'] = $data->require2fa;
+        }
+        if (array_key_exists('requiredOidcTenantId', get_object_vars($data)) && null !== ($data->requiredOidcTenantId ?? null)) {
+            $dataArray['requiredOidcTenantId'] = $data->requiredOidcTenantId;
+        }
+        if (null !== ($data->scopeType ?? null)) {
+            $dataArray['scopeType'] = $data->scopeType;
+        }
+        if (null !== ($data->updatedAt ?? null)) {
+            $dataArray['updatedAt'] = $data->updatedAt->format('000000' === $data->updatedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

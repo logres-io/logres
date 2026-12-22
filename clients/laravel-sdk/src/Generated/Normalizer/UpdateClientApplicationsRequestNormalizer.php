@@ -29,20 +29,23 @@ class UpdateClientApplicationsRequestNormalizer implements DenormalizerInterface
     {
         $object = new \Logres\Generated\Model\UpdateClientApplicationsRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\UpdateClientApplicationsRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('enabledApplicationIds', $data) && $data['enabledApplicationIds'] !== null) {
@@ -50,11 +53,11 @@ class UpdateClientApplicationsRequestNormalizer implements DenormalizerInterface
             foreach ($data['enabledApplicationIds'] as $value) {
                 $values[] = $value;
             }
-            $object->setEnabledApplicationIds($values);
+            $object->enabledApplicationIds = $values;
             unset($data['enabledApplicationIds']);
         }
-        elseif (\array_key_exists('enabledApplicationIds', $data) && $data['enabledApplicationIds'] === null) {
-            $object->setEnabledApplicationIds(null);
+        elseif (\array_key_exists('enabledApplicationIds', $data)) {
+            $object->enabledApplicationIds = null;
             unset($data['enabledApplicationIds']);
         }
         foreach ($data as $key => $value_1) {
@@ -67,11 +70,13 @@ class UpdateClientApplicationsRequestNormalizer implements DenormalizerInterface
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getEnabledApplicationIds() as $value) {
-            $values[] = $value;
+        if (null !== ($data->enabledApplicationIds ?? null)) {
+            $values = [];
+            foreach ($data->enabledApplicationIds as $value) {
+                $values[] = $value;
+            }
+            $dataArray['enabledApplicationIds'] = $values;
         }
-        $dataArray['enabledApplicationIds'] = $values;
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_1;

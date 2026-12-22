@@ -5,57 +5,51 @@ namespace Logres\Generated\Model;
 class AppUpdateBranchResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $appKey;
     /**
      * @var string|null
      */
-    protected $appKey;
-    /**
-     * @var string|null
-     */
-    protected $channel;
+    public ?string $channel;
     /**
      * @var AppUpdateResponse|null
      */
-    protected $current;
+    public ?AppUpdateResponse $current;
     /**
      * @var string|null
      */
-    protected $platform;
+    public ?string $platform;
     /**
      * @var AppUpdateResponse|null
      */
-    protected $previous;
+    public ?AppUpdateResponse $previous;
     /**
      * @var string|null
      */
-    protected $runtimeVersion;
+    public ?string $runtimeVersion;
     /**
      * @var int|null
      */
-    protected $updateCount;
+    public ?int $updateCount;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAppKey(): ?string
     {
-        return $this->appKey;
+        return $this->appKey ?? null;
     }
     /**
      * @param string|null $appKey
-     *
-     * @return self
      */
     public function setAppKey(?string $appKey): self
     {
-        $this->initialized['appKey'] = true;
         $this->appKey = $appKey;
+
         return $this;
     }
     /**
@@ -63,35 +57,31 @@ class AppUpdateBranchResponse
      */
     public function getChannel(): ?string
     {
-        return $this->channel;
+        return $this->channel ?? null;
     }
     /**
      * @param string|null $channel
-     *
-     * @return self
      */
     public function setChannel(?string $channel): self
     {
-        $this->initialized['channel'] = true;
         $this->channel = $channel;
+
         return $this;
     }
     /**
      * @return AppUpdateResponse|null
      */
-    public function getCurrent(): ?AppUpdateResponse
+    public function getCurrent(): ?\Logres\Generated\Model\AppUpdateResponse
     {
-        return $this->current;
+        return $this->current ?? null;
     }
     /**
      * @param AppUpdateResponse|null $current
-     *
-     * @return self
      */
-    public function setCurrent(?AppUpdateResponse $current): self
+    public function setCurrent(?\Logres\Generated\Model\AppUpdateResponse $current): self
     {
-        $this->initialized['current'] = true;
         $this->current = $current;
+
         return $this;
     }
     /**
@@ -99,35 +89,31 @@ class AppUpdateBranchResponse
      */
     public function getPlatform(): ?string
     {
-        return $this->platform;
+        return $this->platform ?? null;
     }
     /**
      * @param string|null $platform
-     *
-     * @return self
      */
     public function setPlatform(?string $platform): self
     {
-        $this->initialized['platform'] = true;
         $this->platform = $platform;
+
         return $this;
     }
     /**
      * @return AppUpdateResponse|null
      */
-    public function getPrevious(): ?AppUpdateResponse
+    public function getPrevious(): ?\Logres\Generated\Model\AppUpdateResponse
     {
-        return $this->previous;
+        return $this->previous ?? null;
     }
     /**
      * @param AppUpdateResponse|null $previous
-     *
-     * @return self
      */
-    public function setPrevious(?AppUpdateResponse $previous): self
+    public function setPrevious(?\Logres\Generated\Model\AppUpdateResponse $previous): self
     {
-        $this->initialized['previous'] = true;
         $this->previous = $previous;
+
         return $this;
     }
     /**
@@ -135,17 +121,15 @@ class AppUpdateBranchResponse
      */
     public function getRuntimeVersion(): ?string
     {
-        return $this->runtimeVersion;
+        return $this->runtimeVersion ?? null;
     }
     /**
      * @param string|null $runtimeVersion
-     *
-     * @return self
      */
     public function setRuntimeVersion(?string $runtimeVersion): self
     {
-        $this->initialized['runtimeVersion'] = true;
         $this->runtimeVersion = $runtimeVersion;
+
         return $this;
     }
     /**
@@ -153,17 +137,15 @@ class AppUpdateBranchResponse
      */
     public function getUpdateCount(): ?int
     {
-        return $this->updateCount;
+        return $this->updateCount ?? null;
     }
     /**
      * @param int|null $updateCount
-     *
-     * @return self
      */
     public function setUpdateCount(?int $updateCount): self
     {
-        $this->initialized['updateCount'] = true;
         $this->updateCount = $updateCount;
+
         return $this;
     }
 }

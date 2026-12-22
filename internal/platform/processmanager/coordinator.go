@@ -64,6 +64,12 @@ type EmittedJob struct {
 	Traceparent    string          `json:"traceparent,omitempty"`
 	ScheduledFor   *time.Time      `json:"scheduledFor,omitempty"`
 	Payload        json.RawMessage `json:"payload"`
+
+	// Allowed reports that the manager's scenario allows Code (checkOutputs);
+	// FunctionID is the function that runs the manager. The target resolver
+	// reads both to decide which accounts may sign (JobSigning).
+	Allowed    bool    `json:"-"`
+	FunctionID *string `json:"-"`
 }
 
 // EmittedEvent represents a domain event produced by a Process Manager transition.
@@ -975,6 +981,9 @@ func (c *Coordinator) applyDecisionTx(
 		return nil, err
 	}
 
+	if err := c.checkOutputs(ctx, tx, mgr, ver.Graph, emittedJobs, emittedEvents); err != nil {
+		return nil, err
+	}
 	if c.Sink != nil && (len(emittedJobs) > 0 || len(emittedEvents) > 0 || schedTimeout != nil) {
 		if err := c.Sink.Emit(ctx, tx, emittedJobs, emittedEvents, schedTimeout); err != nil {
 			return nil, err

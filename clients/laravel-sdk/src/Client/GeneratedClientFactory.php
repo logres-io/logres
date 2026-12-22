@@ -4,30 +4,30 @@ declare(strict_types=1);
 
 namespace Logres\Client;
 
-use Logres\Client\Auth\OidcHttpPlugin;
+use Logres\Client\Auth\OidcHttpClient;
 use Logres\Client\Auth\TokenProviderInterface;
 use Logres\Generated\Client as GeneratedClient;
-use Http\Client\Common\Plugin\AddHostPlugin;
-use Http\Client\Common\PluginClient;
-use Http\Discovery\Psr17FactoryDiscovery;
-use Http\Discovery\Psr18ClientDiscovery;
+use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class GeneratedClientFactory
 {
+    /**
+     * @param HttpClientInterface|null $httpClient Transport to use instead of Symfony's default (a
+     *                                             proxy, tracing or a mock); the base URL, the
+     *                                             token and the redirect rule are applied to it
+     */
     public static function create(
         TokenProviderInterface $tokenProvider,
-        string $baseUrl
+        string $baseUrl,
+        ?HttpClientInterface $httpClient = null
     ): GeneratedClient {
-        $uri = Psr17FactoryDiscovery::findUriFactory()->createUri($baseUrl);
+        $httpClient = ($httpClient ?? HttpClient::create())->withOptions([
+            'base_uri' => $baseUrl,
+            // Redirects are returned, not followed.
+            'max_redirects' => 0,
+        ]);
 
-        $httpClient = new PluginClient(
-            Psr18ClientDiscovery::find(),
-            [
-                new AddHostPlugin($uri),
-                new OidcHttpPlugin($tokenProvider),
-            ]
-        );
-
-        return GeneratedClient::create($httpClient);
+        return GeneratedClient::create(new OidcHttpClient($httpClient, $tokenProvider));
     }
 }

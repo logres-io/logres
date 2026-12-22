@@ -5,127 +5,117 @@ namespace Logres\Generated\Model;
 class FieldPolicyResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var bool|null
      */
-    protected $badgeOnlyLogin;
+    public ?bool $badgeOnlyLogin;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var int|null
      */
-    protected $hardLockThreshold;
+    public ?int $hardLockThreshold;
     /**
      * @var int|null
      */
-    protected $impersonationMaxSecs;
+    public ?int $impersonationMaxSecs;
     /**
      * @var bool|null
      */
-    protected $isDefault;
+    public ?bool $isDefault;
     /**
      * @var list<string>|null
      */
-    protected $lockedMembers;
+    public ?array $lockedMembers;
     /**
      * @var int|null
      */
-    protected $personalIdleSecs;
+    public ?int $personalIdleSecs;
     /**
      * @var bool|null
      */
-    protected $photosEnabled;
+    public ?bool $photosEnabled;
     /**
      * @var int|null
      */
-    protected $pinMinLength;
+    public ?int $pinMinLength;
     /**
      * @var int|null
      */
-    protected $pinReauthDays;
+    public ?int $pinReauthDays;
     /**
      * @var bool|null
      */
-    protected $requireAttestation;
+    public ?bool $requireAttestation;
     /**
      * @var bool|null
      */
-    protected $requireEnrolledDevice;
+    public ?bool $requireEnrolledDevice;
     /**
      * @var int|null
      */
-    protected $sharedIdleSecs;
+    public ?int $sharedIdleSecs;
     /**
      * @var int|null
      */
-    protected $shiftMaxSecs;
+    public ?int $shiftMaxSecs;
     /**
      * @var int|null
      */
-    protected $softLockSecs;
+    public ?int $softLockSecs;
     /**
      * @var int|null
      */
-    protected $softLockThreshold;
+    public ?int $softLockThreshold;
     /**
      * @var int|null
      */
-    protected $unenrolledIdleSecs;
+    public ?int $unenrolledIdleSecs;
     /**
      * @var string|null
      */
-    protected $unlockKeyAttestation;
+    public ?string $unlockKeyAttestation;
     /**
      * @var bool|null
      */
-    protected $unlockKeysEnabled;
+    public ?bool $unlockKeysEnabled;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var int|null
      */
-    protected $workerCodeDigits;
+    public ?int $workerCodeDigits;
     /**
      * @var bool|null
      */
-    protected $workerMaySetOwnPhoto;
+    public ?bool $workerMaySetOwnPhoto;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -133,17 +123,15 @@ class FieldPolicyResponse
      */
     public function getBadgeOnlyLogin(): ?bool
     {
-        return $this->badgeOnlyLogin;
+        return $this->badgeOnlyLogin ?? null;
     }
     /**
      * @param bool|null $badgeOnlyLogin
-     *
-     * @return self
      */
     public function setBadgeOnlyLogin(?bool $badgeOnlyLogin): self
     {
-        $this->initialized['badgeOnlyLogin'] = true;
         $this->badgeOnlyLogin = $badgeOnlyLogin;
+
         return $this;
     }
     /**
@@ -151,17 +139,15 @@ class FieldPolicyResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -169,17 +155,15 @@ class FieldPolicyResponse
      */
     public function getHardLockThreshold(): ?int
     {
-        return $this->hardLockThreshold;
+        return $this->hardLockThreshold ?? null;
     }
     /**
      * @param int|null $hardLockThreshold
-     *
-     * @return self
      */
     public function setHardLockThreshold(?int $hardLockThreshold): self
     {
-        $this->initialized['hardLockThreshold'] = true;
         $this->hardLockThreshold = $hardLockThreshold;
+
         return $this;
     }
     /**
@@ -187,17 +171,15 @@ class FieldPolicyResponse
      */
     public function getImpersonationMaxSecs(): ?int
     {
-        return $this->impersonationMaxSecs;
+        return $this->impersonationMaxSecs ?? null;
     }
     /**
      * @param int|null $impersonationMaxSecs
-     *
-     * @return self
      */
     public function setImpersonationMaxSecs(?int $impersonationMaxSecs): self
     {
-        $this->initialized['impersonationMaxSecs'] = true;
         $this->impersonationMaxSecs = $impersonationMaxSecs;
+
         return $this;
     }
     /**
@@ -205,17 +187,15 @@ class FieldPolicyResponse
      */
     public function getIsDefault(): ?bool
     {
-        return $this->isDefault;
+        return $this->isDefault ?? null;
     }
     /**
      * @param bool|null $isDefault
-     *
-     * @return self
      */
     public function setIsDefault(?bool $isDefault): self
     {
-        $this->initialized['isDefault'] = true;
         $this->isDefault = $isDefault;
+
         return $this;
     }
     /**
@@ -223,17 +203,15 @@ class FieldPolicyResponse
      */
     public function getLockedMembers(): ?array
     {
-        return $this->lockedMembers;
+        return $this->lockedMembers ?? null;
     }
     /**
      * @param list<string>|null $lockedMembers
-     *
-     * @return self
      */
     public function setLockedMembers(?array $lockedMembers): self
     {
-        $this->initialized['lockedMembers'] = true;
         $this->lockedMembers = $lockedMembers;
+
         return $this;
     }
     /**
@@ -241,17 +219,15 @@ class FieldPolicyResponse
      */
     public function getPersonalIdleSecs(): ?int
     {
-        return $this->personalIdleSecs;
+        return $this->personalIdleSecs ?? null;
     }
     /**
      * @param int|null $personalIdleSecs
-     *
-     * @return self
      */
     public function setPersonalIdleSecs(?int $personalIdleSecs): self
     {
-        $this->initialized['personalIdleSecs'] = true;
         $this->personalIdleSecs = $personalIdleSecs;
+
         return $this;
     }
     /**
@@ -259,17 +235,15 @@ class FieldPolicyResponse
      */
     public function getPhotosEnabled(): ?bool
     {
-        return $this->photosEnabled;
+        return $this->photosEnabled ?? null;
     }
     /**
      * @param bool|null $photosEnabled
-     *
-     * @return self
      */
     public function setPhotosEnabled(?bool $photosEnabled): self
     {
-        $this->initialized['photosEnabled'] = true;
         $this->photosEnabled = $photosEnabled;
+
         return $this;
     }
     /**
@@ -277,17 +251,15 @@ class FieldPolicyResponse
      */
     public function getPinMinLength(): ?int
     {
-        return $this->pinMinLength;
+        return $this->pinMinLength ?? null;
     }
     /**
      * @param int|null $pinMinLength
-     *
-     * @return self
      */
     public function setPinMinLength(?int $pinMinLength): self
     {
-        $this->initialized['pinMinLength'] = true;
         $this->pinMinLength = $pinMinLength;
+
         return $this;
     }
     /**
@@ -295,17 +267,15 @@ class FieldPolicyResponse
      */
     public function getPinReauthDays(): ?int
     {
-        return $this->pinReauthDays;
+        return $this->pinReauthDays ?? null;
     }
     /**
      * @param int|null $pinReauthDays
-     *
-     * @return self
      */
     public function setPinReauthDays(?int $pinReauthDays): self
     {
-        $this->initialized['pinReauthDays'] = true;
         $this->pinReauthDays = $pinReauthDays;
+
         return $this;
     }
     /**
@@ -313,17 +283,15 @@ class FieldPolicyResponse
      */
     public function getRequireAttestation(): ?bool
     {
-        return $this->requireAttestation;
+        return $this->requireAttestation ?? null;
     }
     /**
      * @param bool|null $requireAttestation
-     *
-     * @return self
      */
     public function setRequireAttestation(?bool $requireAttestation): self
     {
-        $this->initialized['requireAttestation'] = true;
         $this->requireAttestation = $requireAttestation;
+
         return $this;
     }
     /**
@@ -331,17 +299,15 @@ class FieldPolicyResponse
      */
     public function getRequireEnrolledDevice(): ?bool
     {
-        return $this->requireEnrolledDevice;
+        return $this->requireEnrolledDevice ?? null;
     }
     /**
      * @param bool|null $requireEnrolledDevice
-     *
-     * @return self
      */
     public function setRequireEnrolledDevice(?bool $requireEnrolledDevice): self
     {
-        $this->initialized['requireEnrolledDevice'] = true;
         $this->requireEnrolledDevice = $requireEnrolledDevice;
+
         return $this;
     }
     /**
@@ -349,17 +315,15 @@ class FieldPolicyResponse
      */
     public function getSharedIdleSecs(): ?int
     {
-        return $this->sharedIdleSecs;
+        return $this->sharedIdleSecs ?? null;
     }
     /**
      * @param int|null $sharedIdleSecs
-     *
-     * @return self
      */
     public function setSharedIdleSecs(?int $sharedIdleSecs): self
     {
-        $this->initialized['sharedIdleSecs'] = true;
         $this->sharedIdleSecs = $sharedIdleSecs;
+
         return $this;
     }
     /**
@@ -367,17 +331,15 @@ class FieldPolicyResponse
      */
     public function getShiftMaxSecs(): ?int
     {
-        return $this->shiftMaxSecs;
+        return $this->shiftMaxSecs ?? null;
     }
     /**
      * @param int|null $shiftMaxSecs
-     *
-     * @return self
      */
     public function setShiftMaxSecs(?int $shiftMaxSecs): self
     {
-        $this->initialized['shiftMaxSecs'] = true;
         $this->shiftMaxSecs = $shiftMaxSecs;
+
         return $this;
     }
     /**
@@ -385,17 +347,15 @@ class FieldPolicyResponse
      */
     public function getSoftLockSecs(): ?int
     {
-        return $this->softLockSecs;
+        return $this->softLockSecs ?? null;
     }
     /**
      * @param int|null $softLockSecs
-     *
-     * @return self
      */
     public function setSoftLockSecs(?int $softLockSecs): self
     {
-        $this->initialized['softLockSecs'] = true;
         $this->softLockSecs = $softLockSecs;
+
         return $this;
     }
     /**
@@ -403,17 +363,15 @@ class FieldPolicyResponse
      */
     public function getSoftLockThreshold(): ?int
     {
-        return $this->softLockThreshold;
+        return $this->softLockThreshold ?? null;
     }
     /**
      * @param int|null $softLockThreshold
-     *
-     * @return self
      */
     public function setSoftLockThreshold(?int $softLockThreshold): self
     {
-        $this->initialized['softLockThreshold'] = true;
         $this->softLockThreshold = $softLockThreshold;
+
         return $this;
     }
     /**
@@ -421,17 +379,15 @@ class FieldPolicyResponse
      */
     public function getUnenrolledIdleSecs(): ?int
     {
-        return $this->unenrolledIdleSecs;
+        return $this->unenrolledIdleSecs ?? null;
     }
     /**
      * @param int|null $unenrolledIdleSecs
-     *
-     * @return self
      */
     public function setUnenrolledIdleSecs(?int $unenrolledIdleSecs): self
     {
-        $this->initialized['unenrolledIdleSecs'] = true;
         $this->unenrolledIdleSecs = $unenrolledIdleSecs;
+
         return $this;
     }
     /**
@@ -439,17 +395,15 @@ class FieldPolicyResponse
      */
     public function getUnlockKeyAttestation(): ?string
     {
-        return $this->unlockKeyAttestation;
+        return $this->unlockKeyAttestation ?? null;
     }
     /**
      * @param string|null $unlockKeyAttestation
-     *
-     * @return self
      */
     public function setUnlockKeyAttestation(?string $unlockKeyAttestation): self
     {
-        $this->initialized['unlockKeyAttestation'] = true;
         $this->unlockKeyAttestation = $unlockKeyAttestation;
+
         return $this;
     }
     /**
@@ -457,17 +411,15 @@ class FieldPolicyResponse
      */
     public function getUnlockKeysEnabled(): ?bool
     {
-        return $this->unlockKeysEnabled;
+        return $this->unlockKeysEnabled ?? null;
     }
     /**
      * @param bool|null $unlockKeysEnabled
-     *
-     * @return self
      */
     public function setUnlockKeysEnabled(?bool $unlockKeysEnabled): self
     {
-        $this->initialized['unlockKeysEnabled'] = true;
         $this->unlockKeysEnabled = $unlockKeysEnabled;
+
         return $this;
     }
     /**
@@ -475,17 +427,15 @@ class FieldPolicyResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -493,17 +443,15 @@ class FieldPolicyResponse
      */
     public function getWorkerCodeDigits(): ?int
     {
-        return $this->workerCodeDigits;
+        return $this->workerCodeDigits ?? null;
     }
     /**
      * @param int|null $workerCodeDigits
-     *
-     * @return self
      */
     public function setWorkerCodeDigits(?int $workerCodeDigits): self
     {
-        $this->initialized['workerCodeDigits'] = true;
         $this->workerCodeDigits = $workerCodeDigits;
+
         return $this;
     }
     /**
@@ -511,17 +459,15 @@ class FieldPolicyResponse
      */
     public function getWorkerMaySetOwnPhoto(): ?bool
     {
-        return $this->workerMaySetOwnPhoto;
+        return $this->workerMaySetOwnPhoto ?? null;
     }
     /**
      * @param bool|null $workerMaySetOwnPhoto
-     *
-     * @return self
      */
     public function setWorkerMaySetOwnPhoto(?bool $workerMaySetOwnPhoto): self
     {
-        $this->initialized['workerMaySetOwnPhoto'] = true;
         $this->workerMaySetOwnPhoto = $workerMaySetOwnPhoto;
+
         return $this;
     }
 }

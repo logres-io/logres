@@ -29,36 +29,39 @@ class EditPayloadRequestNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\EditPayloadRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\EditPayloadRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('payload', $data) && $data['payload'] !== null) {
-            $object->setPayload($data['payload']);
+            $object->payload = $data['payload'];
             unset($data['payload']);
         }
-        elseif (\array_key_exists('payload', $data) && $data['payload'] === null) {
-            $object->setPayload(null);
+        elseif (\array_key_exists('payload', $data)) {
+            $object->payload = null;
             unset($data['payload']);
         }
         if (\array_key_exists('payloadContentType', $data) && $data['payloadContentType'] !== null) {
-            $object->setPayloadContentType($data['payloadContentType']);
+            $object->payloadContentType = $data['payloadContentType'];
             unset($data['payloadContentType']);
         }
-        elseif (\array_key_exists('payloadContentType', $data) && $data['payloadContentType'] === null) {
-            $object->setPayloadContentType(null);
+        elseif (\array_key_exists('payloadContentType', $data)) {
+            $object->payloadContentType = null;
             unset($data['payloadContentType']);
         }
         foreach ($data as $key => $value) {
@@ -71,9 +74,11 @@ class EditPayloadRequestNormalizer implements DenormalizerInterface, NormalizerI
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['payload'] = $data->getPayload();
-        if ($data->isInitialized('payloadContentType') && null !== $data->getPayloadContentType()) {
-            $dataArray['payloadContentType'] = $data->getPayloadContentType();
+        if (null !== ($data->payload ?? null)) {
+            $dataArray['payload'] = $data->payload;
+        }
+        if (array_key_exists('payloadContentType', get_object_vars($data)) && null !== ($data->payloadContentType ?? null)) {
+            $dataArray['payloadContentType'] = $data->payloadContentType;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

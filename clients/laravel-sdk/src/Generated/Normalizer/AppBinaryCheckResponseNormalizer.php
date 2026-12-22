@@ -29,51 +29,59 @@ class AppBinaryCheckResponseNormalizer implements DenormalizerInterface, Normali
     {
         $object = new \Logres\Generated\Model\AppBinaryCheckResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\AppBinaryCheckResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('published', $data) && \is_int($data['published'])) {
             $data['published'] = (bool) $data['published'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('count', $data) && $data['count'] !== null) {
-            $object->setCount($data['count']);
+            $object->count = $data['count'];
         }
-        elseif (\array_key_exists('count', $data) && $data['count'] === null) {
-            $object->setCount(null);
+        elseif (\array_key_exists('count', $data)) {
+            $object->count = null;
         }
         if (\array_key_exists('newest', $data) && $data['newest'] !== null) {
-            $object->setNewest($this->denormalizer->denormalize($data['newest'], \Logres\Generated\Model\AppBinaryResponse::class, 'json', $context));
+            $object->newest = $this->denormalizer->denormalize($data['newest'], \Logres\Generated\Model\AppBinaryResponse::class, 'json', $context);
         }
-        elseif (\array_key_exists('newest', $data) && $data['newest'] === null) {
-            $object->setNewest(null);
+        elseif (\array_key_exists('newest', $data)) {
+            $object->newest = null;
         }
         if (\array_key_exists('published', $data) && $data['published'] !== null) {
-            $object->setPublished($data['published']);
+            $object->published = $data['published'];
         }
-        elseif (\array_key_exists('published', $data) && $data['published'] === null) {
-            $object->setPublished(null);
+        elseif (\array_key_exists('published', $data)) {
+            $object->published = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['count'] = $data->getCount();
-        if ($data->isInitialized('newest') && null !== $data->getNewest()) {
-            $dataArray['newest'] = $data->getNewest() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getNewest(), 'json', $context));
+        if (null !== ($data->count ?? null)) {
+            $dataArray['count'] = $data->count;
         }
-        $dataArray['published'] = $data->getPublished();
+        if (array_key_exists('newest', get_object_vars($data)) && null !== ($data->newest ?? null)) {
+            $normalized = $this->normalizer->normalize($data->newest, 'json', $context);
+            $dataArray['newest'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+        }
+        if (null !== ($data->published ?? null)) {
+            $dataArray['published'] = $data->published;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

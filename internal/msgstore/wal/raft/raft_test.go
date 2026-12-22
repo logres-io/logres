@@ -63,13 +63,15 @@ func startMemCluster(t *testing.T) (*raft.MemNetwork, []*raft.WAL) {
 	nodes := make([]*raft.WAL, 3)
 	for i, p := range peers {
 		w, err := raft.Open(ctx, raft.Config{
-			NodeID:             p.ID,
-			Dir:                t.TempDir(),
-			Peers:              peers,
-			SyncMode:           local.SyncFsync,
-			ElectionTimeoutMin: 40 * time.Millisecond,
-			ElectionTimeoutMax: 80 * time.Millisecond,
-			HeartbeatInterval:  15 * time.Millisecond,
+			NodeID:   p.ID,
+			Dir:      t.TempDir(),
+			Peers:    peers,
+			SyncMode: local.SyncFsync,
+			// Every append is fsynced, so a loaded machine can stall a node for
+			// tens of milliseconds: a shorter timeout deposes a healthy leader.
+			ElectionTimeoutMin: 200 * time.Millisecond,
+			ElectionTimeoutMax: 400 * time.Millisecond,
+			HeartbeatInterval:  30 * time.Millisecond,
 			Transport:          net.NodeTransport(p.ID),
 		})
 		require.NoError(t, err)

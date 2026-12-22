@@ -29,75 +29,89 @@ class DesiredNormalizer implements DenormalizerInterface, NormalizerInterface, D
     {
         $object = new \Logres\Generated\Model\Desired();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\Desired::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('auth', $data) && $data['auth'] !== null) {
-            $object->setAuth($this->denormalizer->denormalize($data['auth'], \Logres\Generated\Model\TokenAuth::class, 'json', $context));
+            $object->auth = $this->denormalizer->denormalize($data['auth'], \Logres\Generated\Model\TokenAuth::class, 'json', $context);
         }
-        elseif (\array_key_exists('auth', $data) && $data['auth'] === null) {
-            $object->setAuth(null);
+        elseif (\array_key_exists('auth', $data)) {
+            $object->auth = null;
         }
         if (\array_key_exists('functions', $data) && $data['functions'] !== null) {
             $values = [];
             foreach ($data['functions'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\_Function::class, 'json', $context);
             }
-            $object->setFunctions($values);
+            $object->functions = $values;
         }
-        elseif (\array_key_exists('functions', $data) && $data['functions'] === null) {
-            $object->setFunctions(null);
+        elseif (\array_key_exists('functions', $data)) {
+            $object->functions = null;
         }
         if (\array_key_exists('pool', $data) && $data['pool'] !== null) {
-            $object->setPool($data['pool']);
+            $object->pool = $data['pool'];
         }
-        elseif (\array_key_exists('pool', $data) && $data['pool'] === null) {
-            $object->setPool(null);
+        elseif (\array_key_exists('pool', $data)) {
+            $object->pool = null;
         }
         if (\array_key_exists('revision', $data) && $data['revision'] !== null) {
-            $object->setRevision($data['revision']);
+            $object->revision = $data['revision'];
         }
-        elseif (\array_key_exists('revision', $data) && $data['revision'] === null) {
-            $object->setRevision(null);
+        elseif (\array_key_exists('revision', $data)) {
+            $object->revision = null;
         }
         if (\array_key_exists('routes', $data) && $data['routes'] !== null) {
             $values_1 = [];
             foreach ($data['routes'] as $value_1) {
                 $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\Route::class, 'json', $context);
             }
-            $object->setRoutes($values_1);
+            $object->routes = $values_1;
         }
-        elseif (\array_key_exists('routes', $data) && $data['routes'] === null) {
-            $object->setRoutes(null);
+        elseif (\array_key_exists('routes', $data)) {
+            $object->routes = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['auth'] = $data->getAuth() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getAuth(), 'json', $context));
-        $values = [];
-        foreach ($data->getFunctions() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->auth ?? null)) {
+            $normalized = $this->normalizer->normalize($data->auth, 'json', $context);
+            $dataArray['auth'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
         }
-        $dataArray['functions'] = $values;
-        $dataArray['pool'] = $data->getPool();
-        $dataArray['revision'] = $data->getRevision();
-        if ($data->isInitialized('routes') && null !== $data->getRoutes()) {
+        if (null !== ($data->functions ?? null)) {
+            $values = [];
+            foreach ($data->functions as $value) {
+                $normalized_1 = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
+            }
+            $dataArray['functions'] = $values;
+        }
+        if (null !== ($data->pool ?? null)) {
+            $dataArray['pool'] = $data->pool;
+        }
+        if (null !== ($data->revision ?? null)) {
+            $dataArray['revision'] = $data->revision;
+        }
+        if (array_key_exists('routes', get_object_vars($data)) && null !== ($data->routes ?? null)) {
             $values_1 = [];
-            foreach ($data->getRoutes() as $value_1) {
-                $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+            foreach ($data->routes as $value_1) {
+                $normalized_2 = $value_1 === null ? null : $this->normalizer->normalize($value_1, 'json', $context);
+                $values_1[] = \is_iterable($normalized_2) ? new \Logres\Generated\Runtime\JsonObject($normalized_2) : $normalized_2;
             }
             $dataArray['routes'] = $values_1;
         }

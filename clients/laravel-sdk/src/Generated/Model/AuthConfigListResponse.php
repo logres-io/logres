@@ -5,43 +5,33 @@ namespace Logres\Generated\Model;
 class AuthConfigListResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<AuthConfigResponse>|null
      */
-    protected $items;
+    public ?array $items;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -49,17 +39,15 @@ class AuthConfigListResponse
      */
     public function getItems(): ?array
     {
-        return $this->items;
+        return $this->items ?? null;
     }
     /**
      * @param list<AuthConfigResponse>|null $items
-     *
-     * @return self
      */
     public function setItems(?array $items): self
     {
-        $this->initialized['items'] = true;
         $this->items = $items;
+
         return $this;
     }
 }

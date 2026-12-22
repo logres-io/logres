@@ -184,6 +184,7 @@ const mailDeliveriesDue = `-- name: MailDeliveriesDue :many
 
 SELECT id, created_at FROM mail_deliveries
 WHERE status IN ('PENDING', 'HELD') AND next_attempt_at <= $1::timestamptz
+  AND expires_at > $1::timestamptz
 ORDER BY next_attempt_at
 LIMIT $2::int
 `
@@ -199,6 +200,8 @@ type MailDeliveriesDueRow struct {
 }
 
 // ── The sender loop (section 5.1) ──────────────────────────────────────
+// What is due and can still be sent. The expired are taken apart (MailDeliveriesExpired), so that a
+// backlog of them does not keep live mail waiting.
 func (q *Queries) MailDeliveriesDue(ctx context.Context, arg MailDeliveriesDueParams) ([]MailDeliveriesDueRow, error) {
 	rows, err := q.db.Query(ctx, mailDeliveriesDue, arg.Now, arg.Batch)
 	if err != nil {
@@ -229,6 +232,45 @@ func (q *Queries) MailDeliveriesDueCount(ctx context.Context, now time.Time) (in
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const mailDeliveriesExpired = `-- name: MailDeliveriesExpired :many
+SELECT id, created_at FROM mail_deliveries
+WHERE status IN ('PENDING', 'HELD') AND next_attempt_at <= $1::timestamptz
+  AND expires_at <= $1::timestamptz
+ORDER BY next_attempt_at
+LIMIT $2::int
+`
+
+type MailDeliveriesExpiredParams struct {
+	Now   time.Time `db:"now"`
+	Batch int32     `db:"batch"`
+}
+
+type MailDeliveriesExpiredRow struct {
+	ID        string    `db:"id"`
+	CreatedAt time.Time `db:"created_at"`
+}
+
+// What is due and past its expiry: to be dropped.
+func (q *Queries) MailDeliveriesExpired(ctx context.Context, arg MailDeliveriesExpiredParams) ([]MailDeliveriesExpiredRow, error) {
+	rows, err := q.db.Query(ctx, mailDeliveriesExpired, arg.Now, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MailDeliveriesExpiredRow{}
+	for rows.Next() {
+		var i MailDeliveriesExpiredRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const mailDeliveriesInsert = `-- name: MailDeliveriesInsert :exec
@@ -275,6 +317,44 @@ func (q *Queries) MailDeliveriesInsert(ctx context.Context, arg MailDeliveriesIn
 		arg.ExpiresAts,
 	)
 	return err
+}
+
+const mailDeliveriesParkPaused = `-- name: MailDeliveriesParkPaused :execrows
+WITH paused AS MATERIALIZED (
+    SELECT application_id, client_id, type_id FROM mail_pauses ORDER BY id FOR SHARE
+), due AS (
+    SELECT d.id, d.created_at FROM mail_deliveries d
+    WHERE d.status IN ('PENDING', 'HELD') AND d.next_attempt_at <= $2::timestamptz
+      AND d.expires_at > $2::timestamptz
+      AND EXISTS (SELECT 1 FROM paused p
+                  WHERE p.application_id = d.application_id
+                    AND (p.client_id IS NULL OR p.client_id = d.client_id)
+                    AND (p.type_id IS NULL OR p.type_id = d.type_id))
+    ORDER BY d.next_attempt_at
+    LIMIT $3::int
+    FOR UPDATE OF d
+)
+UPDATE mail_deliveries m SET status = 'HELD', last_error = 'PAUSED',
+    next_attempt_at = LEAST($1::timestamptz, m.expires_at), updated_at = $2::timestamptz
+FROM due
+WHERE m.id = due.id AND m.created_at = due.created_at
+`
+
+type MailDeliveriesParkPausedParams struct {
+	Recheck time.Time `db:"recheck"`
+	Now     time.Time `db:"now"`
+	Batch   int32     `db:"batch"`
+}
+
+// Due deliveries a pause covers, held together so that they take none of the sender's batch. They
+// come due again at recheck (or their expiry, if sooner); a resume makes them due at once. The share
+// lock on the pauses makes a concurrent resume wait, and then see them.
+func (q *Queries) MailDeliveriesParkPaused(ctx context.Context, arg MailDeliveriesParkPausedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, mailDeliveriesParkPaused, arg.Recheck, arg.Now, arg.Batch)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const mailDeliveriesRelease = `-- name: MailDeliveriesRelease :execrows
@@ -1509,6 +1589,28 @@ func (q *Queries) MailPaused(ctx context.Context, arg MailPausedParams) (MailPau
 	var i MailPausedRow
 	err := row.Scan(&i.ID, &i.Reason)
 	return i, err
+}
+
+const mailPausesExist = `-- name: MailPausesExist :one
+SELECT EXISTS (SELECT 1 FROM mail_pauses)::boolean
+`
+
+func (q *Queries) MailPausesExist(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, mailPausesExist)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const mailPausesShare = `-- name: MailPausesShare :exec
+SELECT id FROM mail_pauses ORDER BY id FOR SHARE
+`
+
+// Held to commit by whoever holds deliveries for a pause, so that a resume waits and then releases
+// them too. Taken before any delivery's lock.
+func (q *Queries) MailPausesShare(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, mailPausesShare)
+	return err
 }
 
 const mailRecipientCounted = `-- name: MailRecipientCounted :one

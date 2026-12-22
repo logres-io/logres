@@ -46,10 +46,16 @@ func SeedServiceAccount(t *testing.T, id string, spec ServiceAccountSpec) string
 	if clients == nil {
 		clients = []string{}
 	}
-	if _, err := Pool(t).Exec(context.Background(),
-		`INSERT INTO iam_service_accounts (id, code, name, application_id, client_ids, active, created_at, updated_at)
-		 VALUES ($1, $1, $1, $2, $3, $4, now(), now())
-		 ON CONFLICT (id) DO UPDATE SET application_id = $2, client_ids = $3, active = $4`,
+	// Two statements: ON CONFLICT (id) DO UPDATE does not cover the unique code,
+	// which a parallel test seeding the same account can hit first.
+	ctx, pool := context.Background(), Pool(t)
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO iam_service_accounts (id, code, name, created_at, updated_at)
+		 VALUES ($1, $1, $1, now(), now()) ON CONFLICT DO NOTHING`, id); err != nil {
+		t.Fatalf("testpg: seed service account %q: %v", id, err)
+	}
+	if _, err := pool.Exec(ctx,
+		`UPDATE iam_service_accounts SET application_id = $2, client_ids = $3, active = $4 WHERE id = $1`,
 		id, app, clients, !spec.Inactive); err != nil {
 		t.Fatalf("testpg: seed service account %q: %v", id, err)
 	}

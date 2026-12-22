@@ -29,49 +29,54 @@ class CreatePrincipalResponseNormalizer implements DenormalizerInterface, Normal
     {
         $object = new \Logres\Generated\Model\CreatePrincipalResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\CreatePrincipalResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('generatedPassword', $data) && $data['generatedPassword'] !== null) {
-            $object->setGeneratedPassword($data['generatedPassword']);
+            $object->generatedPassword = $data['generatedPassword'];
         }
-        elseif (\array_key_exists('generatedPassword', $data) && $data['generatedPassword'] === null) {
-            $object->setGeneratedPassword(null);
+        elseif (\array_key_exists('generatedPassword', $data)) {
+            $object->generatedPassword = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('inviteLink', $data) && $data['inviteLink'] !== null) {
-            $object->setInviteLink($data['inviteLink']);
+            $object->inviteLink = $data['inviteLink'];
         }
-        elseif (\array_key_exists('inviteLink', $data) && $data['inviteLink'] === null) {
-            $object->setInviteLink(null);
+        elseif (\array_key_exists('inviteLink', $data)) {
+            $object->inviteLink = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('generatedPassword') && null !== $data->getGeneratedPassword()) {
-            $dataArray['generatedPassword'] = $data->getGeneratedPassword();
+        if (array_key_exists('generatedPassword', get_object_vars($data)) && null !== ($data->generatedPassword ?? null)) {
+            $dataArray['generatedPassword'] = $data->generatedPassword;
         }
-        $dataArray['id'] = $data->getId();
-        if ($data->isInitialized('inviteLink') && null !== $data->getInviteLink()) {
-            $dataArray['inviteLink'] = $data->getInviteLink();
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (array_key_exists('inviteLink', get_object_vars($data)) && null !== ($data->inviteLink ?? null)) {
+            $dataArray['inviteLink'] = $data->inviteLink;
         }
         return $dataArray;
     }

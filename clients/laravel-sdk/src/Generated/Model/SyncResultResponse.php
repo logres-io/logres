@@ -5,71 +5,61 @@ namespace Logres\Generated\Model;
 class SyncResultResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var int|null
      */
-    protected $created;
+    public ?int $created;
     /**
      * @var int|null
      */
-    protected $deleted;
+    public ?int $deleted;
     /**
      * Principal sync only: emails whose passwordHash was ignored because the user already exists (omitted when none)
      *
      * @var list<string>|null
      */
-    protected $passwordHashIgnored;
+    public ?array $passwordHashIgnored;
     /**
      * Principal sync only: role names that are not roles and so were not assigned to anyone (lower-cased, each once, in payload order; omitted when none). The rest of the sync applied.
      *
      * @var list<string>|null
      */
-    protected $skippedRoles;
+    public ?array $skippedRoles;
     /**
      * @var list<string>|null
      */
-    protected $syncedCodes;
+    public ?array $syncedCodes;
     /**
      * @var int|null
      */
-    protected $updated;
+    public ?int $updated;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -77,17 +67,15 @@ class SyncResultResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -95,17 +83,15 @@ class SyncResultResponse
      */
     public function getCreated(): ?int
     {
-        return $this->created;
+        return $this->created ?? null;
     }
     /**
      * @param int|null $created
-     *
-     * @return self
      */
     public function setCreated(?int $created): self
     {
-        $this->initialized['created'] = true;
         $this->created = $created;
+
         return $this;
     }
     /**
@@ -113,61 +99,47 @@ class SyncResultResponse
      */
     public function getDeleted(): ?int
     {
-        return $this->deleted;
+        return $this->deleted ?? null;
     }
     /**
      * @param int|null $deleted
-     *
-     * @return self
      */
     public function setDeleted(?int $deleted): self
     {
-        $this->initialized['deleted'] = true;
         $this->deleted = $deleted;
+
         return $this;
     }
     /**
-     * Principal sync only: emails whose passwordHash was ignored because the user already exists (omitted when none)
-     *
      * @return list<string>|null
      */
     public function getPasswordHashIgnored(): ?array
     {
-        return $this->passwordHashIgnored;
+        return $this->passwordHashIgnored ?? null;
     }
     /**
-     * Principal sync only: emails whose passwordHash was ignored because the user already exists (omitted when none)
-     *
      * @param list<string>|null $passwordHashIgnored
-     *
-     * @return self
      */
     public function setPasswordHashIgnored(?array $passwordHashIgnored): self
     {
-        $this->initialized['passwordHashIgnored'] = true;
         $this->passwordHashIgnored = $passwordHashIgnored;
+
         return $this;
     }
     /**
-     * Principal sync only: role names that are not roles and so were not assigned to anyone (lower-cased, each once, in payload order; omitted when none). The rest of the sync applied.
-     *
      * @return list<string>|null
      */
     public function getSkippedRoles(): ?array
     {
-        return $this->skippedRoles;
+        return $this->skippedRoles ?? null;
     }
     /**
-     * Principal sync only: role names that are not roles and so were not assigned to anyone (lower-cased, each once, in payload order; omitted when none). The rest of the sync applied.
-     *
      * @param list<string>|null $skippedRoles
-     *
-     * @return self
      */
     public function setSkippedRoles(?array $skippedRoles): self
     {
-        $this->initialized['skippedRoles'] = true;
         $this->skippedRoles = $skippedRoles;
+
         return $this;
     }
     /**
@@ -175,17 +147,15 @@ class SyncResultResponse
      */
     public function getSyncedCodes(): ?array
     {
-        return $this->syncedCodes;
+        return $this->syncedCodes ?? null;
     }
     /**
      * @param list<string>|null $syncedCodes
-     *
-     * @return self
      */
     public function setSyncedCodes(?array $syncedCodes): self
     {
-        $this->initialized['syncedCodes'] = true;
         $this->syncedCodes = $syncedCodes;
+
         return $this;
     }
     /**
@@ -193,17 +163,15 @@ class SyncResultResponse
      */
     public function getUpdated(): ?int
     {
-        return $this->updated;
+        return $this->updated ?? null;
     }
     /**
      * @param int|null $updated
-     *
-     * @return self
      */
     public function setUpdated(?int $updated): self
     {
-        $this->initialized['updated'] = true;
         $this->updated = $updated;
+
         return $this;
     }
 }

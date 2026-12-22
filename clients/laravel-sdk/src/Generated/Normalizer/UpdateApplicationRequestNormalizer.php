@@ -29,84 +29,87 @@ class UpdateApplicationRequestNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\UpdateApplicationRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\UpdateApplicationRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('defaultBaseUrl', $data) && $data['defaultBaseUrl'] !== null) {
-            $object->setDefaultBaseUrl($data['defaultBaseUrl']);
+            $object->defaultBaseUrl = $data['defaultBaseUrl'];
             unset($data['defaultBaseUrl']);
         }
-        elseif (\array_key_exists('defaultBaseUrl', $data) && $data['defaultBaseUrl'] === null) {
-            $object->setDefaultBaseUrl(null);
+        elseif (\array_key_exists('defaultBaseUrl', $data)) {
+            $object->defaultBaseUrl = null;
             unset($data['defaultBaseUrl']);
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
             unset($data['description']);
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
             unset($data['description']);
         }
         if (\array_key_exists('iconUrl', $data) && $data['iconUrl'] !== null) {
-            $object->setIconUrl($data['iconUrl']);
+            $object->iconUrl = $data['iconUrl'];
             unset($data['iconUrl']);
         }
-        elseif (\array_key_exists('iconUrl', $data) && $data['iconUrl'] === null) {
-            $object->setIconUrl(null);
+        elseif (\array_key_exists('iconUrl', $data)) {
+            $object->iconUrl = null;
             unset($data['iconUrl']);
         }
         if (\array_key_exists('logo', $data) && $data['logo'] !== null) {
-            $object->setLogo($data['logo']);
+            $object->logo = $data['logo'];
             unset($data['logo']);
         }
-        elseif (\array_key_exists('logo', $data) && $data['logo'] === null) {
-            $object->setLogo(null);
+        elseif (\array_key_exists('logo', $data)) {
+            $object->logo = null;
             unset($data['logo']);
         }
         if (\array_key_exists('logoMimeType', $data) && $data['logoMimeType'] !== null) {
-            $object->setLogoMimeType($data['logoMimeType']);
+            $object->logoMimeType = $data['logoMimeType'];
             unset($data['logoMimeType']);
         }
-        elseif (\array_key_exists('logoMimeType', $data) && $data['logoMimeType'] === null) {
-            $object->setLogoMimeType(null);
+        elseif (\array_key_exists('logoMimeType', $data)) {
+            $object->logoMimeType = null;
             unset($data['logoMimeType']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
             unset($data['name']);
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
             unset($data['name']);
         }
         if (\array_key_exists('type', $data) && $data['type'] !== null) {
-            $object->setType($data['type']);
+            $object->type = $data['type'];
             unset($data['type']);
         }
-        elseif (\array_key_exists('type', $data) && $data['type'] === null) {
-            $object->setType(null);
+        elseif (\array_key_exists('type', $data)) {
+            $object->type = null;
             unset($data['type']);
         }
         if (\array_key_exists('website', $data) && $data['website'] !== null) {
-            $object->setWebsite($data['website']);
+            $object->website = $data['website'];
             unset($data['website']);
         }
-        elseif (\array_key_exists('website', $data) && $data['website'] === null) {
-            $object->setWebsite(null);
+        elseif (\array_key_exists('website', $data)) {
+            $object->website = null;
             unset($data['website']);
         }
         foreach ($data as $key => $value) {
@@ -119,29 +122,29 @@ class UpdateApplicationRequestNormalizer implements DenormalizerInterface, Norma
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('defaultBaseUrl') && null !== $data->getDefaultBaseUrl()) {
-            $dataArray['defaultBaseUrl'] = $data->getDefaultBaseUrl();
+        if (array_key_exists('defaultBaseUrl', get_object_vars($data)) && null !== ($data->defaultBaseUrl ?? null)) {
+            $dataArray['defaultBaseUrl'] = $data->defaultBaseUrl;
         }
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        if ($data->isInitialized('iconUrl') && null !== $data->getIconUrl()) {
-            $dataArray['iconUrl'] = $data->getIconUrl();
+        if (array_key_exists('iconUrl', get_object_vars($data)) && null !== ($data->iconUrl ?? null)) {
+            $dataArray['iconUrl'] = $data->iconUrl;
         }
-        if ($data->isInitialized('logo') && null !== $data->getLogo()) {
-            $dataArray['logo'] = $data->getLogo();
+        if (array_key_exists('logo', get_object_vars($data)) && null !== ($data->logo ?? null)) {
+            $dataArray['logo'] = $data->logo;
         }
-        if ($data->isInitialized('logoMimeType') && null !== $data->getLogoMimeType()) {
-            $dataArray['logoMimeType'] = $data->getLogoMimeType();
+        if (array_key_exists('logoMimeType', get_object_vars($data)) && null !== ($data->logoMimeType ?? null)) {
+            $dataArray['logoMimeType'] = $data->logoMimeType;
         }
-        if ($data->isInitialized('name') && null !== $data->getName()) {
-            $dataArray['name'] = $data->getName();
+        if (array_key_exists('name', get_object_vars($data)) && null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
         }
-        if ($data->isInitialized('type') && null !== $data->getType()) {
-            $dataArray['type'] = $data->getType();
+        if (array_key_exists('type', get_object_vars($data)) && null !== ($data->type ?? null)) {
+            $dataArray['type'] = $data->type;
         }
-        if ($data->isInitialized('website') && null !== $data->getWebsite()) {
-            $dataArray['website'] = $data->getWebsite();
+        if (array_key_exists('website', get_object_vars($data)) && null !== ($data->website ?? null)) {
+            $dataArray['website'] = $data->website;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

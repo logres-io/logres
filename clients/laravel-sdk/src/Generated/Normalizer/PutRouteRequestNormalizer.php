@@ -29,28 +29,31 @@ class PutRouteRequestNormalizer implements DenormalizerInterface, NormalizerInte
     {
         $object = new \Logres\Generated\Model\PutRouteRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\PutRouteRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('alias', $data) && $data['alias'] !== null) {
-            $object->setAlias($data['alias']);
+            $object->alias = $data['alias'];
             unset($data['alias']);
         }
-        elseif (\array_key_exists('alias', $data) && $data['alias'] === null) {
-            $object->setAlias(null);
+        elseif (\array_key_exists('alias', $data)) {
+            $object->alias = null;
             unset($data['alias']);
         }
         if (\array_key_exists('aliasPrefixes', $data) && $data['aliasPrefixes'] !== null) {
@@ -58,27 +61,27 @@ class PutRouteRequestNormalizer implements DenormalizerInterface, NormalizerInte
             foreach ($data['aliasPrefixes'] as $value) {
                 $values[] = $value;
             }
-            $object->setAliasPrefixes($values);
+            $object->aliasPrefixes = $values;
             unset($data['aliasPrefixes']);
         }
-        elseif (\array_key_exists('aliasPrefixes', $data) && $data['aliasPrefixes'] === null) {
-            $object->setAliasPrefixes(null);
+        elseif (\array_key_exists('aliasPrefixes', $data)) {
+            $object->aliasPrefixes = null;
             unset($data['aliasPrefixes']);
         }
         if (\array_key_exists('hostname', $data) && $data['hostname'] !== null) {
-            $object->setHostname($data['hostname']);
+            $object->hostname = $data['hostname'];
             unset($data['hostname']);
         }
-        elseif (\array_key_exists('hostname', $data) && $data['hostname'] === null) {
-            $object->setHostname(null);
+        elseif (\array_key_exists('hostname', $data)) {
+            $object->hostname = null;
             unset($data['hostname']);
         }
         if (\array_key_exists('pathPrefix', $data) && $data['pathPrefix'] !== null) {
-            $object->setPathPrefix($data['pathPrefix']);
+            $object->pathPrefix = $data['pathPrefix'];
             unset($data['pathPrefix']);
         }
-        elseif (\array_key_exists('pathPrefix', $data) && $data['pathPrefix'] === null) {
-            $object->setPathPrefix(null);
+        elseif (\array_key_exists('pathPrefix', $data)) {
+            $object->pathPrefix = null;
             unset($data['pathPrefix']);
         }
         foreach ($data as $key => $value_1) {
@@ -91,18 +94,22 @@ class PutRouteRequestNormalizer implements DenormalizerInterface, NormalizerInte
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('alias') && null !== $data->getAlias()) {
-            $dataArray['alias'] = $data->getAlias();
+        if (array_key_exists('alias', get_object_vars($data)) && null !== ($data->alias ?? null)) {
+            $dataArray['alias'] = $data->alias;
         }
-        if ($data->isInitialized('aliasPrefixes') && null !== $data->getAliasPrefixes()) {
+        if (array_key_exists('aliasPrefixes', get_object_vars($data)) && null !== ($data->aliasPrefixes ?? null)) {
             $values = [];
-            foreach ($data->getAliasPrefixes() as $value) {
+            foreach ($data->aliasPrefixes as $value) {
                 $values[] = $value;
             }
             $dataArray['aliasPrefixes'] = $values;
         }
-        $dataArray['hostname'] = $data->getHostname();
-        $dataArray['pathPrefix'] = $data->getPathPrefix();
+        if (null !== ($data->hostname ?? null)) {
+            $dataArray['hostname'] = $data->hostname;
+        }
+        if (null !== ($data->pathPrefix ?? null)) {
+            $dataArray['pathPrefix'] = $data->pathPrefix;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_1;

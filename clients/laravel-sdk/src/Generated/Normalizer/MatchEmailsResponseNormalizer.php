@@ -29,70 +29,80 @@ class MatchEmailsResponseNormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\MatchEmailsResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\MatchEmailsResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('invalid', $data) && $data['invalid'] !== null) {
             $values = [];
             foreach ($data['invalid'] as $value) {
                 $values[] = $value;
             }
-            $object->setInvalid($values);
+            $object->invalid = $values;
         }
-        elseif (\array_key_exists('invalid', $data) && $data['invalid'] === null) {
-            $object->setInvalid(null);
+        elseif (\array_key_exists('invalid', $data)) {
+            $object->invalid = null;
         }
         if (\array_key_exists('matches', $data) && $data['matches'] !== null) {
             $values_1 = [];
             foreach ($data['matches'] as $value_1) {
                 $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\PrincipalResponse::class, 'json', $context);
             }
-            $object->setMatches($values_1);
+            $object->matches = $values_1;
         }
-        elseif (\array_key_exists('matches', $data) && $data['matches'] === null) {
-            $object->setMatches(null);
+        elseif (\array_key_exists('matches', $data)) {
+            $object->matches = null;
         }
         if (\array_key_exists('unmatched', $data) && $data['unmatched'] !== null) {
             $values_2 = [];
             foreach ($data['unmatched'] as $value_2) {
                 $values_2[] = $value_2;
             }
-            $object->setUnmatched($values_2);
+            $object->unmatched = $values_2;
         }
-        elseif (\array_key_exists('unmatched', $data) && $data['unmatched'] === null) {
-            $object->setUnmatched(null);
+        elseif (\array_key_exists('unmatched', $data)) {
+            $object->unmatched = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getInvalid() as $value) {
-            $values[] = $value;
+        if (null !== ($data->invalid ?? null)) {
+            $values = [];
+            foreach ($data->invalid as $value) {
+                $values[] = $value;
+            }
+            $dataArray['invalid'] = $values;
         }
-        $dataArray['invalid'] = $values;
-        $values_1 = [];
-        foreach ($data->getMatches() as $value_1) {
-            $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+        if (null !== ($data->matches ?? null)) {
+            $values_1 = [];
+            foreach ($data->matches as $value_1) {
+                $normalized = $value_1 === null ? null : $this->normalizer->normalize($value_1, 'json', $context);
+                $values_1[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['matches'] = $values_1;
         }
-        $dataArray['matches'] = $values_1;
-        $values_2 = [];
-        foreach ($data->getUnmatched() as $value_2) {
-            $values_2[] = $value_2;
+        if (null !== ($data->unmatched ?? null)) {
+            $values_2 = [];
+            foreach ($data->unmatched as $value_2) {
+                $values_2[] = $value_2;
+            }
+            $dataArray['unmatched'] = $values_2;
         }
-        $dataArray['unmatched'] = $values_2;
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

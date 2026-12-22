@@ -5,67 +5,61 @@ namespace Logres\Generated\Model;
 class IngestionSetApplyResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var \DateTime|null
      */
-    protected $appliedAt;
+    public ?\DateTime $appliedAt;
     /**
      * @var string|null
      */
-    protected $appliedBy;
+    public ?string $appliedBy;
     /**
      * @var list<SetChange>|null
      */
-    protected $changes;
+    public ?array $changes;
     /**
      * How many files they were read from
      *
      * @var int|null
      */
-    protected $files;
+    public ?int $files;
     /**
      * The earlier apply it applied again
      *
      * @var string|null
      */
-    protected $goingBackTo;
+    public ?string $goingBackTo;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * How many items it was given
      *
      * @var int|null
      */
-    protected $items;
+    public ?int $items;
     /**
      * @var string|null
      */
-    protected $set;
+    public ?string $set;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return \DateTime|null
      */
     public function getAppliedAt(): ?\DateTime
     {
-        return $this->appliedAt;
+        return $this->appliedAt ?? null;
     }
     /**
      * @param \DateTime|null $appliedAt
-     *
-     * @return self
      */
     public function setAppliedAt(?\DateTime $appliedAt): self
     {
-        $this->initialized['appliedAt'] = true;
         $this->appliedAt = $appliedAt;
+
         return $this;
     }
     /**
@@ -73,17 +67,15 @@ class IngestionSetApplyResponse
      */
     public function getAppliedBy(): ?string
     {
-        return $this->appliedBy;
+        return $this->appliedBy ?? null;
     }
     /**
      * @param string|null $appliedBy
-     *
-     * @return self
      */
     public function setAppliedBy(?string $appliedBy): self
     {
-        $this->initialized['appliedBy'] = true;
         $this->appliedBy = $appliedBy;
+
         return $this;
     }
     /**
@@ -91,61 +83,47 @@ class IngestionSetApplyResponse
      */
     public function getChanges(): ?array
     {
-        return $this->changes;
+        return $this->changes ?? null;
     }
     /**
      * @param list<SetChange>|null $changes
-     *
-     * @return self
      */
     public function setChanges(?array $changes): self
     {
-        $this->initialized['changes'] = true;
         $this->changes = $changes;
+
         return $this;
     }
     /**
-     * How many files they were read from
-     *
      * @return int|null
      */
     public function getFiles(): ?int
     {
-        return $this->files;
+        return $this->files ?? null;
     }
     /**
-     * How many files they were read from
-     *
      * @param int|null $files
-     *
-     * @return self
      */
     public function setFiles(?int $files): self
     {
-        $this->initialized['files'] = true;
         $this->files = $files;
+
         return $this;
     }
     /**
-     * The earlier apply it applied again
-     *
      * @return string|null
      */
     public function getGoingBackTo(): ?string
     {
-        return $this->goingBackTo;
+        return $this->goingBackTo ?? null;
     }
     /**
-     * The earlier apply it applied again
-     *
      * @param string|null $goingBackTo
-     *
-     * @return self
      */
     public function setGoingBackTo(?string $goingBackTo): self
     {
-        $this->initialized['goingBackTo'] = true;
         $this->goingBackTo = $goingBackTo;
+
         return $this;
     }
     /**
@@ -153,39 +131,31 @@ class IngestionSetApplyResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
-     * How many items it was given
-     *
      * @return int|null
      */
     public function getItems(): ?int
     {
-        return $this->items;
+        return $this->items ?? null;
     }
     /**
-     * How many items it was given
-     *
      * @param int|null $items
-     *
-     * @return self
      */
     public function setItems(?int $items): self
     {
-        $this->initialized['items'] = true;
         $this->items = $items;
+
         return $this;
     }
     /**
@@ -193,17 +163,15 @@ class IngestionSetApplyResponse
      */
     public function getSet(): ?string
     {
-        return $this->set;
+        return $this->set ?? null;
     }
     /**
      * @param string|null $set
-     *
-     * @return self
      */
     public function setSet(?string $set): self
     {
-        $this->initialized['set'] = true;
         $this->set = $set;
+
         return $this;
     }
 }

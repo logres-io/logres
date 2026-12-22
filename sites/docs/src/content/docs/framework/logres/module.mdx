@@ -164,43 +164,26 @@ after registering the handlers on `receivers`.
 </TabItem>
 <TabItem label="Rust">
 
-```rust title="src/lib.rs" collapse={1-6}
-use std::sync::Arc;
-use std::time::Duration;
-use seroni_core::{ApplicationCode, Secret};
-use seroni_logres::{
-    PlatformClient, PlatformConfig, ReceiverConfig, Receivers, SignatureGate,
-};
+```rust title="src/app.rs"
+use seroni_logres::LogresSettings;
 
-let client = Arc::new(PlatformClient::new(
-    PlatformConfig {
-        enabled: true,
-        base_url: "https://platform.example.com".to_owned(),
-        application: ApplicationCode::try_from("orders")?,
-        client_id: "orders-service".to_owned(),
-        client_secret: Some(Secret::new(secret)),
-        static_token: None,
-        static_service_principal: None,
-        timeout: Duration::from_secs(30),
-    },
-    clock.clone(),
-)?);
+// declare: the settings logres.* and the fw_dispatch_once migration
+let logres = app.module(LogresSettings);
 
-let receivers = Arc::new(Receivers::new(ReceiverConfig {
-    prefix: "/fc".to_owned(),
-    subscription_target_base_url: Some("https://orders.example.com".to_owned()),
-    application: ApplicationCode::try_from("orders")?,
-    gate: SignatureGate::new(Some(signing_secret), None, true, clock),
-    principal: Receivers::principal_from_client(Arc::clone(&client)),
-    dispatch_timeout: Duration::from_secs(25),
-    job_default_timeout: Duration::from_secs(600),
-    job_lock_lease: Duration::from_secs(600),
-    completion_retry_delay: Duration::from_secs(1),
-    lock: Some(lock),
-    completion_reporter: Some(Receivers::reporter_from_client(Arc::clone(&client))),
-}));
-receivers.mount(&mut router); // register handlers first
+// build: the platform client and the receivers
+let logres = declared
+    .logres
+    .builder()
+    .with_locks(locks) // the overlap lock of exclusive scheduled jobs
+    .with_once_records(db.clone()) // the purge of old once records
+    .with_outbox(db.clone()) // the health check of the outbox
+    .build(boot)?;
+
+logres.receivers().on_dispatch("billing:invoices:invoice:paid", handler)?;
+logres.mount(&mut router)?; // after every handler is registered
 ```
+
+`logres.client()` is the platform client. While the module is enabled, a missing base URL, application or credential stops the start-up. Building a `PlatformClient` and `Receivers` by hand still works.
 
 `PlatformConfig::disabled(application)` gives a client whose calls fail with code `"DISABLED"`.
 
@@ -295,7 +278,7 @@ deliveries are answered `503` and retried
 | Per-client sync, principals sync, OpenAPI sync | Not exposed. |
 | Wrappers for most platform APIs (events, dispatch jobs, users) | The client wraps what the framework's own admin pages read. For everything else use the SDK client or `exchange` helper it exposes ([below](#calling-a-platform-api-yourself)). |
 | Docs sync in Java | `Definitions.docs(...)` is accepted and skipped with a warning, because the Java SDK cannot sync documentation pages yet. Go sends them. |
-| Automatic `flowcatalyst`/`outbox` health check wiring in Rust | `seroni-logres` provides `Definitions`, `Catalog`, `sync`, `SyncCommand`, and `register_sync_on_boot` across all 13 categories, plus `PlatformClient::exchange`; automatic `flowcatalyst`/`outbox` health-check registration is not built in Rust yet. |
+| `with_locks(locks)`, `with_once_records(db)`, `with_outbox(db)` | Rust | The overlap lock, the purge of old `once` records, and the `outbox` health check. All optional; the last two need the feature `postgres`. |
 | Reading the admin registry in TypeScript | The module does not read the admin sections: pass their operators-only permissions in `syncOptions` ([below](#client-managed-roles)). |
 
 ## Health and readiness
@@ -305,7 +288,7 @@ Two checks are added, both **informational** ([modules and lifecycle](/framework
 | Check | Down when |
 |---|---|
 | `flowcatalyst` | Fetching a token with the service-account credentials fails (the platform refuses them or cannot be reached, and the cached token has run out). While a receiver has handlers it is also down when the token does not name the application's service principal, because then no handler can run ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)). |
-| `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `logres.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. |
+| `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `logres.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. Rust adds it when the builder has `with_outbox(db)`, and it is down when the table cannot be read. |
 
 To make either decide readiness, list it as critical:
 
@@ -1035,7 +1018,7 @@ The module mounts `POST /fc/dispatch` and `POST /fc/scheduled-jobs`: see [Receiv
 | Go | `seroni.logres.io/go/logres` | A Go module of its own, so no other framework package pulls in the platform SDK. It requires `github.com/logres-io/go-sdk` v0.16.0 from the module proxy, so no platform checkout is needed. Both framework modules must be released with tags. To build against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted `go/logres/go.local.work` with a `replace` to it. |
 | Java | `seroni-logres`, package `io.logres.seroni.flowcatalyst` | The only module that imports the SDK, `io.logres:logres-sdk`. |
 | TypeScript | `@seroni/logres` | A tarball of the `ts-vX.Y.Z` release, like every `@seroni/*` package. `@seroni/logres/testing` has `FakePlatform` and the signed-delivery helpers. |
-| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `seroni_logres::migration_set()` (the `fw_dispatch_once` table under `FLOWCATALYST_MODULE_ID`, `"flowcatalyst"`), `claim_once` and `purge_once_before`. |
+| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `Delivery::once` and its `fw_dispatch_once` table, whose migration `LogresSettings` declares. |
 
 ## Testing
 

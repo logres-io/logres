@@ -129,7 +129,8 @@ Status-code mapping: Validation→400,
 Unauthorized/InvalidCredentials/TokenExpired/InvalidToken→401, Forbidden→403,
 NotFound→404, Duplicate/BusinessRule/Concurrency→409, TooManyRequests→429,
 catch-all→500. **There is no 422 in the mapping.** Routes that change how a
-principal signs in (passkey register / delete, the 2FA self-service writes) answer
+principal signs in (passkey register / delete, the 2FA self-service writes,
+`POST /auth/change-password` and `…/send-email-code`) answer
 403 `SESSION_REQUIRED` to an API bearer and 403 `REAUTH_REQUIRED` ("Sign in again to
 change your sign-in methods") to a browser session older than
 `FC_AUTH_STEPUP_MAX_AGE_SECS`; passkey registration for an SSO-managed user is 400
@@ -319,6 +320,26 @@ A passkey assertion whose signature counter did not advance is
 of concurrent presentations of one refresh token exactly one succeeds; the others
 get `invalid_grant` and the family is revoked as for any replay.
 
+**Sign-in and token revocation (since 2026-12-22).**
+- An authorization code issued before the principal's sessions were cut off (password
+  reset or change, deactivation, sign-out everywhere) is 400 `invalid_grant`; the cut-off
+  also deletes the principal's outstanding codes.
+- `POST /oauth/revoke` of a refresh token revokes its whole rotation family.
+- An `apiAccess` client that requests permission scopes of which the user holds none is
+  refused (`invalid_scope` on the code exchange, `invalid_grant` on refresh).
+- Challenge (`mfaToken`), enrolment (`enrollToken`) and password-change
+  (`passwordChangeToken`) tokens stop
+  working once the account's password changes: 401, sign in again. The enrolment confirm
+  routes answer `{"status":"password_change_required","passwordChangeToken":…}` instead
+  of a session when a forced change is pending.
+- `POST /auth/change-password` shares the sign-in backoff: wrong current passwords and
+  wrong codes count, and while it holds the answer is 429 with `Retry-After`.
+- When the lookup that says whether an email domain signs in through an identity provider
+  fails, the answer is a 500: password login, both `check-domain` forms, change-password,
+  passkey registration and sign-in completion, the portal password login and reset
+  request, portal-user ensure, and (with the SSO recency rule on) the developer
+  `client_credentials` grant.
+
 **SSO callback binding (since 2026-10-13, F16 follow-up).**
 `GET /auth/oidc/login` and `GET /portal/auth/oidc/login` set a per-login cookie
 (`__Host-fc_sso_<digest>` over HTTPS, `fc_sso_<digest>` over HTTP; HttpOnly,
@@ -347,7 +368,9 @@ lock and every generated SDK.
 the `oauth_*` param set), which resolves the IdP by id
 (`bridge.ResolveByProviderID`), completes the code flow on the callback, and
 resumes `/oauth/authorize` so the downstream app receives its code. This path
-JIT-provisions null-client principals (no role sync). The IdP must own the token's
+JIT-provisions null-client principals (no role sync), and only when the email
+domain's mapping has `autoCreateUsers` on; otherwise a person with no account is
+403 `NO_ACCOUNT`. The IdP must own the token's
 email domain (a mapping points at it) and the mapping's tenant pin applies; an
 IdP with no mapped domain answers `400 IDP_NO_EMAIL_DOMAINS` at the start. NOTE: portals no longer use this path — the portal
 identity plane (docs/portal-identity-plan.md Phase 2.5 v2) has its own
@@ -523,7 +546,11 @@ the existing job's id exactly as a key repeat does: status `SUCCESS` in its
 differs (two producers minted one TSID in the same millisecond, or one batch
 carried two different jobs under one id) is a collision and is never lost: it is
 created at its arrival time, answered `SUCCESS` with its id, logged as an error
-and counted in `fc_dispatch_job_id_collision_total`. Within one batch the same
+and counted in `fc_dispatch_job_id_collision_total`. Both jobs are delivered:
+the queue message names only the id, and the delivery callback takes the job
+still waiting for a delivery before one that is settled. The second can lag by
+the stale-queued recovery interval (15 minutes) when the router drops its
+message as a duplicate of the first. Within one batch the same
 item twice is one job. The Logres outbox processor sends a `DISPATCH_JOB` row's
 own id as the job's `id` when the payload carries none and the row id is a
 canonical Unix-epoch TSID (`internal/outbox` `withRowID`), so rows of the
@@ -823,6 +850,11 @@ invite token exists, `EXPIRED` otherwise (the token lapsed or was purged).
   Nothing to deliver (`sendInvitation:false` without the link) is
   `400 INVITATION_DELIVERY_REQUIRED`; a failed delivery is `500
   INVITE_DELIVERY_FAILED`, never a silent success.
+- Both refuse an invitee who also has access outside the caller's applications (since 2026-12-22): a
+  resend with `returnInviteLink: true`, and a revoke, answer `403 INVITEE_HAS_OTHER_ACCESS` when the
+  user has a role in, or was granted, an application the caller cannot act for, and `403
+  ROLE_ABOVE_CALLER` when the user's platform permissions exceed the caller's. The link is also refused
+  for an all-applications user. A resend that only emails the invitee is always allowed.
 - `DELETE /api/applications/{appCode}/invitations/{id}`, `204`: revokes. The
   user is deactivated (a passwordless active user can ask for a fresh link at
   the login page, so deleting the link alone would revoke nothing) and the
@@ -1258,10 +1290,16 @@ the scheduler and `POST /api/dispatch/process`. Router side: `docs/router-archit
   minutes per answer; the job stays `QUEUED`), and settles a job reached at or after
   `expiresAt` as **`EXPIRED`** (last error `expired: not delivered by <time>`, no attempt
   counted) and acks it. `expiresAt` set any other way is enforced the same way. Note the
-  column default `maxAgeSeconds` = 86400: an event-raised job not delivered within 24
+  default `maxAgeSeconds` = 259200 (86400 until 2026-12-22; subscriptions on exactly the old
+  default were moved to the new one): an event-raised job not delivered within 72
   hours of its event — for example one held behind a `BLOCK_ON_ERROR` failure for longer —
   now expires instead of delivering. A requeue (`EXPIRED` is requeueable) clears
-  `expiresAt`: an operator's requeue is a delivery now.
+  `expiresAt`: an operator's requeue is a delivery now. Since 2026-12-22 the time an
+  event-raised job is held does not count: each period its subscription or connection was not
+  `ACTIVE`, or its pool was `SUSPENDED` or `ARCHIVED`, moves the expiry by as long as it lasted
+  (periods that overlap count once). The job's `expiresAt` on the API stays the stored time; the
+  held time is added when the job is reached. A hold already in force when this was deployed
+  counts from the deploy. A job with no subscription keeps its `expiresAt` as a deadline.
 - **Dispatch pool status.** `SUSPENDED`: the pool's jobs wait — the scheduler does not
   claim them, and the callback returns any already queued to `PENDING` (no attempt) and
   acks them; resuming the pool releases them in order. `ARCHIVED`: no new job may name the
@@ -1560,6 +1598,37 @@ The owner's decision of 2026-11-22 (`docs/function-runner-plan.md`, "What the pl
   DISPATCH_SIGNER_NOT_ALLOWED`, for a declared dispatch whose connection exists when the
   version is published; nothing is stored. A connection that does not exist yet is left
   to the call. Both routes' `default` response covers the code; the lock does not change.
+
+## Process managers: who may define one, and whose account signs (2026-12-22)
+
+`docs/process-managers-spec.md` section 8.1 has the rules. What callers see change:
+
+- `POST /api/process-managers`: `403 DISPATCH_SIGNER_NOT_ALLOWED` when a job would be signed by an
+  account the manager may not sign as; `403 APPLICATION_ACCESS_REQUIRED` or `SCOPE_FORBIDDEN` when the
+  caller itself may not use the account; `400 APPLICATION_MISMATCH` when `applicationId` or
+  `applicationCode` is not the application the code names. An application that does not exist is `403
+  FORBIDDEN`. Replacing a manager needs reach to the clients the stored one serves. The answer is
+  unchanged.
+- `POST /api/process-managers/scenarios` and `POST /api/applications/{appCode}/process-scenarios/sync`:
+  anchor scope, and `403 DISPATCH_CODE_NOT_ALLOWED` for adding a code of an application the caller
+  cannot act for. A sync is all or nothing.
+- `POST /api/process-managers/deliver`: a caller who is not an anchor also needs
+  `platform:messaging:batch:events-write`, and an application-scoped caller may deliver only its own
+  applications' event types. `actorId` in the body is ignored: it is the caller. The body is limited to
+  1 MiB.
+- Promoting a function that declares process managers: `403 PROCESS_MANAGER_NOT_ALLOWED` or
+  `DISPATCH_SIGNER_NOT_ALLOWED` under the same rules.
+- A stored definition that breaks the rules still loads, and its transition fails and rolls back when it
+  would emit the job.
+- Events `platform:admin:process-manager:registered` and `platform:admin:process-scenario:saved` are new;
+  both writes are now in the audit log.
+
+## OAuth client secret rotation: the linked service account (2026-12-22)
+
+Rotating a client's secret answers with the credential of the service account the client is linked to, so
+it now needs what linking that account needs: `403 APPLICATION_ACCESS_REQUIRED` when the account reaches
+applications the caller does not, `403 ROLE_ABOVE_CALLER` when it holds platform permissions the caller
+does not. A client with no service account is not affected.
 
 ## Subscription and connection states (2026-12-10)
 

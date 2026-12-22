@@ -5,67 +5,57 @@ namespace Logres\Generated\Model;
 class SyncOpenApiSpecResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $applicationCode;
+    /**
+     * @var string|null
+     */
+    public ?string $archivedPriorVersion;
+    /**
+     * @var bool|null
+     */
+    public ?bool $hasBreaking;
+    /**
+     * @var string|null
+     */
+    public ?string $specId;
+    /**
+     * @var string|null
+     */
+    public ?string $status;
+    /**
+     * @var bool|null
+     */
+    public ?bool $unchanged;
+    /**
+     * @var string|null
+     */
+    public ?string $version;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $applicationCode;
-    /**
-     * @var string|null
-     */
-    protected $archivedPriorVersion;
-    /**
-     * @var bool|null
-     */
-    protected $hasBreaking;
-    /**
-     * @var string|null
-     */
-    protected $specId;
-    /**
-     * @var string|null
-     */
-    protected $status;
-    /**
-     * @var bool|null
-     */
-    protected $unchanged;
-    /**
-     * @var string|null
-     */
-    protected $version;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -73,17 +63,15 @@ class SyncOpenApiSpecResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -91,17 +79,15 @@ class SyncOpenApiSpecResponse
      */
     public function getArchivedPriorVersion(): ?string
     {
-        return $this->archivedPriorVersion;
+        return $this->archivedPriorVersion ?? null;
     }
     /**
      * @param string|null $archivedPriorVersion
-     *
-     * @return self
      */
     public function setArchivedPriorVersion(?string $archivedPriorVersion): self
     {
-        $this->initialized['archivedPriorVersion'] = true;
         $this->archivedPriorVersion = $archivedPriorVersion;
+
         return $this;
     }
     /**
@@ -109,17 +95,15 @@ class SyncOpenApiSpecResponse
      */
     public function getHasBreaking(): ?bool
     {
-        return $this->hasBreaking;
+        return $this->hasBreaking ?? null;
     }
     /**
      * @param bool|null $hasBreaking
-     *
-     * @return self
      */
     public function setHasBreaking(?bool $hasBreaking): self
     {
-        $this->initialized['hasBreaking'] = true;
         $this->hasBreaking = $hasBreaking;
+
         return $this;
     }
     /**
@@ -127,17 +111,15 @@ class SyncOpenApiSpecResponse
      */
     public function getSpecId(): ?string
     {
-        return $this->specId;
+        return $this->specId ?? null;
     }
     /**
      * @param string|null $specId
-     *
-     * @return self
      */
     public function setSpecId(?string $specId): self
     {
-        $this->initialized['specId'] = true;
         $this->specId = $specId;
+
         return $this;
     }
     /**
@@ -145,17 +127,15 @@ class SyncOpenApiSpecResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -163,17 +143,15 @@ class SyncOpenApiSpecResponse
      */
     public function getUnchanged(): ?bool
     {
-        return $this->unchanged;
+        return $this->unchanged ?? null;
     }
     /**
      * @param bool|null $unchanged
-     *
-     * @return self
      */
     public function setUnchanged(?bool $unchanged): self
     {
-        $this->initialized['unchanged'] = true;
         $this->unchanged = $unchanged;
+
         return $this;
     }
     /**
@@ -181,17 +159,15 @@ class SyncOpenApiSpecResponse
      */
     public function getVersion(): ?string
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param string|null $version
-     *
-     * @return self
      */
     public function setVersion(?string $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

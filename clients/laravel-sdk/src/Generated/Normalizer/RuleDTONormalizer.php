@@ -29,12 +29,15 @@ class RuleDTONormalizer implements DenormalizerInterface, NormalizerInterface, D
     {
         $object = new \Logres\Generated\Model\RuleDTO();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RuleDTO::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('clauses', $data) && $data['clauses'] !== null) {
@@ -42,44 +45,52 @@ class RuleDTONormalizer implements DenormalizerInterface, NormalizerInterface, D
             foreach ($data['clauses'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\ClauseDTO::class, 'json', $context);
             }
-            $object->setClauses($values);
+            $object->clauses = $values;
         }
-        elseif (\array_key_exists('clauses', $data) && $data['clauses'] === null) {
-            $object->setClauses(null);
+        elseif (\array_key_exists('clauses', $data)) {
+            $object->clauses = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('rollout', $data) && $data['rollout'] !== null) {
-            $object->setRollout($this->denormalizer->denormalize($data['rollout'], \Logres\Generated\Model\RolloutDTO::class, 'json', $context));
+            $object->rollout = $this->denormalizer->denormalize($data['rollout'], \Logres\Generated\Model\RolloutDTO::class, 'json', $context);
         }
-        elseif (\array_key_exists('rollout', $data) && $data['rollout'] === null) {
-            $object->setRollout(null);
+        elseif (\array_key_exists('rollout', $data)) {
+            $object->rollout = null;
         }
         if (\array_key_exists('value', $data) && $data['value'] !== null) {
-            $object->setValue($data['value']);
+            $object->value = $data['value'];
         }
-        elseif (\array_key_exists('value', $data) && $data['value'] === null) {
-            $object->setValue(null);
+        elseif (\array_key_exists('value', $data)) {
+            $object->value = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getClauses() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->clauses ?? null)) {
+            $values = [];
+            foreach ($data->clauses as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['clauses'] = $values;
         }
-        $dataArray['clauses'] = $values;
-        $dataArray['id'] = $data->getId();
-        if ($data->isInitialized('rollout') && null !== $data->getRollout()) {
-            $dataArray['rollout'] = $data->getRollout() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRollout(), 'json', $context));
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
         }
-        $dataArray['value'] = $data->getValue();
+        if (array_key_exists('rollout', get_object_vars($data)) && null !== ($data->rollout ?? null)) {
+            $normalized_1 = $this->normalizer->normalize($data->rollout, 'json', $context);
+            $dataArray['rollout'] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
+        }
+        if (null !== ($data->value ?? null)) {
+            $dataArray['value'] = $data->value;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

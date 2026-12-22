@@ -29,47 +29,54 @@ class IngestionConfigDeletedResponseNormalizer implements DenormalizerInterface,
     {
         $object = new \Logres\Generated\Model\IngestionConfigDeletedResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionConfigDeletedResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('ingestions', $data) && $data['ingestions'] !== null) {
             $values = [];
             foreach ($data['ingestions'] as $value) {
                 $values[] = $value;
             }
-            $object->setIngestions($values);
+            $object->ingestions = $values;
         }
-        elseif (\array_key_exists('ingestions', $data) && $data['ingestions'] === null) {
-            $object->setIngestions(null);
+        elseif (\array_key_exists('ingestions', $data)) {
+            $object->ingestions = null;
         }
         if (\array_key_exists('key', $data) && $data['key'] !== null) {
-            $object->setKey($data['key']);
+            $object->key = $data['key'];
         }
-        elseif (\array_key_exists('key', $data) && $data['key'] === null) {
-            $object->setKey(null);
+        elseif (\array_key_exists('key', $data)) {
+            $object->key = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getIngestions() as $value) {
-            $values[] = $value;
+        if (null !== ($data->ingestions ?? null)) {
+            $values = [];
+            foreach ($data->ingestions as $value) {
+                $values[] = $value;
+            }
+            $dataArray['ingestions'] = $values;
         }
-        $dataArray['ingestions'] = $values;
-        $dataArray['key'] = $data->getKey();
+        if (null !== ($data->key ?? null)) {
+            $dataArray['key'] = $data->key;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

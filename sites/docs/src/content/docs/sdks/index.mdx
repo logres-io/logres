@@ -123,22 +123,14 @@ SDKs are installed from a git tag; the Java SDK comes from the platform reposito
   </TabItem>
   <TabItem label="Java">
     ```xml
-    <repositories>
-      <repository>
-        <id>github-flowcatalyst</id>
-        <url>https://maven.pkg.github.com/logres-io/logres</url>
-      </repository>
-    </repositories>
-
     <dependency>
       <groupId>io.logres</groupId>
       <artifactId>logres-sdk</artifactId>
-      <version>0.5.0</version>
+      <version>0.9.1</version>
     </dependency>
     ```
 
-    GitHub Packages needs a token with `read:packages` in a `github-flowcatalyst` server entry of
-    `~/.m2/settings.xml`. Java 25 or later. See the [Java SDK](/sdks/java/).
+    From Maven Central; no repository entry or token. Java 25 or later. See the [Java SDK](/sdks/java/).
   </TabItem>
   <TabItem label="TypeScript">
     ```sh
@@ -158,7 +150,7 @@ SDKs are installed from a git tag; the Java SDK comes from the platform reposito
     }
     ```
 
-    PHP 8.1 or later and Laravel 10 to 13. See the [Laravel SDK](/sdks/php/).
+    PHP 8.1 or later and Laravel 10 to 13 (from the next release, PHP 8.4 or later and Laravel 12 or 13). See the [Laravel SDK](/sdks/php/).
   </TabItem>
   <TabItem label="Rust">
     ```toml

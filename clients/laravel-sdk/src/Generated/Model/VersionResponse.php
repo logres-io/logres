@@ -5,91 +5,81 @@ namespace Logres\Generated\Model;
 class VersionResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var int|null
+     */
+    public ?int $abi;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $createdAt;
+    /**
+     * @var mixed|null
+     */
+    public $describe;
+    /**
+     * @var string|null
+     */
+    public ?string $digest;
+    /**
+     * @var mixed|null
+     */
+    public $failure;
+    /**
+     * @var string|null
+     */
+    public ?string $functionId;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var int|null
+     */
+    public ?int $number;
+    /**
+     * @var string|null
+     */
+    public ?string $publishedBy;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $readyAt;
+    /**
+     * @var string|null
+     */
+    public ?string $runtime;
+    /**
+     * @var int|null
+     */
+    public ?int $sizeBytes;
+    /**
+     * @var string|null
+     */
+    public ?string $status;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var int|null
-     */
-    protected $abi;
-    /**
-     * @var \DateTime|null
-     */
-    protected $createdAt;
-    /**
-     * @var mixed|null
-     */
-    protected $describe;
-    /**
-     * @var string|null
-     */
-    protected $digest;
-    /**
-     * @var mixed|null
-     */
-    protected $failure;
-    /**
-     * @var string|null
-     */
-    protected $functionId;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var int|null
-     */
-    protected $number;
-    /**
-     * @var string|null
-     */
-    protected $publishedBy;
-    /**
-     * @var \DateTime|null
-     */
-    protected $readyAt;
-    /**
-     * @var string|null
-     */
-    protected $runtime;
-    /**
-     * @var int|null
-     */
-    protected $sizeBytes;
-    /**
-     * @var string|null
-     */
-    protected $status;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -97,17 +87,15 @@ class VersionResponse
      */
     public function getAbi(): ?int
     {
-        return $this->abi;
+        return $this->abi ?? null;
     }
     /**
      * @param int|null $abi
-     *
-     * @return self
      */
     public function setAbi(?int $abi): self
     {
-        $this->initialized['abi'] = true;
         $this->abi = $abi;
+
         return $this;
     }
     /**
@@ -115,35 +103,31 @@ class VersionResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getDescribe()
     {
-        return $this->describe;
+        return $this->describe ?? null;
     }
     /**
-     * @param mixed $describe
-     *
-     * @return self
+     * @param mixed|null $describe
      */
     public function setDescribe($describe): self
     {
-        $this->initialized['describe'] = true;
         $this->describe = $describe;
+
         return $this;
     }
     /**
@@ -151,35 +135,31 @@ class VersionResponse
      */
     public function getDigest(): ?string
     {
-        return $this->digest;
+        return $this->digest ?? null;
     }
     /**
      * @param string|null $digest
-     *
-     * @return self
      */
     public function setDigest(?string $digest): self
     {
-        $this->initialized['digest'] = true;
         $this->digest = $digest;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getFailure()
     {
-        return $this->failure;
+        return $this->failure ?? null;
     }
     /**
-     * @param mixed $failure
-     *
-     * @return self
+     * @param mixed|null $failure
      */
     public function setFailure($failure): self
     {
-        $this->initialized['failure'] = true;
         $this->failure = $failure;
+
         return $this;
     }
     /**
@@ -187,17 +167,15 @@ class VersionResponse
      */
     public function getFunctionId(): ?string
     {
-        return $this->functionId;
+        return $this->functionId ?? null;
     }
     /**
      * @param string|null $functionId
-     *
-     * @return self
      */
     public function setFunctionId(?string $functionId): self
     {
-        $this->initialized['functionId'] = true;
         $this->functionId = $functionId;
+
         return $this;
     }
     /**
@@ -205,17 +183,15 @@ class VersionResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -223,17 +199,15 @@ class VersionResponse
      */
     public function getNumber(): ?int
     {
-        return $this->number;
+        return $this->number ?? null;
     }
     /**
      * @param int|null $number
-     *
-     * @return self
      */
     public function setNumber(?int $number): self
     {
-        $this->initialized['number'] = true;
         $this->number = $number;
+
         return $this;
     }
     /**
@@ -241,17 +215,15 @@ class VersionResponse
      */
     public function getPublishedBy(): ?string
     {
-        return $this->publishedBy;
+        return $this->publishedBy ?? null;
     }
     /**
      * @param string|null $publishedBy
-     *
-     * @return self
      */
     public function setPublishedBy(?string $publishedBy): self
     {
-        $this->initialized['publishedBy'] = true;
         $this->publishedBy = $publishedBy;
+
         return $this;
     }
     /**
@@ -259,17 +231,15 @@ class VersionResponse
      */
     public function getReadyAt(): ?\DateTime
     {
-        return $this->readyAt;
+        return $this->readyAt ?? null;
     }
     /**
      * @param \DateTime|null $readyAt
-     *
-     * @return self
      */
     public function setReadyAt(?\DateTime $readyAt): self
     {
-        $this->initialized['readyAt'] = true;
         $this->readyAt = $readyAt;
+
         return $this;
     }
     /**
@@ -277,17 +247,15 @@ class VersionResponse
      */
     public function getRuntime(): ?string
     {
-        return $this->runtime;
+        return $this->runtime ?? null;
     }
     /**
      * @param string|null $runtime
-     *
-     * @return self
      */
     public function setRuntime(?string $runtime): self
     {
-        $this->initialized['runtime'] = true;
         $this->runtime = $runtime;
+
         return $this;
     }
     /**
@@ -295,17 +263,15 @@ class VersionResponse
      */
     public function getSizeBytes(): ?int
     {
-        return $this->sizeBytes;
+        return $this->sizeBytes ?? null;
     }
     /**
      * @param int|null $sizeBytes
-     *
-     * @return self
      */
     public function setSizeBytes(?int $sizeBytes): self
     {
-        $this->initialized['sizeBytes'] = true;
         $this->sizeBytes = $sizeBytes;
+
         return $this;
     }
     /**
@@ -313,17 +279,15 @@ class VersionResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
 }

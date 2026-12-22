@@ -29,12 +29,15 @@ class EnsureFieldWorkerRequestNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\EnsureFieldWorkerRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\EnsureFieldWorkerRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('canImpersonate', $data) && \is_int($data['canImpersonate'])) {
@@ -47,11 +50,11 @@ class EnsureFieldWorkerRequestNormalizer implements DenormalizerInterface, Norma
             $data['isTest'] = (bool) $data['isTest'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('appCodes', $data) && $data['appCodes'] !== null) {
@@ -59,91 +62,91 @@ class EnsureFieldWorkerRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['appCodes'] as $value) {
                 $values[] = $value;
             }
-            $object->setAppCodes($values);
+            $object->appCodes = $values;
             unset($data['appCodes']);
         }
-        elseif (\array_key_exists('appCodes', $data) && $data['appCodes'] === null) {
-            $object->setAppCodes(null);
+        elseif (\array_key_exists('appCodes', $data)) {
+            $object->appCodes = null;
             unset($data['appCodes']);
         }
         if (\array_key_exists('canImpersonate', $data) && $data['canImpersonate'] !== null) {
-            $object->setCanImpersonate($data['canImpersonate']);
+            $object->canImpersonate = $data['canImpersonate'];
             unset($data['canImpersonate']);
         }
-        elseif (\array_key_exists('canImpersonate', $data) && $data['canImpersonate'] === null) {
-            $object->setCanImpersonate(null);
+        elseif (\array_key_exists('canImpersonate', $data)) {
+            $object->canImpersonate = null;
             unset($data['canImpersonate']);
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
             unset($data['clientId']);
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
             unset($data['clientId']);
         }
         if (\array_key_exists('email', $data) && $data['email'] !== null) {
-            $object->setEmail($data['email']);
+            $object->email = $data['email'];
             unset($data['email']);
         }
-        elseif (\array_key_exists('email', $data) && $data['email'] === null) {
-            $object->setEmail(null);
+        elseif (\array_key_exists('email', $data)) {
+            $object->email = null;
             unset($data['email']);
         }
         if (\array_key_exists('idempotencyKey', $data) && $data['idempotencyKey'] !== null) {
-            $object->setIdempotencyKey($data['idempotencyKey']);
+            $object->idempotencyKey = $data['idempotencyKey'];
             unset($data['idempotencyKey']);
         }
-        elseif (\array_key_exists('idempotencyKey', $data) && $data['idempotencyKey'] === null) {
-            $object->setIdempotencyKey(null);
+        elseif (\array_key_exists('idempotencyKey', $data)) {
+            $object->idempotencyKey = null;
             unset($data['idempotencyKey']);
         }
         if (\array_key_exists('isShared', $data) && $data['isShared'] !== null) {
-            $object->setIsShared($data['isShared']);
+            $object->isShared = $data['isShared'];
             unset($data['isShared']);
         }
-        elseif (\array_key_exists('isShared', $data) && $data['isShared'] === null) {
-            $object->setIsShared(null);
+        elseif (\array_key_exists('isShared', $data)) {
+            $object->isShared = null;
             unset($data['isShared']);
         }
         if (\array_key_exists('isTest', $data) && $data['isTest'] !== null) {
-            $object->setIsTest($data['isTest']);
+            $object->isTest = $data['isTest'];
             unset($data['isTest']);
         }
-        elseif (\array_key_exists('isTest', $data) && $data['isTest'] === null) {
-            $object->setIsTest(null);
+        elseif (\array_key_exists('isTest', $data)) {
+            $object->isTest = null;
             unset($data['isTest']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
             unset($data['name']);
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
             unset($data['name']);
         }
         if (\array_key_exists('phone', $data) && $data['phone'] !== null) {
-            $object->setPhone($data['phone']);
+            $object->phone = $data['phone'];
             unset($data['phone']);
         }
-        elseif (\array_key_exists('phone', $data) && $data['phone'] === null) {
-            $object->setPhone(null);
+        elseif (\array_key_exists('phone', $data)) {
+            $object->phone = null;
             unset($data['phone']);
         }
         if (\array_key_exists('pin', $data) && $data['pin'] !== null) {
-            $object->setPin($data['pin']);
+            $object->pin = $data['pin'];
             unset($data['pin']);
         }
-        elseif (\array_key_exists('pin', $data) && $data['pin'] === null) {
-            $object->setPin(null);
+        elseif (\array_key_exists('pin', $data)) {
+            $object->pin = null;
             unset($data['pin']);
         }
         if (\array_key_exists('workerCode', $data) && $data['workerCode'] !== null) {
-            $object->setWorkerCode($data['workerCode']);
+            $object->workerCode = $data['workerCode'];
             unset($data['workerCode']);
         }
-        elseif (\array_key_exists('workerCode', $data) && $data['workerCode'] === null) {
-            $object->setWorkerCode(null);
+        elseif (\array_key_exists('workerCode', $data)) {
+            $object->workerCode = null;
             unset($data['workerCode']);
         }
         foreach ($data as $key => $value_1) {
@@ -156,38 +159,42 @@ class EnsureFieldWorkerRequestNormalizer implements DenormalizerInterface, Norma
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('appCodes') && null !== $data->getAppCodes()) {
+        if (array_key_exists('appCodes', get_object_vars($data)) && null !== ($data->appCodes ?? null)) {
             $values = [];
-            foreach ($data->getAppCodes() as $value) {
+            foreach ($data->appCodes as $value) {
                 $values[] = $value;
             }
             $dataArray['appCodes'] = $values;
         }
-        if ($data->isInitialized('canImpersonate') && null !== $data->getCanImpersonate()) {
-            $dataArray['canImpersonate'] = $data->getCanImpersonate();
+        if (array_key_exists('canImpersonate', get_object_vars($data)) && null !== ($data->canImpersonate ?? null)) {
+            $dataArray['canImpersonate'] = $data->canImpersonate;
         }
-        $dataArray['clientId'] = $data->getClientId();
-        if ($data->isInitialized('email') && null !== $data->getEmail()) {
-            $dataArray['email'] = $data->getEmail();
+        if (null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        if ($data->isInitialized('idempotencyKey') && null !== $data->getIdempotencyKey()) {
-            $dataArray['idempotencyKey'] = $data->getIdempotencyKey();
+        if (array_key_exists('email', get_object_vars($data)) && null !== ($data->email ?? null)) {
+            $dataArray['email'] = $data->email;
         }
-        if ($data->isInitialized('isShared') && null !== $data->getIsShared()) {
-            $dataArray['isShared'] = $data->getIsShared();
+        if (array_key_exists('idempotencyKey', get_object_vars($data)) && null !== ($data->idempotencyKey ?? null)) {
+            $dataArray['idempotencyKey'] = $data->idempotencyKey;
         }
-        if ($data->isInitialized('isTest') && null !== $data->getIsTest()) {
-            $dataArray['isTest'] = $data->getIsTest();
+        if (array_key_exists('isShared', get_object_vars($data)) && null !== ($data->isShared ?? null)) {
+            $dataArray['isShared'] = $data->isShared;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('phone') && null !== $data->getPhone()) {
-            $dataArray['phone'] = $data->getPhone();
+        if (array_key_exists('isTest', get_object_vars($data)) && null !== ($data->isTest ?? null)) {
+            $dataArray['isTest'] = $data->isTest;
         }
-        if ($data->isInitialized('pin') && null !== $data->getPin()) {
-            $dataArray['pin'] = $data->getPin();
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
         }
-        if ($data->isInitialized('workerCode') && null !== $data->getWorkerCode()) {
-            $dataArray['workerCode'] = $data->getWorkerCode();
+        if (array_key_exists('phone', get_object_vars($data)) && null !== ($data->phone ?? null)) {
+            $dataArray['phone'] = $data->phone;
+        }
+        if (array_key_exists('pin', get_object_vars($data)) && null !== ($data->pin ?? null)) {
+            $dataArray['pin'] = $data->pin;
+        }
+        if (array_key_exists('workerCode', get_object_vars($data)) && null !== ($data->workerCode ?? null)) {
+            $dataArray['workerCode'] = $data->workerCode;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {

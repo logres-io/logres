@@ -122,15 +122,15 @@ says what else you may meet.
 
 ## Depend on the framework
 
-The framework is not on Maven Central, npm or crates.io and has no installer. Go fetches it as
-modules, Java reads it from GitHub Packages, TypeScript names the tarballs of a GitHub release, and
+The framework is not on npm or crates.io and has no installer. Go fetches it as modules, Java reads
+it from Maven Central, TypeScript names the tarballs of a GitHub release, and
 Rust depends on git tags. For example, make your build resolve it:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```sh
-go get seroni.logres.io/go@v0.21.0
+go get seroni.logres.io/go@v0.22.0
 ```
 
 The Go framework is five modules under `go/` of the framework repository. A version is a tag with
@@ -138,11 +138,11 @@ the directory as prefix, resolved by the Go module proxy:
 
 | Module | Tag | Released | What it is |
 |---|---|---|---|
-| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.21.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
-| `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.14.0** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
-| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.17.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
-| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.12.0** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
-| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.16.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
+| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.22.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
+| `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.14.1** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
+| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.18.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
+| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.12.1** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
+| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.17.1** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
 
 There is no BOM, build tag or feature flag: a driver is a package (`locks/redislock`) compiled only
 when you import it. The core module requires directly:
@@ -160,7 +160,7 @@ See [In Go, the standard library is most of the framework](/framework/#in-go-the
 Add the platform integration when you use the platform:
 
 ```sh
-go get seroni.logres.io/go/logres@v0.17.0
+go get seroni.logres.io/go/logres@v0.18.0
 ```
 
 For tests, one line starts an embedded PostgreSQL 18 per test binary, and `fwtest.NewDatabase(t)`
@@ -183,52 +183,11 @@ func main() { _ = fw.New("hello") }
 </TabItem>
 <TabItem label="Java">
 
-```xml title="~/.m2/settings.xml"
-<settings>
-  <servers>
-    <server>
-      <id>github</id>
-      <username>YOUR_GITHUB_USER</username>
-      <password>${env.GITHUB_TOKEN}</password>
-    </server>
-  </servers>
-</settings>
-```
-
-The framework is published to **GitHub Packages** (`https://maven.pkg.github.com/logres-io/seroni`)
-whenever a tag `v<major>.<minor>.<patch>` is pushed; the tag sets the version of every module. The
-latest tag is **0.19.0**. GitHub Packages wants a token with `read:packages` even for a public
-package, so keep it in `~/.m2/settings.xml`, never in the project. Then add the repository to your
-`pom.xml`, for dependencies and for the checked-SQL plugin:
-
-```xml title="pom.xml"
-<repositories>
-  <repository>
-    <id>github</id>
-    <url>https://maven.pkg.github.com/logres-io/seroni</url>
-  </repository>
-</repositories>
-<pluginRepositories>
-  <pluginRepository>
-    <id>github</id>
-    <url>https://maven.pkg.github.com/logres-io/seroni</url>
-  </pluginRepository>
-</pluginRepositories>
-```
-
-In GitHub Actions, `actions/setup-java` writes the server entry (`server-id: github`,
-`server-username: GITHUB_ACTOR`, `server-password: GITHUB_TOKEN`), and the job needs
-`permissions: packages: read`.
-
-The easiest setup inherits `seroni-app-parent` (what `seroni new --lang java` generates). It
-configures Java 25, imports `seroni-bom`, enables Error Prone, NullAway and the six
-`seroni-errorprone` guardrails, and manages Surefire and `seroni-sql-maven-plugin`:
-
 ```xml title="pom.xml"
 <parent>
   <groupId>io.logres</groupId>
   <artifactId>seroni-app-parent</artifactId>
-  <version>0.19.0</version>
+  <version>0.21.0</version>
   <relativePath/>
 </parent>
 
@@ -251,6 +210,16 @@ configures Java 25, imports `seroni-bom`, enables Error Prone, NullAway and the 
 </dependencies>
 ```
 
+The easiest setup inherits `seroni-app-parent` (what `seroni new --lang java` generates). It
+configures Java 25, imports `seroni-bom`, enables Error Prone, NullAway and the six
+`seroni-errorprone` guardrails, and manages Surefire and `seroni-sql-maven-plugin`.
+
+The framework is published to **Maven Central** as `io.logres:seroni-*` whenever a tag
+`v<major>.<minor>.<patch>` is pushed; the tag sets the version of every module. The latest release
+is **0.21.0**. Releases are on Maven Central from 0.20.0, so Maven needs no repository entry and no token. Every
+release is also on GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`); releases
+before 0.20.0 are only there, and reading them needs a token with `read:packages`.
+
 Keep [`.mvn/jvm.config`](#compile-time-nullness-and-guardrails-in-java) at your project root so Error
 Prone has its JDK 25 flags. `seroni-testing` is a plain test JAR (no `<type>test-jar</type>`) with
 the embedded PostgreSQL 18, `RedisFixture`, `FakePlatform` and `TestOidcProvider`.
@@ -261,7 +230,7 @@ Zonky):
 
 ```xml title="pom.xml"
 <properties>
-  <seroni.version>0.19.0</seroni.version>
+  <seroni.version>0.21.0</seroni.version>
   <maven.compiler.release>25</maven.compiler.release>
   <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 </properties>
@@ -300,10 +269,10 @@ List the modules you use without versions, plus `maven-compiler-plugin` `3.16.0`
 | `seroni-logging-logback` | Optional `SpanLogEventAppender`: safe SLF4J `WARN` and `ERROR` events on the active span | [Tracing and logging](/framework/core/tracing-and-logging/) |
 
 `seroni-logres` depends on the platform's Java SDK, `io.logres:logres-sdk` (the BOM's
-`logres-sdk.version`, 0.8.0). `seroni-core`, `seroni-http` and `seroni-data` do not need it, so
+`logres-sdk.version`, 0.9.1, also on Maven Central). `seroni-core`, `seroni-http` and `seroni-data` do not need it, so
 leave `seroni-logres` out until you use the platform.
 
-To build the framework yourself instead of using the registry, install it from a clone (no Docker;
+To build the framework yourself instead of using Maven Central, install it from a clone (no Docker;
 leave Redis tests out or run a `redis-server`):
 
 ```sh
@@ -320,10 +289,10 @@ release under its own version, set the version of every module first and then th
 other modules by that property), from `java/`:
 
 ```sh
-git checkout v0.19.0
+git checkout v0.21.0
 ./mvnw -B org.codehaus.mojo:versions-maven-plugin:2.19.1:set \
-  -DnewVersion=0.19.0 -DprocessAllModules=true -DgenerateBackupPoms=false
-perl -pi -e 's|<framework.version>0.1.0-SNAPSHOT<|<framework.version>0.19.0<|' \
+  -DnewVersion=0.21.0 -DprocessAllModules=true -DgenerateBackupPoms=false
+perl -pi -e 's|<framework.version>0.1.0-SNAPSHOT<|<framework.version>0.21.0<|' \
   seroni-app-parent/pom.xml
 ./mvnw install -DskipTests
 git checkout -- .          # put the poms back
@@ -334,9 +303,8 @@ git checkout -- .          # put the poms back
 | `0.1.0` | Incomplete upload. Do not use it; use `0.1.1` or later |
 | `0.10.0` | Tagged but never published (a publish-time test race). Use `0.10.1` or later |
 
-**It worked when** `./mvnw -q compile` resolves every framework artifact without an authentication
-error. If it cannot, the token or the `github` server entry is the usual cause; see
-[When something goes wrong](#when-something-goes-wrong).
+**It worked when** `./mvnw -q compile` resolves every framework artifact from Maven Central. If it
+cannot, see [When something goes wrong](#when-something-goes-wrong).
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -360,7 +328,7 @@ error. If it cannot, the token or the `github` server entry is the usual cause; 
 
 The `@seroni/*` packages are on no registry. Each is a tarball of a GitHub release of the
 framework, tagged **`ts-vX.Y.Z`**: write `<release>` above in full, as
-`https://github.com/logres-io/seroni/releases/download/ts-v0.4.0`. One version covers every
+`https://github.com/logres-io/seroni/releases/download/ts-v0.5.0`. One version covers every
 package, so name the same release in every URL, and upgrade by changing all of them at once. The
 tarballs name each other by the same URLs. Then install:
 
@@ -405,22 +373,22 @@ packages (`@seroni/views`, `@seroni/kit`, `@seroni/i18n`, `@seroni/theme`, `@ser
 
 ```toml title="Cargo.toml"
 [dependencies]
-seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
-seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
-seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
+seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
+seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
+seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
 # the same line for each crate you use: seroni-usecase, seroni-http, ...
 
 [dependencies.seroni-locks]
 git = "https://github.com/logres-io/seroni"
-tag = "rust-v0.11.0"
+tag = "rust-v0.13.0"
 features = ["postgres", "redis"]
 
 [dev-dependencies]
-seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
+seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
 ```
 
 The Rust framework lives in `rust/crates/` (edition 2024, Rust 1.98, pinned by
-`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.11.0`**), not crates.io: every
+`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.13.0`**), not crates.io: every
 crate keeps `publish = false` by design ([the Rust build contract](/framework/specs/rust-build/)).
 Pin every `seroni-*` line to the same tag. To develop against a local checkout, add an uncommitted
 `[patch."https://github.com/logres-io/seroni"]` table mapping each crate to its path. Install the
@@ -428,7 +396,7 @@ checked-SQL helper from the same tag:
 
 ```sh
 cargo install --locked --git https://github.com/logres-io/seroni \
-  --tag rust-v0.11.0 cargo-seroni
+  --tag rust-v0.13.0 cargo-seroni
 ```
 
 It ships as 32 workspace crates:
@@ -911,8 +879,8 @@ Problems outside start-up:
 
 | Problem | Cause | Instead |
 |---|---|---|
-| Maven cannot download `io.logres:seroni-*` | GitHub Packages needs a `read:packages` token, even for a public package | A `github` server entry in `~/.m2/settings.xml`, the repository in `pom.xml`, and not `0.1.0` |
-| Maven cannot resolve `io.logres:logres-sdk` | `seroni-logres` needs the platform's Java SDK (`io.logres:logres-sdk`), which the platform publishes to GitHub Packages (`https://maven.pkg.github.com/logres-io/logres`), not Maven Central | Check that your token can read that package (see [Packages and versions](/reference/packages/)), or leave `seroni-logres` out until you need the platform |
+| Maven cannot download `io.logres:seroni-*` | A version before 0.20.0, which is on GitHub Packages only, or a proxy that does not mirror Maven Central | Use 0.20.0 or later; for an older version add a `github` server entry with a `read:packages` token and the repository `https://maven.pkg.github.com/logres-io/seroni` |
+| Maven cannot resolve `io.logres:logres-sdk` | An SDK version before 0.9.1, which the platform published to GitHub Packages only (`https://maven.pkg.github.com/logres-io/logres`) | Use `seroni-bom` 0.20.0 or later, which pins 0.9.1 from Maven Central, or leave `seroni-logres` out until you need the platform |
 | Go Redis tests fail instead of skipping | Deliberate: a Redis test never skips | Install `redis-server` or `valkey-server`, or set `FW_TEST_REDIS_URL` |
 
 <LangOnly lang="Java">

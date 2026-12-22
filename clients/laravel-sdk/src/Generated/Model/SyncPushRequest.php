@@ -8,65 +8,57 @@ class SyncPushRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var SyncPushKeysRequest|null
      */
-    protected $keys;
+    public ?SyncPushKeysRequest $keys;
     /**
      * @var list<SyncPushRuleRequest>|null
      */
-    protected $rules;
+    public ?array $rules;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'keys' => 'keys', 'rules' => 'rules'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
      * @return SyncPushKeysRequest|null
      */
-    public function getKeys(): ?SyncPushKeysRequest
+    public function getKeys(): ?\Logres\Generated\Model\SyncPushKeysRequest
     {
-        return $this->keys;
+        return $this->keys ?? null;
     }
     /**
      * @param SyncPushKeysRequest|null $keys
-     *
-     * @return self
      */
-    public function setKeys(?SyncPushKeysRequest $keys): self
+    public function setKeys(?\Logres\Generated\Model\SyncPushKeysRequest $keys): self
     {
-        $this->initialized['keys'] = true;
         $this->keys = $keys;
+
         return $this;
     }
     /**
@@ -74,21 +66,15 @@ class SyncPushRequest implements AdditionalPropertiesInterface
      */
     public function getRules(): ?array
     {
-        return $this->rules;
+        return $this->rules ?? null;
     }
     /**
      * @param list<SyncPushRuleRequest>|null $rules
-     *
-     * @return self
      */
     public function setRules(?array $rules): self
     {
-        $this->initialized['rules'] = true;
         $this->rules = $rules;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'keys' => ['keys', 'getKeys', 'setKeys'], 'rules' => ['rules', 'getRules', 'setRules']];
     }
 }
