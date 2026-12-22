@@ -24,10 +24,22 @@ jobs:
           persist-credentials: false
 
       - name: Install splitsh-lite
+        # Pinned by SHA-256: the binary runs on the runner that later holds the push token.
         run: |
-          curl -fsSL https://github.com/splitsh/lite/releases/download/v1.0.1/lite_linux_amd64.tar.gz | tar xz
-          chmod +x splitsh-lite
-          sudo mv splitsh-lite /usr/local/bin/
+          archive="$RUNNER_TEMP/splitsh-lite.tar.gz"
+          curl -fsSL -o "$archive" https://github.com/splitsh/lite/releases/download/v1.0.1/lite_linux_amd64.tar.gz
+          echo "2539301ce5e21d0ca44b689d0dd2c1b20d9f9e996c1fe6c462afb8af4e7141cc  $archive" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/splitsh-lite"
+          tar xzf "$archive" -C "$RUNNER_TEMP/splitsh-lite"
+          sudo install -m 0755 "$RUNNER_TEMP/splitsh-lite/splitsh-lite" /usr/local/bin/splitsh-lite
+
+      # Before the token is minted: the split runs without it.
+      - name: Split
+        id: split
+        run: |
+          SHA=$(splitsh-lite --prefix=sites/web/seroni)
+          echo "Split SHA: $SHA"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
       - name: Mint short-lived GitHub App token
         id: app-token
@@ -41,9 +53,8 @@ jobs:
       - name: Split and push to logres-io/seroni-web
         env:
           TARGET_REPO: https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/logres-io/seroni-web.git
+          SHA: ${{ steps.split.outputs.sha }}
         run: |
-          SHA=$(splitsh-lite --prefix=sites/web/seroni)
-          echo "Split SHA: $SHA"
           git remote add seroni-web "$TARGET_REPO" || git remote set-url seroni-web "$TARGET_REPO"
           git push seroni-web "$SHA:refs/heads/main" --force
           echo "Successfully pushed sites/web/seroni to logres-io/seroni-web"

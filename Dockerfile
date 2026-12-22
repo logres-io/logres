@@ -11,7 +11,7 @@
 # ── Stage 1 — Go binary ────────────────────────────────────────────────────
 # Pinned to the build host's platform and cross-compiled (CGO is off), so a
 # multi-arch buildx run does not compile the Go tree under QEMU.
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine3.24 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24 AS build
 WORKDIR /src
 ENV CGO_ENABLED=0
 ARG TARGETOS
