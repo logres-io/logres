@@ -8,9 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
-	"maps"
 	"net/http"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -33,15 +31,10 @@ func (w *world) frameworkService(appCode string, declare func(*push.Declared)) *
 	w.t.Helper()
 	seed := make([]byte, 32)
 	_, _ = rand.Read(seed)
-	env, err := instanceEnv(w.url, 2)
-	require.NoError(w.t, err)
-	maps.Copy(env, map[string]string{"APP_ENV": "test", "PUSH_TICKET_KEY": "svc-k1:" + base64.RawURLEncoding.EncodeToString(seed)})
-	dir, err := instanceConfigDir()
-	require.NoError(w.t, err)
-	defer func() { _ = os.RemoveAll(dir) }()
+	env := map[string]string{"APP_ENV": "test", "PUSH_TICKET_KEY": "svc-k1:" + base64.RawURLEncoding.EncodeToString(seed)}
 
-	app := fw.New(appCode, fw.WithEnvironment(env), fw.WithConfigDir(dir), fw.WithOutput(io.Discard, io.Discard))
-	dbd := database.Declare(app)
+	app := fw.New(appCode, fw.WithEnvironment(env), fw.WithConfigDir(w.t.TempDir()), fw.WithOutput(io.Discard, io.Discard))
+	dbd := database.Declare(app, database.WithPool("main", w.pool))
 	pd := push.Declare(app)
 	declare(pd)
 	var svc *push.Pushes

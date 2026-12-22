@@ -4,10 +4,8 @@ package server
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,13 +31,8 @@ func TestPushGatewayWiredIntoTheServer(t *testing.T) {
 	require.NoError(t, err)
 	t.Setenv("FC_PUSH_STREAM_SECRET", "0123456789abcdef0123456789abcdef-stream-secret")
 	t.Setenv("FC_PUSH_RELAY_INTERVAL", "50ms")
-	cc := pool.Config().ConnConfig
-	dbURL := (&url.URL{
-		Scheme: "postgres", User: url.UserPassword(cc.User, cc.Password),
-		Host: fmt.Sprintf("%s:%d", cc.Host, cc.Port), Path: "/" + cc.Database, RawQuery: "sslmode=disable",
-	}).String()
 	cfg := EnvCfg{
-		JWTIssuer: xoPublicBase, JWTSigningKeyPath: keyPath, DatabaseURL: dbURL, PushEnabled: true,
+		JWTIssuer: xoPublicBase, JWTSigningKeyPath: keyPath, PushEnabled: true,
 		SessionTTLSecs: 3600, AccessTokenTTLSecs: 3600, RefreshTokenTTLSecs: 3600,
 		FunctionsArtifactStore: "file://" + t.TempDir(),
 	}

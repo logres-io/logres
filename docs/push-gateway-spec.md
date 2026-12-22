@@ -185,10 +185,11 @@ reporting); only the test send needs the gateway in this process.
   `fc_push_ingest_rejected_total{application,code}` are served on the platform's Prometheus
   listener beside the process metrics. The module's series are not yet labelled by application
   (that needs a framework change).
-- **Second database pool.** The module opens its own pool (`database.Open`); the framework's
-  `DB` cannot wrap an existing pool, so the gateway cannot share the platform's without a
-  framework change. It is bounded instead: `FC_PUSH_DB_POOL_MAX` (default 10, pgx's
-  `pool_max_conns`). Ingest and sync use the platform's pool.
+- **Second database pool.** The module gets a pool of its own, so that its polling cannot use up the
+  platform's: the gateway opens it with the platform pool's connection settings and hands it over
+  (`database.WithPool`). It therefore takes a rotated database password as the platform does. Its
+  size is `FC_PUSH_DB_POOL_MAX` (default 10; a `pool_max_conns` in the database URL wins). Ingest and
+  sync use the platform's pool.
 
 ## 1. Goals and non-goals
 

@@ -14,11 +14,9 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
-	"net/url"
 	"os"
-	"path/filepath"
+	"regexp"
 	"strconv"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -54,18 +52,17 @@ const applicationName = "push-gateway"
 
 // Config is what Start needs.
 type Config struct {
-	// Pool is the platform's pool: the providers' tables, the revocation channels.
+	// Pool is the platform's pool: the providers' tables, the revocation channels. The framework
+	// application gets a pool of its own with this one's connection settings (the outbox, the A1 log
+	// and its partitions, the relay lock), so a rotated database password reaches it as well.
 	Pool *pgxpool.Pool
-	// DatabaseURL is the platform database the framework application opens its own pool on (the
-	// outbox, the A1 log and its partitions, the relay lock), as its database instance main.
-	DatabaseURL string
 	// Env holds the module's settings in the framework's environment names (PUSH_STREAM_SECRET,
 	// PUSH_DRIVER, ...; see [Environment]).
 	Env map[string]string
 	// RedisURL is the Redis (or Valkey) server of the A2 driver, used when PUSH_DRIVER is redis.
 	RedisURL string
-	// DBPoolMax bounds the pool the framework application opens on DatabaseURL (default 10): the
-	// module cannot be handed the platform's pool, so the gateway has a second, small one.
+	// DBPoolMax bounds the framework application's pool (default 10). A pool_max_conns in the
+	// database URL wins.
 	DBPoolMax int
 	// Authenticator maps platform credentials to the module's. Required.
 	Authenticator *Authenticator
@@ -83,6 +80,7 @@ type Gateway struct {
 	pushes  *push.Pushes
 	store   *Store
 	handler http.Handler
+	db      *pgxpool.Pool // the framework application's, closed after it has stopped
 	metrics *metrics.Registry
 	ingest  *Ingestor
 	env     map[string]string
@@ -95,32 +93,34 @@ type Gateway struct {
 // tables, and the loops and health of the module. It returns once the hub
 // follows the log. Mount [Gateway.Handler] at [Mount]; call [Gateway.Drain] when the HTTP server
 // begins to shut down and [Gateway.Shutdown] after it has.
-func Start(ctx context.Context, cfg Config) (*Gateway, error) {
-	if cfg.Pool == nil || cfg.DatabaseURL == "" || cfg.Authenticator == nil {
-		return nil, errors.New("pushgw: Start needs Pool, DatabaseURL and Authenticator")
+func Start(ctx context.Context, cfg Config) (_ *Gateway, err error) {
+	if cfg.Pool == nil || cfg.Authenticator == nil {
+		return nil, errors.New("pushgw: Start needs Pool and Authenticator")
 	}
 	log := cfg.Logger
 	if log == nil {
 		log = slog.Default()
 	}
-	dbEnv, err := instanceEnv(cfg.DatabaseURL, cfg.DBPoolMax)
+	db, err := newModulePool(ctx, cfg.Pool, cfg.DBPoolMax)
 	if err != nil {
-		return nil, fmt.Errorf("push gateway: %w", err)
+		return nil, fmt.Errorf("push gateway: the database pool: %w", err)
 	}
-	// The settings come from the environment. The one configuration file names the database
-	// instance "main": the partition manager takes its tables' databases from the configured
-	// instances, and an instance exists only when a file names it. Its URL, password and pool size
-	// are environment values, so the file holds no secret; it is read by Start and removed after.
-	configDir, err := instanceConfigDir()
+	defer func() {
+		if err != nil {
+			db.Close()
+		}
+	}()
+	// The settings come from the environment alone: an empty configuration directory keeps the
+	// framework from reading a config/ that happens to be in the working directory.
+	configDir, err := os.MkdirTemp("", "logres-push-gateway-config")
 	if err != nil {
-		return nil, fmt.Errorf("push gateway: %w", err)
+		return nil, fmt.Errorf("push gateway: the configuration directory: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(configDir) }()
 	env := maps.Clone(cfg.Env)
 	if env == nil {
 		env = map[string]string{}
 	}
-	maps.Copy(env, dbEnv)
 	opts := []fw.Option{
 		fw.WithEnvironment(env),
 		fw.WithConfigDir(configDir),
@@ -131,7 +131,7 @@ func Start(ctx context.Context, cfg Config) (*Gateway, error) {
 		opts = append(opts, fw.WithClock(cfg.Clock))
 	}
 	app := fw.New(applicationName, opts...)
-	dbd := database.Declare(app)
+	dbd := database.Declare(app, database.WithPool("main", db))
 	ld := locks.Declare(app)
 	// the platform's migrations own the tables (104: fw_push_outbox, fw_push_log, fw_lock; 136:
 	// fw_push_log partitioned, fw_push_log_head, fw_partition_*). The gateway applies no framework
@@ -140,20 +140,20 @@ func Start(ctx context.Context, cfg Config) (*Gateway, error) {
 	partsDecl := partitions.Declare(app)
 	pd := push.DeclareWith(app, push.ExternalMigrations(), push.OptionalTicketKey())
 
-	g := &Gateway{store: NewStore(cfg.Pool, log), env: cfg.Env, streams: newStreamCounter()}
+	g := &Gateway{store: NewStore(cfg.Pool, log), env: cfg.Env, streams: newStreamCounter(), db: db}
 	clock := cfg.Clock
 	if clock == nil {
 		clock = fw.SystemClock()
 	}
 	run, err := app.Start(ctx, func(ctx context.Context, b *fw.Boot) (fw.Serve, error) {
-		// the pool is opened, pinged, health-checked (database:main) and closed at shutdown
+		// the pool is pinged and health-checked (database:main); Shutdown closes it
 		dbs, err := database.Connect(ctx, b, dbd)
 		if err != nil {
 			return nil, err
 		}
 		db, ok := dbs.Default()
 		if !ok {
-			return nil, errors.New("the database instance main is not configured")
+			return nil, errors.New("the database instance main is missing")
 		}
 		lk, err := locks.Build(ctx, b, ld, locks.WithStore("main", func(context.Context, *fw.Boot) (locks.Store, error) {
 			return dblock.NewStore(db), nil
@@ -244,63 +244,25 @@ func Start(ctx context.Context, cfg Config) (*Gateway, error) {
 	return g, nil
 }
 
-// instanceEnv returns the settings of the framework database instance main for the platform
-// database URL raw: DATABASE_INSTANCES_MAIN_URL, DATABASE_INSTANCES_MAIN_POOL_MAX and, when the URL
-// carries a password, DATABASE_INSTANCES_MAIN_PASSWORD. The framework declares the instance's url
-// as a plain string and its password as a secret, so the password (of the user info, or pgx's
-// password query parameter) is taken out of the URL and given as the secret, which wins over the
-// URL; the user name stays in the URL. The pool size is the URL's own pgx pool_max_conns when it has
-// one, else max (10 when not positive); the instance's pool.max wins over the URL's parameter. An
-// error never repeats the URL, which may hold the password.
-func instanceEnv(raw string, max int) (map[string]string, error) {
-	u, err := url.Parse(strings.TrimPrefix(raw, "jdbc:"))
-	if err != nil || u.Opaque != "" {
-		return nil, errors.New("the database URL does not parse as a URL")
-	}
-	env := map[string]string{}
-	if u.User != nil {
-		if pw, ok := u.User.Password(); ok {
-			env["DATABASE_INSTANCES_MAIN_PASSWORD"] = pw
-			u.User = url.User(u.User.Username())
+// poolMaxConns finds pgx's pool_max_conns in a connection string, URL or key=value.
+var poolMaxConns = regexp.MustCompile(`\bpool_max_conns=`)
+
+// newModulePool opens the framework application's pool with the platform pool's connection settings.
+// The copy keeps the platform's BeforeConnect hook, which gives every new connection the current
+// credentials: with a password of its own the gateway stopped at the first rotation.
+func newModulePool(ctx context.Context, platform *pgxpool.Pool, maxConns int) (*pgxpool.Pool, error) {
+	pc := platform.Config()
+	if !poolMaxConns.MatchString(pc.ConnString()) {
+		if maxConns <= 0 {
+			maxConns = 10
 		}
+		pc.MaxConns = int32(min(maxConns, 1000)) //nolint:gosec // bounded here
 	}
-	q := u.Query()
-	if q.Has("password") { // pgx lets the parameter win over the user info, and so does this
-		env["DATABASE_INSTANCES_MAIN_PASSWORD"] = q.Get("password")
-		q.Del("password")
-		u.RawQuery = q.Encode()
+	pc.MinConns, pc.MinIdleConns = 0, 1
+	if pc.ConnConfig.ConnectTimeout == 0 {
+		pc.ConnConfig.ConnectTimeout = 5 * time.Second
 	}
-	env["DATABASE_INSTANCES_MAIN_URL"] = u.String()
-
-	if v := q.Get("pool_max_conns"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil {
-			return nil, fmt.Errorf("the database URL's pool_max_conns is not a number: %q", v)
-		}
-		max = n
-	} else if max <= 0 {
-		max = 10
-	}
-	env["DATABASE_INSTANCES_MAIN_POOL_MAX"] = strconv.Itoa(max)
-	return env, nil
-}
-
-// instanceConfig is the gateway's one configuration file: it names the framework database
-// instance main. The URL is a placeholder that DATABASE_INSTANCES_MAIN_URL replaces.
-const instanceConfig = "database:\n  instances:\n    main:\n      url: set-by-DATABASE_INSTANCES_MAIN_URL\n"
-
-// instanceConfigDir writes [instanceConfig] as application.yaml into a new temporary directory and
-// returns the directory; the caller removes it.
-func instanceConfigDir() (string, error) {
-	dir, err := os.MkdirTemp("", "flowcatalyst-push-gateway-config")
-	if err != nil {
-		return "", fmt.Errorf("the configuration directory: %w", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "application.yaml"), []byte(instanceConfig), 0o600); err != nil {
-		_ = os.RemoveAll(dir)
-		return "", fmt.Errorf("the configuration file: %w", err)
-	}
-	return dir, nil
+	return pgxpool.NewWithConfig(ctx, pc)
 }
 
 // RedisClient opens the Redis client of the A2 driver from FC_REDIS_URL (the console reads the log
@@ -341,7 +303,10 @@ func (g *Gateway) Drain() { g.pushes.Drain() }
 
 // Shutdown stops the loops and closes what the gateway opened. Call it after the HTTP server has
 // stopped.
-func (g *Gateway) Shutdown() error { return g.run.Shutdown() }
+func (g *Gateway) Shutdown() error {
+	defer g.db.Close()
+	return g.run.Shutdown()
+}
 
 // newIngestor builds the ingest endpoint's state: the platform pool for the transaction, the
 // module for the write, the store for the limits, and the framework registry's counters.

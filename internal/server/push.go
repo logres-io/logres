@@ -95,10 +95,9 @@ func startPushIfEnabled(ctx context.Context, r chi.Router, pool *pgxpool.Pool, c
 		return nil, fmt.Errorf("push gateway: session CSRF rule: %w", err)
 	}
 	gw, err := pushgw.Start(ctx, pushgw.Config{
-		Pool:        pool,
-		DatabaseURL: cfg.DatabaseURL,
-		Env:         PushEnvironment(os.Environ()),
-		RedisURL:    envutil.Get("FC_REDIS_URL"),
+		Pool:     pool,
+		Env:      PushEnvironment(os.Environ()),
+		RedisURL: envutil.Get("FC_REDIS_URL"),
 		Authenticator: &pushgw.Authenticator{
 			Provider: pa.Provider,
 			Auth:     pa.Auth,

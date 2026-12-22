@@ -428,7 +428,7 @@ Only the component flag is not a setting.
 | `FC_PUSH_MAX_STREAMS`, `FC_PUSH_MAX_STREAMS_PER_PRINCIPAL`, `FC_PUSH_MAX_TOPICS`, `FC_PUSH_MAX_DATA_BYTES` | `50000`, `20`, `100`, `16384` | — | framework `push.*` | Host-wide limits (the per-application overrides are in `push_app_settings`). |
 | `FC_PUSH_STREAM_MAX_LIFETIME`, `FC_PUSH_STREAM_BUFFER`, `FC_PUSH_RECENT` | `1h`, `256`, `10000` | — | framework `push.*` | Stream token life, per-stream buffer, pushes each task keeps in memory for replays. |
 | `FC_PUSH_RELAY_BATCH`, `FC_PUSH_RELAY_INTERVAL`, `FC_PUSH_RELAY_LEASE` | `500`, `1s`, `5s` | — | framework `push.relay.*` | The single relay (one task holds the `svc:push-relay` lock): rows per run, longest wait between runs, lock lease. |
-| `FC_PUSH_DB_POOL_MAX` | `10` | — | `internal/server/push.go` | Connections of the framework module's own pool on the platform database (the module cannot be handed the platform's pool, so the gateway has a second, small one, the framework's database instance `main`; the ingest and sync paths use the platform's). A `pool_max_conns` in the database URL wins. Not a module setting. |
+| `FC_PUSH_DB_POOL_MAX` | `10` | — | `internal/server/push.go` | Connections of the framework module's own pool on the platform database. It has the platform pool's connection settings, a rotated password included, and only its size is its own; the ingest and sync paths use the platform's pool. A `pool_max_conns` in the database URL wins. Not a module setting. |
 | `FC_REDIS_URL` | — | — | `internal/server/push.go` | The A2 driver's server, only when `FC_PUSH_DRIVER=redis` (the same setting the rate limiter reads). |
 
 Ingest and configuration, no setting needed: `POST /api/push/batch` (permission

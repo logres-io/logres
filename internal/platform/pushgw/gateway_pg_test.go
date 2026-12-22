@@ -3,11 +3,15 @@
 package pushgw
 
 import (
-	"net/url"
+	"context"
+	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -136,6 +140,50 @@ func TestDrainEndsStreamsAndRefusesSubscribes(t *testing.T) {
 	assert.Equal(t, "UNAVAILABLE", res.code())
 }
 
+// The database password is changed under a running gateway and every connection is lost: pushes are
+// heard again without a restart, because the module's pool takes the platform's current password.
+func TestARotatedDatabasePasswordReachesTheGateway(t *testing.T) {
+	w := newWorld(t, "alpha")
+	w.rule("alpha", "alpha:feed:{id}", false, "p:use")
+	admin := w.pool
+	login := fmt.Sprintf("push_rotated_%d", dbSeq.Add(1))
+	_, err := admin.Exec(t.Context(), "CREATE ROLE "+login+" SUPERUSER LOGIN PASSWORD 'before'")
+	require.NoError(t, err)
+	var password atomic.Value
+	password.Store("before")
+	pc := admin.Config()
+	pc.ConnConfig.User, pc.ConnConfig.Password = login, "before"
+	pc.BeforeConnect = func(_ context.Context, cc *pgx.ConnConfig) error {
+		cc.Password = password.Load().(string)
+		return nil
+	}
+	w.pool, err = pgxpool.NewWithConfig(t.Context(), pc)
+	require.NoError(t, err)
+	t.Cleanup(w.pool.Close)
+	n := w.start()
+
+	_, err = admin.Exec(t.Context(), "ALTER ROLE "+login+" PASSWORD 'after'")
+	require.NoError(t, err)
+	password.Store("after")
+	old := *pc.ConnConfig.Copy()
+	conn, err := pgx.ConnectConfig(t.Context(), &old)
+	if err == nil {
+		_ = conn.Close(t.Context())
+	}
+	require.ErrorContains(t, err, "password authentication failed", "the old password is refused")
+	_, err = admin.Exec(t.Context(), "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = $1", login)
+	require.NoError(t, err)
+
+	eventually(t, "the gateway to be healthy again", 15*time.Second, func() bool { return n.gw.Health(t.Context()).IsUp() })
+	tok, _ := w.bearer(who{scope: principal.ScopeClient, clients: []string{"clt_a"}, perms: []string{"p:use"}})
+	res := n.subscribe(map[string]any{"topics": []string{"alpha:feed:1"}}, bearerHeader(tok))
+	require.Equal(t, 200, res.status, string(res.body))
+	s := n.listen(res.json()["streamToken"].(string), "")
+	s.greeting()
+	publishTo(t, n, "clt_a", "alpha:feed:1", "feed.updated", map[string]any{"v": 1})
+	assert.Contains(t, s.nextEvent(), `"data":{"v":1}`)
+}
+
 // The ready flag and the module's health checks come up with the component.
 func TestReadyAndHealth(t *testing.T) {
 	w := newWorld(t)
@@ -152,21 +200,6 @@ func TestReadyAndHealth(t *testing.T) {
 func TestGatewayStartsOnThePostgresDriverWithThePushLogRegistered(t *testing.T) {
 	w := newWorld(t, "alpha")
 	n := w.start(nodeOpts{env: map[string]string{"PUSH_DRIVER": "postgres"}})
-
-	// the test database checks passwords, and the URL the framework was given holds none: the
-	// gateway connected with the password given as the instance's secret
-	u, err := url.Parse(w.url)
-	require.NoError(t, err)
-	pw, ok := u.User.Password()
-	require.True(t, ok && pw != "", "the world's URL carries a password")
-	env, err := instanceEnv(w.url, 0)
-	require.NoError(t, err)
-	given, err := url.Parse(env["DATABASE_INSTANCES_MAIN_URL"])
-	require.NoError(t, err)
-	_, has := given.User.Password()
-	assert.False(t, has, "no password in the URL")
-	assert.False(t, given.Query().Has("password"))
-	assert.Equal(t, pw, env["DATABASE_INSTANCES_MAIN_PASSWORD"])
 
 	var check *fw.HealthResult
 	rep := n.gw.Health(t.Context())

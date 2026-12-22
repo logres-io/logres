@@ -320,7 +320,7 @@ func (w *world) start(o ...nodeOpts) *node {
 		}
 	}
 	gw, err := Start(w.t.Context(), Config{
-		Pool: w.pool, DatabaseURL: w.url, Env: env, Clock: clock,
+		Pool: w.pool, Env: env, Clock: clock,
 		Authenticator: &Authenticator{Provider: w.prov, Auth: w.auth, Field: w.field, CSRF: csrf, BaseURL: publicBase, Replay: PGReplayGuard{Pool: w.pool}},
 		Origins:       cors.NewRepository(w.pool),
 	})
