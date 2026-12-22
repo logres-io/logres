@@ -8,75 +8,69 @@ class UpdateAuthConfigRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<string>|null
      */
-    protected $additionalClientIds;
+    public ?array $additionalClientIds;
     /**
      * @var string|null
      */
-    protected $authProvider;
+    public ?string $authProvider;
     /**
      * @var list<string>|null
      */
-    protected $grantedClientIds;
+    public ?array $grantedClientIds;
     /**
      * @var string|null
      */
-    protected $oidcClientId;
+    public ?string $oidcClientId;
     /**
      * @var string|null
      */
-    protected $oidcClientSecretRef;
+    public ?string $oidcClientSecretRef;
     /**
      * @var string|null
      */
-    protected $oidcIssuerPattern;
+    public ?string $oidcIssuerPattern;
     /**
      * @var string|null
      */
-    protected $oidcIssuerUrl;
+    public ?string $oidcIssuerUrl;
     /**
      * @var bool|null
      */
-    protected $oidcMultiTenant;
+    public ?bool $oidcMultiTenant;
     /**
      * @var string|null
      */
-    protected $primaryClientId;
+    public ?string $primaryClientId;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'additionalClientIds' => 'additionalClientIds', 'authProvider' => 'authProvider', 'grantedClientIds' => 'grantedClientIds', 'oidcClientId' => 'oidcClientId', 'oidcClientSecretRef' => 'oidcClientSecretRef', 'oidcIssuerPattern' => 'oidcIssuerPattern', 'oidcIssuerUrl' => 'oidcIssuerUrl', 'oidcMultiTenant' => 'oidcMultiTenant', 'primaryClientId' => 'primaryClientId'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -84,17 +78,15 @@ class UpdateAuthConfigRequest implements AdditionalPropertiesInterface
      */
     public function getAdditionalClientIds(): ?array
     {
-        return $this->additionalClientIds;
+        return $this->additionalClientIds ?? null;
     }
     /**
      * @param list<string>|null $additionalClientIds
-     *
-     * @return self
      */
     public function setAdditionalClientIds(?array $additionalClientIds): self
     {
-        $this->initialized['additionalClientIds'] = true;
         $this->additionalClientIds = $additionalClientIds;
+
         return $this;
     }
     /**
@@ -102,17 +94,15 @@ class UpdateAuthConfigRequest implements AdditionalPropertiesInterface
      */
     public function getAuthProvider(): ?string
     {
-        return $this->authProvider;
+        return $this->authProvider ?? null;
     }
     /**
      * @param string|null $authProvider
-     *
-     * @return self
      */
     public function setAuthProvider(?string $authProvider): self
     {
-        $this->initialized['authProvider'] = true;
         $this->authProvider = $authProvider;
+
         return $this;
     }
     /**
@@ -120,17 +110,15 @@ class UpdateAuthConfigRequest implements AdditionalPropertiesInterface
      */
     public function getGrantedClientIds(): ?array
     {
-        return $this->grantedClientIds;
+        return $this->grantedClientIds ?? null;
     }
     /**
      * @param list<string>|null $grantedClientIds
-     *
-     * @return self
      */
     public function setGrantedClientIds(?array $grantedClientIds): self
     {
-        $this->initialized['grantedClientIds'] = true;
         $this->grantedClientIds = $grantedClientIds;
+
         return $this;
     }
     /**
@@ -138,17 +126,15 @@ class UpdateAuthConfigRequest implements AdditionalPropertiesInterface
      */
     public function getOidcClientId(): ?string
     {
-        return $this->oidcClientId;
+        return $this->oidcClientId ?? null;
     }
     /**
      * @param string|null $oidcClientId
-     *
-     * @return self
      */
     public function setOidcClientId(?string $oidcClientId): self
     {
-        $this->initialized['oidcClientId'] = true;
         $this->oidcClientId = $oidcClientId;
+
         return $this;
     }
     /**
@@ -156,17 +142,15 @@ class UpdateAuthConfigRequest implements AdditionalPropertiesInterface
      */
     public function getOidcClientSecretRef(): ?string
     {
-        return $this->oidcClientSecretRef;
+        return $this->oidcClientSecretRef ?? null;
     }
     /**
      * @param string|null $oidcClientSecretRef
-     *
-     * @return self
      */
     public function setOidcClientSecretRef(?string $oidcClientSecretRef): self
     {
-        $this->initialized['oidcClientSecretRef'] = true;
         $this->oidcClientSecretRef = $oidcClientSecretRef;
+
         return $this;
     }
     /**
@@ -174,17 +158,15 @@ class UpdateAuthConfigRequest implements AdditionalPropertiesInterface
      */
     public function getOidcIssuerPattern(): ?string
     {
-        return $this->oidcIssuerPattern;
+        return $this->oidcIssuerPattern ?? null;
     }
     /**
      * @param string|null $oidcIssuerPattern
-     *
-     * @return self
      */
     public function setOidcIssuerPattern(?string $oidcIssuerPattern): self
     {
-        $this->initialized['oidcIssuerPattern'] = true;
         $this->oidcIssuerPattern = $oidcIssuerPattern;
+
         return $this;
     }
     /**
@@ -192,17 +174,15 @@ class UpdateAuthConfigRequest implements AdditionalPropertiesInterface
      */
     public function getOidcIssuerUrl(): ?string
     {
-        return $this->oidcIssuerUrl;
+        return $this->oidcIssuerUrl ?? null;
     }
     /**
      * @param string|null $oidcIssuerUrl
-     *
-     * @return self
      */
     public function setOidcIssuerUrl(?string $oidcIssuerUrl): self
     {
-        $this->initialized['oidcIssuerUrl'] = true;
         $this->oidcIssuerUrl = $oidcIssuerUrl;
+
         return $this;
     }
     /**
@@ -210,17 +190,15 @@ class UpdateAuthConfigRequest implements AdditionalPropertiesInterface
      */
     public function getOidcMultiTenant(): ?bool
     {
-        return $this->oidcMultiTenant;
+        return $this->oidcMultiTenant ?? null;
     }
     /**
      * @param bool|null $oidcMultiTenant
-     *
-     * @return self
      */
     public function setOidcMultiTenant(?bool $oidcMultiTenant): self
     {
-        $this->initialized['oidcMultiTenant'] = true;
         $this->oidcMultiTenant = $oidcMultiTenant;
+
         return $this;
     }
     /**
@@ -228,21 +206,15 @@ class UpdateAuthConfigRequest implements AdditionalPropertiesInterface
      */
     public function getPrimaryClientId(): ?string
     {
-        return $this->primaryClientId;
+        return $this->primaryClientId ?? null;
     }
     /**
      * @param string|null $primaryClientId
-     *
-     * @return self
      */
     public function setPrimaryClientId(?string $primaryClientId): self
     {
-        $this->initialized['primaryClientId'] = true;
         $this->primaryClientId = $primaryClientId;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'additionalClientIds' => ['additionalClientIds', 'getAdditionalClientIds', 'setAdditionalClientIds'], 'authProvider' => ['authProvider', 'getAuthProvider', 'setAuthProvider'], 'grantedClientIds' => ['grantedClientIds', 'getGrantedClientIds', 'setGrantedClientIds'], 'oidcClientId' => ['oidcClientId', 'getOidcClientId', 'setOidcClientId'], 'oidcClientSecretRef' => ['oidcClientSecretRef', 'getOidcClientSecretRef', 'setOidcClientSecretRef'], 'oidcIssuerPattern' => ['oidcIssuerPattern', 'getOidcIssuerPattern', 'setOidcIssuerPattern'], 'oidcIssuerUrl' => ['oidcIssuerUrl', 'getOidcIssuerUrl', 'setOidcIssuerUrl'], 'oidcMultiTenant' => ['oidcMultiTenant', 'getOidcMultiTenant', 'setOidcMultiTenant'], 'primaryClientId' => ['primaryClientId', 'getPrimaryClientId', 'setPrimaryClientId']];
     }
 }

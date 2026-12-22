@@ -8,43 +8,37 @@ class StateValue implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $value;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'value' => 'value'];
+    }
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $value;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -52,21 +46,15 @@ class StateValue implements AdditionalPropertiesInterface
      */
     public function getValue(): ?string
     {
-        return $this->value;
+        return $this->value ?? null;
     }
     /**
      * @param string|null $value
-     *
-     * @return self
      */
     public function setValue(?string $value): self
     {
-        $this->initialized['value'] = true;
         $this->value = $value;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'value' => ['value', 'getValue', 'setValue']];
     }
 }

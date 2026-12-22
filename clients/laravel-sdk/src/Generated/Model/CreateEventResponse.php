@@ -5,117 +5,93 @@ namespace Logres\Generated\Model;
 class CreateEventResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Number of dispatch jobs created for matching subscriptions
      *
      * @var int|null
      */
-    protected $dispatchJobCount;
+    public ?int $dispatchJobCount;
     /**
      * @var CreatedEvent|null
      */
-    protected $event;
+    public ?CreatedEvent $event;
     /**
      * True when nothing was stored: the same event (its id) was already stored, or an event with its deduplicationId, which is the event answered
      *
      * @var bool|null
      */
-    protected $isDuplicate;
+    public ?bool $isDuplicate;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Number of dispatch jobs created for matching subscriptions
-     *
      * @return int|null
      */
     public function getDispatchJobCount(): ?int
     {
-        return $this->dispatchJobCount;
+        return $this->dispatchJobCount ?? null;
     }
     /**
-     * Number of dispatch jobs created for matching subscriptions
-     *
      * @param int|null $dispatchJobCount
-     *
-     * @return self
      */
     public function setDispatchJobCount(?int $dispatchJobCount): self
     {
-        $this->initialized['dispatchJobCount'] = true;
         $this->dispatchJobCount = $dispatchJobCount;
+
         return $this;
     }
     /**
      * @return CreatedEvent|null
      */
-    public function getEvent(): ?CreatedEvent
+    public function getEvent(): ?\Logres\Generated\Model\CreatedEvent
     {
-        return $this->event;
+        return $this->event ?? null;
     }
     /**
      * @param CreatedEvent|null $event
-     *
-     * @return self
      */
-    public function setEvent(?CreatedEvent $event): self
+    public function setEvent(?\Logres\Generated\Model\CreatedEvent $event): self
     {
-        $this->initialized['event'] = true;
         $this->event = $event;
+
         return $this;
     }
     /**
-     * True when nothing was stored: the same event (its id) was already stored, or an event with its deduplicationId, which is the event answered
-     *
      * @return bool|null
      */
     public function getIsDuplicate(): ?bool
     {
-        return $this->isDuplicate;
+        return $this->isDuplicate ?? null;
     }
     /**
-     * True when nothing was stored: the same event (its id) was already stored, or an event with its deduplicationId, which is the event answered
-     *
      * @param bool|null $isDuplicate
-     *
-     * @return self
      */
     public function setIsDuplicate(?bool $isDuplicate): self
     {
-        $this->initialized['isDuplicate'] = true;
         $this->isDuplicate = $isDuplicate;
+
         return $this;
     }
 }

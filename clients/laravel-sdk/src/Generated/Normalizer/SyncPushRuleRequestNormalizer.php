@@ -29,51 +29,56 @@ class SyncPushRuleRequestNormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\SyncPushRuleRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncPushRuleRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('public', $data) && \is_int($data['public'])) {
             $data['public'] = (bool) $data['public'];
         }
         if (\array_key_exists('pattern', $data) && $data['pattern'] !== null) {
-            $object->setPattern($data['pattern']);
+            $object->pattern = $data['pattern'];
         }
-        elseif (\array_key_exists('pattern', $data) && $data['pattern'] === null) {
-            $object->setPattern(null);
+        elseif (\array_key_exists('pattern', $data)) {
+            $object->pattern = null;
         }
         if (\array_key_exists('public', $data) && $data['public'] !== null) {
-            $object->setPublic($data['public']);
+            $object->public = $data['public'];
         }
-        elseif (\array_key_exists('public', $data) && $data['public'] === null) {
-            $object->setPublic(null);
+        elseif (\array_key_exists('public', $data)) {
+            $object->public = null;
         }
         if (\array_key_exists('requires', $data) && $data['requires'] !== null) {
             $values = [];
             foreach ($data['requires'] as $value) {
                 $values[] = $value;
             }
-            $object->setRequires($values);
+            $object->requires = $values;
         }
-        elseif (\array_key_exists('requires', $data) && $data['requires'] === null) {
-            $object->setRequires(null);
+        elseif (\array_key_exists('requires', $data)) {
+            $object->requires = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['pattern'] = $data->getPattern();
-        if ($data->isInitialized('public') && null !== $data->getPublic()) {
-            $dataArray['public'] = $data->getPublic();
+        if (null !== ($data->pattern ?? null)) {
+            $dataArray['pattern'] = $data->pattern;
         }
-        if ($data->isInitialized('requires') && null !== $data->getRequires()) {
+        if (array_key_exists('public', get_object_vars($data)) && null !== ($data->public ?? null)) {
+            $dataArray['public'] = $data->public;
+        }
+        if (array_key_exists('requires', get_object_vars($data)) && null !== ($data->requires ?? null)) {
             $values = [];
-            foreach ($data->getRequires() as $value) {
+            foreach ($data->requires as $value) {
                 $values[] = $value;
             }
             $dataArray['requires'] = $values;

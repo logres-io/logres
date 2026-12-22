@@ -29,12 +29,15 @@ class SyncFlagRequestItemNormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\SyncFlagRequestItem();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncFlagRequestItem::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('exposeToClient', $data) && \is_int($data['exposeToClient'])) {
@@ -45,89 +48,95 @@ class SyncFlagRequestItemNormalizer implements DenormalizerInterface, Normalizer
             foreach ($data['allowedValues'] as $value) {
                 $values[] = $value;
             }
-            $object->setAllowedValues($values);
+            $object->allowedValues = $values;
         }
-        elseif (\array_key_exists('allowedValues', $data) && $data['allowedValues'] === null) {
-            $object->setAllowedValues(null);
+        elseif (\array_key_exists('allowedValues', $data)) {
+            $object->allowedValues = null;
         }
         if (\array_key_exists('defaultValue', $data) && $data['defaultValue'] !== null) {
-            $object->setDefaultValue($data['defaultValue']);
+            $object->defaultValue = $data['defaultValue'];
         }
-        elseif (\array_key_exists('defaultValue', $data) && $data['defaultValue'] === null) {
-            $object->setDefaultValue(null);
+        elseif (\array_key_exists('defaultValue', $data)) {
+            $object->defaultValue = null;
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
         }
         if (\array_key_exists('exposeToClient', $data) && $data['exposeToClient'] !== null) {
-            $object->setExposeToClient($data['exposeToClient']);
+            $object->exposeToClient = $data['exposeToClient'];
         }
-        elseif (\array_key_exists('exposeToClient', $data) && $data['exposeToClient'] === null) {
-            $object->setExposeToClient(null);
+        elseif (\array_key_exists('exposeToClient', $data)) {
+            $object->exposeToClient = null;
         }
         if (\array_key_exists('governance', $data) && $data['governance'] !== null) {
-            $object->setGovernance($data['governance']);
+            $object->governance = $data['governance'];
         }
-        elseif (\array_key_exists('governance', $data) && $data['governance'] === null) {
-            $object->setGovernance(null);
+        elseif (\array_key_exists('governance', $data)) {
+            $object->governance = null;
         }
         if (\array_key_exists('key', $data) && $data['key'] !== null) {
-            $object->setKey($data['key']);
+            $object->key = $data['key'];
         }
-        elseif (\array_key_exists('key', $data) && $data['key'] === null) {
-            $object->setKey(null);
+        elseif (\array_key_exists('key', $data)) {
+            $object->key = null;
         }
         if (\array_key_exists('lifecycle', $data) && $data['lifecycle'] !== null) {
-            $object->setLifecycle($data['lifecycle']);
+            $object->lifecycle = $data['lifecycle'];
         }
-        elseif (\array_key_exists('lifecycle', $data) && $data['lifecycle'] === null) {
-            $object->setLifecycle(null);
+        elseif (\array_key_exists('lifecycle', $data)) {
+            $object->lifecycle = null;
         }
         if (\array_key_exists('reviewAfter', $data) && $data['reviewAfter'] !== null) {
-            $object->setReviewAfter($data['reviewAfter']);
+            $object->reviewAfter = $data['reviewAfter'];
         }
-        elseif (\array_key_exists('reviewAfter', $data) && $data['reviewAfter'] === null) {
-            $object->setReviewAfter(null);
+        elseif (\array_key_exists('reviewAfter', $data)) {
+            $object->reviewAfter = null;
         }
         if (\array_key_exists('valueType', $data) && $data['valueType'] !== null) {
-            $object->setValueType($data['valueType']);
+            $object->valueType = $data['valueType'];
         }
-        elseif (\array_key_exists('valueType', $data) && $data['valueType'] === null) {
-            $object->setValueType(null);
+        elseif (\array_key_exists('valueType', $data)) {
+            $object->valueType = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('allowedValues') && null !== $data->getAllowedValues()) {
+        if (array_key_exists('allowedValues', get_object_vars($data)) && null !== ($data->allowedValues ?? null)) {
             $values = [];
-            foreach ($data->getAllowedValues() as $value) {
+            foreach ($data->allowedValues as $value) {
                 $values[] = $value;
             }
             $dataArray['allowedValues'] = $values;
         }
-        $dataArray['defaultValue'] = $data->getDefaultValue();
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (null !== ($data->defaultValue ?? null)) {
+            $dataArray['defaultValue'] = $data->defaultValue;
         }
-        if ($data->isInitialized('exposeToClient') && null !== $data->getExposeToClient()) {
-            $dataArray['exposeToClient'] = $data->getExposeToClient();
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        if ($data->isInitialized('governance') && null !== $data->getGovernance()) {
-            $dataArray['governance'] = $data->getGovernance();
+        if (array_key_exists('exposeToClient', get_object_vars($data)) && null !== ($data->exposeToClient ?? null)) {
+            $dataArray['exposeToClient'] = $data->exposeToClient;
         }
-        $dataArray['key'] = $data->getKey();
-        if ($data->isInitialized('lifecycle') && null !== $data->getLifecycle()) {
-            $dataArray['lifecycle'] = $data->getLifecycle();
+        if (array_key_exists('governance', get_object_vars($data)) && null !== ($data->governance ?? null)) {
+            $dataArray['governance'] = $data->governance;
         }
-        if ($data->isInitialized('reviewAfter') && null !== $data->getReviewAfter()) {
-            $dataArray['reviewAfter'] = $data->getReviewAfter();
+        if (null !== ($data->key ?? null)) {
+            $dataArray['key'] = $data->key;
         }
-        $dataArray['valueType'] = $data->getValueType();
+        if (array_key_exists('lifecycle', get_object_vars($data)) && null !== ($data->lifecycle ?? null)) {
+            $dataArray['lifecycle'] = $data->lifecycle;
+        }
+        if (array_key_exists('reviewAfter', get_object_vars($data)) && null !== ($data->reviewAfter ?? null)) {
+            $dataArray['reviewAfter'] = $data->reviewAfter;
+        }
+        if (null !== ($data->valueType ?? null)) {
+            $dataArray['valueType'] = $data->valueType;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

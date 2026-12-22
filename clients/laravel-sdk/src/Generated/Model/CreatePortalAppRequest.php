@@ -8,63 +8,57 @@ class CreatePortalAppRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientType;
+    public ?string $clientType;
     /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var list<string>|null
      */
-    protected $redirectUris;
+    public ?array $redirectUris;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'clientId' => 'clientId', 'clientType' => 'clientType', 'code' => 'code', 'description' => 'description', 'name' => 'name', 'redirectUris' => 'redirectUris'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -72,17 +66,15 @@ class CreatePortalAppRequest implements AdditionalPropertiesInterface
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -90,17 +82,15 @@ class CreatePortalAppRequest implements AdditionalPropertiesInterface
      */
     public function getClientType(): ?string
     {
-        return $this->clientType;
+        return $this->clientType ?? null;
     }
     /**
      * @param string|null $clientType
-     *
-     * @return self
      */
     public function setClientType(?string $clientType): self
     {
-        $this->initialized['clientType'] = true;
         $this->clientType = $clientType;
+
         return $this;
     }
     /**
@@ -108,17 +98,15 @@ class CreatePortalAppRequest implements AdditionalPropertiesInterface
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -126,17 +114,15 @@ class CreatePortalAppRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -144,17 +130,15 @@ class CreatePortalAppRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -162,21 +146,15 @@ class CreatePortalAppRequest implements AdditionalPropertiesInterface
      */
     public function getRedirectUris(): ?array
     {
-        return $this->redirectUris;
+        return $this->redirectUris ?? null;
     }
     /**
      * @param list<string>|null $redirectUris
-     *
-     * @return self
      */
     public function setRedirectUris(?array $redirectUris): self
     {
-        $this->initialized['redirectUris'] = true;
         $this->redirectUris = $redirectUris;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'clientType' => ['clientType', 'getClientType', 'setClientType'], 'code' => ['code', 'getCode', 'setCode'], 'description' => ['description', 'getDescription', 'setDescription'], 'name' => ['name', 'getName', 'setName'], 'redirectUris' => ['redirectUris', 'getRedirectUris', 'setRedirectUris']];
     }
 }

@@ -5,6 +5,7 @@ namespace Logres\Generated\Endpoint;
 class GetFunctionRunnerDesired extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     /**
+     * A function pool's desired state (long-poll; function-runner role only)
      * @param array{
      *    "pool": string, //The runner pool to fetch desired state for
      *    "wait"?: int, //Seconds to hold the request open for a change, capped at control.MaxWait
@@ -14,7 +15,7 @@ class GetFunctionRunnerDesired extends \Logres\Generated\Runtime\Client\BaseEndp
      *    "If-None-Match"?: string,
      * } $headerParameters
      */
-    public function __construct(array $queryParameters = [], array $headerParameters = [])
+    public function __construct(array $queryParameters, array $headerParameters = [])
     {
         $this->queryParameters = $queryParameters;
         $this->headerParameters = $headerParameters;
@@ -28,7 +29,7 @@ class GetFunctionRunnerDesired extends \Logres\Generated\Runtime\Client\BaseEndp
     {
         return '/control/functions/desired';
     }
-    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
+    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer): array
     {
         return [[], null];
     }
@@ -63,22 +64,39 @@ class GetFunctionRunnerDesired extends \Logres\Generated\Runtime\Client\BaseEndp
     /**
      * {@inheritdoc}
      *
+     * @throws \Logres\Generated\Exception\GetFunctionRunnerDesiredDefaultException
      *
      * @return null|\Logres\Generated\Model\Desired|\Logres\Generated\Model\ErrorModel
      */
-    protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
+    protected function transformResponseBody(\Symfony\Contracts\HttpClient\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
-        $body = (string) $response->getBody();
-        if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\Desired', 'json');
+        $body = $response->getContent(false);
+        if ($contentType !== null && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
+            return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\Desired', 'json');
         }
-        if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
+        if ($status >= 200 && $status < 300) {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json');
+            }
+        } else {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                throw new \Logres\Generated\Exception\GetFunctionRunnerDesiredDefaultException($this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
+            }
+            throw new \Logres\Generated\Exception\GetFunctionRunnerDesiredDefaultException(null, $response);
         }
+        return null;
     }
     public function getAuthenticationScopes(): array
     {
         return [];
+    }
+    public function getFetchMode(): string
+    {
+        return \Jane\Component\OpenApiRuntime\Client\FetchMode::Eager->value;
+    }
+    public function getTargetClass(): ?string
+    {
+        return null;
     }
 }

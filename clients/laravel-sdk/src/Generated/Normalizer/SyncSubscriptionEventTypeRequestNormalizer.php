@@ -29,34 +29,39 @@ class SyncSubscriptionEventTypeRequestNormalizer implements DenormalizerInterfac
     {
         $object = new \Logres\Generated\Model\SyncSubscriptionEventTypeRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncSubscriptionEventTypeRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('eventTypeCode', $data) && $data['eventTypeCode'] !== null) {
-            $object->setEventTypeCode($data['eventTypeCode']);
+            $object->eventTypeCode = $data['eventTypeCode'];
         }
-        elseif (\array_key_exists('eventTypeCode', $data) && $data['eventTypeCode'] === null) {
-            $object->setEventTypeCode(null);
+        elseif (\array_key_exists('eventTypeCode', $data)) {
+            $object->eventTypeCode = null;
         }
         if (\array_key_exists('filter', $data) && $data['filter'] !== null) {
-            $object->setFilter($data['filter']);
+            $object->filter = $data['filter'];
         }
-        elseif (\array_key_exists('filter', $data) && $data['filter'] === null) {
-            $object->setFilter(null);
+        elseif (\array_key_exists('filter', $data)) {
+            $object->filter = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['eventTypeCode'] = $data->getEventTypeCode();
-        if ($data->isInitialized('filter') && null !== $data->getFilter()) {
-            $dataArray['filter'] = $data->getFilter();
+        if (null !== ($data->eventTypeCode ?? null)) {
+            $dataArray['eventTypeCode'] = $data->eventTypeCode;
+        }
+        if (array_key_exists('filter', get_object_vars($data)) && null !== ($data->filter ?? null)) {
+            $dataArray['filter'] = $data->filter;
         }
         return $dataArray;
     }

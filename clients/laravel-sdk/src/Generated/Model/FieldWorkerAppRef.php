@@ -5,49 +5,43 @@ namespace Logres\Generated\Model;
 class FieldWorkerAppRef
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var \DateTime|null
      */
-    protected $grantedAt;
+    public ?\DateTime $grantedAt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $source;
+    public ?string $source;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -55,17 +49,15 @@ class FieldWorkerAppRef
      */
     public function getGrantedAt(): ?\DateTime
     {
-        return $this->grantedAt;
+        return $this->grantedAt ?? null;
     }
     /**
      * @param \DateTime|null $grantedAt
-     *
-     * @return self
      */
     public function setGrantedAt(?\DateTime $grantedAt): self
     {
-        $this->initialized['grantedAt'] = true;
         $this->grantedAt = $grantedAt;
+
         return $this;
     }
     /**
@@ -73,17 +65,15 @@ class FieldWorkerAppRef
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -91,17 +81,15 @@ class FieldWorkerAppRef
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -109,17 +97,15 @@ class FieldWorkerAppRef
      */
     public function getSource(): ?string
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
      * @param string|null $source
-     *
-     * @return self
      */
     public function setSource(?string $source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
 }

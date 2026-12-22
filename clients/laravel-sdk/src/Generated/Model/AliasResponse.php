@@ -5,49 +5,43 @@ namespace Logres\Generated\Model;
 class AliasResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $functionId;
     /**
      * @var string|null
      */
-    protected $functionId;
-    /**
-     * @var string|null
-     */
-    protected $name;
+    public ?string $name;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var string|null
      */
-    protected $updatedBy;
+    public ?string $updatedBy;
     /**
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getFunctionId(): ?string
     {
-        return $this->functionId;
+        return $this->functionId ?? null;
     }
     /**
      * @param string|null $functionId
-     *
-     * @return self
      */
     public function setFunctionId(?string $functionId): self
     {
-        $this->initialized['functionId'] = true;
         $this->functionId = $functionId;
+
         return $this;
     }
     /**
@@ -55,17 +49,15 @@ class AliasResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -73,17 +65,15 @@ class AliasResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -91,17 +81,15 @@ class AliasResponse
      */
     public function getUpdatedBy(): ?string
     {
-        return $this->updatedBy;
+        return $this->updatedBy ?? null;
     }
     /**
      * @param string|null $updatedBy
-     *
-     * @return self
      */
     public function setUpdatedBy(?string $updatedBy): self
     {
-        $this->initialized['updatedBy'] = true;
         $this->updatedBy = $updatedBy;
+
         return $this;
     }
     /**
@@ -109,17 +97,15 @@ class AliasResponse
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

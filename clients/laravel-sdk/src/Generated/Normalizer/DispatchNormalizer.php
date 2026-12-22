@@ -29,151 +29,159 @@ class DispatchNormalizer implements DenormalizerInterface, NormalizerInterface, 
     {
         $object = new \Logres\Generated\Model\Dispatch();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\Dispatch::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('dataOnly', $data) && \is_int($data['dataOnly'])) {
             $data['dataOnly'] = (bool) $data['dataOnly'];
         }
         if (\array_key_exists('causationId', $data) && $data['causationId'] !== null) {
-            $object->setCausationId($data['causationId']);
+            $object->causationId = $data['causationId'];
         }
-        elseif (\array_key_exists('causationId', $data) && $data['causationId'] === null) {
-            $object->setCausationId(null);
+        elseif (\array_key_exists('causationId', $data)) {
+            $object->causationId = null;
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
         }
         if (\array_key_exists('contentType', $data) && $data['contentType'] !== null) {
-            $object->setContentType($data['contentType']);
+            $object->contentType = $data['contentType'];
         }
-        elseif (\array_key_exists('contentType', $data) && $data['contentType'] === null) {
-            $object->setContentType(null);
+        elseif (\array_key_exists('contentType', $data)) {
+            $object->contentType = null;
         }
         if (\array_key_exists('correlationId', $data) && $data['correlationId'] !== null) {
-            $object->setCorrelationId($data['correlationId']);
+            $object->correlationId = $data['correlationId'];
         }
-        elseif (\array_key_exists('correlationId', $data) && $data['correlationId'] === null) {
-            $object->setCorrelationId(null);
+        elseif (\array_key_exists('correlationId', $data)) {
+            $object->correlationId = null;
         }
         if (\array_key_exists('dataOnly', $data) && $data['dataOnly'] !== null) {
-            $object->setDataOnly($data['dataOnly']);
+            $object->dataOnly = $data['dataOnly'];
         }
-        elseif (\array_key_exists('dataOnly', $data) && $data['dataOnly'] === null) {
-            $object->setDataOnly(null);
+        elseif (\array_key_exists('dataOnly', $data)) {
+            $object->dataOnly = null;
         }
         if (\array_key_exists('descriptor', $data) && $data['descriptor'] !== null) {
-            $object->setDescriptor($data['descriptor']);
+            $object->descriptor = $data['descriptor'];
         }
-        elseif (\array_key_exists('descriptor', $data) && $data['descriptor'] === null) {
-            $object->setDescriptor(null);
+        elseif (\array_key_exists('descriptor', $data)) {
+            $object->descriptor = null;
         }
         if (\array_key_exists('maxRetries', $data) && $data['maxRetries'] !== null) {
-            $object->setMaxRetries($data['maxRetries']);
+            $object->maxRetries = $data['maxRetries'];
         }
-        elseif (\array_key_exists('maxRetries', $data) && $data['maxRetries'] === null) {
-            $object->setMaxRetries(null);
+        elseif (\array_key_exists('maxRetries', $data)) {
+            $object->maxRetries = null;
         }
         if (\array_key_exists('messageGroup', $data) && $data['messageGroup'] !== null) {
-            $object->setMessageGroup($data['messageGroup']);
+            $object->messageGroup = $data['messageGroup'];
         }
-        elseif (\array_key_exists('messageGroup', $data) && $data['messageGroup'] === null) {
-            $object->setMessageGroup(null);
+        elseif (\array_key_exists('messageGroup', $data)) {
+            $object->messageGroup = null;
         }
         if (\array_key_exists('metadata', $data) && $data['metadata'] !== null) {
             $values = [];
             foreach ($data['metadata'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\KV::class, 'json', $context);
             }
-            $object->setMetadata($values);
+            $object->metadata = $values;
         }
-        elseif (\array_key_exists('metadata', $data) && $data['metadata'] === null) {
-            $object->setMetadata(null);
+        elseif (\array_key_exists('metadata', $data)) {
+            $object->metadata = null;
         }
         if (\array_key_exists('mode', $data) && $data['mode'] !== null) {
-            $object->setMode($data['mode']);
+            $object->mode = $data['mode'];
         }
-        elseif (\array_key_exists('mode', $data) && $data['mode'] === null) {
-            $object->setMode(null);
+        elseif (\array_key_exists('mode', $data)) {
+            $object->mode = null;
         }
         if (\array_key_exists('path', $data) && $data['path'] !== null) {
-            $object->setPath($data['path']);
+            $object->path = $data['path'];
         }
-        elseif (\array_key_exists('path', $data) && $data['path'] === null) {
-            $object->setPath(null);
+        elseif (\array_key_exists('path', $data)) {
+            $object->path = null;
         }
         if (\array_key_exists('subject', $data) && $data['subject'] !== null) {
-            $object->setSubject($data['subject']);
+            $object->subject = $data['subject'];
         }
-        elseif (\array_key_exists('subject', $data) && $data['subject'] === null) {
-            $object->setSubject(null);
+        elseif (\array_key_exists('subject', $data)) {
+            $object->subject = null;
         }
         if (\array_key_exists('target', $data) && $data['target'] !== null) {
-            $object->setTarget($data['target']);
+            $object->target = $data['target'];
         }
-        elseif (\array_key_exists('target', $data) && $data['target'] === null) {
-            $object->setTarget(null);
+        elseif (\array_key_exists('target', $data)) {
+            $object->target = null;
         }
         if (\array_key_exists('timeoutSeconds', $data) && $data['timeoutSeconds'] !== null) {
-            $object->setTimeoutSeconds($data['timeoutSeconds']);
+            $object->timeoutSeconds = $data['timeoutSeconds'];
         }
-        elseif (\array_key_exists('timeoutSeconds', $data) && $data['timeoutSeconds'] === null) {
-            $object->setTimeoutSeconds(null);
+        elseif (\array_key_exists('timeoutSeconds', $data)) {
+            $object->timeoutSeconds = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('causationId') && null !== $data->getCausationId()) {
-            $dataArray['causationId'] = $data->getCausationId();
+        if (array_key_exists('causationId', get_object_vars($data)) && null !== ($data->causationId ?? null)) {
+            $dataArray['causationId'] = $data->causationId;
         }
-        if ($data->isInitialized('code') && null !== $data->getCode()) {
-            $dataArray['code'] = $data->getCode();
+        if (array_key_exists('code', get_object_vars($data)) && null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
         }
-        if ($data->isInitialized('contentType') && null !== $data->getContentType()) {
-            $dataArray['contentType'] = $data->getContentType();
+        if (array_key_exists('contentType', get_object_vars($data)) && null !== ($data->contentType ?? null)) {
+            $dataArray['contentType'] = $data->contentType;
         }
-        if ($data->isInitialized('correlationId') && null !== $data->getCorrelationId()) {
-            $dataArray['correlationId'] = $data->getCorrelationId();
+        if (array_key_exists('correlationId', get_object_vars($data)) && null !== ($data->correlationId ?? null)) {
+            $dataArray['correlationId'] = $data->correlationId;
         }
-        if ($data->isInitialized('dataOnly') && null !== $data->getDataOnly()) {
-            $dataArray['dataOnly'] = $data->getDataOnly();
+        if (array_key_exists('dataOnly', get_object_vars($data)) && null !== ($data->dataOnly ?? null)) {
+            $dataArray['dataOnly'] = $data->dataOnly;
         }
-        if ($data->isInitialized('descriptor') && null !== $data->getDescriptor()) {
-            $dataArray['descriptor'] = $data->getDescriptor();
+        if (array_key_exists('descriptor', get_object_vars($data)) && null !== ($data->descriptor ?? null)) {
+            $dataArray['descriptor'] = $data->descriptor;
         }
-        if ($data->isInitialized('maxRetries') && null !== $data->getMaxRetries()) {
-            $dataArray['maxRetries'] = $data->getMaxRetries();
+        if (array_key_exists('maxRetries', get_object_vars($data)) && null !== ($data->maxRetries ?? null)) {
+            $dataArray['maxRetries'] = $data->maxRetries;
         }
-        if ($data->isInitialized('messageGroup') && null !== $data->getMessageGroup()) {
-            $dataArray['messageGroup'] = $data->getMessageGroup();
+        if (array_key_exists('messageGroup', get_object_vars($data)) && null !== ($data->messageGroup ?? null)) {
+            $dataArray['messageGroup'] = $data->messageGroup;
         }
-        if ($data->isInitialized('metadata') && null !== $data->getMetadata()) {
+        if (array_key_exists('metadata', get_object_vars($data)) && null !== ($data->metadata ?? null)) {
             $values = [];
-            foreach ($data->getMetadata() as $value) {
-                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            foreach ($data->metadata as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
             }
             $dataArray['metadata'] = $values;
         }
-        if ($data->isInitialized('mode') && null !== $data->getMode()) {
-            $dataArray['mode'] = $data->getMode();
+        if (array_key_exists('mode', get_object_vars($data)) && null !== ($data->mode ?? null)) {
+            $dataArray['mode'] = $data->mode;
         }
-        $dataArray['path'] = $data->getPath();
-        if ($data->isInitialized('subject') && null !== $data->getSubject()) {
-            $dataArray['subject'] = $data->getSubject();
+        if (null !== ($data->path ?? null)) {
+            $dataArray['path'] = $data->path;
         }
-        $dataArray['target'] = $data->getTarget();
-        if ($data->isInitialized('timeoutSeconds') && null !== $data->getTimeoutSeconds()) {
-            $dataArray['timeoutSeconds'] = $data->getTimeoutSeconds();
+        if (array_key_exists('subject', get_object_vars($data)) && null !== ($data->subject ?? null)) {
+            $dataArray['subject'] = $data->subject;
+        }
+        if (null !== ($data->target ?? null)) {
+            $dataArray['target'] = $data->target;
+        }
+        if (array_key_exists('timeoutSeconds', get_object_vars($data)) && null !== ($data->timeoutSeconds ?? null)) {
+            $dataArray['timeoutSeconds'] = $data->timeoutSeconds;
         }
         return $dataArray;
     }

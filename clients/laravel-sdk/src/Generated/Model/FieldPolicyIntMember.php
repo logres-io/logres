@@ -5,51 +5,45 @@ namespace Logres\Generated\Model;
 class FieldPolicyIntMember
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var int|null
      */
-    protected $effective;
+    public ?int $effective;
     /**
      * @var bool|null
      */
-    protected $locked;
+    public ?bool $locked;
     /**
      * The application's own value; null when it follows the client
      *
      * @var int|null
      */
-    protected $override;
+    public ?int $override;
     /**
      * @var bool|null
      */
-    protected $overruled;
+    public ?bool $overruled;
     /**
      * @var string|null
      */
-    protected $source;
+    public ?string $source;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return int|null
      */
     public function getEffective(): ?int
     {
-        return $this->effective;
+        return $this->effective ?? null;
     }
     /**
      * @param int|null $effective
-     *
-     * @return self
      */
     public function setEffective(?int $effective): self
     {
-        $this->initialized['effective'] = true;
         $this->effective = $effective;
+
         return $this;
     }
     /**
@@ -57,39 +51,31 @@ class FieldPolicyIntMember
      */
     public function getLocked(): ?bool
     {
-        return $this->locked;
+        return $this->locked ?? null;
     }
     /**
      * @param bool|null $locked
-     *
-     * @return self
      */
     public function setLocked(?bool $locked): self
     {
-        $this->initialized['locked'] = true;
         $this->locked = $locked;
+
         return $this;
     }
     /**
-     * The application's own value; null when it follows the client
-     *
      * @return int|null
      */
     public function getOverride(): ?int
     {
-        return $this->override;
+        return $this->override ?? null;
     }
     /**
-     * The application's own value; null when it follows the client
-     *
      * @param int|null $override
-     *
-     * @return self
      */
     public function setOverride(?int $override): self
     {
-        $this->initialized['override'] = true;
         $this->override = $override;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class FieldPolicyIntMember
      */
     public function getOverruled(): ?bool
     {
-        return $this->overruled;
+        return $this->overruled ?? null;
     }
     /**
      * @param bool|null $overruled
-     *
-     * @return self
      */
     public function setOverruled(?bool $overruled): self
     {
-        $this->initialized['overruled'] = true;
         $this->overruled = $overruled;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class FieldPolicyIntMember
      */
     public function getSource(): ?string
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
      * @param string|null $source
-     *
-     * @return self
      */
     public function setSource(?string $source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
 }

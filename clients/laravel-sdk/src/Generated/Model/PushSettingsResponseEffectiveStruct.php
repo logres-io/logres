@@ -5,45 +5,39 @@ namespace Logres\Generated\Model;
 class PushSettingsResponseEffectiveStruct
 {
     /**
-     * @var array
+     * @var int|null
      */
-    protected $initialized = [];
+    public ?int $maxDataBytes;
+    /**
+     * @var int|null
+     */
+    public ?int $maxStreams;
+    /**
+     * @var int|null
+     */
+    public ?int $publishBurst;
+    /**
+     * @var int|null
+     */
+    public ?int $publishRate;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var int|null
-     */
-    protected $maxDataBytes;
-    /**
-     * @var int|null
-     */
-    protected $maxStreams;
-    /**
-     * @var int|null
-     */
-    protected $publishBurst;
-    /**
-     * @var int|null
-     */
-    protected $publishRate;
     /**
      * @return int|null
      */
     public function getMaxDataBytes(): ?int
     {
-        return $this->maxDataBytes;
+        return $this->maxDataBytes ?? null;
     }
     /**
      * @param int|null $maxDataBytes
-     *
-     * @return self
      */
     public function setMaxDataBytes(?int $maxDataBytes): self
     {
-        $this->initialized['maxDataBytes'] = true;
         $this->maxDataBytes = $maxDataBytes;
+
         return $this;
     }
     /**
@@ -51,17 +45,15 @@ class PushSettingsResponseEffectiveStruct
      */
     public function getMaxStreams(): ?int
     {
-        return $this->maxStreams;
+        return $this->maxStreams ?? null;
     }
     /**
      * @param int|null $maxStreams
-     *
-     * @return self
      */
     public function setMaxStreams(?int $maxStreams): self
     {
-        $this->initialized['maxStreams'] = true;
         $this->maxStreams = $maxStreams;
+
         return $this;
     }
     /**
@@ -69,17 +61,15 @@ class PushSettingsResponseEffectiveStruct
      */
     public function getPublishBurst(): ?int
     {
-        return $this->publishBurst;
+        return $this->publishBurst ?? null;
     }
     /**
      * @param int|null $publishBurst
-     *
-     * @return self
      */
     public function setPublishBurst(?int $publishBurst): self
     {
-        $this->initialized['publishBurst'] = true;
         $this->publishBurst = $publishBurst;
+
         return $this;
     }
     /**
@@ -87,17 +77,15 @@ class PushSettingsResponseEffectiveStruct
      */
     public function getPublishRate(): ?int
     {
-        return $this->publishRate;
+        return $this->publishRate ?? null;
     }
     /**
      * @param int|null $publishRate
-     *
-     * @return self
      */
     public function setPublishRate(?int $publishRate): self
     {
-        $this->initialized['publishRate'] = true;
         $this->publishRate = $publishRate;
+
         return $this;
     }
 }

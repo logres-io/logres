@@ -5,47 +5,37 @@ namespace Logres\Generated\Model;
 class CorsOriginListResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<AllowedOriginResponse>|null
      */
-    protected $corsOrigins;
+    public ?array $corsOrigins;
     /**
      * @var int|null
      */
-    protected $total;
+    public ?int $total;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -53,17 +43,15 @@ class CorsOriginListResponse
      */
     public function getCorsOrigins(): ?array
     {
-        return $this->corsOrigins;
+        return $this->corsOrigins ?? null;
     }
     /**
      * @param list<AllowedOriginResponse>|null $corsOrigins
-     *
-     * @return self
      */
     public function setCorsOrigins(?array $corsOrigins): self
     {
-        $this->initialized['corsOrigins'] = true;
         $this->corsOrigins = $corsOrigins;
+
         return $this;
     }
     /**
@@ -71,17 +59,15 @@ class CorsOriginListResponse
      */
     public function getTotal(): ?int
     {
-        return $this->total;
+        return $this->total ?? null;
     }
     /**
      * @param int|null $total
-     *
-     * @return self
      */
     public function setTotal(?int $total): self
     {
-        $this->initialized['total'] = true;
         $this->total = $total;
+
         return $this;
     }
 }

@@ -5,57 +5,51 @@ namespace Logres\Generated\Model;
 class OAuthResourceResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $applicationCode;
+    /**
+     * @var string|null
+     */
+    public ?string $applicationId;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $createdAt;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var string|null
+     */
+    public ?string $name;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $updatedAt;
+    /**
+     * @var string|null
+     */
+    public ?string $uri;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $applicationCode;
-    /**
-     * @var string|null
-     */
-    protected $applicationId;
-    /**
-     * @var \DateTime|null
-     */
-    protected $createdAt;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var string|null
-     */
-    protected $name;
-    /**
-     * @var \DateTime|null
-     */
-    protected $updatedAt;
-    /**
-     * @var string|null
-     */
-    protected $uri;
     /**
      * @return string|null
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -63,17 +57,15 @@ class OAuthResourceResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -81,17 +73,15 @@ class OAuthResourceResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -99,17 +89,15 @@ class OAuthResourceResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -117,17 +105,15 @@ class OAuthResourceResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -135,17 +121,15 @@ class OAuthResourceResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -153,17 +137,15 @@ class OAuthResourceResponse
      */
     public function getUri(): ?string
     {
-        return $this->uri;
+        return $this->uri ?? null;
     }
     /**
      * @param string|null $uri
-     *
-     * @return self
      */
     public function setUri(?string $uri): self
     {
-        $this->initialized['uri'] = true;
         $this->uri = $uri;
+
         return $this;
     }
 }

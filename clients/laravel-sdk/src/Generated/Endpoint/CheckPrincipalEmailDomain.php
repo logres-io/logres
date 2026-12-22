@@ -5,6 +5,7 @@ namespace Logres\Generated\Endpoint;
 class CheckPrincipalEmailDomain extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     /**
+     * Resolve auth-method for an email's domain
      * @param array{
      *    "email"?: string,
      * } $queryParameters
@@ -22,7 +23,7 @@ class CheckPrincipalEmailDomain extends \Logres\Generated\Runtime\Client\BaseEnd
     {
         return '/api/principals/check-email-domain';
     }
-    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
+    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer): array
     {
         return [[], null];
     }
@@ -46,22 +47,39 @@ class CheckPrincipalEmailDomain extends \Logres\Generated\Runtime\Client\BaseEnd
     /**
      * {@inheritdoc}
      *
+     * @throws \Logres\Generated\Exception\CheckPrincipalEmailDomainDefaultException
      *
      * @return null|\Logres\Generated\Model\CheckEmailDomainResponse|\Logres\Generated\Model\ErrorModel
      */
-    protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
+    protected function transformResponseBody(\Symfony\Contracts\HttpClient\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
-        $body = (string) $response->getBody();
-        if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\CheckEmailDomainResponse', 'json');
+        $body = $response->getContent(false);
+        if ($contentType !== null && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
+            return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\CheckEmailDomainResponse', 'json');
         }
-        if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
+        if ($status >= 200 && $status < 300) {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json');
+            }
+        } else {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                throw new \Logres\Generated\Exception\CheckPrincipalEmailDomainDefaultException($this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
+            }
+            throw new \Logres\Generated\Exception\CheckPrincipalEmailDomainDefaultException(null, $response);
         }
+        return null;
     }
     public function getAuthenticationScopes(): array
     {
         return [];
+    }
+    public function getFetchMode(): string
+    {
+        return \Jane\Component\OpenApiRuntime\Client\FetchMode::Eager->value;
+    }
+    public function getTargetClass(): ?string
+    {
+        return null;
     }
 }

@@ -29,24 +29,27 @@ class IngestionSecretFetchResponseNormalizer implements DenormalizerInterface, N
     {
         $object = new \Logres\Generated\Model\IngestionSecretFetchResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionSecretFetchResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('fetchCount', $data) && $data['fetchCount'] !== null) {
-            $object->setFetchCount($data['fetchCount']);
+            $object->fetchCount = $data['fetchCount'];
         }
-        elseif (\array_key_exists('fetchCount', $data) && $data['fetchCount'] === null) {
-            $object->setFetchCount(null);
+        elseif (\array_key_exists('fetchCount', $data)) {
+            $object->fetchCount = null;
         }
         if (\array_key_exists('lastFetchedAt', $data) && $data['lastFetchedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['lastFetchedAt']);
             if (false === $date) {
-                if (is_string($data['lastFetchedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['lastFetchedAt'])) {
+                if (is_string($data['lastFetchedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['lastFetchedAt'])) {
                     try {
                         $date = new \DateTime($data['lastFetchedAt']);
                     } catch (\Exception) {
@@ -56,41 +59,49 @@ class IngestionSecretFetchResponseNormalizer implements DenormalizerInterface, N
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastFetchedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setLastFetchedAt($date);
+            $object->lastFetchedAt = $date;
         }
-        elseif (\array_key_exists('lastFetchedAt', $data) && $data['lastFetchedAt'] === null) {
-            $object->setLastFetchedAt(null);
+        elseif (\array_key_exists('lastFetchedAt', $data)) {
+            $object->lastFetchedAt = null;
         }
         if (\array_key_exists('principalId', $data) && $data['principalId'] !== null) {
-            $object->setPrincipalId($data['principalId']);
+            $object->principalId = $data['principalId'];
         }
-        elseif (\array_key_exists('principalId', $data) && $data['principalId'] === null) {
-            $object->setPrincipalId(null);
+        elseif (\array_key_exists('principalId', $data)) {
+            $object->principalId = null;
         }
         if (\array_key_exists('runtimeId', $data) && $data['runtimeId'] !== null) {
-            $object->setRuntimeId($data['runtimeId']);
+            $object->runtimeId = $data['runtimeId'];
         }
-        elseif (\array_key_exists('runtimeId', $data) && $data['runtimeId'] === null) {
-            $object->setRuntimeId(null);
+        elseif (\array_key_exists('runtimeId', $data)) {
+            $object->runtimeId = null;
         }
         if (\array_key_exists('version', $data) && $data['version'] !== null) {
-            $object->setVersion($data['version']);
+            $object->version = $data['version'];
         }
-        elseif (\array_key_exists('version', $data) && $data['version'] === null) {
-            $object->setVersion(null);
+        elseif (\array_key_exists('version', $data)) {
+            $object->version = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['fetchCount'] = $data->getFetchCount();
-        $dataArray['lastFetchedAt'] = $data->getLastFetchedAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('principalId') && null !== $data->getPrincipalId()) {
-            $dataArray['principalId'] = $data->getPrincipalId();
+        if (null !== ($data->fetchCount ?? null)) {
+            $dataArray['fetchCount'] = $data->fetchCount;
         }
-        $dataArray['runtimeId'] = $data->getRuntimeId();
-        $dataArray['version'] = $data->getVersion();
+        if (null !== ($data->lastFetchedAt ?? null)) {
+            $dataArray['lastFetchedAt'] = $data->lastFetchedAt->format('000000' === $data->lastFetchedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (array_key_exists('principalId', get_object_vars($data)) && null !== ($data->principalId ?? null)) {
+            $dataArray['principalId'] = $data->principalId;
+        }
+        if (null !== ($data->runtimeId ?? null)) {
+            $dataArray['runtimeId'] = $data->runtimeId;
+        }
+        if (null !== ($data->version ?? null)) {
+            $dataArray['version'] = $data->version;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

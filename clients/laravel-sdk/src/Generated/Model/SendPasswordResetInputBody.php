@@ -8,43 +8,37 @@ class SendPasswordResetInputBody implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var bool|null
      */
-    protected $reset2fa;
+    public ?bool $reset2fa;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'reset2fa' => 'reset2fa'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -52,21 +46,15 @@ class SendPasswordResetInputBody implements AdditionalPropertiesInterface
      */
     public function getReset2fa(): ?bool
     {
-        return $this->reset2fa;
+        return $this->reset2fa ?? null;
     }
     /**
      * @param bool|null $reset2fa
-     *
-     * @return self
      */
     public function setReset2fa(?bool $reset2fa): self
     {
-        $this->initialized['reset2fa'] = true;
         $this->reset2fa = $reset2fa;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'reset2fa' => ['reset2fa', 'getReset2fa', 'setReset2fa']];
     }
 }

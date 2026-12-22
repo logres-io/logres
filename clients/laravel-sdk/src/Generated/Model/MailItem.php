@@ -8,109 +8,107 @@ class MailItem implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
+     * @var list<MailAddress>|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?array $bcc;
     /**
      * @var list<MailAddress>|null
      */
-    protected $bcc;
-    /**
-     * @var list<MailAddress>|null
-     */
-    protected $cc;
+    public ?array $cc;
     /**
      * The client's identifier (or its clt_ id); absent: a mail with no client
      *
      * @var string|null
      */
-    protected $clientCode;
+    public ?string $clientCode;
     /**
      * 1 to 100 characters
      *
      * @var string|null
      */
-    protected $correlationId;
+    public ?string $correlationId;
     /**
      * RFC 3339: a delivery not sent by then is dropped EXPIRED
      *
      * @var string|null
      */
-    protected $expiresAt;
+    public ?string $expiresAt;
     /**
      * @var string|null
      */
-    protected $html;
+    public ?string $html;
     /**
      * The message's id, 1 to 64 characters [0-9A-Za-z_-]: an item whose id the application already sent is answered DUPLICATE
      *
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * Optional, at most 100 bytes: a second item with the key is DUPLICATE
      *
      * @var string|null
      */
-    protected $idempotencyKey;
+    public ?string $idempotencyKey;
     /**
      * Optional, at most 255 characters, no line break
      *
      * @var string|null
      */
-    protected $reference;
+    public ?string $reference;
     /**
      * @var string|null
      */
-    protected $replyTo;
+    public ?string $replyTo;
     /**
      * A sender code of the application ([a-z][a-z0-9-]*); default when absent
      *
      * @var string|null
      */
-    protected $sender;
+    public ?string $sender;
     /**
      * 1 to 255 characters, no line break
      *
      * @var string|null
      */
-    protected $subject;
+    public ?string $subject;
     /**
      * @var string|null
      */
-    protected $text;
+    public ?string $text;
     /**
      * At least one; to, cc and bcc together at most 50
      *
      * @var list<MailAddress>|null
      */
-    protected $to;
+    public ?array $to;
     /**
      * A synced mail type of an application the caller reaches
      *
      * @var string|null
      */
-    protected $type;
+    public ?string $type;
+    public function definedProperties(): array
+    {
+        return ['bcc' => 'bcc', 'cc' => 'cc', 'clientCode' => 'clientCode', 'correlationId' => 'correlationId', 'expiresAt' => 'expiresAt', 'html' => 'html', 'id' => 'id', 'idempotencyKey' => 'idempotencyKey', 'reference' => 'reference', 'replyTo' => 'replyTo', 'sender' => 'sender', 'subject' => 'subject', 'text' => 'text', 'to' => 'to', 'type' => 'type'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return list<MailAddress>|null
      */
     public function getBcc(): ?array
     {
-        return $this->bcc;
+        return $this->bcc ?? null;
     }
     /**
      * @param list<MailAddress>|null $bcc
-     *
-     * @return self
      */
     public function setBcc(?array $bcc): self
     {
-        $this->initialized['bcc'] = true;
         $this->bcc = $bcc;
+
         return $this;
     }
     /**
@@ -118,83 +116,63 @@ class MailItem implements AdditionalPropertiesInterface
      */
     public function getCc(): ?array
     {
-        return $this->cc;
+        return $this->cc ?? null;
     }
     /**
      * @param list<MailAddress>|null $cc
-     *
-     * @return self
      */
     public function setCc(?array $cc): self
     {
-        $this->initialized['cc'] = true;
         $this->cc = $cc;
+
         return $this;
     }
     /**
-     * The client's identifier (or its clt_ id); absent: a mail with no client
-     *
      * @return string|null
      */
     public function getClientCode(): ?string
     {
-        return $this->clientCode;
+        return $this->clientCode ?? null;
     }
     /**
-     * The client's identifier (or its clt_ id); absent: a mail with no client
-     *
      * @param string|null $clientCode
-     *
-     * @return self
      */
     public function setClientCode(?string $clientCode): self
     {
-        $this->initialized['clientCode'] = true;
         $this->clientCode = $clientCode;
+
         return $this;
     }
     /**
-     * 1 to 100 characters
-     *
      * @return string|null
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
-     * 1 to 100 characters
-     *
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
-     * RFC 3339: a delivery not sent by then is dropped EXPIRED
-     *
      * @return string|null
      */
     public function getExpiresAt(): ?string
     {
-        return $this->expiresAt;
+        return $this->expiresAt ?? null;
     }
     /**
-     * RFC 3339: a delivery not sent by then is dropped EXPIRED
-     *
      * @param string|null $expiresAt
-     *
-     * @return self
      */
     public function setExpiresAt(?string $expiresAt): self
     {
-        $this->initialized['expiresAt'] = true;
         $this->expiresAt = $expiresAt;
+
         return $this;
     }
     /**
@@ -202,83 +180,63 @@ class MailItem implements AdditionalPropertiesInterface
      */
     public function getHtml(): ?string
     {
-        return $this->html;
+        return $this->html ?? null;
     }
     /**
      * @param string|null $html
-     *
-     * @return self
      */
     public function setHtml(?string $html): self
     {
-        $this->initialized['html'] = true;
         $this->html = $html;
+
         return $this;
     }
     /**
-     * The message's id, 1 to 64 characters [0-9A-Za-z_-]: an item whose id the application already sent is answered DUPLICATE
-     *
      * @return string|null
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
-     * The message's id, 1 to 64 characters [0-9A-Za-z_-]: an item whose id the application already sent is answered DUPLICATE
-     *
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
-     * Optional, at most 100 bytes: a second item with the key is DUPLICATE
-     *
      * @return string|null
      */
     public function getIdempotencyKey(): ?string
     {
-        return $this->idempotencyKey;
+        return $this->idempotencyKey ?? null;
     }
     /**
-     * Optional, at most 100 bytes: a second item with the key is DUPLICATE
-     *
      * @param string|null $idempotencyKey
-     *
-     * @return self
      */
     public function setIdempotencyKey(?string $idempotencyKey): self
     {
-        $this->initialized['idempotencyKey'] = true;
         $this->idempotencyKey = $idempotencyKey;
+
         return $this;
     }
     /**
-     * Optional, at most 255 characters, no line break
-     *
      * @return string|null
      */
     public function getReference(): ?string
     {
-        return $this->reference;
+        return $this->reference ?? null;
     }
     /**
-     * Optional, at most 255 characters, no line break
-     *
      * @param string|null $reference
-     *
-     * @return self
      */
     public function setReference(?string $reference): self
     {
-        $this->initialized['reference'] = true;
         $this->reference = $reference;
+
         return $this;
     }
     /**
@@ -286,61 +244,47 @@ class MailItem implements AdditionalPropertiesInterface
      */
     public function getReplyTo(): ?string
     {
-        return $this->replyTo;
+        return $this->replyTo ?? null;
     }
     /**
      * @param string|null $replyTo
-     *
-     * @return self
      */
     public function setReplyTo(?string $replyTo): self
     {
-        $this->initialized['replyTo'] = true;
         $this->replyTo = $replyTo;
+
         return $this;
     }
     /**
-     * A sender code of the application ([a-z][a-z0-9-]*); default when absent
-     *
      * @return string|null
      */
     public function getSender(): ?string
     {
-        return $this->sender;
+        return $this->sender ?? null;
     }
     /**
-     * A sender code of the application ([a-z][a-z0-9-]*); default when absent
-     *
      * @param string|null $sender
-     *
-     * @return self
      */
     public function setSender(?string $sender): self
     {
-        $this->initialized['sender'] = true;
         $this->sender = $sender;
+
         return $this;
     }
     /**
-     * 1 to 255 characters, no line break
-     *
      * @return string|null
      */
     public function getSubject(): ?string
     {
-        return $this->subject;
+        return $this->subject ?? null;
     }
     /**
-     * 1 to 255 characters, no line break
-     *
      * @param string|null $subject
-     *
-     * @return self
      */
     public function setSubject(?string $subject): self
     {
-        $this->initialized['subject'] = true;
         $this->subject = $subject;
+
         return $this;
     }
     /**
@@ -348,65 +292,47 @@ class MailItem implements AdditionalPropertiesInterface
      */
     public function getText(): ?string
     {
-        return $this->text;
+        return $this->text ?? null;
     }
     /**
      * @param string|null $text
-     *
-     * @return self
      */
     public function setText(?string $text): self
     {
-        $this->initialized['text'] = true;
         $this->text = $text;
+
         return $this;
     }
     /**
-     * At least one; to, cc and bcc together at most 50
-     *
      * @return list<MailAddress>|null
      */
     public function getTo(): ?array
     {
-        return $this->to;
+        return $this->to ?? null;
     }
     /**
-     * At least one; to, cc and bcc together at most 50
-     *
      * @param list<MailAddress>|null $to
-     *
-     * @return self
      */
     public function setTo(?array $to): self
     {
-        $this->initialized['to'] = true;
         $this->to = $to;
+
         return $this;
     }
     /**
-     * A synced mail type of an application the caller reaches
-     *
      * @return string|null
      */
     public function getType(): ?string
     {
-        return $this->type;
+        return $this->type ?? null;
     }
     /**
-     * A synced mail type of an application the caller reaches
-     *
      * @param string|null $type
-     *
-     * @return self
      */
     public function setType(?string $type): self
     {
-        $this->initialized['type'] = true;
         $this->type = $type;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['bcc' => ['bcc', 'getBcc', 'setBcc'], 'cc' => ['cc', 'getCc', 'setCc'], 'clientCode' => ['clientCode', 'getClientCode', 'setClientCode'], 'correlationId' => ['correlationId', 'getCorrelationId', 'setCorrelationId'], 'expiresAt' => ['expiresAt', 'getExpiresAt', 'setExpiresAt'], 'html' => ['html', 'getHtml', 'setHtml'], 'id' => ['id', 'getId', 'setId'], 'idempotencyKey' => ['idempotencyKey', 'getIdempotencyKey', 'setIdempotencyKey'], 'reference' => ['reference', 'getReference', 'setReference'], 'replyTo' => ['replyTo', 'getReplyTo', 'setReplyTo'], 'sender' => ['sender', 'getSender', 'setSender'], 'subject' => ['subject', 'getSubject', 'setSubject'], 'text' => ['text', 'getText', 'setText'], 'to' => ['to', 'getTo', 'setTo'], 'type' => ['type', 'getType', 'setType']];
     }
 }

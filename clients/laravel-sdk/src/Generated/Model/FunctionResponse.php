@@ -5,99 +5,89 @@ namespace Logres\Generated\Model;
 class FunctionResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $address;
+    public ?string $address;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $createdBy;
+    public ?string $createdBy;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var LimitsDTO|null
      */
-    protected $limits;
+    public ?LimitsDTO $limits;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $pool;
+    public ?string $pool;
     /**
      * @var string|null
      */
-    protected $serviceAccountCode;
+    public ?string $serviceAccountCode;
     /**
      * @var string|null
      */
-    protected $serviceAccountId;
+    public ?string $serviceAccountId;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var bool|null
      */
-    protected $warm;
+    public ?bool $warm;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -105,17 +95,15 @@ class FunctionResponse
      */
     public function getAddress(): ?string
     {
-        return $this->address;
+        return $this->address ?? null;
     }
     /**
      * @param string|null $address
-     *
-     * @return self
      */
     public function setAddress(?string $address): self
     {
-        $this->initialized['address'] = true;
         $this->address = $address;
+
         return $this;
     }
     /**
@@ -123,17 +111,15 @@ class FunctionResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -141,17 +127,15 @@ class FunctionResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -159,17 +143,15 @@ class FunctionResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -177,17 +159,15 @@ class FunctionResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -195,17 +175,15 @@ class FunctionResponse
      */
     public function getCreatedBy(): ?string
     {
-        return $this->createdBy;
+        return $this->createdBy ?? null;
     }
     /**
      * @param string|null $createdBy
-     *
-     * @return self
      */
     public function setCreatedBy(?string $createdBy): self
     {
-        $this->initialized['createdBy'] = true;
         $this->createdBy = $createdBy;
+
         return $this;
     }
     /**
@@ -213,17 +191,15 @@ class FunctionResponse
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -231,35 +207,31 @@ class FunctionResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
      * @return LimitsDTO|null
      */
-    public function getLimits(): ?LimitsDTO
+    public function getLimits(): ?\Logres\Generated\Model\LimitsDTO
     {
-        return $this->limits;
+        return $this->limits ?? null;
     }
     /**
      * @param LimitsDTO|null $limits
-     *
-     * @return self
      */
-    public function setLimits(?LimitsDTO $limits): self
+    public function setLimits(?\Logres\Generated\Model\LimitsDTO $limits): self
     {
-        $this->initialized['limits'] = true;
         $this->limits = $limits;
+
         return $this;
     }
     /**
@@ -267,17 +239,15 @@ class FunctionResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -285,17 +255,15 @@ class FunctionResponse
      */
     public function getPool(): ?string
     {
-        return $this->pool;
+        return $this->pool ?? null;
     }
     /**
      * @param string|null $pool
-     *
-     * @return self
      */
     public function setPool(?string $pool): self
     {
-        $this->initialized['pool'] = true;
         $this->pool = $pool;
+
         return $this;
     }
     /**
@@ -303,17 +271,15 @@ class FunctionResponse
      */
     public function getServiceAccountCode(): ?string
     {
-        return $this->serviceAccountCode;
+        return $this->serviceAccountCode ?? null;
     }
     /**
      * @param string|null $serviceAccountCode
-     *
-     * @return self
      */
     public function setServiceAccountCode(?string $serviceAccountCode): self
     {
-        $this->initialized['serviceAccountCode'] = true;
         $this->serviceAccountCode = $serviceAccountCode;
+
         return $this;
     }
     /**
@@ -321,17 +287,15 @@ class FunctionResponse
      */
     public function getServiceAccountId(): ?string
     {
-        return $this->serviceAccountId;
+        return $this->serviceAccountId ?? null;
     }
     /**
      * @param string|null $serviceAccountId
-     *
-     * @return self
      */
     public function setServiceAccountId(?string $serviceAccountId): self
     {
-        $this->initialized['serviceAccountId'] = true;
         $this->serviceAccountId = $serviceAccountId;
+
         return $this;
     }
     /**
@@ -339,17 +303,15 @@ class FunctionResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -357,17 +319,15 @@ class FunctionResponse
      */
     public function getWarm(): ?bool
     {
-        return $this->warm;
+        return $this->warm ?? null;
     }
     /**
      * @param bool|null $warm
-     *
-     * @return self
      */
     public function setWarm(?bool $warm): self
     {
-        $this->initialized['warm'] = true;
         $this->warm = $warm;
+
         return $this;
     }
 }

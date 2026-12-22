@@ -29,82 +29,100 @@ class RequeueByFilterPreviewResponseNormalizer implements DenormalizerInterface,
     {
         $object = new \Logres\Generated\Model\RequeueByFilterPreviewResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RequeueByFilterPreviewResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('byStatus', $data) && $data['byStatus'] !== null) {
             $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['byStatus'] as $key => $value) {
                 $values[$key] = $value;
             }
-            $object->setByStatus($values);
+            $object->byStatus = $values;
         }
-        elseif (\array_key_exists('byStatus', $data) && $data['byStatus'] === null) {
-            $object->setByStatus(null);
+        elseif (\array_key_exists('byStatus', $data)) {
+            $object->byStatus = null;
         }
         if (\array_key_exists('completedCount', $data) && $data['completedCount'] !== null) {
-            $object->setCompletedCount($data['completedCount']);
+            $object->completedCount = $data['completedCount'];
         }
-        elseif (\array_key_exists('completedCount', $data) && $data['completedCount'] === null) {
-            $object->setCompletedCount(null);
+        elseif (\array_key_exists('completedCount', $data)) {
+            $object->completedCount = null;
         }
         if (\array_key_exists('count', $data) && $data['count'] !== null) {
-            $object->setCount($data['count']);
+            $object->count = $data['count'];
         }
-        elseif (\array_key_exists('count', $data) && $data['count'] === null) {
-            $object->setCount(null);
+        elseif (\array_key_exists('count', $data)) {
+            $object->count = null;
         }
         if (\array_key_exists('eligibleCount', $data) && $data['eligibleCount'] !== null) {
-            $object->setEligibleCount($data['eligibleCount']);
+            $object->eligibleCount = $data['eligibleCount'];
         }
-        elseif (\array_key_exists('eligibleCount', $data) && $data['eligibleCount'] === null) {
-            $object->setEligibleCount(null);
+        elseif (\array_key_exists('eligibleCount', $data)) {
+            $object->eligibleCount = null;
         }
         if (\array_key_exists('inFlightCount', $data) && $data['inFlightCount'] !== null) {
-            $object->setInFlightCount($data['inFlightCount']);
+            $object->inFlightCount = $data['inFlightCount'];
         }
-        elseif (\array_key_exists('inFlightCount', $data) && $data['inFlightCount'] === null) {
-            $object->setInFlightCount(null);
+        elseif (\array_key_exists('inFlightCount', $data)) {
+            $object->inFlightCount = null;
         }
         if (\array_key_exists('redriveEligibleCount', $data) && $data['redriveEligibleCount'] !== null) {
-            $object->setRedriveEligibleCount($data['redriveEligibleCount']);
+            $object->redriveEligibleCount = $data['redriveEligibleCount'];
         }
-        elseif (\array_key_exists('redriveEligibleCount', $data) && $data['redriveEligibleCount'] === null) {
-            $object->setRedriveEligibleCount(null);
+        elseif (\array_key_exists('redriveEligibleCount', $data)) {
+            $object->redriveEligibleCount = null;
         }
         if (\array_key_exists('window', $data) && $data['window'] !== null) {
-            $object->setWindow($this->denormalizer->denormalize($data['window'], \Logres\Generated\Model\WindowResponse::class, 'json', $context));
+            $object->window = $this->denormalizer->denormalize($data['window'], \Logres\Generated\Model\WindowResponse::class, 'json', $context);
         }
-        elseif (\array_key_exists('window', $data) && $data['window'] === null) {
-            $object->setWindow(null);
+        elseif (\array_key_exists('window', $data)) {
+            $object->window = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = new \Logres\Generated\Runtime\JsonObject();
-        foreach ($data->getByStatus() as $key => $value) {
-            $values[$key] = $value;
+        if (null !== ($data->byStatus ?? null)) {
+            $values = new \Logres\Generated\Runtime\JsonObject();
+            foreach ($data->byStatus as $key => $value) {
+                $values[$key] = $value;
+            }
+            $dataArray['byStatus'] = $values;
         }
-        $dataArray['byStatus'] = $values;
-        $dataArray['completedCount'] = $data->getCompletedCount();
-        $dataArray['count'] = $data->getCount();
-        $dataArray['eligibleCount'] = $data->getEligibleCount();
-        $dataArray['inFlightCount'] = $data->getInFlightCount();
-        $dataArray['redriveEligibleCount'] = $data->getRedriveEligibleCount();
-        $dataArray['window'] = $data->getWindow() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWindow(), 'json', $context));
+        if (null !== ($data->completedCount ?? null)) {
+            $dataArray['completedCount'] = $data->completedCount;
+        }
+        if (null !== ($data->count ?? null)) {
+            $dataArray['count'] = $data->count;
+        }
+        if (null !== ($data->eligibleCount ?? null)) {
+            $dataArray['eligibleCount'] = $data->eligibleCount;
+        }
+        if (null !== ($data->inFlightCount ?? null)) {
+            $dataArray['inFlightCount'] = $data->inFlightCount;
+        }
+        if (null !== ($data->redriveEligibleCount ?? null)) {
+            $dataArray['redriveEligibleCount'] = $data->redriveEligibleCount;
+        }
+        if (null !== ($data->window ?? null)) {
+            $normalized = $this->normalizer->normalize($data->window, 'json', $context);
+            $dataArray['window'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

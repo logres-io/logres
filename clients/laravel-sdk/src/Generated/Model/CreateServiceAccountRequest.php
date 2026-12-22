@@ -8,85 +8,79 @@ class CreateServiceAccountRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var bool|null
      */
-    protected $allApplications;
+    public ?bool $allApplications;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * @var list<string>|null
      */
-    protected $clientIds;
+    public ?array $clientIds;
     /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * Replaces the template's path before the credential name; must lie under the platform's publishing prefix.
      *
      * @var string|null
      */
-    protected $publishBasePath;
+    public ?string $publishBasePath;
     /**
      * Also publish the minted credentials to the configured store (Parameter Store). Omitted takes the platform default; true is refused 400 CREDENTIAL_PUBLISHING_UNAVAILABLE when publishing is not configured.
      *
      * @var bool|null
      */
-    protected $publishCredentials;
+    public ?bool $publishCredentials;
     /**
      * Descriptive tier: ANCHOR (no clientIds), CLIENT (one) or PARTNER (several). Tokens follow the client links, so a scope that disagrees with them is refused 400 SCOPE_REACH_MISMATCH; change both together, or omit it.
      *
      * @var string|null
      */
-    protected $scope;
+    public ?string $scope;
     /**
      * @var WebhookCredentialsDTO|null
      */
-    protected $webhookCredentials;
+    public ?WebhookCredentialsDTO $webhookCredentials;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'allApplications' => 'allApplications', 'applicationId' => 'applicationId', 'clientIds' => 'clientIds', 'code' => 'code', 'description' => 'description', 'name' => 'name', 'publishBasePath' => 'publishBasePath', 'publishCredentials' => 'publishCredentials', 'scope' => 'scope', 'webhookCredentials' => 'webhookCredentials'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -94,17 +88,15 @@ class CreateServiceAccountRequest implements AdditionalPropertiesInterface
      */
     public function getAllApplications(): ?bool
     {
-        return $this->allApplications;
+        return $this->allApplications ?? null;
     }
     /**
      * @param bool|null $allApplications
-     *
-     * @return self
      */
     public function setAllApplications(?bool $allApplications): self
     {
-        $this->initialized['allApplications'] = true;
         $this->allApplications = $allApplications;
+
         return $this;
     }
     /**
@@ -112,17 +104,15 @@ class CreateServiceAccountRequest implements AdditionalPropertiesInterface
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -130,17 +120,15 @@ class CreateServiceAccountRequest implements AdditionalPropertiesInterface
      */
     public function getClientIds(): ?array
     {
-        return $this->clientIds;
+        return $this->clientIds ?? null;
     }
     /**
      * @param list<string>|null $clientIds
-     *
-     * @return self
      */
     public function setClientIds(?array $clientIds): self
     {
-        $this->initialized['clientIds'] = true;
         $this->clientIds = $clientIds;
+
         return $this;
     }
     /**
@@ -148,17 +136,15 @@ class CreateServiceAccountRequest implements AdditionalPropertiesInterface
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -166,17 +152,15 @@ class CreateServiceAccountRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -184,105 +168,79 @@ class CreateServiceAccountRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Replaces the template's path before the credential name; must lie under the platform's publishing prefix.
-     *
      * @return string|null
      */
     public function getPublishBasePath(): ?string
     {
-        return $this->publishBasePath;
+        return $this->publishBasePath ?? null;
     }
     /**
-     * Replaces the template's path before the credential name; must lie under the platform's publishing prefix.
-     *
      * @param string|null $publishBasePath
-     *
-     * @return self
      */
     public function setPublishBasePath(?string $publishBasePath): self
     {
-        $this->initialized['publishBasePath'] = true;
         $this->publishBasePath = $publishBasePath;
+
         return $this;
     }
     /**
-     * Also publish the minted credentials to the configured store (Parameter Store). Omitted takes the platform default; true is refused 400 CREDENTIAL_PUBLISHING_UNAVAILABLE when publishing is not configured.
-     *
      * @return bool|null
      */
     public function getPublishCredentials(): ?bool
     {
-        return $this->publishCredentials;
+        return $this->publishCredentials ?? null;
     }
     /**
-     * Also publish the minted credentials to the configured store (Parameter Store). Omitted takes the platform default; true is refused 400 CREDENTIAL_PUBLISHING_UNAVAILABLE when publishing is not configured.
-     *
      * @param bool|null $publishCredentials
-     *
-     * @return self
      */
     public function setPublishCredentials(?bool $publishCredentials): self
     {
-        $this->initialized['publishCredentials'] = true;
         $this->publishCredentials = $publishCredentials;
+
         return $this;
     }
     /**
-     * Descriptive tier: ANCHOR (no clientIds), CLIENT (one) or PARTNER (several). Tokens follow the client links, so a scope that disagrees with them is refused 400 SCOPE_REACH_MISMATCH; change both together, or omit it.
-     *
      * @return string|null
      */
     public function getScope(): ?string
     {
-        return $this->scope;
+        return $this->scope ?? null;
     }
     /**
-     * Descriptive tier: ANCHOR (no clientIds), CLIENT (one) or PARTNER (several). Tokens follow the client links, so a scope that disagrees with them is refused 400 SCOPE_REACH_MISMATCH; change both together, or omit it.
-     *
      * @param string|null $scope
-     *
-     * @return self
      */
     public function setScope(?string $scope): self
     {
-        $this->initialized['scope'] = true;
         $this->scope = $scope;
+
         return $this;
     }
     /**
      * @return WebhookCredentialsDTO|null
      */
-    public function getWebhookCredentials(): ?WebhookCredentialsDTO
+    public function getWebhookCredentials(): ?\Logres\Generated\Model\WebhookCredentialsDTO
     {
-        return $this->webhookCredentials;
+        return $this->webhookCredentials ?? null;
     }
     /**
      * @param WebhookCredentialsDTO|null $webhookCredentials
-     *
-     * @return self
      */
-    public function setWebhookCredentials(?WebhookCredentialsDTO $webhookCredentials): self
+    public function setWebhookCredentials(?\Logres\Generated\Model\WebhookCredentialsDTO $webhookCredentials): self
     {
-        $this->initialized['webhookCredentials'] = true;
         $this->webhookCredentials = $webhookCredentials;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'allApplications' => ['allApplications', 'getAllApplications', 'setAllApplications'], 'applicationId' => ['applicationId', 'getApplicationId', 'setApplicationId'], 'clientIds' => ['clientIds', 'getClientIds', 'setClientIds'], 'code' => ['code', 'getCode', 'setCode'], 'description' => ['description', 'getDescription', 'setDescription'], 'name' => ['name', 'getName', 'setName'], 'publishBasePath' => ['publishBasePath', 'getPublishBasePath', 'setPublishBasePath'], 'publishCredentials' => ['publishCredentials', 'getPublishCredentials', 'setPublishCredentials'], 'scope' => ['scope', 'getScope', 'setScope'], 'webhookCredentials' => ['webhookCredentials', 'getWebhookCredentials', 'setWebhookCredentials']];
     }
 }

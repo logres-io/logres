@@ -5,43 +5,33 @@ namespace Logres\Generated\Model;
 class DispatchResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $jobId;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $jobId;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -49,17 +39,15 @@ class DispatchResponse
      */
     public function getJobId(): ?string
     {
-        return $this->jobId;
+        return $this->jobId ?? null;
     }
     /**
      * @param string|null $jobId
-     *
-     * @return self
      */
     public function setJobId(?string $jobId): self
     {
-        $this->initialized['jobId'] = true;
         $this->jobId = $jobId;
+
         return $this;
     }
 }

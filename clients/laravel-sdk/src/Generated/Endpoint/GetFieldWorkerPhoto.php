@@ -6,6 +6,8 @@ class GetFieldWorkerPhoto extends \Logres\Generated\Runtime\Client\BaseEndpoint 
 {
     protected $id;
     /**
+     * A field worker's photo (the image)
+     *
      * image/jpeg; size=thumb (128 px, the default) or full (512 px). ETag is "<version>-<size>", Cache-Control is private, no-cache, so a removal or a lost permission takes effect at once; send If-None-Match for a 304.
      * @param string $id
      * @param array{
@@ -30,7 +32,7 @@ class GetFieldWorkerPhoto extends \Logres\Generated\Runtime\Client\BaseEndpoint 
     {
         return str_replace(['{id}'], [rawurlencode($this->id)], '/api/field-workers/{id}/photo');
     }
-    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
+    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer): array
     {
         return [[], null];
     }
@@ -64,20 +66,30 @@ class GetFieldWorkerPhoto extends \Logres\Generated\Runtime\Client\BaseEndpoint 
      * {@inheritdoc}
      *
      *
-     * @return null
+     * @return null|string
      */
-    protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
+    protected function transformResponseBody(\Symfony\Contracts\HttpClient\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
-        $body = (string) $response->getBody();
-        if (200 === $status) {
+        $body = $response->getContent(false);
+        if ($contentType !== null && (200 === $status && stripos(strtolower($contentType), 'image/jpeg') !== false)) {
+            return $body;
         }
         if (304 === $status) {
             return null;
         }
+        return null;
     }
     public function getAuthenticationScopes(): array
     {
         return [];
+    }
+    public function getFetchMode(): string
+    {
+        return \Jane\Component\OpenApiRuntime\Client\FetchMode::Eager->value;
+    }
+    public function getTargetClass(): ?string
+    {
+        return null;
     }
 }

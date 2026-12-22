@@ -5,75 +5,65 @@ namespace Logres\Generated\Model;
 class RouteResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $alias;
+    public ?string $alias;
     /**
      * @var list<string>|null
      */
-    protected $aliasPrefixes;
+    public ?array $aliasPrefixes;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $createdBy;
+    public ?string $createdBy;
     /**
      * @var string|null
      */
-    protected $functionId;
+    public ?string $functionId;
     /**
      * @var string|null
      */
-    protected $hostname;
+    public ?string $hostname;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $pathPrefix;
+    public ?string $pathPrefix;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -81,17 +71,15 @@ class RouteResponse
      */
     public function getAlias(): ?string
     {
-        return $this->alias;
+        return $this->alias ?? null;
     }
     /**
      * @param string|null $alias
-     *
-     * @return self
      */
     public function setAlias(?string $alias): self
     {
-        $this->initialized['alias'] = true;
         $this->alias = $alias;
+
         return $this;
     }
     /**
@@ -99,17 +87,15 @@ class RouteResponse
      */
     public function getAliasPrefixes(): ?array
     {
-        return $this->aliasPrefixes;
+        return $this->aliasPrefixes ?? null;
     }
     /**
      * @param list<string>|null $aliasPrefixes
-     *
-     * @return self
      */
     public function setAliasPrefixes(?array $aliasPrefixes): self
     {
-        $this->initialized['aliasPrefixes'] = true;
         $this->aliasPrefixes = $aliasPrefixes;
+
         return $this;
     }
     /**
@@ -117,17 +103,15 @@ class RouteResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -135,17 +119,15 @@ class RouteResponse
      */
     public function getCreatedBy(): ?string
     {
-        return $this->createdBy;
+        return $this->createdBy ?? null;
     }
     /**
      * @param string|null $createdBy
-     *
-     * @return self
      */
     public function setCreatedBy(?string $createdBy): self
     {
-        $this->initialized['createdBy'] = true;
         $this->createdBy = $createdBy;
+
         return $this;
     }
     /**
@@ -153,17 +135,15 @@ class RouteResponse
      */
     public function getFunctionId(): ?string
     {
-        return $this->functionId;
+        return $this->functionId ?? null;
     }
     /**
      * @param string|null $functionId
-     *
-     * @return self
      */
     public function setFunctionId(?string $functionId): self
     {
-        $this->initialized['functionId'] = true;
         $this->functionId = $functionId;
+
         return $this;
     }
     /**
@@ -171,17 +151,15 @@ class RouteResponse
      */
     public function getHostname(): ?string
     {
-        return $this->hostname;
+        return $this->hostname ?? null;
     }
     /**
      * @param string|null $hostname
-     *
-     * @return self
      */
     public function setHostname(?string $hostname): self
     {
-        $this->initialized['hostname'] = true;
         $this->hostname = $hostname;
+
         return $this;
     }
     /**
@@ -189,17 +167,15 @@ class RouteResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -207,17 +183,15 @@ class RouteResponse
      */
     public function getPathPrefix(): ?string
     {
-        return $this->pathPrefix;
+        return $this->pathPrefix ?? null;
     }
     /**
      * @param string|null $pathPrefix
-     *
-     * @return self
      */
     public function setPathPrefix(?string $pathPrefix): self
     {
-        $this->initialized['pathPrefix'] = true;
         $this->pathPrefix = $pathPrefix;
+
         return $this;
     }
     /**
@@ -225,17 +199,15 @@ class RouteResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

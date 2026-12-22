@@ -5,113 +5,101 @@ namespace Logres\Generated\Model;
 class FieldUnlockKeyResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var FieldUnlockKeyAttestation|null
      */
-    protected $attestation;
+    public ?FieldUnlockKeyAttestation $attestation;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $deviceId;
+    public ?string $deviceId;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var \DateTime|null
      */
-    protected $lastUsedAt;
+    public ?\DateTime $lastUsedAt;
     /**
      * Sessions this key signed in that are still live; revoking the key (also a revoked one) ends them
      *
      * @var int|null
      */
-    protected $liveSessions;
+    public ?int $liveSessions;
     /**
      * @var \DateTime|null
      */
-    protected $pinRequiredBy;
+    public ?\DateTime $pinRequiredBy;
     /**
      * The last time the worker proved their PIN on the device
      *
      * @var \DateTime|null
      */
-    protected $pinVerifiedAt;
+    public ?\DateTime $pinVerifiedAt;
     /**
      * @var \DateTime|null
      */
-    protected $revokedAt;
+    public ?\DateTime $revokedAt;
     /**
      * @var string|null
      */
-    protected $revokedBy;
+    public ?string $revokedBy;
     /**
      * @var string|null
      */
-    protected $revokedReason;
+    public ?string $revokedReason;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var string|null
      */
-    protected $workerId;
+    public ?string $workerId;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
      * @return FieldUnlockKeyAttestation|null
      */
-    public function getAttestation(): ?FieldUnlockKeyAttestation
+    public function getAttestation(): ?\Logres\Generated\Model\FieldUnlockKeyAttestation
     {
-        return $this->attestation;
+        return $this->attestation ?? null;
     }
     /**
      * @param FieldUnlockKeyAttestation|null $attestation
-     *
-     * @return self
      */
-    public function setAttestation(?FieldUnlockKeyAttestation $attestation): self
+    public function setAttestation(?\Logres\Generated\Model\FieldUnlockKeyAttestation $attestation): self
     {
-        $this->initialized['attestation'] = true;
         $this->attestation = $attestation;
+
         return $this;
     }
     /**
@@ -119,17 +107,15 @@ class FieldUnlockKeyResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -137,17 +123,15 @@ class FieldUnlockKeyResponse
      */
     public function getDeviceId(): ?string
     {
-        return $this->deviceId;
+        return $this->deviceId ?? null;
     }
     /**
      * @param string|null $deviceId
-     *
-     * @return self
      */
     public function setDeviceId(?string $deviceId): self
     {
-        $this->initialized['deviceId'] = true;
         $this->deviceId = $deviceId;
+
         return $this;
     }
     /**
@@ -155,17 +139,15 @@ class FieldUnlockKeyResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -173,39 +155,31 @@ class FieldUnlockKeyResponse
      */
     public function getLastUsedAt(): ?\DateTime
     {
-        return $this->lastUsedAt;
+        return $this->lastUsedAt ?? null;
     }
     /**
      * @param \DateTime|null $lastUsedAt
-     *
-     * @return self
      */
     public function setLastUsedAt(?\DateTime $lastUsedAt): self
     {
-        $this->initialized['lastUsedAt'] = true;
         $this->lastUsedAt = $lastUsedAt;
+
         return $this;
     }
     /**
-     * Sessions this key signed in that are still live; revoking the key (also a revoked one) ends them
-     *
      * @return int|null
      */
     public function getLiveSessions(): ?int
     {
-        return $this->liveSessions;
+        return $this->liveSessions ?? null;
     }
     /**
-     * Sessions this key signed in that are still live; revoking the key (also a revoked one) ends them
-     *
      * @param int|null $liveSessions
-     *
-     * @return self
      */
     public function setLiveSessions(?int $liveSessions): self
     {
-        $this->initialized['liveSessions'] = true;
         $this->liveSessions = $liveSessions;
+
         return $this;
     }
     /**
@@ -213,39 +187,31 @@ class FieldUnlockKeyResponse
      */
     public function getPinRequiredBy(): ?\DateTime
     {
-        return $this->pinRequiredBy;
+        return $this->pinRequiredBy ?? null;
     }
     /**
      * @param \DateTime|null $pinRequiredBy
-     *
-     * @return self
      */
     public function setPinRequiredBy(?\DateTime $pinRequiredBy): self
     {
-        $this->initialized['pinRequiredBy'] = true;
         $this->pinRequiredBy = $pinRequiredBy;
+
         return $this;
     }
     /**
-     * The last time the worker proved their PIN on the device
-     *
      * @return \DateTime|null
      */
     public function getPinVerifiedAt(): ?\DateTime
     {
-        return $this->pinVerifiedAt;
+        return $this->pinVerifiedAt ?? null;
     }
     /**
-     * The last time the worker proved their PIN on the device
-     *
      * @param \DateTime|null $pinVerifiedAt
-     *
-     * @return self
      */
     public function setPinVerifiedAt(?\DateTime $pinVerifiedAt): self
     {
-        $this->initialized['pinVerifiedAt'] = true;
         $this->pinVerifiedAt = $pinVerifiedAt;
+
         return $this;
     }
     /**
@@ -253,17 +219,15 @@ class FieldUnlockKeyResponse
      */
     public function getRevokedAt(): ?\DateTime
     {
-        return $this->revokedAt;
+        return $this->revokedAt ?? null;
     }
     /**
      * @param \DateTime|null $revokedAt
-     *
-     * @return self
      */
     public function setRevokedAt(?\DateTime $revokedAt): self
     {
-        $this->initialized['revokedAt'] = true;
         $this->revokedAt = $revokedAt;
+
         return $this;
     }
     /**
@@ -271,17 +235,15 @@ class FieldUnlockKeyResponse
      */
     public function getRevokedBy(): ?string
     {
-        return $this->revokedBy;
+        return $this->revokedBy ?? null;
     }
     /**
      * @param string|null $revokedBy
-     *
-     * @return self
      */
     public function setRevokedBy(?string $revokedBy): self
     {
-        $this->initialized['revokedBy'] = true;
         $this->revokedBy = $revokedBy;
+
         return $this;
     }
     /**
@@ -289,17 +251,15 @@ class FieldUnlockKeyResponse
      */
     public function getRevokedReason(): ?string
     {
-        return $this->revokedReason;
+        return $this->revokedReason ?? null;
     }
     /**
      * @param string|null $revokedReason
-     *
-     * @return self
      */
     public function setRevokedReason(?string $revokedReason): self
     {
-        $this->initialized['revokedReason'] = true;
         $this->revokedReason = $revokedReason;
+
         return $this;
     }
     /**
@@ -307,17 +267,15 @@ class FieldUnlockKeyResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -325,17 +283,15 @@ class FieldUnlockKeyResponse
      */
     public function getWorkerId(): ?string
     {
-        return $this->workerId;
+        return $this->workerId ?? null;
     }
     /**
      * @param string|null $workerId
-     *
-     * @return self
      */
     public function setWorkerId(?string $workerId): self
     {
-        $this->initialized['workerId'] = true;
         $this->workerId = $workerId;
+
         return $this;
     }
 }

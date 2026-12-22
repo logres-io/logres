@@ -5,71 +5,61 @@ namespace Logres\Generated\Model;
 class StatementResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientIdentifier;
+    public ?string $clientIdentifier;
     /**
      * @var \DateTime|null
      */
-    protected $closedAt;
+    public ?\DateTime $closedAt;
     /**
      * Set when CLOSED
      *
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var list<StatementLineResponse>|null
      */
-    protected $lines;
+    public ?array $lines;
     /**
      * YYYY-MM (UTC)
      *
      * @var string|null
      */
-    protected $period;
+    public ?string $period;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -77,17 +67,15 @@ class StatementResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -95,17 +83,15 @@ class StatementResponse
      */
     public function getClientIdentifier(): ?string
     {
-        return $this->clientIdentifier;
+        return $this->clientIdentifier ?? null;
     }
     /**
      * @param string|null $clientIdentifier
-     *
-     * @return self
      */
     public function setClientIdentifier(?string $clientIdentifier): self
     {
-        $this->initialized['clientIdentifier'] = true;
         $this->clientIdentifier = $clientIdentifier;
+
         return $this;
     }
     /**
@@ -113,39 +99,31 @@ class StatementResponse
      */
     public function getClosedAt(): ?\DateTime
     {
-        return $this->closedAt;
+        return $this->closedAt ?? null;
     }
     /**
      * @param \DateTime|null $closedAt
-     *
-     * @return self
      */
     public function setClosedAt(?\DateTime $closedAt): self
     {
-        $this->initialized['closedAt'] = true;
         $this->closedAt = $closedAt;
+
         return $this;
     }
     /**
-     * Set when CLOSED
-     *
      * @return string|null
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
-     * Set when CLOSED
-     *
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -153,39 +131,31 @@ class StatementResponse
      */
     public function getLines(): ?array
     {
-        return $this->lines;
+        return $this->lines ?? null;
     }
     /**
      * @param list<StatementLineResponse>|null $lines
-     *
-     * @return self
      */
     public function setLines(?array $lines): self
     {
-        $this->initialized['lines'] = true;
         $this->lines = $lines;
+
         return $this;
     }
     /**
-     * YYYY-MM (UTC)
-     *
      * @return string|null
      */
     public function getPeriod(): ?string
     {
-        return $this->period;
+        return $this->period ?? null;
     }
     /**
-     * YYYY-MM (UTC)
-     *
      * @param string|null $period
-     *
-     * @return self
      */
     public function setPeriod(?string $period): self
     {
-        $this->initialized['period'] = true;
         $this->period = $period;
+
         return $this;
     }
     /**
@@ -193,17 +163,15 @@ class StatementResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
 }

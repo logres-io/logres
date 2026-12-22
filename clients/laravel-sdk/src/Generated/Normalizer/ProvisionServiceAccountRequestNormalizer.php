@@ -29,39 +29,42 @@ class ProvisionServiceAccountRequestNormalizer implements DenormalizerInterface,
     {
         $object = new \Logres\Generated\Model\ProvisionServiceAccountRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ProvisionServiceAccountRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('publishCredentials', $data) && \is_int($data['publishCredentials'])) {
             $data['publishCredentials'] = (bool) $data['publishCredentials'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('publishBasePath', $data) && $data['publishBasePath'] !== null) {
-            $object->setPublishBasePath($data['publishBasePath']);
+            $object->publishBasePath = $data['publishBasePath'];
             unset($data['publishBasePath']);
         }
-        elseif (\array_key_exists('publishBasePath', $data) && $data['publishBasePath'] === null) {
-            $object->setPublishBasePath(null);
+        elseif (\array_key_exists('publishBasePath', $data)) {
+            $object->publishBasePath = null;
             unset($data['publishBasePath']);
         }
         if (\array_key_exists('publishCredentials', $data) && $data['publishCredentials'] !== null) {
-            $object->setPublishCredentials($data['publishCredentials']);
+            $object->publishCredentials = $data['publishCredentials'];
             unset($data['publishCredentials']);
         }
-        elseif (\array_key_exists('publishCredentials', $data) && $data['publishCredentials'] === null) {
-            $object->setPublishCredentials(null);
+        elseif (\array_key_exists('publishCredentials', $data)) {
+            $object->publishCredentials = null;
             unset($data['publishCredentials']);
         }
         foreach ($data as $key => $value) {
@@ -74,11 +77,11 @@ class ProvisionServiceAccountRequestNormalizer implements DenormalizerInterface,
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('publishBasePath') && null !== $data->getPublishBasePath()) {
-            $dataArray['publishBasePath'] = $data->getPublishBasePath();
+        if (array_key_exists('publishBasePath', get_object_vars($data)) && null !== ($data->publishBasePath ?? null)) {
+            $dataArray['publishBasePath'] = $data->publishBasePath;
         }
-        if ($data->isInitialized('publishCredentials') && null !== $data->getPublishCredentials()) {
-            $dataArray['publishCredentials'] = $data->getPublishCredentials();
+        if (array_key_exists('publishCredentials', get_object_vars($data)) && null !== ($data->publishCredentials ?? null)) {
+            $dataArray['publishCredentials'] = $data->publishCredentials;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

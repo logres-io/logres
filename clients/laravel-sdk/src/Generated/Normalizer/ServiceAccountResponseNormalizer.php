@@ -29,61 +29,64 @@ class ServiceAccountResponseNormalizer implements DenormalizerInterface, Normali
     {
         $object = new \Logres\Generated\Model\ServiceAccountResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ServiceAccountResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('active', $data) && \is_int($data['active'])) {
             $data['active'] = (bool) $data['active'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('active', $data) && $data['active'] !== null) {
-            $object->setActive($data['active']);
+            $object->active = $data['active'];
         }
-        elseif (\array_key_exists('active', $data) && $data['active'] === null) {
-            $object->setActive(null);
+        elseif (\array_key_exists('active', $data)) {
+            $object->active = null;
         }
         if (\array_key_exists('applicationId', $data) && $data['applicationId'] !== null) {
-            $object->setApplicationId($data['applicationId']);
+            $object->applicationId = $data['applicationId'];
         }
-        elseif (\array_key_exists('applicationId', $data) && $data['applicationId'] === null) {
-            $object->setApplicationId(null);
+        elseif (\array_key_exists('applicationId', $data)) {
+            $object->applicationId = null;
         }
         if (\array_key_exists('authType', $data) && $data['authType'] !== null) {
-            $object->setAuthType($data['authType']);
+            $object->authType = $data['authType'];
         }
-        elseif (\array_key_exists('authType', $data) && $data['authType'] === null) {
-            $object->setAuthType(null);
+        elseif (\array_key_exists('authType', $data)) {
+            $object->authType = null;
         }
         if (\array_key_exists('clientIds', $data) && $data['clientIds'] !== null) {
             $values = [];
             foreach ($data['clientIds'] as $value) {
                 $values[] = $value;
             }
-            $object->setClientIds($values);
+            $object->clientIds = $values;
         }
-        elseif (\array_key_exists('clientIds', $data) && $data['clientIds'] === null) {
-            $object->setClientIds(null);
+        elseif (\array_key_exists('clientIds', $data)) {
+            $object->clientIds = null;
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -93,27 +96,27 @@ class ServiceAccountResponseNormalizer implements DenormalizerInterface, Normali
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('lastUsedAt', $data) && $data['lastUsedAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['lastUsedAt']);
             if (false === $date_1) {
-                if (is_string($data['lastUsedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['lastUsedAt'])) {
+                if (is_string($data['lastUsedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['lastUsedAt'])) {
                     try {
                         $date_1 = new \DateTime($data['lastUsedAt']);
                     } catch (\Exception) {
@@ -123,49 +126,49 @@ class ServiceAccountResponseNormalizer implements DenormalizerInterface, Normali
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastUsedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setLastUsedAt($date_1);
+            $object->lastUsedAt = $date_1;
         }
-        elseif (\array_key_exists('lastUsedAt', $data) && $data['lastUsedAt'] === null) {
-            $object->setLastUsedAt(null);
+        elseif (\array_key_exists('lastUsedAt', $data)) {
+            $object->lastUsedAt = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('oauthClientId', $data) && $data['oauthClientId'] !== null) {
-            $object->setOauthClientId($data['oauthClientId']);
+            $object->oauthClientId = $data['oauthClientId'];
         }
-        elseif (\array_key_exists('oauthClientId', $data) && $data['oauthClientId'] === null) {
-            $object->setOauthClientId(null);
+        elseif (\array_key_exists('oauthClientId', $data)) {
+            $object->oauthClientId = null;
         }
         if (\array_key_exists('principalId', $data) && $data['principalId'] !== null) {
-            $object->setPrincipalId($data['principalId']);
+            $object->principalId = $data['principalId'];
         }
-        elseif (\array_key_exists('principalId', $data) && $data['principalId'] === null) {
-            $object->setPrincipalId(null);
+        elseif (\array_key_exists('principalId', $data)) {
+            $object->principalId = null;
         }
         if (\array_key_exists('roles', $data) && $data['roles'] !== null) {
             $values_1 = [];
             foreach ($data['roles'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setRoles($values_1);
+            $object->roles = $values_1;
         }
-        elseif (\array_key_exists('roles', $data) && $data['roles'] === null) {
-            $object->setRoles(null);
+        elseif (\array_key_exists('roles', $data)) {
+            $object->roles = null;
         }
         if (\array_key_exists('scope', $data) && $data['scope'] !== null) {
-            $object->setScope($data['scope']);
+            $object->scope = $data['scope'];
         }
-        elseif (\array_key_exists('scope', $data) && $data['scope'] === null) {
-            $object->setScope(null);
+        elseif (\array_key_exists('scope', $data)) {
+            $object->scope = null;
         }
         if (\array_key_exists('updatedAt', $data) && $data['updatedAt'] !== null) {
             $date_2 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['updatedAt']);
             if (false === $date_2) {
-                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
+                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
                     try {
                         $date_2 = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
@@ -175,51 +178,69 @@ class ServiceAccountResponseNormalizer implements DenormalizerInterface, Normali
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setUpdatedAt($date_2);
+            $object->updatedAt = $date_2;
         }
-        elseif (\array_key_exists('updatedAt', $data) && $data['updatedAt'] === null) {
-            $object->setUpdatedAt(null);
+        elseif (\array_key_exists('updatedAt', $data)) {
+            $object->updatedAt = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['active'] = $data->getActive();
-        if ($data->isInitialized('applicationId') && null !== $data->getApplicationId()) {
-            $dataArray['applicationId'] = $data->getApplicationId();
+        if (null !== ($data->active ?? null)) {
+            $dataArray['active'] = $data->active;
         }
-        $dataArray['authType'] = $data->getAuthType();
-        $values = [];
-        foreach ($data->getClientIds() as $value) {
-            $values[] = $value;
+        if (array_key_exists('applicationId', get_object_vars($data)) && null !== ($data->applicationId ?? null)) {
+            $dataArray['applicationId'] = $data->applicationId;
         }
-        $dataArray['clientIds'] = $values;
-        $dataArray['code'] = $data->getCode();
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (null !== ($data->authType ?? null)) {
+            $dataArray['authType'] = $data->authType;
         }
-        $dataArray['id'] = $data->getId();
-        if ($data->isInitialized('lastUsedAt') && null !== $data->getLastUsedAt()) {
-            $dataArray['lastUsedAt'] = $data->getLastUsedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->clientIds ?? null)) {
+            $values = [];
+            foreach ($data->clientIds as $value) {
+                $values[] = $value;
+            }
+            $dataArray['clientIds'] = $values;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('oauthClientId') && null !== $data->getOauthClientId()) {
-            $dataArray['oauthClientId'] = $data->getOauthClientId();
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
         }
-        if ($data->isInitialized('principalId') && null !== $data->getPrincipalId()) {
-            $dataArray['principalId'] = $data->getPrincipalId();
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $values_1 = [];
-        foreach ($data->getRoles() as $value_1) {
-            $values_1[] = $value_1;
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        $dataArray['roles'] = $values_1;
-        if ($data->isInitialized('scope') && null !== $data->getScope()) {
-            $dataArray['scope'] = $data->getScope();
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
         }
-        $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('lastUsedAt', get_object_vars($data)) && null !== ($data->lastUsedAt ?? null)) {
+            $dataArray['lastUsedAt'] = $data->lastUsedAt->format('000000' === $data->lastUsedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (array_key_exists('oauthClientId', get_object_vars($data)) && null !== ($data->oauthClientId ?? null)) {
+            $dataArray['oauthClientId'] = $data->oauthClientId;
+        }
+        if (array_key_exists('principalId', get_object_vars($data)) && null !== ($data->principalId ?? null)) {
+            $dataArray['principalId'] = $data->principalId;
+        }
+        if (null !== ($data->roles ?? null)) {
+            $values_1 = [];
+            foreach ($data->roles as $value_1) {
+                $values_1[] = $value_1;
+            }
+            $dataArray['roles'] = $values_1;
+        }
+        if (array_key_exists('scope', get_object_vars($data)) && null !== ($data->scope ?? null)) {
+            $dataArray['scope'] = $data->scope;
+        }
+        if (null !== ($data->updatedAt ?? null)) {
+            $dataArray['updatedAt'] = $data->updatedAt->format('000000' === $data->updatedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

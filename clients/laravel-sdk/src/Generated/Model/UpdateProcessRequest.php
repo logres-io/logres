@@ -8,59 +8,53 @@ class UpdateProcessRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $body;
+    public ?string $body;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $diagramType;
+    public ?string $diagramType;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var list<string>|null
      */
-    protected $tags;
+    public ?array $tags;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'body' => 'body', 'description' => 'description', 'diagramType' => 'diagramType', 'name' => 'name', 'tags' => 'tags'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -68,17 +62,15 @@ class UpdateProcessRequest implements AdditionalPropertiesInterface
      */
     public function getBody(): ?string
     {
-        return $this->body;
+        return $this->body ?? null;
     }
     /**
      * @param string|null $body
-     *
-     * @return self
      */
     public function setBody(?string $body): self
     {
-        $this->initialized['body'] = true;
         $this->body = $body;
+
         return $this;
     }
     /**
@@ -86,17 +78,15 @@ class UpdateProcessRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -104,17 +94,15 @@ class UpdateProcessRequest implements AdditionalPropertiesInterface
      */
     public function getDiagramType(): ?string
     {
-        return $this->diagramType;
+        return $this->diagramType ?? null;
     }
     /**
      * @param string|null $diagramType
-     *
-     * @return self
      */
     public function setDiagramType(?string $diagramType): self
     {
-        $this->initialized['diagramType'] = true;
         $this->diagramType = $diagramType;
+
         return $this;
     }
     /**
@@ -122,17 +110,15 @@ class UpdateProcessRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -140,21 +126,15 @@ class UpdateProcessRequest implements AdditionalPropertiesInterface
      */
     public function getTags(): ?array
     {
-        return $this->tags;
+        return $this->tags ?? null;
     }
     /**
      * @param list<string>|null $tags
-     *
-     * @return self
      */
     public function setTags(?array $tags): self
     {
-        $this->initialized['tags'] = true;
         $this->tags = $tags;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'body' => ['body', 'getBody', 'setBody'], 'description' => ['description', 'getDescription', 'setDescription'], 'diagramType' => ['diagramType', 'getDiagramType', 'setDiagramType'], 'name' => ['name', 'getName', 'setName'], 'tags' => ['tags', 'getTags', 'setTags']];
     }
 }

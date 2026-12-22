@@ -5,65 +5,53 @@ namespace Logres\Generated\Model;
 class FieldBadgeIssuedResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var FieldBadgeResponse|null
      */
-    protected $badge;
+    public ?FieldBadgeResponse $badge;
     /**
      * @var string|null
      */
-    protected $token;
+    public ?string $token;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
      * @return FieldBadgeResponse|null
      */
-    public function getBadge(): ?FieldBadgeResponse
+    public function getBadge(): ?\Logres\Generated\Model\FieldBadgeResponse
     {
-        return $this->badge;
+        return $this->badge ?? null;
     }
     /**
      * @param FieldBadgeResponse|null $badge
-     *
-     * @return self
      */
-    public function setBadge(?FieldBadgeResponse $badge): self
+    public function setBadge(?\Logres\Generated\Model\FieldBadgeResponse $badge): self
     {
-        $this->initialized['badge'] = true;
         $this->badge = $badge;
+
         return $this;
     }
     /**
@@ -71,17 +59,15 @@ class FieldBadgeIssuedResponse
      */
     public function getToken(): ?string
     {
-        return $this->token;
+        return $this->token ?? null;
     }
     /**
      * @param string|null $token
-     *
-     * @return self
      */
     public function setToken(?string $token): self
     {
-        $this->initialized['token'] = true;
         $this->token = $token;
+
         return $this;
     }
 }

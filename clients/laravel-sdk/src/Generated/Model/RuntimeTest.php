@@ -5,83 +5,69 @@ namespace Logres\Generated\Model;
 class RuntimeTest
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var \DateTime|null
      */
-    protected $expiresAt;
+    public ?\DateTime $expiresAt;
     /**
      * Answer it in the next report under tests
      *
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var RuntimeIngestion|null
      */
-    protected $ingestion;
+    public ?RuntimeIngestion $ingestion;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return \DateTime|null
      */
     public function getExpiresAt(): ?\DateTime
     {
-        return $this->expiresAt;
+        return $this->expiresAt ?? null;
     }
     /**
      * @param \DateTime|null $expiresAt
-     *
-     * @return self
      */
     public function setExpiresAt(?\DateTime $expiresAt): self
     {
-        $this->initialized['expiresAt'] = true;
         $this->expiresAt = $expiresAt;
+
         return $this;
     }
     /**
-     * Answer it in the next report under tests
-     *
      * @return string|null
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
-     * Answer it in the next report under tests
-     *
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
      * @return RuntimeIngestion|null
      */
-    public function getIngestion(): ?RuntimeIngestion
+    public function getIngestion(): ?\Logres\Generated\Model\RuntimeIngestion
     {
-        return $this->ingestion;
+        return $this->ingestion ?? null;
     }
     /**
      * @param RuntimeIngestion|null $ingestion
-     *
-     * @return self
      */
-    public function setIngestion(?RuntimeIngestion $ingestion): self
+    public function setIngestion(?\Logres\Generated\Model\RuntimeIngestion $ingestion): self
     {
-        $this->initialized['ingestion'] = true;
         $this->ingestion = $ingestion;
+
         return $this;
     }
 }

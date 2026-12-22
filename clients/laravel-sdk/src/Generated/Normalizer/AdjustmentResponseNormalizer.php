@@ -29,36 +29,39 @@ class AdjustmentResponseNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\AdjustmentResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\AdjustmentResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('clientIdentifier', $data) && $data['clientIdentifier'] !== null) {
-            $object->setClientIdentifier($data['clientIdentifier']);
+            $object->clientIdentifier = $data['clientIdentifier'];
         }
-        elseif (\array_key_exists('clientIdentifier', $data) && $data['clientIdentifier'] === null) {
-            $object->setClientIdentifier(null);
+        elseif (\array_key_exists('clientIdentifier', $data)) {
+            $object->clientIdentifier = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -68,86 +71,96 @@ class AdjustmentResponseNormalizer implements DenormalizerInterface, NormalizerI
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('createdBy', $data) && $data['createdBy'] !== null) {
-            $object->setCreatedBy($data['createdBy']);
+            $object->createdBy = $data['createdBy'];
         }
-        elseif (\array_key_exists('createdBy', $data) && $data['createdBy'] === null) {
-            $object->setCreatedBy(null);
+        elseif (\array_key_exists('createdBy', $data)) {
+            $object->createdBy = null;
         }
         if (\array_key_exists('forPeriod', $data) && $data['forPeriod'] !== null) {
-            $object->setForPeriod($data['forPeriod']);
+            $object->forPeriod = $data['forPeriod'];
         }
-        elseif (\array_key_exists('forPeriod', $data) && $data['forPeriod'] === null) {
-            $object->setForPeriod(null);
+        elseif (\array_key_exists('forPeriod', $data)) {
+            $object->forPeriod = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('meter', $data) && $data['meter'] !== null) {
-            $object->setMeter($data['meter']);
+            $object->meter = $data['meter'];
         }
-        elseif (\array_key_exists('meter', $data) && $data['meter'] === null) {
-            $object->setMeter(null);
+        elseif (\array_key_exists('meter', $data)) {
+            $object->meter = null;
         }
         if (\array_key_exists('period', $data) && $data['period'] !== null) {
-            $object->setPeriod($data['period']);
+            $object->period = $data['period'];
         }
-        elseif (\array_key_exists('period', $data) && $data['period'] === null) {
-            $object->setPeriod(null);
+        elseif (\array_key_exists('period', $data)) {
+            $object->period = null;
         }
         if (\array_key_exists('quantity', $data) && $data['quantity'] !== null) {
-            $object->setQuantity($data['quantity']);
+            $object->quantity = $data['quantity'];
         }
-        elseif (\array_key_exists('quantity', $data) && $data['quantity'] === null) {
-            $object->setQuantity(null);
+        elseif (\array_key_exists('quantity', $data)) {
+            $object->quantity = null;
         }
         if (\array_key_exists('reason', $data) && $data['reason'] !== null) {
-            $object->setReason($data['reason']);
+            $object->reason = $data['reason'];
         }
-        elseif (\array_key_exists('reason', $data) && $data['reason'] === null) {
-            $object->setReason(null);
+        elseif (\array_key_exists('reason', $data)) {
+            $object->reason = null;
         }
         if (\array_key_exists('unit', $data) && $data['unit'] !== null) {
-            $object->setUnit($data['unit']);
+            $object->unit = $data['unit'];
         }
-        elseif (\array_key_exists('unit', $data) && $data['unit'] === null) {
-            $object->setUnit(null);
+        elseif (\array_key_exists('unit', $data)) {
+            $object->unit = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['clientId'] = $data->getClientId();
-        if ($data->isInitialized('clientIdentifier') && null !== $data->getClientIdentifier()) {
-            $dataArray['clientIdentifier'] = $data->getClientIdentifier();
+        if (null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        if ($data->isInitialized('createdAt') && null !== $data->getCreatedAt()) {
-            $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('clientIdentifier', get_object_vars($data)) && null !== ($data->clientIdentifier ?? null)) {
+            $dataArray['clientIdentifier'] = $data->clientIdentifier;
         }
-        if ($data->isInitialized('createdBy') && null !== $data->getCreatedBy()) {
-            $dataArray['createdBy'] = $data->getCreatedBy();
+        if (array_key_exists('createdAt', get_object_vars($data)) && null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('forPeriod') && null !== $data->getForPeriod()) {
-            $dataArray['forPeriod'] = $data->getForPeriod();
+        if (array_key_exists('createdBy', get_object_vars($data)) && null !== ($data->createdBy ?? null)) {
+            $dataArray['createdBy'] = $data->createdBy;
         }
-        $dataArray['id'] = $data->getId();
-        $dataArray['meter'] = $data->getMeter();
-        $dataArray['period'] = $data->getPeriod();
-        $dataArray['quantity'] = $data->getQuantity();
-        if ($data->isInitialized('reason') && null !== $data->getReason()) {
-            $dataArray['reason'] = $data->getReason();
+        if (array_key_exists('forPeriod', get_object_vars($data)) && null !== ($data->forPeriod ?? null)) {
+            $dataArray['forPeriod'] = $data->forPeriod;
         }
-        if ($data->isInitialized('unit') && null !== $data->getUnit()) {
-            $dataArray['unit'] = $data->getUnit();
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->meter ?? null)) {
+            $dataArray['meter'] = $data->meter;
+        }
+        if (null !== ($data->period ?? null)) {
+            $dataArray['period'] = $data->period;
+        }
+        if (null !== ($data->quantity ?? null)) {
+            $dataArray['quantity'] = $data->quantity;
+        }
+        if (array_key_exists('reason', get_object_vars($data)) && null !== ($data->reason ?? null)) {
+            $dataArray['reason'] = $data->reason;
+        }
+        if (array_key_exists('unit', get_object_vars($data)) && null !== ($data->unit ?? null)) {
+            $dataArray['unit'] = $data->unit;
         }
         return $dataArray;
     }

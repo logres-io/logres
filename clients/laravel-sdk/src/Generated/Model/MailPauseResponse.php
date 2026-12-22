@@ -5,53 +5,47 @@ namespace Logres\Generated\Model;
 class MailPauseResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $applicationId;
     /**
      * @var string|null
      */
-    protected $applicationId;
-    /**
-     * @var string|null
-     */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $reason;
+    public ?string $reason;
     /**
      * @var string|null
      */
-    protected $typeId;
+    public ?string $typeId;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -59,17 +53,15 @@ class MailPauseResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -77,17 +69,15 @@ class MailPauseResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -95,17 +85,15 @@ class MailPauseResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -113,17 +101,15 @@ class MailPauseResponse
      */
     public function getReason(): ?string
     {
-        return $this->reason;
+        return $this->reason ?? null;
     }
     /**
      * @param string|null $reason
-     *
-     * @return self
      */
     public function setReason(?string $reason): self
     {
-        $this->initialized['reason'] = true;
         $this->reason = $reason;
+
         return $this;
     }
     /**
@@ -131,17 +117,15 @@ class MailPauseResponse
      */
     public function getTypeId(): ?string
     {
-        return $this->typeId;
+        return $this->typeId ?? null;
     }
     /**
      * @param string|null $typeId
-     *
-     * @return self
      */
     public function setTypeId(?string $typeId): self
     {
-        $this->initialized['typeId'] = true;
         $this->typeId = $typeId;
+
         return $this;
     }
 }

@@ -8,55 +8,49 @@ class UpdatePortalAppRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var bool|null
      */
-    protected $active;
+    public ?bool $active;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'active' => 'active', 'clientId' => 'clientId', 'description' => 'description', 'name' => 'name'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -64,17 +58,15 @@ class UpdatePortalAppRequest implements AdditionalPropertiesInterface
      */
     public function getActive(): ?bool
     {
-        return $this->active;
+        return $this->active ?? null;
     }
     /**
      * @param bool|null $active
-     *
-     * @return self
      */
     public function setActive(?bool $active): self
     {
-        $this->initialized['active'] = true;
         $this->active = $active;
+
         return $this;
     }
     /**
@@ -82,17 +74,15 @@ class UpdatePortalAppRequest implements AdditionalPropertiesInterface
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -100,17 +90,15 @@ class UpdatePortalAppRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -118,21 +106,15 @@ class UpdatePortalAppRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'active' => ['active', 'getActive', 'setActive'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'description' => ['description', 'getDescription', 'setDescription'], 'name' => ['name', 'getName', 'setName']];
     }
 }

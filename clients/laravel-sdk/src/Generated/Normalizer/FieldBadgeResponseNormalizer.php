@@ -29,24 +29,27 @@ class FieldBadgeResponseNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\FieldBadgeResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\FieldBadgeResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -56,33 +59,33 @@ class FieldBadgeResponseNormalizer implements DenormalizerInterface, NormalizerI
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('createdBy', $data) && $data['createdBy'] !== null) {
-            $object->setCreatedBy($data['createdBy']);
+            $object->createdBy = $data['createdBy'];
         }
-        elseif (\array_key_exists('createdBy', $data) && $data['createdBy'] === null) {
-            $object->setCreatedBy(null);
+        elseif (\array_key_exists('createdBy', $data)) {
+            $object->createdBy = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('label', $data) && $data['label'] !== null) {
-            $object->setLabel($data['label']);
+            $object->label = $data['label'];
         }
-        elseif (\array_key_exists('label', $data) && $data['label'] === null) {
-            $object->setLabel(null);
+        elseif (\array_key_exists('label', $data)) {
+            $object->label = null;
         }
         if (\array_key_exists('lastUsedAt', $data) && $data['lastUsedAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['lastUsedAt']);
             if (false === $date_1) {
-                if (is_string($data['lastUsedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['lastUsedAt'])) {
+                if (is_string($data['lastUsedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['lastUsedAt'])) {
                     try {
                         $date_1 = new \DateTime($data['lastUsedAt']);
                     } catch (\Exception) {
@@ -92,15 +95,15 @@ class FieldBadgeResponseNormalizer implements DenormalizerInterface, NormalizerI
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastUsedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setLastUsedAt($date_1);
+            $object->lastUsedAt = $date_1;
         }
-        elseif (\array_key_exists('lastUsedAt', $data) && $data['lastUsedAt'] === null) {
-            $object->setLastUsedAt(null);
+        elseif (\array_key_exists('lastUsedAt', $data)) {
+            $object->lastUsedAt = null;
         }
         if (\array_key_exists('revokedAt', $data) && $data['revokedAt'] !== null) {
             $date_2 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['revokedAt']);
             if (false === $date_2) {
-                if (is_string($data['revokedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['revokedAt'])) {
+                if (is_string($data['revokedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['revokedAt'])) {
                     try {
                         $date_2 = new \DateTime($data['revokedAt']);
                     } catch (\Exception) {
@@ -110,44 +113,52 @@ class FieldBadgeResponseNormalizer implements DenormalizerInterface, NormalizerI
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['revokedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setRevokedAt($date_2);
+            $object->revokedAt = $date_2;
         }
-        elseif (\array_key_exists('revokedAt', $data) && $data['revokedAt'] === null) {
-            $object->setRevokedAt(null);
+        elseif (\array_key_exists('revokedAt', $data)) {
+            $object->revokedAt = null;
         }
         if (\array_key_exists('status', $data) && $data['status'] !== null) {
-            $object->setStatus($data['status']);
+            $object->status = $data['status'];
         }
-        elseif (\array_key_exists('status', $data) && $data['status'] === null) {
-            $object->setStatus(null);
+        elseif (\array_key_exists('status', $data)) {
+            $object->status = null;
         }
         if (\array_key_exists('workerId', $data) && $data['workerId'] !== null) {
-            $object->setWorkerId($data['workerId']);
+            $object->workerId = $data['workerId'];
         }
-        elseif (\array_key_exists('workerId', $data) && $data['workerId'] === null) {
-            $object->setWorkerId(null);
+        elseif (\array_key_exists('workerId', $data)) {
+            $object->workerId = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('createdBy') && null !== $data->getCreatedBy()) {
-            $dataArray['createdBy'] = $data->getCreatedBy();
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['id'] = $data->getId();
-        if ($data->isInitialized('label') && null !== $data->getLabel()) {
-            $dataArray['label'] = $data->getLabel();
+        if (array_key_exists('createdBy', get_object_vars($data)) && null !== ($data->createdBy ?? null)) {
+            $dataArray['createdBy'] = $data->createdBy;
         }
-        if ($data->isInitialized('lastUsedAt') && null !== $data->getLastUsedAt()) {
-            $dataArray['lastUsedAt'] = $data->getLastUsedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
         }
-        if ($data->isInitialized('revokedAt') && null !== $data->getRevokedAt()) {
-            $dataArray['revokedAt'] = $data->getRevokedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('label', get_object_vars($data)) && null !== ($data->label ?? null)) {
+            $dataArray['label'] = $data->label;
         }
-        $dataArray['status'] = $data->getStatus();
-        $dataArray['workerId'] = $data->getWorkerId();
+        if (array_key_exists('lastUsedAt', get_object_vars($data)) && null !== ($data->lastUsedAt ?? null)) {
+            $dataArray['lastUsedAt'] = $data->lastUsedAt->format('000000' === $data->lastUsedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (array_key_exists('revokedAt', get_object_vars($data)) && null !== ($data->revokedAt ?? null)) {
+            $dataArray['revokedAt'] = $data->revokedAt->format('000000' === $data->revokedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->status ?? null)) {
+            $dataArray['status'] = $data->status;
+        }
+        if (null !== ($data->workerId ?? null)) {
+            $dataArray['workerId'] = $data->workerId;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

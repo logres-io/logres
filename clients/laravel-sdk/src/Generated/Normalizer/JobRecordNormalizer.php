@@ -29,70 +29,75 @@ class JobRecordNormalizer implements DenormalizerInterface, NormalizerInterface,
     {
         $object = new \Logres\Generated\Model\JobRecord();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\JobRecord::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('correlationId', $data) && $data['correlationId'] !== null) {
-            $object->setCorrelationId($data['correlationId']);
+            $object->correlationId = $data['correlationId'];
         }
-        elseif (\array_key_exists('correlationId', $data) && $data['correlationId'] === null) {
-            $object->setCorrelationId(null);
+        elseif (\array_key_exists('correlationId', $data)) {
+            $object->correlationId = null;
         }
         if (\array_key_exists('externalId', $data) && $data['externalId'] !== null) {
-            $object->setExternalId($data['externalId']);
+            $object->externalId = $data['externalId'];
         }
-        elseif (\array_key_exists('externalId', $data) && $data['externalId'] === null) {
-            $object->setExternalId(null);
+        elseif (\array_key_exists('externalId', $data)) {
+            $object->externalId = null;
         }
         if (\array_key_exists('messageGroup', $data) && $data['messageGroup'] !== null) {
-            $object->setMessageGroup($data['messageGroup']);
+            $object->messageGroup = $data['messageGroup'];
         }
-        elseif (\array_key_exists('messageGroup', $data) && $data['messageGroup'] === null) {
-            $object->setMessageGroup(null);
+        elseif (\array_key_exists('messageGroup', $data)) {
+            $object->messageGroup = null;
         }
         if (\array_key_exists('payload', $data) && $data['payload'] !== null) {
-            $object->setPayload($data['payload']);
+            $object->payload = $data['payload'];
         }
-        elseif (\array_key_exists('payload', $data) && $data['payload'] === null) {
-            $object->setPayload(null);
+        elseif (\array_key_exists('payload', $data)) {
+            $object->payload = null;
         }
         if (\array_key_exists('payloadContentType', $data) && $data['payloadContentType'] !== null) {
-            $object->setPayloadContentType($data['payloadContentType']);
+            $object->payloadContentType = $data['payloadContentType'];
         }
-        elseif (\array_key_exists('payloadContentType', $data) && $data['payloadContentType'] === null) {
-            $object->setPayloadContentType(null);
+        elseif (\array_key_exists('payloadContentType', $data)) {
+            $object->payloadContentType = null;
         }
         if (\array_key_exists('subject', $data) && $data['subject'] !== null) {
-            $object->setSubject($data['subject']);
+            $object->subject = $data['subject'];
         }
-        elseif (\array_key_exists('subject', $data) && $data['subject'] === null) {
-            $object->setSubject(null);
+        elseif (\array_key_exists('subject', $data)) {
+            $object->subject = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('correlationId') && null !== $data->getCorrelationId()) {
-            $dataArray['correlationId'] = $data->getCorrelationId();
+        if (array_key_exists('correlationId', get_object_vars($data)) && null !== ($data->correlationId ?? null)) {
+            $dataArray['correlationId'] = $data->correlationId;
         }
-        if ($data->isInitialized('externalId') && null !== $data->getExternalId()) {
-            $dataArray['externalId'] = $data->getExternalId();
+        if (array_key_exists('externalId', get_object_vars($data)) && null !== ($data->externalId ?? null)) {
+            $dataArray['externalId'] = $data->externalId;
         }
-        if ($data->isInitialized('messageGroup') && null !== $data->getMessageGroup()) {
-            $dataArray['messageGroup'] = $data->getMessageGroup();
+        if (array_key_exists('messageGroup', get_object_vars($data)) && null !== ($data->messageGroup ?? null)) {
+            $dataArray['messageGroup'] = $data->messageGroup;
         }
-        $dataArray['payload'] = $data->getPayload();
-        if ($data->isInitialized('payloadContentType') && null !== $data->getPayloadContentType()) {
-            $dataArray['payloadContentType'] = $data->getPayloadContentType();
+        if (null !== ($data->payload ?? null)) {
+            $dataArray['payload'] = $data->payload;
         }
-        if ($data->isInitialized('subject') && null !== $data->getSubject()) {
-            $dataArray['subject'] = $data->getSubject();
+        if (array_key_exists('payloadContentType', get_object_vars($data)) && null !== ($data->payloadContentType ?? null)) {
+            $dataArray['payloadContentType'] = $data->payloadContentType;
+        }
+        if (array_key_exists('subject', get_object_vars($data)) && null !== ($data->subject ?? null)) {
+            $dataArray['subject'] = $data->subject;
         }
         return $dataArray;
     }

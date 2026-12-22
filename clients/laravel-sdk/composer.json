@@ -19,23 +19,24 @@
 		}
 	],
 	"require": {
-		"php": "^8.1",
-		"illuminate/support": "^10.0|^11.0|^12.0|^13.0",
-		"illuminate/database": "^10.0|^11.0|^12.0|^13.0",
-		"illuminate/cache": "^10.0|^11.0|^12.0|^13.0",
+		"php": "^8.4",
+		"illuminate/support": "^12.0|^13.0",
+		"illuminate/database": "^12.0|^13.0",
+		"illuminate/cache": "^12.0|^13.0",
 		"guzzlehttp/guzzle": "^7.0",
 		"odan/tsid": "^0.1",
-		"jane-php/open-api-runtime": "^7.14",
-		"php-http/guzzle7-adapter": "^1.0",
-		"symfony/options-resolver": "^6.3|^7.0|^8.0",
-		"symfony/property-access": "^6.3|^7.0|^8.0",
-		"symfony/property-info": "^6.3|^7.0|^8.0",
-		"symfony/serializer": "^6.3|^7.0|^8.0"
+		"jane-php/json-schema-runtime": "^8.2",
+		"jane-php/open-api-runtime": "^8.2",
+		"symfony/http-client": "^7.0|^8.0",
+		"symfony/options-resolver": "^7.0|^8.0",
+		"symfony/property-access": "^7.0|^8.0",
+		"symfony/property-info": "^7.0|^8.0",
+		"symfony/serializer": "^7.0|^8.0"
 	},
 	"require-dev": {
-		"orchestra/testbench": "^8.0|^9.0|^10.0|^11.0",
-		"phpunit/phpunit": "^10.0|^11.0|^12.0",
-		"jane-php/open-api-3": "^7.14"
+		"orchestra/testbench": "^10.0|^11.0",
+		"phpunit/phpunit": "^11.0|^12.0",
+		"jane-php/open-api-3": "^8.2"
 	},
 	"suggest": {
 		"doctrine/dbal": "Required for MySQL/PostgreSQL migrations",

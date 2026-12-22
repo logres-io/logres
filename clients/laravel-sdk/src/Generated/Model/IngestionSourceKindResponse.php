@@ -5,57 +5,51 @@ namespace Logres\Generated\Model;
 class IngestionSourceKindResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var bool|null
      */
-    protected $builtIn;
+    public ?bool $builtIn;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $kind;
+    public ?string $kind;
     /**
      * Creating or changing an ingestion of this kind needs this permission
      *
      * @var string|null
      */
-    protected $requiredPermission;
+    public ?string $requiredPermission;
     /**
      * The kind's settings, as the runtime describes them for the form
      *
      * @var mixed|null
      */
-    protected $settings;
+    public $settings;
     /**
      * @var bool|null
      */
-    protected $singleOwner;
+    public ?bool $singleOwner;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return bool|null
      */
     public function getBuiltIn(): ?bool
     {
-        return $this->builtIn;
+        return $this->builtIn ?? null;
     }
     /**
      * @param bool|null $builtIn
-     *
-     * @return self
      */
     public function setBuiltIn(?bool $builtIn): self
     {
-        $this->initialized['builtIn'] = true;
         $this->builtIn = $builtIn;
+
         return $this;
     }
     /**
@@ -63,17 +57,15 @@ class IngestionSourceKindResponse
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -81,61 +73,47 @@ class IngestionSourceKindResponse
      */
     public function getKind(): ?string
     {
-        return $this->kind;
+        return $this->kind ?? null;
     }
     /**
      * @param string|null $kind
-     *
-     * @return self
      */
     public function setKind(?string $kind): self
     {
-        $this->initialized['kind'] = true;
         $this->kind = $kind;
+
         return $this;
     }
     /**
-     * Creating or changing an ingestion of this kind needs this permission
-     *
      * @return string|null
      */
     public function getRequiredPermission(): ?string
     {
-        return $this->requiredPermission;
+        return $this->requiredPermission ?? null;
     }
     /**
-     * Creating or changing an ingestion of this kind needs this permission
-     *
      * @param string|null $requiredPermission
-     *
-     * @return self
      */
     public function setRequiredPermission(?string $requiredPermission): self
     {
-        $this->initialized['requiredPermission'] = true;
         $this->requiredPermission = $requiredPermission;
+
         return $this;
     }
     /**
-     * The kind's settings, as the runtime describes them for the form
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getSettings()
     {
-        return $this->settings;
+        return $this->settings ?? null;
     }
     /**
-     * The kind's settings, as the runtime describes them for the form
-     *
-     * @param mixed $settings
-     *
-     * @return self
+     * @param mixed|null $settings
      */
     public function setSettings($settings): self
     {
-        $this->initialized['settings'] = true;
         $this->settings = $settings;
+
         return $this;
     }
     /**
@@ -143,17 +121,15 @@ class IngestionSourceKindResponse
      */
     public function getSingleOwner(): ?bool
     {
-        return $this->singleOwner;
+        return $this->singleOwner ?? null;
     }
     /**
      * @param bool|null $singleOwner
-     *
-     * @return self
      */
     public function setSingleOwner(?bool $singleOwner): self
     {
-        $this->initialized['singleOwner'] = true;
         $this->singleOwner = $singleOwner;
+
         return $this;
     }
 }

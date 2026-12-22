@@ -5,55 +5,45 @@ namespace Logres\Generated\Model;
 class FieldDeviceListResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<FieldDeviceResponse>|null
      */
-    protected $devices;
+    public ?array $devices;
     /**
      * @var int|null
      */
-    protected $page;
+    public ?int $page;
     /**
      * @var int|null
      */
-    protected $size;
+    public ?int $size;
     /**
      * @var int|null
      */
-    protected $total;
+    public ?int $total;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -61,17 +51,15 @@ class FieldDeviceListResponse
      */
     public function getDevices(): ?array
     {
-        return $this->devices;
+        return $this->devices ?? null;
     }
     /**
      * @param list<FieldDeviceResponse>|null $devices
-     *
-     * @return self
      */
     public function setDevices(?array $devices): self
     {
-        $this->initialized['devices'] = true;
         $this->devices = $devices;
+
         return $this;
     }
     /**
@@ -79,17 +67,15 @@ class FieldDeviceListResponse
      */
     public function getPage(): ?int
     {
-        return $this->page;
+        return $this->page ?? null;
     }
     /**
      * @param int|null $page
-     *
-     * @return self
      */
     public function setPage(?int $page): self
     {
-        $this->initialized['page'] = true;
         $this->page = $page;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class FieldDeviceListResponse
      */
     public function getSize(): ?int
     {
-        return $this->size;
+        return $this->size ?? null;
     }
     /**
      * @param int|null $size
-     *
-     * @return self
      */
     public function setSize(?int $size): self
     {
-        $this->initialized['size'] = true;
         $this->size = $size;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class FieldDeviceListResponse
      */
     public function getTotal(): ?int
     {
-        return $this->total;
+        return $this->total ?? null;
     }
     /**
      * @param int|null $total
-     *
-     * @return self
      */
     public function setTotal(?int $total): self
     {
-        $this->initialized['total'] = true;
         $this->total = $total;
+
         return $this;
     }
 }

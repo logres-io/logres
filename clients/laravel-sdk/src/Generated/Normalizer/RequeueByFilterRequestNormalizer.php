@@ -29,231 +29,234 @@ class RequeueByFilterRequestNormalizer implements DenormalizerInterface, Normali
     {
         $object = new \Logres\Generated\Model\RequeueByFilterRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RequeueByFilterRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('redriveCompleted', $data) && \is_int($data['redriveCompleted'])) {
             $data['redriveCompleted'] = (bool) $data['redriveCompleted'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('aggregates', $data) && $data['aggregates'] !== null) {
-            $object->setAggregates($data['aggregates']);
+            $object->aggregates = $data['aggregates'];
             unset($data['aggregates']);
         }
-        elseif (\array_key_exists('aggregates', $data) && $data['aggregates'] === null) {
-            $object->setAggregates(null);
+        elseif (\array_key_exists('aggregates', $data)) {
+            $object->aggregates = null;
             unset($data['aggregates']);
         }
         if (\array_key_exists('applications', $data) && $data['applications'] !== null) {
-            $object->setApplications($data['applications']);
+            $object->applications = $data['applications'];
             unset($data['applications']);
         }
-        elseif (\array_key_exists('applications', $data) && $data['applications'] === null) {
-            $object->setApplications(null);
+        elseif (\array_key_exists('applications', $data)) {
+            $object->applications = null;
             unset($data['applications']);
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
             unset($data['clientId']);
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
             unset($data['clientId']);
         }
         if (\array_key_exists('clientIds', $data) && $data['clientIds'] !== null) {
-            $object->setClientIds($data['clientIds']);
+            $object->clientIds = $data['clientIds'];
             unset($data['clientIds']);
         }
-        elseif (\array_key_exists('clientIds', $data) && $data['clientIds'] === null) {
-            $object->setClientIds(null);
+        elseif (\array_key_exists('clientIds', $data)) {
+            $object->clientIds = null;
             unset($data['clientIds']);
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
             unset($data['code']);
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
             unset($data['code']);
         }
         if (\array_key_exists('codes', $data) && $data['codes'] !== null) {
-            $object->setCodes($data['codes']);
+            $object->codes = $data['codes'];
             unset($data['codes']);
         }
-        elseif (\array_key_exists('codes', $data) && $data['codes'] === null) {
-            $object->setCodes(null);
+        elseif (\array_key_exists('codes', $data)) {
+            $object->codes = null;
             unset($data['codes']);
         }
         if (\array_key_exists('confirmCount', $data) && $data['confirmCount'] !== null) {
-            $object->setConfirmCount($data['confirmCount']);
+            $object->confirmCount = $data['confirmCount'];
             unset($data['confirmCount']);
         }
-        elseif (\array_key_exists('confirmCount', $data) && $data['confirmCount'] === null) {
-            $object->setConfirmCount(null);
+        elseif (\array_key_exists('confirmCount', $data)) {
+            $object->confirmCount = null;
             unset($data['confirmCount']);
         }
         if (\array_key_exists('confirmRedriveCompleted', $data) && $data['confirmRedriveCompleted'] !== null) {
-            $object->setConfirmRedriveCompleted($data['confirmRedriveCompleted']);
+            $object->confirmRedriveCompleted = $data['confirmRedriveCompleted'];
             unset($data['confirmRedriveCompleted']);
         }
-        elseif (\array_key_exists('confirmRedriveCompleted', $data) && $data['confirmRedriveCompleted'] === null) {
-            $object->setConfirmRedriveCompleted(null);
+        elseif (\array_key_exists('confirmRedriveCompleted', $data)) {
+            $object->confirmRedriveCompleted = null;
             unset($data['confirmRedriveCompleted']);
         }
         if (\array_key_exists('connectionCode', $data) && $data['connectionCode'] !== null) {
-            $object->setConnectionCode($data['connectionCode']);
+            $object->connectionCode = $data['connectionCode'];
             unset($data['connectionCode']);
         }
-        elseif (\array_key_exists('connectionCode', $data) && $data['connectionCode'] === null) {
-            $object->setConnectionCode(null);
+        elseif (\array_key_exists('connectionCode', $data)) {
+            $object->connectionCode = null;
             unset($data['connectionCode']);
         }
         if (\array_key_exists('connectionId', $data) && $data['connectionId'] !== null) {
-            $object->setConnectionId($data['connectionId']);
+            $object->connectionId = $data['connectionId'];
             unset($data['connectionId']);
         }
-        elseif (\array_key_exists('connectionId', $data) && $data['connectionId'] === null) {
-            $object->setConnectionId(null);
+        elseif (\array_key_exists('connectionId', $data)) {
+            $object->connectionId = null;
             unset($data['connectionId']);
         }
         if (\array_key_exists('dispatchPoolId', $data) && $data['dispatchPoolId'] !== null) {
-            $object->setDispatchPoolId($data['dispatchPoolId']);
+            $object->dispatchPoolId = $data['dispatchPoolId'];
             unset($data['dispatchPoolId']);
         }
-        elseif (\array_key_exists('dispatchPoolId', $data) && $data['dispatchPoolId'] === null) {
-            $object->setDispatchPoolId(null);
+        elseif (\array_key_exists('dispatchPoolId', $data)) {
+            $object->dispatchPoolId = null;
             unset($data['dispatchPoolId']);
         }
         if (\array_key_exists('eventType', $data) && $data['eventType'] !== null) {
-            $object->setEventType($data['eventType']);
+            $object->eventType = $data['eventType'];
             unset($data['eventType']);
         }
-        elseif (\array_key_exists('eventType', $data) && $data['eventType'] === null) {
-            $object->setEventType(null);
+        elseif (\array_key_exists('eventType', $data)) {
+            $object->eventType = null;
             unset($data['eventType']);
         }
         if (\array_key_exists('eventTypes', $data) && $data['eventTypes'] !== null) {
-            $object->setEventTypes($data['eventTypes']);
+            $object->eventTypes = $data['eventTypes'];
             unset($data['eventTypes']);
         }
-        elseif (\array_key_exists('eventTypes', $data) && $data['eventTypes'] === null) {
-            $object->setEventTypes(null);
+        elseif (\array_key_exists('eventTypes', $data)) {
+            $object->eventTypes = null;
             unset($data['eventTypes']);
         }
         if (\array_key_exists('limit', $data) && $data['limit'] !== null) {
-            $object->setLimit($data['limit']);
+            $object->limit = $data['limit'];
             unset($data['limit']);
         }
-        elseif (\array_key_exists('limit', $data) && $data['limit'] === null) {
-            $object->setLimit(null);
+        elseif (\array_key_exists('limit', $data)) {
+            $object->limit = null;
             unset($data['limit']);
         }
         if (\array_key_exists('messageGroup', $data) && $data['messageGroup'] !== null) {
-            $object->setMessageGroup($data['messageGroup']);
+            $object->messageGroup = $data['messageGroup'];
             unset($data['messageGroup']);
         }
-        elseif (\array_key_exists('messageGroup', $data) && $data['messageGroup'] === null) {
-            $object->setMessageGroup(null);
+        elseif (\array_key_exists('messageGroup', $data)) {
+            $object->messageGroup = null;
             unset($data['messageGroup']);
         }
         if (\array_key_exists('redriveCompleted', $data) && $data['redriveCompleted'] !== null) {
-            $object->setRedriveCompleted($data['redriveCompleted']);
+            $object->redriveCompleted = $data['redriveCompleted'];
             unset($data['redriveCompleted']);
         }
-        elseif (\array_key_exists('redriveCompleted', $data) && $data['redriveCompleted'] === null) {
-            $object->setRedriveCompleted(null);
+        elseif (\array_key_exists('redriveCompleted', $data)) {
+            $object->redriveCompleted = null;
             unset($data['redriveCompleted']);
         }
         if (\array_key_exists('since', $data) && $data['since'] !== null) {
-            $object->setSince($data['since']);
+            $object->since = $data['since'];
             unset($data['since']);
         }
-        elseif (\array_key_exists('since', $data) && $data['since'] === null) {
-            $object->setSince(null);
+        elseif (\array_key_exists('since', $data)) {
+            $object->since = null;
             unset($data['since']);
         }
         if (\array_key_exists('source', $data) && $data['source'] !== null) {
-            $object->setSource($data['source']);
+            $object->source = $data['source'];
             unset($data['source']);
         }
-        elseif (\array_key_exists('source', $data) && $data['source'] === null) {
-            $object->setSource(null);
+        elseif (\array_key_exists('source', $data)) {
+            $object->source = null;
             unset($data['source']);
         }
         if (\array_key_exists('status', $data) && $data['status'] !== null) {
-            $object->setStatus($data['status']);
+            $object->status = $data['status'];
             unset($data['status']);
         }
-        elseif (\array_key_exists('status', $data) && $data['status'] === null) {
-            $object->setStatus(null);
+        elseif (\array_key_exists('status', $data)) {
+            $object->status = null;
             unset($data['status']);
         }
         if (\array_key_exists('statuses', $data) && $data['statuses'] !== null) {
-            $object->setStatuses($data['statuses']);
+            $object->statuses = $data['statuses'];
             unset($data['statuses']);
         }
-        elseif (\array_key_exists('statuses', $data) && $data['statuses'] === null) {
-            $object->setStatuses(null);
+        elseif (\array_key_exists('statuses', $data)) {
+            $object->statuses = null;
             unset($data['statuses']);
         }
         if (\array_key_exists('subdomains', $data) && $data['subdomains'] !== null) {
-            $object->setSubdomains($data['subdomains']);
+            $object->subdomains = $data['subdomains'];
             unset($data['subdomains']);
         }
-        elseif (\array_key_exists('subdomains', $data) && $data['subdomains'] === null) {
-            $object->setSubdomains(null);
+        elseif (\array_key_exists('subdomains', $data)) {
+            $object->subdomains = null;
             unset($data['subdomains']);
         }
         if (\array_key_exists('subscriptionCode', $data) && $data['subscriptionCode'] !== null) {
-            $object->setSubscriptionCode($data['subscriptionCode']);
+            $object->subscriptionCode = $data['subscriptionCode'];
             unset($data['subscriptionCode']);
         }
-        elseif (\array_key_exists('subscriptionCode', $data) && $data['subscriptionCode'] === null) {
-            $object->setSubscriptionCode(null);
+        elseif (\array_key_exists('subscriptionCode', $data)) {
+            $object->subscriptionCode = null;
             unset($data['subscriptionCode']);
         }
         if (\array_key_exists('subscriptionId', $data) && $data['subscriptionId'] !== null) {
-            $object->setSubscriptionId($data['subscriptionId']);
+            $object->subscriptionId = $data['subscriptionId'];
             unset($data['subscriptionId']);
         }
-        elseif (\array_key_exists('subscriptionId', $data) && $data['subscriptionId'] === null) {
-            $object->setSubscriptionId(null);
+        elseif (\array_key_exists('subscriptionId', $data)) {
+            $object->subscriptionId = null;
             unset($data['subscriptionId']);
         }
         if (\array_key_exists('subscriptionIds', $data) && $data['subscriptionIds'] !== null) {
-            $object->setSubscriptionIds($data['subscriptionIds']);
+            $object->subscriptionIds = $data['subscriptionIds'];
             unset($data['subscriptionIds']);
         }
-        elseif (\array_key_exists('subscriptionIds', $data) && $data['subscriptionIds'] === null) {
-            $object->setSubscriptionIds(null);
+        elseif (\array_key_exists('subscriptionIds', $data)) {
+            $object->subscriptionIds = null;
             unset($data['subscriptionIds']);
         }
         if (\array_key_exists('subscriptionName', $data) && $data['subscriptionName'] !== null) {
-            $object->setSubscriptionName($data['subscriptionName']);
+            $object->subscriptionName = $data['subscriptionName'];
             unset($data['subscriptionName']);
         }
-        elseif (\array_key_exists('subscriptionName', $data) && $data['subscriptionName'] === null) {
-            $object->setSubscriptionName(null);
+        elseif (\array_key_exists('subscriptionName', $data)) {
+            $object->subscriptionName = null;
             unset($data['subscriptionName']);
         }
         if (\array_key_exists('until', $data) && $data['until'] !== null) {
-            $object->setUntil($data['until']);
+            $object->until = $data['until'];
             unset($data['until']);
         }
-        elseif (\array_key_exists('until', $data) && $data['until'] === null) {
-            $object->setUntil(null);
+        elseif (\array_key_exists('until', $data)) {
+            $object->until = null;
             unset($data['until']);
         }
         foreach ($data as $key => $value) {
@@ -266,81 +269,83 @@ class RequeueByFilterRequestNormalizer implements DenormalizerInterface, Normali
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('aggregates') && null !== $data->getAggregates()) {
-            $dataArray['aggregates'] = $data->getAggregates();
+        if (array_key_exists('aggregates', get_object_vars($data)) && null !== ($data->aggregates ?? null)) {
+            $dataArray['aggregates'] = $data->aggregates;
         }
-        if ($data->isInitialized('applications') && null !== $data->getApplications()) {
-            $dataArray['applications'] = $data->getApplications();
+        if (array_key_exists('applications', get_object_vars($data)) && null !== ($data->applications ?? null)) {
+            $dataArray['applications'] = $data->applications;
         }
-        if ($data->isInitialized('clientId') && null !== $data->getClientId()) {
-            $dataArray['clientId'] = $data->getClientId();
+        if (array_key_exists('clientId', get_object_vars($data)) && null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        if ($data->isInitialized('clientIds') && null !== $data->getClientIds()) {
-            $dataArray['clientIds'] = $data->getClientIds();
+        if (array_key_exists('clientIds', get_object_vars($data)) && null !== ($data->clientIds ?? null)) {
+            $dataArray['clientIds'] = $data->clientIds;
         }
-        if ($data->isInitialized('code') && null !== $data->getCode()) {
-            $dataArray['code'] = $data->getCode();
+        if (array_key_exists('code', get_object_vars($data)) && null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
         }
-        if ($data->isInitialized('codes') && null !== $data->getCodes()) {
-            $dataArray['codes'] = $data->getCodes();
+        if (array_key_exists('codes', get_object_vars($data)) && null !== ($data->codes ?? null)) {
+            $dataArray['codes'] = $data->codes;
         }
-        $dataArray['confirmCount'] = $data->getConfirmCount();
-        if ($data->isInitialized('confirmRedriveCompleted') && null !== $data->getConfirmRedriveCompleted()) {
-            $dataArray['confirmRedriveCompleted'] = $data->getConfirmRedriveCompleted();
+        if (null !== ($data->confirmCount ?? null)) {
+            $dataArray['confirmCount'] = $data->confirmCount;
         }
-        if ($data->isInitialized('connectionCode') && null !== $data->getConnectionCode()) {
-            $dataArray['connectionCode'] = $data->getConnectionCode();
+        if (array_key_exists('confirmRedriveCompleted', get_object_vars($data)) && null !== ($data->confirmRedriveCompleted ?? null)) {
+            $dataArray['confirmRedriveCompleted'] = $data->confirmRedriveCompleted;
         }
-        if ($data->isInitialized('connectionId') && null !== $data->getConnectionId()) {
-            $dataArray['connectionId'] = $data->getConnectionId();
+        if (array_key_exists('connectionCode', get_object_vars($data)) && null !== ($data->connectionCode ?? null)) {
+            $dataArray['connectionCode'] = $data->connectionCode;
         }
-        if ($data->isInitialized('dispatchPoolId') && null !== $data->getDispatchPoolId()) {
-            $dataArray['dispatchPoolId'] = $data->getDispatchPoolId();
+        if (array_key_exists('connectionId', get_object_vars($data)) && null !== ($data->connectionId ?? null)) {
+            $dataArray['connectionId'] = $data->connectionId;
         }
-        if ($data->isInitialized('eventType') && null !== $data->getEventType()) {
-            $dataArray['eventType'] = $data->getEventType();
+        if (array_key_exists('dispatchPoolId', get_object_vars($data)) && null !== ($data->dispatchPoolId ?? null)) {
+            $dataArray['dispatchPoolId'] = $data->dispatchPoolId;
         }
-        if ($data->isInitialized('eventTypes') && null !== $data->getEventTypes()) {
-            $dataArray['eventTypes'] = $data->getEventTypes();
+        if (array_key_exists('eventType', get_object_vars($data)) && null !== ($data->eventType ?? null)) {
+            $dataArray['eventType'] = $data->eventType;
         }
-        if ($data->isInitialized('limit') && null !== $data->getLimit()) {
-            $dataArray['limit'] = $data->getLimit();
+        if (array_key_exists('eventTypes', get_object_vars($data)) && null !== ($data->eventTypes ?? null)) {
+            $dataArray['eventTypes'] = $data->eventTypes;
         }
-        if ($data->isInitialized('messageGroup') && null !== $data->getMessageGroup()) {
-            $dataArray['messageGroup'] = $data->getMessageGroup();
+        if (array_key_exists('limit', get_object_vars($data)) && null !== ($data->limit ?? null)) {
+            $dataArray['limit'] = $data->limit;
         }
-        if ($data->isInitialized('redriveCompleted') && null !== $data->getRedriveCompleted()) {
-            $dataArray['redriveCompleted'] = $data->getRedriveCompleted();
+        if (array_key_exists('messageGroup', get_object_vars($data)) && null !== ($data->messageGroup ?? null)) {
+            $dataArray['messageGroup'] = $data->messageGroup;
         }
-        if ($data->isInitialized('since') && null !== $data->getSince()) {
-            $dataArray['since'] = $data->getSince();
+        if (array_key_exists('redriveCompleted', get_object_vars($data)) && null !== ($data->redriveCompleted ?? null)) {
+            $dataArray['redriveCompleted'] = $data->redriveCompleted;
         }
-        if ($data->isInitialized('source') && null !== $data->getSource()) {
-            $dataArray['source'] = $data->getSource();
+        if (array_key_exists('since', get_object_vars($data)) && null !== ($data->since ?? null)) {
+            $dataArray['since'] = $data->since;
         }
-        if ($data->isInitialized('status') && null !== $data->getStatus()) {
-            $dataArray['status'] = $data->getStatus();
+        if (array_key_exists('source', get_object_vars($data)) && null !== ($data->source ?? null)) {
+            $dataArray['source'] = $data->source;
         }
-        if ($data->isInitialized('statuses') && null !== $data->getStatuses()) {
-            $dataArray['statuses'] = $data->getStatuses();
+        if (array_key_exists('status', get_object_vars($data)) && null !== ($data->status ?? null)) {
+            $dataArray['status'] = $data->status;
         }
-        if ($data->isInitialized('subdomains') && null !== $data->getSubdomains()) {
-            $dataArray['subdomains'] = $data->getSubdomains();
+        if (array_key_exists('statuses', get_object_vars($data)) && null !== ($data->statuses ?? null)) {
+            $dataArray['statuses'] = $data->statuses;
         }
-        if ($data->isInitialized('subscriptionCode') && null !== $data->getSubscriptionCode()) {
-            $dataArray['subscriptionCode'] = $data->getSubscriptionCode();
+        if (array_key_exists('subdomains', get_object_vars($data)) && null !== ($data->subdomains ?? null)) {
+            $dataArray['subdomains'] = $data->subdomains;
         }
-        if ($data->isInitialized('subscriptionId') && null !== $data->getSubscriptionId()) {
-            $dataArray['subscriptionId'] = $data->getSubscriptionId();
+        if (array_key_exists('subscriptionCode', get_object_vars($data)) && null !== ($data->subscriptionCode ?? null)) {
+            $dataArray['subscriptionCode'] = $data->subscriptionCode;
         }
-        if ($data->isInitialized('subscriptionIds') && null !== $data->getSubscriptionIds()) {
-            $dataArray['subscriptionIds'] = $data->getSubscriptionIds();
+        if (array_key_exists('subscriptionId', get_object_vars($data)) && null !== ($data->subscriptionId ?? null)) {
+            $dataArray['subscriptionId'] = $data->subscriptionId;
         }
-        if ($data->isInitialized('subscriptionName') && null !== $data->getSubscriptionName()) {
-            $dataArray['subscriptionName'] = $data->getSubscriptionName();
+        if (array_key_exists('subscriptionIds', get_object_vars($data)) && null !== ($data->subscriptionIds ?? null)) {
+            $dataArray['subscriptionIds'] = $data->subscriptionIds;
         }
-        if ($data->isInitialized('until') && null !== $data->getUntil()) {
-            $dataArray['until'] = $data->getUntil();
+        if (array_key_exists('subscriptionName', get_object_vars($data)) && null !== ($data->subscriptionName ?? null)) {
+            $dataArray['subscriptionName'] = $data->subscriptionName;
+        }
+        if (array_key_exists('until', get_object_vars($data)) && null !== ($data->until ?? null)) {
+            $dataArray['until'] = $data->until;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

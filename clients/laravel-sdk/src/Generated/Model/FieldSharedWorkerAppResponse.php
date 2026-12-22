@@ -5,71 +5,61 @@ namespace Logres\Generated\Model;
 class FieldSharedWorkerAppResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $appCode;
+    public ?string $appCode;
     /**
      * @var string|null
      */
-    protected $appName;
+    public ?string $appName;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $decisionRef;
+    public ?string $decisionRef;
     /**
      * @var \DateTime|null
      */
-    protected $enabledAt;
+    public ?\DateTime $enabledAt;
     /**
      * @var string|null
      */
-    protected $enabledBy;
+    public ?string $enabledBy;
     /**
      * @var string|null
      */
-    protected $reason;
+    public ?string $reason;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -77,17 +67,15 @@ class FieldSharedWorkerAppResponse
      */
     public function getAppCode(): ?string
     {
-        return $this->appCode;
+        return $this->appCode ?? null;
     }
     /**
      * @param string|null $appCode
-     *
-     * @return self
      */
     public function setAppCode(?string $appCode): self
     {
-        $this->initialized['appCode'] = true;
         $this->appCode = $appCode;
+
         return $this;
     }
     /**
@@ -95,17 +83,15 @@ class FieldSharedWorkerAppResponse
      */
     public function getAppName(): ?string
     {
-        return $this->appName;
+        return $this->appName ?? null;
     }
     /**
      * @param string|null $appName
-     *
-     * @return self
      */
     public function setAppName(?string $appName): self
     {
-        $this->initialized['appName'] = true;
         $this->appName = $appName;
+
         return $this;
     }
     /**
@@ -113,17 +99,15 @@ class FieldSharedWorkerAppResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -131,17 +115,15 @@ class FieldSharedWorkerAppResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -149,17 +131,15 @@ class FieldSharedWorkerAppResponse
      */
     public function getDecisionRef(): ?string
     {
-        return $this->decisionRef;
+        return $this->decisionRef ?? null;
     }
     /**
      * @param string|null $decisionRef
-     *
-     * @return self
      */
     public function setDecisionRef(?string $decisionRef): self
     {
-        $this->initialized['decisionRef'] = true;
         $this->decisionRef = $decisionRef;
+
         return $this;
     }
     /**
@@ -167,17 +147,15 @@ class FieldSharedWorkerAppResponse
      */
     public function getEnabledAt(): ?\DateTime
     {
-        return $this->enabledAt;
+        return $this->enabledAt ?? null;
     }
     /**
      * @param \DateTime|null $enabledAt
-     *
-     * @return self
      */
     public function setEnabledAt(?\DateTime $enabledAt): self
     {
-        $this->initialized['enabledAt'] = true;
         $this->enabledAt = $enabledAt;
+
         return $this;
     }
     /**
@@ -185,17 +163,15 @@ class FieldSharedWorkerAppResponse
      */
     public function getEnabledBy(): ?string
     {
-        return $this->enabledBy;
+        return $this->enabledBy ?? null;
     }
     /**
      * @param string|null $enabledBy
-     *
-     * @return self
      */
     public function setEnabledBy(?string $enabledBy): self
     {
-        $this->initialized['enabledBy'] = true;
         $this->enabledBy = $enabledBy;
+
         return $this;
     }
     /**
@@ -203,17 +179,15 @@ class FieldSharedWorkerAppResponse
      */
     public function getReason(): ?string
     {
-        return $this->reason;
+        return $this->reason ?? null;
     }
     /**
      * @param string|null $reason
-     *
-     * @return self
      */
     public function setReason(?string $reason): self
     {
-        $this->initialized['reason'] = true;
         $this->reason = $reason;
+
         return $this;
     }
 }

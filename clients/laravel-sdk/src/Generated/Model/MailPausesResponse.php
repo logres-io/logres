@@ -5,43 +5,33 @@ namespace Logres\Generated\Model;
 class MailPausesResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<MailPauseResponse>|null
      */
-    protected $pauses;
+    public ?array $pauses;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -49,17 +39,15 @@ class MailPausesResponse
      */
     public function getPauses(): ?array
     {
-        return $this->pauses;
+        return $this->pauses ?? null;
     }
     /**
      * @param list<MailPauseResponse>|null $pauses
-     *
-     * @return self
      */
     public function setPauses(?array $pauses): self
     {
-        $this->initialized['pauses'] = true;
         $this->pauses = $pauses;
+
         return $this;
     }
 }

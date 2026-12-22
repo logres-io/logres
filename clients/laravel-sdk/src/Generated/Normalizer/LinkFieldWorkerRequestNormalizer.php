@@ -29,28 +29,31 @@ class LinkFieldWorkerRequestNormalizer implements DenormalizerInterface, Normali
     {
         $object = new \Logres\Generated\Model\LinkFieldWorkerRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\LinkFieldWorkerRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('principalId', $data) && $data['principalId'] !== null) {
-            $object->setPrincipalId($data['principalId']);
+            $object->principalId = $data['principalId'];
             unset($data['principalId']);
         }
-        elseif (\array_key_exists('principalId', $data) && $data['principalId'] === null) {
-            $object->setPrincipalId(null);
+        elseif (\array_key_exists('principalId', $data)) {
+            $object->principalId = null;
             unset($data['principalId']);
         }
         foreach ($data as $key => $value) {
@@ -63,7 +66,9 @@ class LinkFieldWorkerRequestNormalizer implements DenormalizerInterface, Normali
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['principalId'] = $data->getPrincipalId();
+        if (null !== ($data->principalId ?? null)) {
+            $dataArray['principalId'] = $data->principalId;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

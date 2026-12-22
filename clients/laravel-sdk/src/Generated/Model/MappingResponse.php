@@ -5,111 +5,101 @@ namespace Logres\Generated\Model;
 class MappingResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<string>|null
      */
-    protected $additionalClientIds;
+    public ?array $additionalClientIds;
     /**
      * @var list<string>|null
      */
-    protected $allowed2faMethods;
+    public ?array $allowed2faMethods;
     /**
      * @var bool|null
      */
-    protected $autoCreateUsers;
+    public ?bool $autoCreateUsers;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $emailDomain;
+    public ?string $emailDomain;
     /**
      * @var bool|null
      */
-    protected $forceIdpLogin;
+    public ?bool $forceIdpLogin;
     /**
      * @var list<string>|null
      */
-    protected $grantedClientIds;
+    public ?array $grantedClientIds;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $identityProviderId;
+    public ?string $identityProviderId;
     /**
      * @var string|null
      */
-    protected $identityProviderName;
+    public ?string $identityProviderName;
     /**
      * @var bool|null
      */
-    protected $matchRequestedEmail;
+    public ?bool $matchRequestedEmail;
     /**
      * @var string|null
      */
-    protected $primaryClientId;
+    public ?string $primaryClientId;
     /**
      * @var int|null
      */
-    protected $rememberDeviceDays;
+    public ?int $rememberDeviceDays;
     /**
      * @var bool|null
      */
-    protected $rememberDeviceEnabled;
+    public ?bool $rememberDeviceEnabled;
     /**
      * @var bool|null
      */
-    protected $require2fa;
+    public ?bool $require2fa;
     /**
      * @var string|null
      */
-    protected $requiredOidcTenantId;
+    public ?string $requiredOidcTenantId;
     /**
      * @var string|null
      */
-    protected $scopeType;
+    public ?string $scopeType;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -117,17 +107,15 @@ class MappingResponse
      */
     public function getAdditionalClientIds(): ?array
     {
-        return $this->additionalClientIds;
+        return $this->additionalClientIds ?? null;
     }
     /**
      * @param list<string>|null $additionalClientIds
-     *
-     * @return self
      */
     public function setAdditionalClientIds(?array $additionalClientIds): self
     {
-        $this->initialized['additionalClientIds'] = true;
         $this->additionalClientIds = $additionalClientIds;
+
         return $this;
     }
     /**
@@ -135,17 +123,15 @@ class MappingResponse
      */
     public function getAllowed2faMethods(): ?array
     {
-        return $this->allowed2faMethods;
+        return $this->allowed2faMethods ?? null;
     }
     /**
      * @param list<string>|null $allowed2faMethods
-     *
-     * @return self
      */
     public function setAllowed2faMethods(?array $allowed2faMethods): self
     {
-        $this->initialized['allowed2faMethods'] = true;
         $this->allowed2faMethods = $allowed2faMethods;
+
         return $this;
     }
     /**
@@ -153,17 +139,15 @@ class MappingResponse
      */
     public function getAutoCreateUsers(): ?bool
     {
-        return $this->autoCreateUsers;
+        return $this->autoCreateUsers ?? null;
     }
     /**
      * @param bool|null $autoCreateUsers
-     *
-     * @return self
      */
     public function setAutoCreateUsers(?bool $autoCreateUsers): self
     {
-        $this->initialized['autoCreateUsers'] = true;
         $this->autoCreateUsers = $autoCreateUsers;
+
         return $this;
     }
     /**
@@ -171,17 +155,15 @@ class MappingResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -189,17 +171,15 @@ class MappingResponse
      */
     public function getEmailDomain(): ?string
     {
-        return $this->emailDomain;
+        return $this->emailDomain ?? null;
     }
     /**
      * @param string|null $emailDomain
-     *
-     * @return self
      */
     public function setEmailDomain(?string $emailDomain): self
     {
-        $this->initialized['emailDomain'] = true;
         $this->emailDomain = $emailDomain;
+
         return $this;
     }
     /**
@@ -207,17 +187,15 @@ class MappingResponse
      */
     public function getForceIdpLogin(): ?bool
     {
-        return $this->forceIdpLogin;
+        return $this->forceIdpLogin ?? null;
     }
     /**
      * @param bool|null $forceIdpLogin
-     *
-     * @return self
      */
     public function setForceIdpLogin(?bool $forceIdpLogin): self
     {
-        $this->initialized['forceIdpLogin'] = true;
         $this->forceIdpLogin = $forceIdpLogin;
+
         return $this;
     }
     /**
@@ -225,17 +203,15 @@ class MappingResponse
      */
     public function getGrantedClientIds(): ?array
     {
-        return $this->grantedClientIds;
+        return $this->grantedClientIds ?? null;
     }
     /**
      * @param list<string>|null $grantedClientIds
-     *
-     * @return self
      */
     public function setGrantedClientIds(?array $grantedClientIds): self
     {
-        $this->initialized['grantedClientIds'] = true;
         $this->grantedClientIds = $grantedClientIds;
+
         return $this;
     }
     /**
@@ -243,17 +219,15 @@ class MappingResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -261,17 +235,15 @@ class MappingResponse
      */
     public function getIdentityProviderId(): ?string
     {
-        return $this->identityProviderId;
+        return $this->identityProviderId ?? null;
     }
     /**
      * @param string|null $identityProviderId
-     *
-     * @return self
      */
     public function setIdentityProviderId(?string $identityProviderId): self
     {
-        $this->initialized['identityProviderId'] = true;
         $this->identityProviderId = $identityProviderId;
+
         return $this;
     }
     /**
@@ -279,17 +251,15 @@ class MappingResponse
      */
     public function getIdentityProviderName(): ?string
     {
-        return $this->identityProviderName;
+        return $this->identityProviderName ?? null;
     }
     /**
      * @param string|null $identityProviderName
-     *
-     * @return self
      */
     public function setIdentityProviderName(?string $identityProviderName): self
     {
-        $this->initialized['identityProviderName'] = true;
         $this->identityProviderName = $identityProviderName;
+
         return $this;
     }
     /**
@@ -297,17 +267,15 @@ class MappingResponse
      */
     public function getMatchRequestedEmail(): ?bool
     {
-        return $this->matchRequestedEmail;
+        return $this->matchRequestedEmail ?? null;
     }
     /**
      * @param bool|null $matchRequestedEmail
-     *
-     * @return self
      */
     public function setMatchRequestedEmail(?bool $matchRequestedEmail): self
     {
-        $this->initialized['matchRequestedEmail'] = true;
         $this->matchRequestedEmail = $matchRequestedEmail;
+
         return $this;
     }
     /**
@@ -315,17 +283,15 @@ class MappingResponse
      */
     public function getPrimaryClientId(): ?string
     {
-        return $this->primaryClientId;
+        return $this->primaryClientId ?? null;
     }
     /**
      * @param string|null $primaryClientId
-     *
-     * @return self
      */
     public function setPrimaryClientId(?string $primaryClientId): self
     {
-        $this->initialized['primaryClientId'] = true;
         $this->primaryClientId = $primaryClientId;
+
         return $this;
     }
     /**
@@ -333,17 +299,15 @@ class MappingResponse
      */
     public function getRememberDeviceDays(): ?int
     {
-        return $this->rememberDeviceDays;
+        return $this->rememberDeviceDays ?? null;
     }
     /**
      * @param int|null $rememberDeviceDays
-     *
-     * @return self
      */
     public function setRememberDeviceDays(?int $rememberDeviceDays): self
     {
-        $this->initialized['rememberDeviceDays'] = true;
         $this->rememberDeviceDays = $rememberDeviceDays;
+
         return $this;
     }
     /**
@@ -351,17 +315,15 @@ class MappingResponse
      */
     public function getRememberDeviceEnabled(): ?bool
     {
-        return $this->rememberDeviceEnabled;
+        return $this->rememberDeviceEnabled ?? null;
     }
     /**
      * @param bool|null $rememberDeviceEnabled
-     *
-     * @return self
      */
     public function setRememberDeviceEnabled(?bool $rememberDeviceEnabled): self
     {
-        $this->initialized['rememberDeviceEnabled'] = true;
         $this->rememberDeviceEnabled = $rememberDeviceEnabled;
+
         return $this;
     }
     /**
@@ -369,17 +331,15 @@ class MappingResponse
      */
     public function getRequire2fa(): ?bool
     {
-        return $this->require2fa;
+        return $this->require2fa ?? null;
     }
     /**
      * @param bool|null $require2fa
-     *
-     * @return self
      */
     public function setRequire2fa(?bool $require2fa): self
     {
-        $this->initialized['require2fa'] = true;
         $this->require2fa = $require2fa;
+
         return $this;
     }
     /**
@@ -387,17 +347,15 @@ class MappingResponse
      */
     public function getRequiredOidcTenantId(): ?string
     {
-        return $this->requiredOidcTenantId;
+        return $this->requiredOidcTenantId ?? null;
     }
     /**
      * @param string|null $requiredOidcTenantId
-     *
-     * @return self
      */
     public function setRequiredOidcTenantId(?string $requiredOidcTenantId): self
     {
-        $this->initialized['requiredOidcTenantId'] = true;
         $this->requiredOidcTenantId = $requiredOidcTenantId;
+
         return $this;
     }
     /**
@@ -405,17 +363,15 @@ class MappingResponse
      */
     public function getScopeType(): ?string
     {
-        return $this->scopeType;
+        return $this->scopeType ?? null;
     }
     /**
      * @param string|null $scopeType
-     *
-     * @return self
      */
     public function setScopeType(?string $scopeType): self
     {
-        $this->initialized['scopeType'] = true;
         $this->scopeType = $scopeType;
+
         return $this;
     }
     /**
@@ -423,17 +379,15 @@ class MappingResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

@@ -5,51 +5,41 @@ namespace Logres\Generated\Model;
 class DocResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $content;
+    /**
+     * @var string|null
+     */
+    public ?string $slug;
+    /**
+     * @var string|null
+     */
+    public ?string $title;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $content;
-    /**
-     * @var string|null
-     */
-    protected $slug;
-    /**
-     * @var string|null
-     */
-    protected $title;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -57,17 +47,15 @@ class DocResponse
      */
     public function getContent(): ?string
     {
-        return $this->content;
+        return $this->content ?? null;
     }
     /**
      * @param string|null $content
-     *
-     * @return self
      */
     public function setContent(?string $content): self
     {
-        $this->initialized['content'] = true;
         $this->content = $content;
+
         return $this;
     }
     /**
@@ -75,17 +63,15 @@ class DocResponse
      */
     public function getSlug(): ?string
     {
-        return $this->slug;
+        return $this->slug ?? null;
     }
     /**
      * @param string|null $slug
-     *
-     * @return self
      */
     public function setSlug(?string $slug): self
     {
-        $this->initialized['slug'] = true;
         $this->slug = $slug;
+
         return $this;
     }
     /**
@@ -93,17 +79,15 @@ class DocResponse
      */
     public function getTitle(): ?string
     {
-        return $this->title;
+        return $this->title ?? null;
     }
     /**
      * @param string|null $title
-     *
-     * @return self
      */
     public function setTitle(?string $title): self
     {
-        $this->initialized['title'] = true;
         $this->title = $title;
+
         return $this;
     }
 }

@@ -5,55 +5,45 @@ namespace Logres\Generated\Model;
 class WebauthnAuthenticateCompleteResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $email;
+    public ?string $email;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $principalId;
+    public ?string $principalId;
     /**
      * @var list<string>|null
      */
-    protected $roles;
+    public ?array $roles;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -61,17 +51,15 @@ class WebauthnAuthenticateCompleteResponse
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -79,17 +67,15 @@ class WebauthnAuthenticateCompleteResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class WebauthnAuthenticateCompleteResponse
      */
     public function getPrincipalId(): ?string
     {
-        return $this->principalId;
+        return $this->principalId ?? null;
     }
     /**
      * @param string|null $principalId
-     *
-     * @return self
      */
     public function setPrincipalId(?string $principalId): self
     {
-        $this->initialized['principalId'] = true;
         $this->principalId = $principalId;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class WebauthnAuthenticateCompleteResponse
      */
     public function getRoles(): ?array
     {
-        return $this->roles;
+        return $this->roles ?? null;
     }
     /**
      * @param list<string>|null $roles
-     *
-     * @return self
      */
     public function setRoles(?array $roles): self
     {
-        $this->initialized['roles'] = true;
         $this->roles = $roles;
+
         return $this;
     }
 }

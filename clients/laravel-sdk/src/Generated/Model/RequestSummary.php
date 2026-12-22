@@ -5,57 +5,51 @@ namespace Logres\Generated\Model;
 class RequestSummary
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var bool|null
      */
-    protected $bearer;
+    public ?bool $bearer;
     /**
      * @var list<string>|null
      */
-    protected $headers;
+    public ?array $headers;
     /**
      * @var bool|null
      */
-    protected $signature;
+    public ?bool $signature;
     /**
      * @var string|null
      */
-    protected $signedBy;
+    public ?string $signedBy;
     /**
      * @var string|null
      */
-    protected $target;
+    public ?string $target;
     /**
      * @var string|null
      */
-    protected $timestamp;
+    public ?string $timestamp;
     /**
      * @var string|null
      */
-    protected $unsignedReason;
+    public ?string $unsignedReason;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return bool|null
      */
     public function getBearer(): ?bool
     {
-        return $this->bearer;
+        return $this->bearer ?? null;
     }
     /**
      * @param bool|null $bearer
-     *
-     * @return self
      */
     public function setBearer(?bool $bearer): self
     {
-        $this->initialized['bearer'] = true;
         $this->bearer = $bearer;
+
         return $this;
     }
     /**
@@ -63,17 +57,15 @@ class RequestSummary
      */
     public function getHeaders(): ?array
     {
-        return $this->headers;
+        return $this->headers ?? null;
     }
     /**
      * @param list<string>|null $headers
-     *
-     * @return self
      */
     public function setHeaders(?array $headers): self
     {
-        $this->initialized['headers'] = true;
         $this->headers = $headers;
+
         return $this;
     }
     /**
@@ -81,17 +73,15 @@ class RequestSummary
      */
     public function getSignature(): ?bool
     {
-        return $this->signature;
+        return $this->signature ?? null;
     }
     /**
      * @param bool|null $signature
-     *
-     * @return self
      */
     public function setSignature(?bool $signature): self
     {
-        $this->initialized['signature'] = true;
         $this->signature = $signature;
+
         return $this;
     }
     /**
@@ -99,17 +89,15 @@ class RequestSummary
      */
     public function getSignedBy(): ?string
     {
-        return $this->signedBy;
+        return $this->signedBy ?? null;
     }
     /**
      * @param string|null $signedBy
-     *
-     * @return self
      */
     public function setSignedBy(?string $signedBy): self
     {
-        $this->initialized['signedBy'] = true;
         $this->signedBy = $signedBy;
+
         return $this;
     }
     /**
@@ -117,17 +105,15 @@ class RequestSummary
      */
     public function getTarget(): ?string
     {
-        return $this->target;
+        return $this->target ?? null;
     }
     /**
      * @param string|null $target
-     *
-     * @return self
      */
     public function setTarget(?string $target): self
     {
-        $this->initialized['target'] = true;
         $this->target = $target;
+
         return $this;
     }
     /**
@@ -135,17 +121,15 @@ class RequestSummary
      */
     public function getTimestamp(): ?string
     {
-        return $this->timestamp;
+        return $this->timestamp ?? null;
     }
     /**
      * @param string|null $timestamp
-     *
-     * @return self
      */
     public function setTimestamp(?string $timestamp): self
     {
-        $this->initialized['timestamp'] = true;
         $this->timestamp = $timestamp;
+
         return $this;
     }
     /**
@@ -153,17 +137,15 @@ class RequestSummary
      */
     public function getUnsignedReason(): ?string
     {
-        return $this->unsignedReason;
+        return $this->unsignedReason ?? null;
     }
     /**
      * @param string|null $unsignedReason
-     *
-     * @return self
      */
     public function setUnsignedReason(?string $unsignedReason): self
     {
-        $this->initialized['unsignedReason'] = true;
         $this->unsignedReason = $unsignedReason;
+
         return $this;
     }
 }

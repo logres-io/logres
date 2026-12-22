@@ -5,71 +5,61 @@ namespace Logres\Generated\Model;
 class PortalUserResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var bool|null
+     */
+    public ?bool $created;
+    /**
+     * @var bool|null
+     */
+    public ?bool $hasPassword;
+    /**
+     * @var string|null
+     */
+    public ?string $identityId;
+    /**
+     * @var string|null
+     */
+    public ?string $inviteUrl;
+    /**
+     * @var bool|null
+     */
+    public ?bool $invited;
+    /**
+     * @var string|null
+     */
+    public ?string $portalAppCode;
+    /**
+     * @var bool|null
+     */
+    public ?bool $ssoManaged;
+    /**
+     * @var string|null
+     */
+    public ?string $state;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var bool|null
-     */
-    protected $created;
-    /**
-     * @var bool|null
-     */
-    protected $hasPassword;
-    /**
-     * @var string|null
-     */
-    protected $identityId;
-    /**
-     * @var string|null
-     */
-    protected $inviteUrl;
-    /**
-     * @var bool|null
-     */
-    protected $invited;
-    /**
-     * @var string|null
-     */
-    protected $portalAppCode;
-    /**
-     * @var bool|null
-     */
-    protected $ssoManaged;
-    /**
-     * @var string|null
-     */
-    protected $state;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -77,17 +67,15 @@ class PortalUserResponse
      */
     public function getCreated(): ?bool
     {
-        return $this->created;
+        return $this->created ?? null;
     }
     /**
      * @param bool|null $created
-     *
-     * @return self
      */
     public function setCreated(?bool $created): self
     {
-        $this->initialized['created'] = true;
         $this->created = $created;
+
         return $this;
     }
     /**
@@ -95,17 +83,15 @@ class PortalUserResponse
      */
     public function getHasPassword(): ?bool
     {
-        return $this->hasPassword;
+        return $this->hasPassword ?? null;
     }
     /**
      * @param bool|null $hasPassword
-     *
-     * @return self
      */
     public function setHasPassword(?bool $hasPassword): self
     {
-        $this->initialized['hasPassword'] = true;
         $this->hasPassword = $hasPassword;
+
         return $this;
     }
     /**
@@ -113,17 +99,15 @@ class PortalUserResponse
      */
     public function getIdentityId(): ?string
     {
-        return $this->identityId;
+        return $this->identityId ?? null;
     }
     /**
      * @param string|null $identityId
-     *
-     * @return self
      */
     public function setIdentityId(?string $identityId): self
     {
-        $this->initialized['identityId'] = true;
         $this->identityId = $identityId;
+
         return $this;
     }
     /**
@@ -131,17 +115,15 @@ class PortalUserResponse
      */
     public function getInviteUrl(): ?string
     {
-        return $this->inviteUrl;
+        return $this->inviteUrl ?? null;
     }
     /**
      * @param string|null $inviteUrl
-     *
-     * @return self
      */
     public function setInviteUrl(?string $inviteUrl): self
     {
-        $this->initialized['inviteUrl'] = true;
         $this->inviteUrl = $inviteUrl;
+
         return $this;
     }
     /**
@@ -149,17 +131,15 @@ class PortalUserResponse
      */
     public function getInvited(): ?bool
     {
-        return $this->invited;
+        return $this->invited ?? null;
     }
     /**
      * @param bool|null $invited
-     *
-     * @return self
      */
     public function setInvited(?bool $invited): self
     {
-        $this->initialized['invited'] = true;
         $this->invited = $invited;
+
         return $this;
     }
     /**
@@ -167,17 +147,15 @@ class PortalUserResponse
      */
     public function getPortalAppCode(): ?string
     {
-        return $this->portalAppCode;
+        return $this->portalAppCode ?? null;
     }
     /**
      * @param string|null $portalAppCode
-     *
-     * @return self
      */
     public function setPortalAppCode(?string $portalAppCode): self
     {
-        $this->initialized['portalAppCode'] = true;
         $this->portalAppCode = $portalAppCode;
+
         return $this;
     }
     /**
@@ -185,17 +163,15 @@ class PortalUserResponse
      */
     public function getSsoManaged(): ?bool
     {
-        return $this->ssoManaged;
+        return $this->ssoManaged ?? null;
     }
     /**
      * @param bool|null $ssoManaged
-     *
-     * @return self
      */
     public function setSsoManaged(?bool $ssoManaged): self
     {
-        $this->initialized['ssoManaged'] = true;
         $this->ssoManaged = $ssoManaged;
+
         return $this;
     }
     /**
@@ -203,17 +179,15 @@ class PortalUserResponse
      */
     public function getState(): ?string
     {
-        return $this->state;
+        return $this->state ?? null;
     }
     /**
      * @param string|null $state
-     *
-     * @return self
      */
     public function setState(?string $state): self
     {
-        $this->initialized['state'] = true;
         $this->state = $state;
+
         return $this;
     }
 }

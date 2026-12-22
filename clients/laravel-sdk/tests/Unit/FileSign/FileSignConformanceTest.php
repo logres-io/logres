@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Logres\Tests\Unit\FileSign;
 
+use Logres\Auth\Support\JwtSignature;
 use Logres\FileSign\FileSignException;
 use Logres\FileSign\FileSignVerifier;
 use PHPUnit\Framework\TestCase;
@@ -43,10 +44,7 @@ final class FileSignConformanceTest extends TestCase
             } catch (FileSignException $e) {
                 $got = $e->reason();
             }
-            self::assertSame($c['expect'], $got, $c['name']);
-            if ($got === 'valid') {
-                self::assertSame((bool) ($c['expectHybrid'] ?? false), $hybrid, $c['name'] . ' hybrid');
-            }
+            self::assertOutcome($c, $got, $hybrid);
         }
     }
 
@@ -74,14 +72,48 @@ final class FileSignConformanceTest extends TestCase
                 } catch (FileSignException $e) {
                     $got = $e->reason();
                 }
-                self::assertSame($c['expect'], $got, $c['name']);
-                if ($got === 'valid') {
-                    self::assertSame((bool) ($c['expectHybrid'] ?? false), $hybrid, $c['name'] . ' hybrid');
-                }
+                self::assertOutcome($c, $got, $hybrid);
             } finally {
                 @unlink($tmp);
             }
         }
+    }
+
+    /**
+     * The vector's outcome. Where this PHP cannot verify ML-DSA-65 (8.3, or OpenSSL below 3.5) those
+     * signatures count for nothing: a case valid under the classical policy stays valid but is not
+     * hybrid, and one that needs such a signature, or is refused anyway, is refused, for whatever reason.
+     *
+     * @param array<string, mixed> $c
+     */
+    private static function assertOutcome(array $c, string $got, bool $hybrid): void
+    {
+        $mlDsa = JwtSignature::mlDsaSupported();
+        $usesMlDsa = !empty($c['expectHybrid']) || in_array($c['policy'] ?? 'classical', ['hybrid', 'pq'], true)
+            || in_array('ML-DSA-65', array_column($c['envelope']['signatures'] ?? [], 'alg'), true);
+        if (!$mlDsa && $usesMlDsa && !($c['expect'] === 'valid' && ($c['policy'] ?? 'classical') === 'classical')) {
+            self::assertNotSame('valid', $got, $c['name']);
+            return;
+        }
+        self::assertSame($c['expect'], $got, $c['name']);
+        if ($got === 'valid') {
+            self::assertSame($mlDsa && !empty($c['expectHybrid']), $hybrid, $c['name'] . ' hybrid');
+        }
+    }
+
+    /** Every PHP accepts a hybrid envelope under the classical policy, able to check ML-DSA-65 or not. */
+    public function testClassicalPolicyAcceptsAHybridEnvelope(): void
+    {
+        $raw = file_get_contents(__DIR__ . '/../../Fixtures/filesign/fcsig-v1.json');
+        self::assertIsString($raw);
+        $v = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        $cases = array_values(array_filter($v['cases'], static fn (array $c): bool => $c['expect'] === 'valid' && !empty($c['expectHybrid'])));
+        self::assertNotEmpty($cases);
+
+        $vm = FileSignVerifier::fromJwks($v['jwks'])
+            ->verifyEnvelope(json_encode($cases[0]['envelope'], JSON_THROW_ON_ERROR), ['policy' => 'classical']);
+
+        self::assertSame(JwtSignature::mlDsaSupported(), $vm['hybrid']);
     }
 
     public function testSkipsUnsupportedMlDsaKeyUnderClassicalPolicyAndFailsClosedForHybridPq(): void

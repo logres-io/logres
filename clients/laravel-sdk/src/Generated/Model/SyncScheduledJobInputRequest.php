@@ -5,77 +5,71 @@ namespace Logres\Generated\Model;
 class SyncScheduledJobInputRequest
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var bool|null
      */
-    protected $concurrent;
+    public ?bool $concurrent;
     /**
      * @var list<string>|null
      */
-    protected $crons;
+    public ?array $crons;
     /**
      * Default 3 when omitted
      *
      * @var int|null
      */
-    protected $deliveryMaxAttempts;
+    public ?int $deliveryMaxAttempts;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var mixed|null
      */
-    protected $payload;
+    public $payload;
     /**
      * @var string|null
      */
-    protected $targetUrl;
+    public ?string $targetUrl;
     /**
      * @var int|null
      */
-    protected $timeoutSeconds;
+    public ?int $timeoutSeconds;
     /**
      * IANA timezone (default UTC)
      *
      * @var string|null
      */
-    protected $timezone;
+    public ?string $timezone;
     /**
      * @var bool|null
      */
-    protected $tracksCompletion;
+    public ?bool $tracksCompletion;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -83,17 +77,15 @@ class SyncScheduledJobInputRequest
      */
     public function getConcurrent(): ?bool
     {
-        return $this->concurrent;
+        return $this->concurrent ?? null;
     }
     /**
      * @param bool|null $concurrent
-     *
-     * @return self
      */
     public function setConcurrent(?bool $concurrent): self
     {
-        $this->initialized['concurrent'] = true;
         $this->concurrent = $concurrent;
+
         return $this;
     }
     /**
@@ -101,39 +93,31 @@ class SyncScheduledJobInputRequest
      */
     public function getCrons(): ?array
     {
-        return $this->crons;
+        return $this->crons ?? null;
     }
     /**
      * @param list<string>|null $crons
-     *
-     * @return self
      */
     public function setCrons(?array $crons): self
     {
-        $this->initialized['crons'] = true;
         $this->crons = $crons;
+
         return $this;
     }
     /**
-     * Default 3 when omitted
-     *
      * @return int|null
      */
     public function getDeliveryMaxAttempts(): ?int
     {
-        return $this->deliveryMaxAttempts;
+        return $this->deliveryMaxAttempts ?? null;
     }
     /**
-     * Default 3 when omitted
-     *
      * @param int|null $deliveryMaxAttempts
-     *
-     * @return self
      */
     public function setDeliveryMaxAttempts(?int $deliveryMaxAttempts): self
     {
-        $this->initialized['deliveryMaxAttempts'] = true;
         $this->deliveryMaxAttempts = $deliveryMaxAttempts;
+
         return $this;
     }
     /**
@@ -141,17 +125,15 @@ class SyncScheduledJobInputRequest
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -159,35 +141,31 @@ class SyncScheduledJobInputRequest
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getPayload()
     {
-        return $this->payload;
+        return $this->payload ?? null;
     }
     /**
-     * @param mixed $payload
-     *
-     * @return self
+     * @param mixed|null $payload
      */
     public function setPayload($payload): self
     {
-        $this->initialized['payload'] = true;
         $this->payload = $payload;
+
         return $this;
     }
     /**
@@ -195,17 +173,15 @@ class SyncScheduledJobInputRequest
      */
     public function getTargetUrl(): ?string
     {
-        return $this->targetUrl;
+        return $this->targetUrl ?? null;
     }
     /**
      * @param string|null $targetUrl
-     *
-     * @return self
      */
     public function setTargetUrl(?string $targetUrl): self
     {
-        $this->initialized['targetUrl'] = true;
         $this->targetUrl = $targetUrl;
+
         return $this;
     }
     /**
@@ -213,39 +189,31 @@ class SyncScheduledJobInputRequest
      */
     public function getTimeoutSeconds(): ?int
     {
-        return $this->timeoutSeconds;
+        return $this->timeoutSeconds ?? null;
     }
     /**
      * @param int|null $timeoutSeconds
-     *
-     * @return self
      */
     public function setTimeoutSeconds(?int $timeoutSeconds): self
     {
-        $this->initialized['timeoutSeconds'] = true;
         $this->timeoutSeconds = $timeoutSeconds;
+
         return $this;
     }
     /**
-     * IANA timezone (default UTC)
-     *
      * @return string|null
      */
     public function getTimezone(): ?string
     {
-        return $this->timezone;
+        return $this->timezone ?? null;
     }
     /**
-     * IANA timezone (default UTC)
-     *
      * @param string|null $timezone
-     *
-     * @return self
      */
     public function setTimezone(?string $timezone): self
     {
-        $this->initialized['timezone'] = true;
         $this->timezone = $timezone;
+
         return $this;
     }
     /**
@@ -253,17 +221,15 @@ class SyncScheduledJobInputRequest
      */
     public function getTracksCompletion(): ?bool
     {
-        return $this->tracksCompletion;
+        return $this->tracksCompletion ?? null;
     }
     /**
      * @param bool|null $tracksCompletion
-     *
-     * @return self
      */
     public function setTracksCompletion(?bool $tracksCompletion): self
     {
-        $this->initialized['tracksCompletion'] = true;
         $this->tracksCompletion = $tracksCompletion;
+
         return $this;
     }
 }

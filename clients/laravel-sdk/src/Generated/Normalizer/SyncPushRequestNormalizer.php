@@ -29,28 +29,31 @@ class SyncPushRequestNormalizer implements DenormalizerInterface, NormalizerInte
     {
         $object = new \Logres\Generated\Model\SyncPushRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncPushRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('keys', $data) && $data['keys'] !== null) {
-            $object->setKeys($this->denormalizer->denormalize($data['keys'], \Logres\Generated\Model\SyncPushKeysRequest::class, 'json', $context));
+            $object->keys = $this->denormalizer->denormalize($data['keys'], \Logres\Generated\Model\SyncPushKeysRequest::class, 'json', $context);
             unset($data['keys']);
         }
-        elseif (\array_key_exists('keys', $data) && $data['keys'] === null) {
-            $object->setKeys(null);
+        elseif (\array_key_exists('keys', $data)) {
+            $object->keys = null;
             unset($data['keys']);
         }
         if (\array_key_exists('rules', $data) && $data['rules'] !== null) {
@@ -58,11 +61,11 @@ class SyncPushRequestNormalizer implements DenormalizerInterface, NormalizerInte
             foreach ($data['rules'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SyncPushRuleRequest::class, 'json', $context);
             }
-            $object->setRules($values);
+            $object->rules = $values;
             unset($data['rules']);
         }
-        elseif (\array_key_exists('rules', $data) && $data['rules'] === null) {
-            $object->setRules(null);
+        elseif (\array_key_exists('rules', $data)) {
+            $object->rules = null;
             unset($data['rules']);
         }
         foreach ($data as $key => $value_1) {
@@ -75,12 +78,18 @@ class SyncPushRequestNormalizer implements DenormalizerInterface, NormalizerInte
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['keys'] = $data->getKeys() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getKeys(), 'json', $context));
-        $values = [];
-        foreach ($data->getRules() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->keys ?? null)) {
+            $normalized = $this->normalizer->normalize($data->keys, 'json', $context);
+            $dataArray['keys'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
         }
-        $dataArray['rules'] = $values;
+        if (null !== ($data->rules ?? null)) {
+            $values = [];
+            foreach ($data->rules as $value) {
+                $normalized_1 = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
+            }
+            $dataArray['rules'] = $values;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_1;

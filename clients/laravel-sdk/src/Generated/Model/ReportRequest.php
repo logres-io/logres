@@ -8,59 +8,53 @@ class ReportRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<Failure>|null
      */
-    protected $failures;
+    public ?array $failures;
     /**
      * @var list<ExchangeWindow>|null
      */
-    protected $metrics;
+    public ?array $metrics;
     /**
      * @var list<RouteState>|null
      */
-    protected $routes;
+    public ?array $routes;
     /**
      * @var string|null
      */
-    protected $runtimeId;
+    public ?string $runtimeId;
     /**
      * @var list<TestAnswer>|null
      */
-    protected $tests;
+    public ?array $tests;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'failures' => 'failures', 'metrics' => 'metrics', 'routes' => 'routes', 'runtimeId' => 'runtimeId', 'tests' => 'tests'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -68,17 +62,15 @@ class ReportRequest implements AdditionalPropertiesInterface
      */
     public function getFailures(): ?array
     {
-        return $this->failures;
+        return $this->failures ?? null;
     }
     /**
      * @param list<Failure>|null $failures
-     *
-     * @return self
      */
     public function setFailures(?array $failures): self
     {
-        $this->initialized['failures'] = true;
         $this->failures = $failures;
+
         return $this;
     }
     /**
@@ -86,17 +78,15 @@ class ReportRequest implements AdditionalPropertiesInterface
      */
     public function getMetrics(): ?array
     {
-        return $this->metrics;
+        return $this->metrics ?? null;
     }
     /**
      * @param list<ExchangeWindow>|null $metrics
-     *
-     * @return self
      */
     public function setMetrics(?array $metrics): self
     {
-        $this->initialized['metrics'] = true;
         $this->metrics = $metrics;
+
         return $this;
     }
     /**
@@ -104,17 +94,15 @@ class ReportRequest implements AdditionalPropertiesInterface
      */
     public function getRoutes(): ?array
     {
-        return $this->routes;
+        return $this->routes ?? null;
     }
     /**
      * @param list<RouteState>|null $routes
-     *
-     * @return self
      */
     public function setRoutes(?array $routes): self
     {
-        $this->initialized['routes'] = true;
         $this->routes = $routes;
+
         return $this;
     }
     /**
@@ -122,17 +110,15 @@ class ReportRequest implements AdditionalPropertiesInterface
      */
     public function getRuntimeId(): ?string
     {
-        return $this->runtimeId;
+        return $this->runtimeId ?? null;
     }
     /**
      * @param string|null $runtimeId
-     *
-     * @return self
      */
     public function setRuntimeId(?string $runtimeId): self
     {
-        $this->initialized['runtimeId'] = true;
         $this->runtimeId = $runtimeId;
+
         return $this;
     }
     /**
@@ -140,21 +126,15 @@ class ReportRequest implements AdditionalPropertiesInterface
      */
     public function getTests(): ?array
     {
-        return $this->tests;
+        return $this->tests ?? null;
     }
     /**
      * @param list<TestAnswer>|null $tests
-     *
-     * @return self
      */
     public function setTests(?array $tests): self
     {
-        $this->initialized['tests'] = true;
         $this->tests = $tests;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'failures' => ['failures', 'getFailures', 'setFailures'], 'metrics' => ['metrics', 'getMetrics', 'setMetrics'], 'routes' => ['routes', 'getRoutes', 'setRoutes'], 'runtimeId' => ['runtimeId', 'getRuntimeId', 'setRuntimeId'], 'tests' => ['tests', 'getTests', 'setTests']];
     }
 }

@@ -29,56 +29,64 @@ class SnapshotNormalizer implements DenormalizerInterface, NormalizerInterface, 
     {
         $object = new \Logres\Generated\Model\Snapshot();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\Snapshot::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('application', $data) && $data['application'] !== null) {
-            $object->setApplication($data['application']);
+            $object->application = $data['application'];
         }
-        elseif (\array_key_exists('application', $data) && $data['application'] === null) {
-            $object->setApplication(null);
+        elseif (\array_key_exists('application', $data)) {
+            $object->application = null;
         }
         if (\array_key_exists('flags', $data) && $data['flags'] !== null) {
             $values = [];
             foreach ($data['flags'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SnapshotFlagState::class, 'json', $context);
             }
-            $object->setFlags($values);
+            $object->flags = $values;
         }
-        elseif (\array_key_exists('flags', $data) && $data['flags'] === null) {
-            $object->setFlags(null);
+        elseif (\array_key_exists('flags', $data)) {
+            $object->flags = null;
         }
         if (\array_key_exists('revision', $data) && $data['revision'] !== null) {
-            $object->setRevision($data['revision']);
+            $object->revision = $data['revision'];
         }
-        elseif (\array_key_exists('revision', $data) && $data['revision'] === null) {
-            $object->setRevision(null);
+        elseif (\array_key_exists('revision', $data)) {
+            $object->revision = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('application') && null !== $data->getApplication()) {
-            $dataArray['application'] = $data->getApplication();
+        if (array_key_exists('application', get_object_vars($data)) && null !== ($data->application ?? null)) {
+            $dataArray['application'] = $data->application;
         }
-        $values = [];
-        foreach ($data->getFlags() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->flags ?? null)) {
+            $values = [];
+            foreach ($data->flags as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['flags'] = $values;
         }
-        $dataArray['flags'] = $values;
-        $dataArray['revision'] = $data->getRevision();
+        if (null !== ($data->revision ?? null)) {
+            $dataArray['revision'] = $data->revision;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

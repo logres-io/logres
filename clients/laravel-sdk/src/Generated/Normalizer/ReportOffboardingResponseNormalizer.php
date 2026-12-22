@@ -29,24 +29,27 @@ class ReportOffboardingResponseNormalizer implements DenormalizerInterface, Norm
     {
         $object = new \Logres\Generated\Model\ReportOffboardingResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ReportOffboardingResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('reportedAt', $data) && $data['reportedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['reportedAt']);
             if (false === $date) {
-                if (is_string($data['reportedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['reportedAt'])) {
+                if (is_string($data['reportedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['reportedAt'])) {
                     try {
                         $date = new \DateTime($data['reportedAt']);
                     } catch (\Exception) {
@@ -56,17 +59,19 @@ class ReportOffboardingResponseNormalizer implements DenormalizerInterface, Norm
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['reportedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setReportedAt($date);
+            $object->reportedAt = $date;
         }
-        elseif (\array_key_exists('reportedAt', $data) && $data['reportedAt'] === null) {
-            $object->setReportedAt(null);
+        elseif (\array_key_exists('reportedAt', $data)) {
+            $object->reportedAt = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['reportedAt'] = $data->getReportedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->reportedAt ?? null)) {
+            $dataArray['reportedAt'] = $data->reportedAt->format('000000' === $data->reportedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

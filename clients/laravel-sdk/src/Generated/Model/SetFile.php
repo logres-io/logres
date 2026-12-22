@@ -5,37 +5,31 @@ namespace Logres\Generated\Model;
 class SetFile
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $content;
+    /**
+     * @var string|null
+     */
+    public ?string $path;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $content;
-    /**
-     * @var string|null
-     */
-    protected $path;
     /**
      * @return string|null
      */
     public function getContent(): ?string
     {
-        return $this->content;
+        return $this->content ?? null;
     }
     /**
      * @param string|null $content
-     *
-     * @return self
      */
     public function setContent(?string $content): self
     {
-        $this->initialized['content'] = true;
         $this->content = $content;
+
         return $this;
     }
     /**
@@ -43,17 +37,15 @@ class SetFile
      */
     public function getPath(): ?string
     {
-        return $this->path;
+        return $this->path ?? null;
     }
     /**
      * @param string|null $path
-     *
-     * @return self
      */
     public function setPath(?string $path): self
     {
-        $this->initialized['path'] = true;
         $this->path = $path;
+
         return $this;
     }
 }

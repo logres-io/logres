@@ -29,12 +29,15 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\FieldWorkerResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\FieldWorkerResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('canImpersonate', $data) && \is_int($data['canImpersonate'])) {
@@ -62,49 +65,49 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
             $data['pinChangeRequired'] = (bool) $data['pinChangeRequired'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('apps', $data) && $data['apps'] !== null) {
             $values = [];
             foreach ($data['apps'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\FieldWorkerAppRef::class, 'json', $context);
             }
-            $object->setApps($values);
+            $object->apps = $values;
         }
-        elseif (\array_key_exists('apps', $data) && $data['apps'] === null) {
-            $object->setApps(null);
+        elseif (\array_key_exists('apps', $data)) {
+            $object->apps = null;
         }
         if (\array_key_exists('badge', $data) && $data['badge'] !== null) {
-            $object->setBadge($this->denormalizer->denormalize($data['badge'], \Logres\Generated\Model\FieldWorkerBadgeRef::class, 'json', $context));
+            $object->badge = $this->denormalizer->denormalize($data['badge'], \Logres\Generated\Model\FieldWorkerBadgeRef::class, 'json', $context);
         }
-        elseif (\array_key_exists('badge', $data) && $data['badge'] === null) {
-            $object->setBadge(null);
+        elseif (\array_key_exists('badge', $data)) {
+            $object->badge = null;
         }
         if (\array_key_exists('canImpersonate', $data) && $data['canImpersonate'] !== null) {
-            $object->setCanImpersonate($data['canImpersonate']);
+            $object->canImpersonate = $data['canImpersonate'];
         }
-        elseif (\array_key_exists('canImpersonate', $data) && $data['canImpersonate'] === null) {
-            $object->setCanImpersonate(null);
+        elseif (\array_key_exists('canImpersonate', $data)) {
+            $object->canImpersonate = null;
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('created', $data) && $data['created'] !== null) {
-            $object->setCreated($data['created']);
+            $object->created = $data['created'];
         }
-        elseif (\array_key_exists('created', $data) && $data['created'] === null) {
-            $object->setCreated(null);
+        elseif (\array_key_exists('created', $data)) {
+            $object->created = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -114,57 +117,57 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('email', $data) && $data['email'] !== null) {
-            $object->setEmail($data['email']);
+            $object->email = $data['email'];
         }
-        elseif (\array_key_exists('email', $data) && $data['email'] === null) {
-            $object->setEmail(null);
+        elseif (\array_key_exists('email', $data)) {
+            $object->email = null;
         }
         if (\array_key_exists('failedSinceSuccess', $data) && $data['failedSinceSuccess'] !== null) {
-            $object->setFailedSinceSuccess($data['failedSinceSuccess']);
+            $object->failedSinceSuccess = $data['failedSinceSuccess'];
         }
-        elseif (\array_key_exists('failedSinceSuccess', $data) && $data['failedSinceSuccess'] === null) {
-            $object->setFailedSinceSuccess(null);
+        elseif (\array_key_exists('failedSinceSuccess', $data)) {
+            $object->failedSinceSuccess = null;
         }
         if (\array_key_exists('hardLocked', $data) && $data['hardLocked'] !== null) {
-            $object->setHardLocked($data['hardLocked']);
+            $object->hardLocked = $data['hardLocked'];
         }
-        elseif (\array_key_exists('hardLocked', $data) && $data['hardLocked'] === null) {
-            $object->setHardLocked(null);
+        elseif (\array_key_exists('hardLocked', $data)) {
+            $object->hardLocked = null;
         }
         if (\array_key_exists('hasPin', $data) && $data['hasPin'] !== null) {
-            $object->setHasPin($data['hasPin']);
+            $object->hasPin = $data['hasPin'];
         }
-        elseif (\array_key_exists('hasPin', $data) && $data['hasPin'] === null) {
-            $object->setHasPin(null);
+        elseif (\array_key_exists('hasPin', $data)) {
+            $object->hasPin = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('isShared', $data) && $data['isShared'] !== null) {
-            $object->setIsShared($data['isShared']);
+            $object->isShared = $data['isShared'];
         }
-        elseif (\array_key_exists('isShared', $data) && $data['isShared'] === null) {
-            $object->setIsShared(null);
+        elseif (\array_key_exists('isShared', $data)) {
+            $object->isShared = null;
         }
         if (\array_key_exists('isTest', $data) && $data['isTest'] !== null) {
-            $object->setIsTest($data['isTest']);
+            $object->isTest = $data['isTest'];
         }
-        elseif (\array_key_exists('isTest', $data) && $data['isTest'] === null) {
-            $object->setIsTest(null);
+        elseif (\array_key_exists('isTest', $data)) {
+            $object->isTest = null;
         }
         if (\array_key_exists('lastLoginAt', $data) && $data['lastLoginAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['lastLoginAt']);
             if (false === $date_1) {
-                if (is_string($data['lastLoginAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['lastLoginAt'])) {
+                if (is_string($data['lastLoginAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['lastLoginAt'])) {
                     try {
                         $date_1 = new \DateTime($data['lastLoginAt']);
                     } catch (\Exception) {
@@ -174,27 +177,27 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastLoginAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setLastLoginAt($date_1);
+            $object->lastLoginAt = $date_1;
         }
-        elseif (\array_key_exists('lastLoginAt', $data) && $data['lastLoginAt'] === null) {
-            $object->setLastLoginAt(null);
+        elseif (\array_key_exists('lastLoginAt', $data)) {
+            $object->lastLoginAt = null;
         }
         if (\array_key_exists('linkedPrincipal', $data) && $data['linkedPrincipal'] !== null) {
-            $object->setLinkedPrincipal($this->denormalizer->denormalize($data['linkedPrincipal'], \Logres\Generated\Model\FieldLinkedPrincipalRef::class, 'json', $context));
+            $object->linkedPrincipal = $this->denormalizer->denormalize($data['linkedPrincipal'], \Logres\Generated\Model\FieldLinkedPrincipalRef::class, 'json', $context);
         }
-        elseif (\array_key_exists('linkedPrincipal', $data) && $data['linkedPrincipal'] === null) {
-            $object->setLinkedPrincipal(null);
+        elseif (\array_key_exists('linkedPrincipal', $data)) {
+            $object->linkedPrincipal = null;
         }
         if (\array_key_exists('locked', $data) && $data['locked'] !== null) {
-            $object->setLocked($data['locked']);
+            $object->locked = $data['locked'];
         }
-        elseif (\array_key_exists('locked', $data) && $data['locked'] === null) {
-            $object->setLocked(null);
+        elseif (\array_key_exists('locked', $data)) {
+            $object->locked = null;
         }
         if (\array_key_exists('lockedUntil', $data) && $data['lockedUntil'] !== null) {
             $date_2 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['lockedUntil']);
             if (false === $date_2) {
-                if (is_string($data['lockedUntil']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['lockedUntil'])) {
+                if (is_string($data['lockedUntil']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['lockedUntil'])) {
                     try {
                         $date_2 = new \DateTime($data['lockedUntil']);
                     } catch (\Exception) {
@@ -204,45 +207,45 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lockedUntil'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setLockedUntil($date_2);
+            $object->lockedUntil = $date_2;
         }
-        elseif (\array_key_exists('lockedUntil', $data) && $data['lockedUntil'] === null) {
-            $object->setLockedUntil(null);
+        elseif (\array_key_exists('lockedUntil', $data)) {
+            $object->lockedUntil = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('phone', $data) && $data['phone'] !== null) {
-            $object->setPhone($data['phone']);
+            $object->phone = $data['phone'];
         }
-        elseif (\array_key_exists('phone', $data) && $data['phone'] === null) {
-            $object->setPhone(null);
+        elseif (\array_key_exists('phone', $data)) {
+            $object->phone = null;
         }
         if (\array_key_exists('photo', $data) && $data['photo'] !== null) {
-            $object->setPhoto($this->denormalizer->denormalize($data['photo'], \Logres\Generated\Model\FieldWorkerPhoto::class, 'json', $context));
+            $object->photo = $this->denormalizer->denormalize($data['photo'], \Logres\Generated\Model\FieldWorkerPhoto::class, 'json', $context);
         }
-        elseif (\array_key_exists('photo', $data) && $data['photo'] === null) {
-            $object->setPhoto(null);
+        elseif (\array_key_exists('photo', $data)) {
+            $object->photo = null;
         }
         if (\array_key_exists('pinChangeRequired', $data) && $data['pinChangeRequired'] !== null) {
-            $object->setPinChangeRequired($data['pinChangeRequired']);
+            $object->pinChangeRequired = $data['pinChangeRequired'];
         }
-        elseif (\array_key_exists('pinChangeRequired', $data) && $data['pinChangeRequired'] === null) {
-            $object->setPinChangeRequired(null);
+        elseif (\array_key_exists('pinChangeRequired', $data)) {
+            $object->pinChangeRequired = null;
         }
         if (\array_key_exists('status', $data) && $data['status'] !== null) {
-            $object->setStatus($data['status']);
+            $object->status = $data['status'];
         }
-        elseif (\array_key_exists('status', $data) && $data['status'] === null) {
-            $object->setStatus(null);
+        elseif (\array_key_exists('status', $data)) {
+            $object->status = null;
         }
         if (\array_key_exists('updatedAt', $data) && $data['updatedAt'] !== null) {
             $date_3 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['updatedAt']);
             if (false === $date_3) {
-                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
+                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
                     try {
                         $date_3 = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
@@ -252,60 +255,102 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setUpdatedAt($date_3);
+            $object->updatedAt = $date_3;
         }
-        elseif (\array_key_exists('updatedAt', $data) && $data['updatedAt'] === null) {
-            $object->setUpdatedAt(null);
+        elseif (\array_key_exists('updatedAt', $data)) {
+            $object->updatedAt = null;
         }
         if (\array_key_exists('workerCode', $data) && $data['workerCode'] !== null) {
-            $object->setWorkerCode($data['workerCode']);
+            $object->workerCode = $data['workerCode'];
         }
-        elseif (\array_key_exists('workerCode', $data) && $data['workerCode'] === null) {
-            $object->setWorkerCode(null);
+        elseif (\array_key_exists('workerCode', $data)) {
+            $object->workerCode = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getApps() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->apps ?? null)) {
+            $values = [];
+            foreach ($data->apps as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['apps'] = $values;
         }
-        $dataArray['apps'] = $values;
-        $dataArray['badge'] = $data->getBadge() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getBadge(), 'json', $context));
-        $dataArray['canImpersonate'] = $data->getCanImpersonate();
-        $dataArray['clientId'] = $data->getClientId();
-        if ($data->isInitialized('created') && null !== $data->getCreated()) {
-            $dataArray['created'] = $data->getCreated();
+        if (null !== ($data->badge ?? null)) {
+            $normalized_1 = $this->normalizer->normalize($data->badge, 'json', $context);
+            $dataArray['badge'] = \is_iterable($normalized_1) ? new \Logres\Generated\Runtime\JsonObject($normalized_1) : $normalized_1;
         }
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('email') && null !== $data->getEmail()) {
-            $dataArray['email'] = $data->getEmail();
+        if (null !== ($data->canImpersonate ?? null)) {
+            $dataArray['canImpersonate'] = $data->canImpersonate;
         }
-        $dataArray['failedSinceSuccess'] = $data->getFailedSinceSuccess();
-        $dataArray['hardLocked'] = $data->getHardLocked();
-        $dataArray['hasPin'] = $data->getHasPin();
-        $dataArray['id'] = $data->getId();
-        $dataArray['isShared'] = $data->getIsShared();
-        $dataArray['isTest'] = $data->getIsTest();
-        if ($data->isInitialized('lastLoginAt') && null !== $data->getLastLoginAt()) {
-            $dataArray['lastLoginAt'] = $data->getLastLoginAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        $dataArray['linkedPrincipal'] = $data->getLinkedPrincipal() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLinkedPrincipal(), 'json', $context));
-        $dataArray['locked'] = $data->getLocked();
-        if ($data->isInitialized('lockedUntil') && null !== $data->getLockedUntil()) {
-            $dataArray['lockedUntil'] = $data->getLockedUntil()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('created', get_object_vars($data)) && null !== ($data->created ?? null)) {
+            $dataArray['created'] = $data->created;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('phone') && null !== $data->getPhone()) {
-            $dataArray['phone'] = $data->getPhone();
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['photo'] = $data->getPhoto() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getPhoto(), 'json', $context));
-        $dataArray['pinChangeRequired'] = $data->getPinChangeRequired();
-        $dataArray['status'] = $data->getStatus();
-        $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['workerCode'] = $data->getWorkerCode();
+        if (array_key_exists('email', get_object_vars($data)) && null !== ($data->email ?? null)) {
+            $dataArray['email'] = $data->email;
+        }
+        if (null !== ($data->failedSinceSuccess ?? null)) {
+            $dataArray['failedSinceSuccess'] = $data->failedSinceSuccess;
+        }
+        if (null !== ($data->hardLocked ?? null)) {
+            $dataArray['hardLocked'] = $data->hardLocked;
+        }
+        if (null !== ($data->hasPin ?? null)) {
+            $dataArray['hasPin'] = $data->hasPin;
+        }
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->isShared ?? null)) {
+            $dataArray['isShared'] = $data->isShared;
+        }
+        if (null !== ($data->isTest ?? null)) {
+            $dataArray['isTest'] = $data->isTest;
+        }
+        if (array_key_exists('lastLoginAt', get_object_vars($data)) && null !== ($data->lastLoginAt ?? null)) {
+            $dataArray['lastLoginAt'] = $data->lastLoginAt->format('000000' === $data->lastLoginAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->linkedPrincipal ?? null)) {
+            $normalized_2 = $this->normalizer->normalize($data->linkedPrincipal, 'json', $context);
+            $dataArray['linkedPrincipal'] = \is_iterable($normalized_2) ? new \Logres\Generated\Runtime\JsonObject($normalized_2) : $normalized_2;
+        }
+        if (null !== ($data->locked ?? null)) {
+            $dataArray['locked'] = $data->locked;
+        }
+        if (array_key_exists('lockedUntil', get_object_vars($data)) && null !== ($data->lockedUntil ?? null)) {
+            $dataArray['lockedUntil'] = $data->lockedUntil->format('000000' === $data->lockedUntil->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (array_key_exists('phone', get_object_vars($data)) && null !== ($data->phone ?? null)) {
+            $dataArray['phone'] = $data->phone;
+        }
+        if (null !== ($data->photo ?? null)) {
+            $normalized_3 = $this->normalizer->normalize($data->photo, 'json', $context);
+            $dataArray['photo'] = \is_iterable($normalized_3) ? new \Logres\Generated\Runtime\JsonObject($normalized_3) : $normalized_3;
+        }
+        if (null !== ($data->pinChangeRequired ?? null)) {
+            $dataArray['pinChangeRequired'] = $data->pinChangeRequired;
+        }
+        if (null !== ($data->status ?? null)) {
+            $dataArray['status'] = $data->status;
+        }
+        if (null !== ($data->updatedAt ?? null)) {
+            $dataArray['updatedAt'] = $data->updatedAt->format('000000' === $data->updatedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->workerCode ?? null)) {
+            $dataArray['workerCode'] = $data->workerCode;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

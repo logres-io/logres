@@ -5,51 +5,41 @@ namespace Logres\Generated\Model;
 class InviteApplicationUserResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var bool|null
      */
-    protected $invitationSent;
+    public ?bool $invitationSent;
     /**
      * @var string|null
      */
-    protected $inviteLink;
+    public ?string $inviteLink;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -57,17 +47,15 @@ class InviteApplicationUserResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -75,17 +63,15 @@ class InviteApplicationUserResponse
      */
     public function getInvitationSent(): ?bool
     {
-        return $this->invitationSent;
+        return $this->invitationSent ?? null;
     }
     /**
      * @param bool|null $invitationSent
-     *
-     * @return self
      */
     public function setInvitationSent(?bool $invitationSent): self
     {
-        $this->initialized['invitationSent'] = true;
         $this->invitationSent = $invitationSent;
+
         return $this;
     }
     /**
@@ -93,17 +79,15 @@ class InviteApplicationUserResponse
      */
     public function getInviteLink(): ?string
     {
-        return $this->inviteLink;
+        return $this->inviteLink ?? null;
     }
     /**
      * @param string|null $inviteLink
-     *
-     * @return self
      */
     public function setInviteLink(?string $inviteLink): self
     {
-        $this->initialized['inviteLink'] = true;
         $this->inviteLink = $inviteLink;
+
         return $this;
     }
 }

@@ -8,71 +8,55 @@ class SyncOpenapiRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * The OpenAPI document (OpenAPI 3.x or Swagger 2.x)
      *
      * @var mixed|null
      */
-    protected $spec;
+    public $spec;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'spec' => 'spec'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * The OpenAPI document (OpenAPI 3.x or Swagger 2.x)
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getSpec()
     {
-        return $this->spec;
+        return $this->spec ?? null;
     }
     /**
-     * The OpenAPI document (OpenAPI 3.x or Swagger 2.x)
-     *
-     * @param mixed $spec
-     *
-     * @return self
+     * @param mixed|null $spec
      */
     public function setSpec($spec): self
     {
-        $this->initialized['spec'] = true;
         $this->spec = $spec;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'spec' => ['spec', 'getSpec', 'setSpec']];
     }
 }

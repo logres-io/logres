@@ -29,47 +29,55 @@ class ClientListResponseNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\ClientListResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ClientListResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('clients', $data) && $data['clients'] !== null) {
             $values = [];
             foreach ($data['clients'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\ClientResponse::class, 'json', $context);
             }
-            $object->setClients($values);
+            $object->clients = $values;
         }
-        elseif (\array_key_exists('clients', $data) && $data['clients'] === null) {
-            $object->setClients(null);
+        elseif (\array_key_exists('clients', $data)) {
+            $object->clients = null;
         }
         if (\array_key_exists('total', $data) && $data['total'] !== null) {
-            $object->setTotal($data['total']);
+            $object->total = $data['total'];
         }
-        elseif (\array_key_exists('total', $data) && $data['total'] === null) {
-            $object->setTotal(null);
+        elseif (\array_key_exists('total', $data)) {
+            $object->total = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getClients() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->clients ?? null)) {
+            $values = [];
+            foreach ($data->clients as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['clients'] = $values;
         }
-        $dataArray['clients'] = $values;
-        $dataArray['total'] = $data->getTotal();
+        if (null !== ($data->total ?? null)) {
+            $dataArray['total'] = $data->total;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

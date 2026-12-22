@@ -5,57 +5,51 @@ namespace Logres\Generated\Model;
 class RequestDTO
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $clientId;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $createdAt;
+    /**
+     * @var string|null
+     */
+    public ?string $email;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $expiresAt;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var string|null
+     */
+    public ?string $name;
+    /**
+     * @var string|null
+     */
+    public ?string $principalId;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $clientId;
-    /**
-     * @var \DateTime|null
-     */
-    protected $createdAt;
-    /**
-     * @var string|null
-     */
-    protected $email;
-    /**
-     * @var \DateTime|null
-     */
-    protected $expiresAt;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var string|null
-     */
-    protected $name;
-    /**
-     * @var string|null
-     */
-    protected $principalId;
     /**
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -63,17 +57,15 @@ class RequestDTO
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -81,17 +73,15 @@ class RequestDTO
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -99,17 +89,15 @@ class RequestDTO
      */
     public function getExpiresAt(): ?\DateTime
     {
-        return $this->expiresAt;
+        return $this->expiresAt ?? null;
     }
     /**
      * @param \DateTime|null $expiresAt
-     *
-     * @return self
      */
     public function setExpiresAt(?\DateTime $expiresAt): self
     {
-        $this->initialized['expiresAt'] = true;
         $this->expiresAt = $expiresAt;
+
         return $this;
     }
     /**
@@ -117,17 +105,15 @@ class RequestDTO
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -135,17 +121,15 @@ class RequestDTO
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -153,17 +137,15 @@ class RequestDTO
      */
     public function getPrincipalId(): ?string
     {
-        return $this->principalId;
+        return $this->principalId ?? null;
     }
     /**
      * @param string|null $principalId
-     *
-     * @return self
      */
     public function setPrincipalId(?string $principalId): self
     {
-        $this->initialized['principalId'] = true;
         $this->principalId = $principalId;
+
         return $this;
     }
 }

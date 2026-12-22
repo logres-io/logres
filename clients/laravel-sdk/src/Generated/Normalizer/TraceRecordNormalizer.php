@@ -29,108 +29,111 @@ class TraceRecordNormalizer implements DenormalizerInterface, NormalizerInterfac
     {
         $object = new \Logres\Generated\Model\TraceRecord();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\TraceRecord::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('address', $data) && $data['address'] !== null) {
-            $object->setAddress($data['address']);
+            $object->address = $data['address'];
             unset($data['address']);
         }
-        elseif (\array_key_exists('address', $data) && $data['address'] === null) {
-            $object->setAddress(null);
+        elseif (\array_key_exists('address', $data)) {
+            $object->address = null;
             unset($data['address']);
         }
         if (\array_key_exists('at', $data) && $data['at'] !== null) {
-            $object->setAt($data['at']);
+            $object->at = $data['at'];
             unset($data['at']);
         }
-        elseif (\array_key_exists('at', $data) && $data['at'] === null) {
-            $object->setAt(null);
+        elseif (\array_key_exists('at', $data)) {
+            $object->at = null;
             unset($data['at']);
         }
         if (\array_key_exists('context', $data) && $data['context'] !== null) {
-            $object->setContext($data['context']);
+            $object->context = $data['context'];
             unset($data['context']);
         }
-        elseif (\array_key_exists('context', $data) && $data['context'] === null) {
-            $object->setContext(null);
+        elseif (\array_key_exists('context', $data)) {
+            $object->context = null;
             unset($data['context']);
         }
         if (\array_key_exists('correlationId', $data) && $data['correlationId'] !== null) {
-            $object->setCorrelationId($data['correlationId']);
+            $object->correlationId = $data['correlationId'];
             unset($data['correlationId']);
         }
-        elseif (\array_key_exists('correlationId', $data) && $data['correlationId'] === null) {
-            $object->setCorrelationId(null);
+        elseif (\array_key_exists('correlationId', $data)) {
+            $object->correlationId = null;
             unset($data['correlationId']);
         }
         if (\array_key_exists('data', $data) && $data['data'] !== null) {
-            $object->setData($data['data']);
+            $object->data = $data['data'];
             unset($data['data']);
         }
-        elseif (\array_key_exists('data', $data) && $data['data'] === null) {
-            $object->setData(null);
+        elseif (\array_key_exists('data', $data)) {
+            $object->data = null;
             unset($data['data']);
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
             unset($data['id']);
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
             unset($data['id']);
         }
         if (\array_key_exists('invocationId', $data) && $data['invocationId'] !== null) {
-            $object->setInvocationId($data['invocationId']);
+            $object->invocationId = $data['invocationId'];
             unset($data['invocationId']);
         }
-        elseif (\array_key_exists('invocationId', $data) && $data['invocationId'] === null) {
-            $object->setInvocationId(null);
+        elseif (\array_key_exists('invocationId', $data)) {
+            $object->invocationId = null;
             unset($data['invocationId']);
         }
         if (\array_key_exists('kind', $data) && $data['kind'] !== null) {
-            $object->setKind($data['kind']);
+            $object->kind = $data['kind'];
             unset($data['kind']);
         }
-        elseif (\array_key_exists('kind', $data) && $data['kind'] === null) {
-            $object->setKind(null);
+        elseif (\array_key_exists('kind', $data)) {
+            $object->kind = null;
             unset($data['kind']);
         }
         if (\array_key_exists('level', $data) && $data['level'] !== null) {
-            $object->setLevel($data['level']);
+            $object->level = $data['level'];
             unset($data['level']);
         }
-        elseif (\array_key_exists('level', $data) && $data['level'] === null) {
-            $object->setLevel(null);
+        elseif (\array_key_exists('level', $data)) {
+            $object->level = null;
             unset($data['level']);
         }
         if (\array_key_exists('message', $data) && $data['message'] !== null) {
-            $object->setMessage($data['message']);
+            $object->message = $data['message'];
             unset($data['message']);
         }
-        elseif (\array_key_exists('message', $data) && $data['message'] === null) {
-            $object->setMessage(null);
+        elseif (\array_key_exists('message', $data)) {
+            $object->message = null;
             unset($data['message']);
         }
         if (\array_key_exists('reference', $data) && $data['reference'] !== null) {
-            $object->setReference($data['reference']);
+            $object->reference = $data['reference'];
             unset($data['reference']);
         }
-        elseif (\array_key_exists('reference', $data) && $data['reference'] === null) {
-            $object->setReference(null);
+        elseif (\array_key_exists('reference', $data)) {
+            $object->reference = null;
             unset($data['reference']);
         }
         if (\array_key_exists('version', $data) && $data['version'] !== null) {
-            $object->setVersion($data['version']);
+            $object->version = $data['version'];
             unset($data['version']);
         }
-        elseif (\array_key_exists('version', $data) && $data['version'] === null) {
-            $object->setVersion(null);
+        elseif (\array_key_exists('version', $data)) {
+            $object->version = null;
             unset($data['version']);
         }
         foreach ($data as $key => $value) {
@@ -143,26 +146,42 @@ class TraceRecordNormalizer implements DenormalizerInterface, NormalizerInterfac
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['address'] = $data->getAddress();
-        $dataArray['at'] = $data->getAt();
-        $dataArray['context'] = $data->getContext();
-        if ($data->isInitialized('correlationId') && null !== $data->getCorrelationId()) {
-            $dataArray['correlationId'] = $data->getCorrelationId();
+        if (null !== ($data->address ?? null)) {
+            $dataArray['address'] = $data->address;
         }
-        if ($data->isInitialized('data') && null !== $data->getData()) {
-            $dataArray['data'] = $data->getData();
+        if (null !== ($data->at ?? null)) {
+            $dataArray['at'] = $data->at;
         }
-        if ($data->isInitialized('id') && null !== $data->getId()) {
-            $dataArray['id'] = $data->getId();
+        if (null !== ($data->context ?? null)) {
+            $dataArray['context'] = $data->context;
         }
-        $dataArray['invocationId'] = $data->getInvocationId();
-        $dataArray['kind'] = $data->getKind();
-        $dataArray['level'] = $data->getLevel();
-        $dataArray['message'] = $data->getMessage();
-        if ($data->isInitialized('reference') && null !== $data->getReference()) {
-            $dataArray['reference'] = $data->getReference();
+        if (array_key_exists('correlationId', get_object_vars($data)) && null !== ($data->correlationId ?? null)) {
+            $dataArray['correlationId'] = $data->correlationId;
         }
-        $dataArray['version'] = $data->getVersion();
+        if (array_key_exists('data', get_object_vars($data)) && null !== ($data->data ?? null)) {
+            $dataArray['data'] = $data->data;
+        }
+        if (array_key_exists('id', get_object_vars($data)) && null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->invocationId ?? null)) {
+            $dataArray['invocationId'] = $data->invocationId;
+        }
+        if (null !== ($data->kind ?? null)) {
+            $dataArray['kind'] = $data->kind;
+        }
+        if (null !== ($data->level ?? null)) {
+            $dataArray['level'] = $data->level;
+        }
+        if (null !== ($data->message ?? null)) {
+            $dataArray['message'] = $data->message;
+        }
+        if (array_key_exists('reference', get_object_vars($data)) && null !== ($data->reference ?? null)) {
+            $dataArray['reference'] = $data->reference;
+        }
+        if (null !== ($data->version ?? null)) {
+            $dataArray['version'] = $data->version;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

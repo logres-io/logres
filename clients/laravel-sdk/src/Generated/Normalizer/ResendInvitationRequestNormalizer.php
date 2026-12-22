@@ -29,12 +29,15 @@ class ResendInvitationRequestNormalizer implements DenormalizerInterface, Normal
     {
         $object = new \Logres\Generated\Model\ResendInvitationRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ResendInvitationRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('returnInviteLink', $data) && \is_int($data['returnInviteLink'])) {
@@ -44,35 +47,35 @@ class ResendInvitationRequestNormalizer implements DenormalizerInterface, Normal
             $data['sendInvitation'] = (bool) $data['sendInvitation'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('inviteRedirectUri', $data) && $data['inviteRedirectUri'] !== null) {
-            $object->setInviteRedirectUri($data['inviteRedirectUri']);
+            $object->inviteRedirectUri = $data['inviteRedirectUri'];
             unset($data['inviteRedirectUri']);
         }
-        elseif (\array_key_exists('inviteRedirectUri', $data) && $data['inviteRedirectUri'] === null) {
-            $object->setInviteRedirectUri(null);
+        elseif (\array_key_exists('inviteRedirectUri', $data)) {
+            $object->inviteRedirectUri = null;
             unset($data['inviteRedirectUri']);
         }
         if (\array_key_exists('returnInviteLink', $data) && $data['returnInviteLink'] !== null) {
-            $object->setReturnInviteLink($data['returnInviteLink']);
+            $object->returnInviteLink = $data['returnInviteLink'];
             unset($data['returnInviteLink']);
         }
-        elseif (\array_key_exists('returnInviteLink', $data) && $data['returnInviteLink'] === null) {
-            $object->setReturnInviteLink(null);
+        elseif (\array_key_exists('returnInviteLink', $data)) {
+            $object->returnInviteLink = null;
             unset($data['returnInviteLink']);
         }
         if (\array_key_exists('sendInvitation', $data) && $data['sendInvitation'] !== null) {
-            $object->setSendInvitation($data['sendInvitation']);
+            $object->sendInvitation = $data['sendInvitation'];
             unset($data['sendInvitation']);
         }
-        elseif (\array_key_exists('sendInvitation', $data) && $data['sendInvitation'] === null) {
-            $object->setSendInvitation(null);
+        elseif (\array_key_exists('sendInvitation', $data)) {
+            $object->sendInvitation = null;
             unset($data['sendInvitation']);
         }
         foreach ($data as $key => $value) {
@@ -85,14 +88,14 @@ class ResendInvitationRequestNormalizer implements DenormalizerInterface, Normal
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('inviteRedirectUri') && null !== $data->getInviteRedirectUri()) {
-            $dataArray['inviteRedirectUri'] = $data->getInviteRedirectUri();
+        if (array_key_exists('inviteRedirectUri', get_object_vars($data)) && null !== ($data->inviteRedirectUri ?? null)) {
+            $dataArray['inviteRedirectUri'] = $data->inviteRedirectUri;
         }
-        if ($data->isInitialized('returnInviteLink') && null !== $data->getReturnInviteLink()) {
-            $dataArray['returnInviteLink'] = $data->getReturnInviteLink();
+        if (array_key_exists('returnInviteLink', get_object_vars($data)) && null !== ($data->returnInviteLink ?? null)) {
+            $dataArray['returnInviteLink'] = $data->returnInviteLink;
         }
-        if ($data->isInitialized('sendInvitation') && null !== $data->getSendInvitation()) {
-            $dataArray['sendInvitation'] = $data->getSendInvitation();
+        if (array_key_exists('sendInvitation', get_object_vars($data)) && null !== ($data->sendInvitation ?? null)) {
+            $dataArray['sendInvitation'] = $data->sendInvitation;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

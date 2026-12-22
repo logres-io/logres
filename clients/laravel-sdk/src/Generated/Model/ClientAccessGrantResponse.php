@@ -5,55 +5,45 @@ namespace Logres\Generated\Model;
 class ClientAccessGrantResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $clientId;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $expiresAt;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $grantedAt;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $clientId;
-    /**
-     * @var \DateTime|null
-     */
-    protected $expiresAt;
-    /**
-     * @var \DateTime|null
-     */
-    protected $grantedAt;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -61,17 +51,15 @@ class ClientAccessGrantResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -79,17 +67,15 @@ class ClientAccessGrantResponse
      */
     public function getExpiresAt(): ?\DateTime
     {
-        return $this->expiresAt;
+        return $this->expiresAt ?? null;
     }
     /**
      * @param \DateTime|null $expiresAt
-     *
-     * @return self
      */
     public function setExpiresAt(?\DateTime $expiresAt): self
     {
-        $this->initialized['expiresAt'] = true;
         $this->expiresAt = $expiresAt;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class ClientAccessGrantResponse
      */
     public function getGrantedAt(): ?\DateTime
     {
-        return $this->grantedAt;
+        return $this->grantedAt ?? null;
     }
     /**
      * @param \DateTime|null $grantedAt
-     *
-     * @return self
      */
     public function setGrantedAt(?\DateTime $grantedAt): self
     {
-        $this->initialized['grantedAt'] = true;
         $this->grantedAt = $grantedAt;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class ClientAccessGrantResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
 }

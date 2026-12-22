@@ -5,51 +5,45 @@ namespace Logres\Generated\Model;
 class SyncDispatchPoolInputRequest
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var int|null
      */
-    protected $concurrency;
+    public ?int $concurrency;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * Messages per minute; omit for concurrency-only
      *
      * @var int|null
      */
-    protected $rateLimit;
+    public ?int $rateLimit;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -57,17 +51,15 @@ class SyncDispatchPoolInputRequest
      */
     public function getConcurrency(): ?int
     {
-        return $this->concurrency;
+        return $this->concurrency ?? null;
     }
     /**
      * @param int|null $concurrency
-     *
-     * @return self
      */
     public function setConcurrency(?int $concurrency): self
     {
-        $this->initialized['concurrency'] = true;
         $this->concurrency = $concurrency;
+
         return $this;
     }
     /**
@@ -75,17 +67,15 @@ class SyncDispatchPoolInputRequest
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -93,39 +83,31 @@ class SyncDispatchPoolInputRequest
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Messages per minute; omit for concurrency-only
-     *
      * @return int|null
      */
     public function getRateLimit(): ?int
     {
-        return $this->rateLimit;
+        return $this->rateLimit ?? null;
     }
     /**
-     * Messages per minute; omit for concurrency-only
-     *
      * @param int|null $rateLimit
-     *
-     * @return self
      */
     public function setRateLimit(?int $rateLimit): self
     {
-        $this->initialized['rateLimit'] = true;
         $this->rateLimit = $rateLimit;
+
         return $this;
     }
 }

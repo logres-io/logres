@@ -29,36 +29,39 @@ class IngestionFailureResponseNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\IngestionFailureResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionFailureResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('afterRecords', $data) && $data['afterRecords'] !== null) {
-            $object->setAfterRecords($data['afterRecords']);
+            $object->afterRecords = $data['afterRecords'];
         }
-        elseif (\array_key_exists('afterRecords', $data) && $data['afterRecords'] === null) {
-            $object->setAfterRecords(null);
+        elseif (\array_key_exists('afterRecords', $data)) {
+            $object->afterRecords = null;
         }
         if (\array_key_exists('category', $data) && $data['category'] !== null) {
-            $object->setCategory($data['category']);
+            $object->category = $data['category'];
         }
-        elseif (\array_key_exists('category', $data) && $data['category'] === null) {
-            $object->setCategory(null);
+        elseif (\array_key_exists('category', $data)) {
+            $object->category = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -68,15 +71,15 @@ class IngestionFailureResponseNormalizer implements DenormalizerInterface, Norma
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('dismissedAt', $data) && $data['dismissedAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['dismissedAt']);
             if (false === $date_1) {
-                if (is_string($data['dismissedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['dismissedAt'])) {
+                if (is_string($data['dismissedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['dismissedAt'])) {
                     try {
                         $date_1 = new \DateTime($data['dismissedAt']);
                     } catch (\Exception) {
@@ -86,45 +89,45 @@ class IngestionFailureResponseNormalizer implements DenormalizerInterface, Norma
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['dismissedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setDismissedAt($date_1);
+            $object->dismissedAt = $date_1;
         }
-        elseif (\array_key_exists('dismissedAt', $data) && $data['dismissedAt'] === null) {
-            $object->setDismissedAt(null);
+        elseif (\array_key_exists('dismissedAt', $data)) {
+            $object->dismissedAt = null;
         }
         if (\array_key_exists('dismissedBy', $data) && $data['dismissedBy'] !== null) {
-            $object->setDismissedBy($data['dismissedBy']);
+            $object->dismissedBy = $data['dismissedBy'];
         }
-        elseif (\array_key_exists('dismissedBy', $data) && $data['dismissedBy'] === null) {
-            $object->setDismissedBy(null);
+        elseif (\array_key_exists('dismissedBy', $data)) {
+            $object->dismissedBy = null;
         }
         if (\array_key_exists('excerpt', $data) && $data['excerpt'] !== null) {
-            $object->setExcerpt($data['excerpt']);
+            $object->excerpt = $data['excerpt'];
         }
-        elseif (\array_key_exists('excerpt', $data) && $data['excerpt'] === null) {
-            $object->setExcerpt(null);
+        elseif (\array_key_exists('excerpt', $data)) {
+            $object->excerpt = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('kind', $data) && $data['kind'] !== null) {
-            $object->setKind($data['kind']);
+            $object->kind = $data['kind'];
         }
-        elseif (\array_key_exists('kind', $data) && $data['kind'] === null) {
-            $object->setKind(null);
+        elseif (\array_key_exists('kind', $data)) {
+            $object->kind = null;
         }
         if (\array_key_exists('message', $data) && $data['message'] !== null) {
-            $object->setMessage($data['message']);
+            $object->message = $data['message'];
         }
-        elseif (\array_key_exists('message', $data) && $data['message'] === null) {
-            $object->setMessage(null);
+        elseif (\array_key_exists('message', $data)) {
+            $object->message = null;
         }
         if (\array_key_exists('occurredAt', $data) && $data['occurredAt'] !== null) {
             $date_2 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['occurredAt']);
             if (false === $date_2) {
-                if (is_string($data['occurredAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['occurredAt'])) {
+                if (is_string($data['occurredAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['occurredAt'])) {
                     try {
                         $date_2 = new \DateTime($data['occurredAt']);
                     } catch (\Exception) {
@@ -134,49 +137,63 @@ class IngestionFailureResponseNormalizer implements DenormalizerInterface, Norma
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['occurredAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setOccurredAt($date_2);
+            $object->occurredAt = $date_2;
         }
-        elseif (\array_key_exists('occurredAt', $data) && $data['occurredAt'] === null) {
-            $object->setOccurredAt(null);
+        elseif (\array_key_exists('occurredAt', $data)) {
+            $object->occurredAt = null;
         }
         if (\array_key_exists('runtimeId', $data) && $data['runtimeId'] !== null) {
-            $object->setRuntimeId($data['runtimeId']);
+            $object->runtimeId = $data['runtimeId'];
         }
-        elseif (\array_key_exists('runtimeId', $data) && $data['runtimeId'] === null) {
-            $object->setRuntimeId(null);
+        elseif (\array_key_exists('runtimeId', $data)) {
+            $object->runtimeId = null;
         }
         if (\array_key_exists('version', $data) && $data['version'] !== null) {
-            $object->setVersion($data['version']);
+            $object->version = $data['version'];
         }
-        elseif (\array_key_exists('version', $data) && $data['version'] === null) {
-            $object->setVersion(null);
+        elseif (\array_key_exists('version', $data)) {
+            $object->version = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['afterRecords'] = $data->getAfterRecords();
-        $dataArray['category'] = $data->getCategory();
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('dismissedAt') && null !== $data->getDismissedAt()) {
-            $dataArray['dismissedAt'] = $data->getDismissedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->afterRecords ?? null)) {
+            $dataArray['afterRecords'] = $data->afterRecords;
         }
-        if ($data->isInitialized('dismissedBy') && null !== $data->getDismissedBy()) {
-            $dataArray['dismissedBy'] = $data->getDismissedBy();
+        if (null !== ($data->category ?? null)) {
+            $dataArray['category'] = $data->category;
         }
-        if ($data->isInitialized('excerpt') && null !== $data->getExcerpt()) {
-            $dataArray['excerpt'] = $data->getExcerpt();
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['id'] = $data->getId();
-        $dataArray['kind'] = $data->getKind();
-        $dataArray['message'] = $data->getMessage();
-        $dataArray['occurredAt'] = $data->getOccurredAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('runtimeId') && null !== $data->getRuntimeId()) {
-            $dataArray['runtimeId'] = $data->getRuntimeId();
+        if (array_key_exists('dismissedAt', get_object_vars($data)) && null !== ($data->dismissedAt ?? null)) {
+            $dataArray['dismissedAt'] = $data->dismissedAt->format('000000' === $data->dismissedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('version') && null !== $data->getVersion()) {
-            $dataArray['version'] = $data->getVersion();
+        if (array_key_exists('dismissedBy', get_object_vars($data)) && null !== ($data->dismissedBy ?? null)) {
+            $dataArray['dismissedBy'] = $data->dismissedBy;
+        }
+        if (array_key_exists('excerpt', get_object_vars($data)) && null !== ($data->excerpt ?? null)) {
+            $dataArray['excerpt'] = $data->excerpt;
+        }
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->kind ?? null)) {
+            $dataArray['kind'] = $data->kind;
+        }
+        if (null !== ($data->message ?? null)) {
+            $dataArray['message'] = $data->message;
+        }
+        if (null !== ($data->occurredAt ?? null)) {
+            $dataArray['occurredAt'] = $data->occurredAt->format('000000' === $data->occurredAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (array_key_exists('runtimeId', get_object_vars($data)) && null !== ($data->runtimeId ?? null)) {
+            $dataArray['runtimeId'] = $data->runtimeId;
+        }
+        if (array_key_exists('version', get_object_vars($data)) && null !== ($data->version ?? null)) {
+            $dataArray['version'] = $data->version;
         }
         return $dataArray;
     }

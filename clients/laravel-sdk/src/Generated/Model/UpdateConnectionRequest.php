@@ -8,65 +8,59 @@ class UpdateConnectionRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $externalId;
+    public ?string $externalId;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $serviceAccountId;
+    public ?string $serviceAccountId;
     /**
      * ACTIVE, PAUSED or DISABLED. Superseded by the pause, activate, disable and enable routes; kept for compatibility.
      *
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'applicationCode' => 'applicationCode', 'description' => 'description', 'externalId' => 'externalId', 'name' => 'name', 'serviceAccountId' => 'serviceAccountId', 'status' => 'status'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -74,17 +68,15 @@ class UpdateConnectionRequest implements AdditionalPropertiesInterface
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -92,17 +84,15 @@ class UpdateConnectionRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -110,17 +100,15 @@ class UpdateConnectionRequest implements AdditionalPropertiesInterface
      */
     public function getExternalId(): ?string
     {
-        return $this->externalId;
+        return $this->externalId ?? null;
     }
     /**
      * @param string|null $externalId
-     *
-     * @return self
      */
     public function setExternalId(?string $externalId): self
     {
-        $this->initialized['externalId'] = true;
         $this->externalId = $externalId;
+
         return $this;
     }
     /**
@@ -128,17 +116,15 @@ class UpdateConnectionRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -146,43 +132,31 @@ class UpdateConnectionRequest implements AdditionalPropertiesInterface
      */
     public function getServiceAccountId(): ?string
     {
-        return $this->serviceAccountId;
+        return $this->serviceAccountId ?? null;
     }
     /**
      * @param string|null $serviceAccountId
-     *
-     * @return self
      */
     public function setServiceAccountId(?string $serviceAccountId): self
     {
-        $this->initialized['serviceAccountId'] = true;
         $this->serviceAccountId = $serviceAccountId;
+
         return $this;
     }
     /**
-     * ACTIVE, PAUSED or DISABLED. Superseded by the pause, activate, disable and enable routes; kept for compatibility.
-     *
      * @return string|null
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
-     * ACTIVE, PAUSED or DISABLED. Superseded by the pause, activate, disable and enable routes; kept for compatibility.
-     *
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'applicationCode' => ['applicationCode', 'getApplicationCode', 'setApplicationCode'], 'description' => ['description', 'getDescription', 'setDescription'], 'externalId' => ['externalId', 'getExternalId', 'setExternalId'], 'name' => ['name', 'getName', 'setName'], 'serviceAccountId' => ['serviceAccountId', 'getServiceAccountId', 'setServiceAccountId'], 'status' => ['status', 'getStatus', 'setStatus']];
     }
 }

@@ -5,45 +5,39 @@ namespace Logres\Generated\Model;
 class SnapshotClientOverride
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $clientIdentifier;
+    public ?string $clientIdentifier;
     /**
      * @var bool|null
      */
-    protected $locked;
+    public ?bool $locked;
     /**
      * @var list<Rule>|null
      */
-    protected $subRules;
+    public ?array $subRules;
     /**
      * @var mixed|null
      */
-    protected $value;
+    public $value;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getClientIdentifier(): ?string
     {
-        return $this->clientIdentifier;
+        return $this->clientIdentifier ?? null;
     }
     /**
      * @param string|null $clientIdentifier
-     *
-     * @return self
      */
     public function setClientIdentifier(?string $clientIdentifier): self
     {
-        $this->initialized['clientIdentifier'] = true;
         $this->clientIdentifier = $clientIdentifier;
+
         return $this;
     }
     /**
@@ -51,17 +45,15 @@ class SnapshotClientOverride
      */
     public function getLocked(): ?bool
     {
-        return $this->locked;
+        return $this->locked ?? null;
     }
     /**
      * @param bool|null $locked
-     *
-     * @return self
      */
     public function setLocked(?bool $locked): self
     {
-        $this->initialized['locked'] = true;
         $this->locked = $locked;
+
         return $this;
     }
     /**
@@ -69,35 +61,31 @@ class SnapshotClientOverride
      */
     public function getSubRules(): ?array
     {
-        return $this->subRules;
+        return $this->subRules ?? null;
     }
     /**
      * @param list<Rule>|null $subRules
-     *
-     * @return self
      */
     public function setSubRules(?array $subRules): self
     {
-        $this->initialized['subRules'] = true;
         $this->subRules = $subRules;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getValue()
     {
-        return $this->value;
+        return $this->value ?? null;
     }
     /**
-     * @param mixed $value
-     *
-     * @return self
+     * @param mixed|null $value
      */
     public function setValue($value): self
     {
-        $this->initialized['value'] = true;
         $this->value = $value;
+
         return $this;
     }
 }

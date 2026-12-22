@@ -29,26 +29,29 @@ class ReportOffboardingRequestNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\ReportOffboardingRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ReportOffboardingRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('keyDestroyedAt', $data) && $data['keyDestroyedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['keyDestroyedAt']);
             if (false === $date) {
-                if (is_string($data['keyDestroyedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['keyDestroyedAt'])) {
+                if (is_string($data['keyDestroyedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['keyDestroyedAt'])) {
                     try {
                         $date = new \DateTime($data['keyDestroyedAt']);
                     } catch (\Exception) {
@@ -58,17 +61,17 @@ class ReportOffboardingRequestNormalizer implements DenormalizerInterface, Norma
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['keyDestroyedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setKeyDestroyedAt($date);
+            $object->keyDestroyedAt = $date;
             unset($data['keyDestroyedAt']);
         }
-        elseif (\array_key_exists('keyDestroyedAt', $data) && $data['keyDestroyedAt'] === null) {
-            $object->setKeyDestroyedAt(null);
+        elseif (\array_key_exists('keyDestroyedAt', $data)) {
+            $object->keyDestroyedAt = null;
             unset($data['keyDestroyedAt']);
         }
         if (\array_key_exists('noCopyAfter', $data) && $data['noCopyAfter'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['noCopyAfter']);
             if (false === $date_1) {
-                if (is_string($data['noCopyAfter']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['noCopyAfter'])) {
+                if (is_string($data['noCopyAfter']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['noCopyAfter'])) {
                     try {
                         $date_1 = new \DateTime($data['noCopyAfter']);
                     } catch (\Exception) {
@@ -78,17 +81,17 @@ class ReportOffboardingRequestNormalizer implements DenormalizerInterface, Norma
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['noCopyAfter'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setNoCopyAfter($date_1);
+            $object->noCopyAfter = $date_1;
             unset($data['noCopyAfter']);
         }
-        elseif (\array_key_exists('noCopyAfter', $data) && $data['noCopyAfter'] === null) {
-            $object->setNoCopyAfter(null);
+        elseif (\array_key_exists('noCopyAfter', $data)) {
+            $object->noCopyAfter = null;
             unset($data['noCopyAfter']);
         }
         if (\array_key_exists('purgeStartedAt', $data) && $data['purgeStartedAt'] !== null) {
             $date_2 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['purgeStartedAt']);
             if (false === $date_2) {
-                if (is_string($data['purgeStartedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['purgeStartedAt'])) {
+                if (is_string($data['purgeStartedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['purgeStartedAt'])) {
                     try {
                         $date_2 = new \DateTime($data['purgeStartedAt']);
                     } catch (\Exception) {
@@ -98,17 +101,17 @@ class ReportOffboardingRequestNormalizer implements DenormalizerInterface, Norma
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['purgeStartedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setPurgeStartedAt($date_2);
+            $object->purgeStartedAt = $date_2;
             unset($data['purgeStartedAt']);
         }
-        elseif (\array_key_exists('purgeStartedAt', $data) && $data['purgeStartedAt'] === null) {
-            $object->setPurgeStartedAt(null);
+        elseif (\array_key_exists('purgeStartedAt', $data)) {
+            $object->purgeStartedAt = null;
             unset($data['purgeStartedAt']);
         }
         if (\array_key_exists('purgedAt', $data) && $data['purgedAt'] !== null) {
             $date_3 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['purgedAt']);
             if (false === $date_3) {
-                if (is_string($data['purgedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['purgedAt'])) {
+                if (is_string($data['purgedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['purgedAt'])) {
                     try {
                         $date_3 = new \DateTime($data['purgedAt']);
                     } catch (\Exception) {
@@ -118,11 +121,11 @@ class ReportOffboardingRequestNormalizer implements DenormalizerInterface, Norma
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['purgedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setPurgedAt($date_3);
+            $object->purgedAt = $date_3;
             unset($data['purgedAt']);
         }
-        elseif (\array_key_exists('purgedAt', $data) && $data['purgedAt'] === null) {
-            $object->setPurgedAt(null);
+        elseif (\array_key_exists('purgedAt', $data)) {
+            $object->purgedAt = null;
             unset($data['purgedAt']);
         }
         foreach ($data as $key => $value) {
@@ -135,12 +138,18 @@ class ReportOffboardingRequestNormalizer implements DenormalizerInterface, Norma
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('keyDestroyedAt') && null !== $data->getKeyDestroyedAt()) {
-            $dataArray['keyDestroyedAt'] = $data->getKeyDestroyedAt()->format('Y-m-d\TH:i:sP');
+        if (array_key_exists('keyDestroyedAt', get_object_vars($data)) && null !== ($data->keyDestroyedAt ?? null)) {
+            $dataArray['keyDestroyedAt'] = $data->keyDestroyedAt->format('000000' === $data->keyDestroyedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['noCopyAfter'] = $data->getNoCopyAfter()->format('Y-m-d\TH:i:sP');
-        $dataArray['purgeStartedAt'] = $data->getPurgeStartedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['purgedAt'] = $data->getPurgedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->noCopyAfter ?? null)) {
+            $dataArray['noCopyAfter'] = $data->noCopyAfter->format('000000' === $data->noCopyAfter->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->purgeStartedAt ?? null)) {
+            $dataArray['purgeStartedAt'] = $data->purgeStartedAt->format('000000' === $data->purgeStartedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->purgedAt ?? null)) {
+            $dataArray['purgedAt'] = $data->purgedAt->format('000000' === $data->purgedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

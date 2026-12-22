@@ -29,41 +29,48 @@ class PoolConfigNormalizer implements DenormalizerInterface, NormalizerInterface
     {
         $object = new \Logres\Generated\Model\PoolConfig();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\PoolConfig::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
         }
         if (\array_key_exists('concurrency', $data) && $data['concurrency'] !== null) {
-            $object->setConcurrency($data['concurrency']);
+            $object->concurrency = $data['concurrency'];
         }
-        elseif (\array_key_exists('concurrency', $data) && $data['concurrency'] === null) {
-            $object->setConcurrency(null);
+        elseif (\array_key_exists('concurrency', $data)) {
+            $object->concurrency = null;
         }
         if (\array_key_exists('rateLimitPerMinute', $data) && $data['rateLimitPerMinute'] !== null) {
-            $object->setRateLimitPerMinute($data['rateLimitPerMinute']);
+            $object->rateLimitPerMinute = $data['rateLimitPerMinute'];
         }
-        elseif (\array_key_exists('rateLimitPerMinute', $data) && $data['rateLimitPerMinute'] === null) {
-            $object->setRateLimitPerMinute(null);
+        elseif (\array_key_exists('rateLimitPerMinute', $data)) {
+            $object->rateLimitPerMinute = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['code'] = $data->getCode();
-        $dataArray['concurrency'] = $data->getConcurrency();
-        if ($data->isInitialized('rateLimitPerMinute') && null !== $data->getRateLimitPerMinute()) {
-            $dataArray['rateLimitPerMinute'] = $data->getRateLimitPerMinute();
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
+        }
+        if (null !== ($data->concurrency ?? null)) {
+            $dataArray['concurrency'] = $data->concurrency;
+        }
+        if (array_key_exists('rateLimitPerMinute', get_object_vars($data)) && null !== ($data->rateLimitPerMinute ?? null)) {
+            $dataArray['rateLimitPerMinute'] = $data->rateLimitPerMinute;
         }
         return $dataArray;
     }

@@ -29,54 +29,64 @@ class CreateJobsResponseNormalizer implements DenormalizerInterface, NormalizerI
     {
         $object = new \Logres\Generated\Model\CreateJobsResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\CreateJobsResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('created', $data) && $data['created'] !== null) {
-            $object->setCreated($data['created']);
+            $object->created = $data['created'];
         }
-        elseif (\array_key_exists('created', $data) && $data['created'] === null) {
-            $object->setCreated(null);
+        elseif (\array_key_exists('created', $data)) {
+            $object->created = null;
         }
         if (\array_key_exists('kind', $data) && $data['kind'] !== null) {
-            $object->setKind($data['kind']);
+            $object->kind = $data['kind'];
         }
-        elseif (\array_key_exists('kind', $data) && $data['kind'] === null) {
-            $object->setKind(null);
+        elseif (\array_key_exists('kind', $data)) {
+            $object->kind = null;
         }
         if (\array_key_exists('results', $data) && $data['results'] !== null) {
             $values = [];
             foreach ($data['results'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\JobResult::class, 'json', $context);
             }
-            $object->setResults($values);
+            $object->results = $values;
         }
-        elseif (\array_key_exists('results', $data) && $data['results'] === null) {
-            $object->setResults(null);
+        elseif (\array_key_exists('results', $data)) {
+            $object->results = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['created'] = $data->getCreated();
-        $dataArray['kind'] = $data->getKind();
-        $values = [];
-        foreach ($data->getResults() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->created ?? null)) {
+            $dataArray['created'] = $data->created;
         }
-        $dataArray['results'] = $values;
+        if (null !== ($data->kind ?? null)) {
+            $dataArray['kind'] = $data->kind;
+        }
+        if (null !== ($data->results ?? null)) {
+            $values = [];
+            foreach ($data->results as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['results'] = $values;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

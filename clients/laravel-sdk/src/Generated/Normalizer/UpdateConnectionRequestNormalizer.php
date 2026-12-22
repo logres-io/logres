@@ -29,68 +29,71 @@ class UpdateConnectionRequestNormalizer implements DenormalizerInterface, Normal
     {
         $object = new \Logres\Generated\Model\UpdateConnectionRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\UpdateConnectionRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
             unset($data['applicationCode']);
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
             unset($data['applicationCode']);
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
             unset($data['description']);
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
             unset($data['description']);
         }
         if (\array_key_exists('externalId', $data) && $data['externalId'] !== null) {
-            $object->setExternalId($data['externalId']);
+            $object->externalId = $data['externalId'];
             unset($data['externalId']);
         }
-        elseif (\array_key_exists('externalId', $data) && $data['externalId'] === null) {
-            $object->setExternalId(null);
+        elseif (\array_key_exists('externalId', $data)) {
+            $object->externalId = null;
             unset($data['externalId']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
             unset($data['name']);
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
             unset($data['name']);
         }
         if (\array_key_exists('serviceAccountId', $data) && $data['serviceAccountId'] !== null) {
-            $object->setServiceAccountId($data['serviceAccountId']);
+            $object->serviceAccountId = $data['serviceAccountId'];
             unset($data['serviceAccountId']);
         }
-        elseif (\array_key_exists('serviceAccountId', $data) && $data['serviceAccountId'] === null) {
-            $object->setServiceAccountId(null);
+        elseif (\array_key_exists('serviceAccountId', $data)) {
+            $object->serviceAccountId = null;
             unset($data['serviceAccountId']);
         }
         if (\array_key_exists('status', $data) && $data['status'] !== null) {
-            $object->setStatus($data['status']);
+            $object->status = $data['status'];
             unset($data['status']);
         }
-        elseif (\array_key_exists('status', $data) && $data['status'] === null) {
-            $object->setStatus(null);
+        elseif (\array_key_exists('status', $data)) {
+            $object->status = null;
             unset($data['status']);
         }
         foreach ($data as $key => $value) {
@@ -103,21 +106,23 @@ class UpdateConnectionRequestNormalizer implements DenormalizerInterface, Normal
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('applicationCode') && null !== $data->getApplicationCode()) {
-            $dataArray['applicationCode'] = $data->getApplicationCode();
+        if (array_key_exists('applicationCode', get_object_vars($data)) && null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
         }
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        if ($data->isInitialized('externalId') && null !== $data->getExternalId()) {
-            $dataArray['externalId'] = $data->getExternalId();
+        if (array_key_exists('externalId', get_object_vars($data)) && null !== ($data->externalId ?? null)) {
+            $dataArray['externalId'] = $data->externalId;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('serviceAccountId') && null !== $data->getServiceAccountId()) {
-            $dataArray['serviceAccountId'] = $data->getServiceAccountId();
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
         }
-        if ($data->isInitialized('status') && null !== $data->getStatus()) {
-            $dataArray['status'] = $data->getStatus();
+        if (array_key_exists('serviceAccountId', get_object_vars($data)) && null !== ($data->serviceAccountId ?? null)) {
+            $dataArray['serviceAccountId'] = $data->serviceAccountId;
+        }
+        if (array_key_exists('status', get_object_vars($data)) && null !== ($data->status ?? null)) {
+            $dataArray['status'] = $data->status;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

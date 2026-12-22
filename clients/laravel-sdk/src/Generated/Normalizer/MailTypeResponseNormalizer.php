@@ -29,87 +29,110 @@ class MailTypeResponseNormalizer implements DenormalizerInterface, NormalizerInt
     {
         $object = new \Logres\Generated\Model\MailTypeResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\MailTypeResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('essential', $data) && \is_int($data['essential'])) {
             $data['essential'] = (bool) $data['essential'];
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
         }
         if (\array_key_exists('declaredRepeatWindowSeconds', $data) && $data['declaredRepeatWindowSeconds'] !== null) {
-            $object->setDeclaredRepeatWindowSeconds($data['declaredRepeatWindowSeconds']);
+            $object->declaredRepeatWindowSeconds = $data['declaredRepeatWindowSeconds'];
         }
-        elseif (\array_key_exists('declaredRepeatWindowSeconds', $data) && $data['declaredRepeatWindowSeconds'] === null) {
-            $object->setDeclaredRepeatWindowSeconds(null);
+        elseif (\array_key_exists('declaredRepeatWindowSeconds', $data)) {
+            $object->declaredRepeatWindowSeconds = null;
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
         }
         if (\array_key_exists('essential', $data) && $data['essential'] !== null) {
-            $object->setEssential($data['essential']);
+            $object->essential = $data['essential'];
         }
-        elseif (\array_key_exists('essential', $data) && $data['essential'] === null) {
-            $object->setEssential(null);
+        elseif (\array_key_exists('essential', $data)) {
+            $object->essential = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('meterId', $data) && $data['meterId'] !== null) {
-            $object->setMeterId($data['meterId']);
+            $object->meterId = $data['meterId'];
         }
-        elseif (\array_key_exists('meterId', $data) && $data['meterId'] === null) {
-            $object->setMeterId(null);
+        elseif (\array_key_exists('meterId', $data)) {
+            $object->meterId = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('repeatWindowSeconds', $data) && $data['repeatWindowSeconds'] !== null) {
-            $object->setRepeatWindowSeconds($data['repeatWindowSeconds']);
+            $object->repeatWindowSeconds = $data['repeatWindowSeconds'];
         }
-        elseif (\array_key_exists('repeatWindowSeconds', $data) && $data['repeatWindowSeconds'] === null) {
-            $object->setRepeatWindowSeconds(null);
+        elseif (\array_key_exists('repeatWindowSeconds', $data)) {
+            $object->repeatWindowSeconds = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['applicationCode'] = $data->getApplicationCode();
-        $dataArray['code'] = $data->getCode();
-        $dataArray['declaredRepeatWindowSeconds'] = $data->getDeclaredRepeatWindowSeconds();
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
         }
-        $dataArray['essential'] = $data->getEssential();
-        $dataArray['id'] = $data->getId();
-        $dataArray['meterId'] = $data->getMeterId();
-        $dataArray['name'] = $data->getName();
-        $dataArray['repeatWindowSeconds'] = $data->getRepeatWindowSeconds();
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
+        }
+        if (null !== ($data->declaredRepeatWindowSeconds ?? null)) {
+            $dataArray['declaredRepeatWindowSeconds'] = $data->declaredRepeatWindowSeconds;
+        }
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
+        }
+        if (null !== ($data->essential ?? null)) {
+            $dataArray['essential'] = $data->essential;
+        }
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->meterId ?? null)) {
+            $dataArray['meterId'] = $data->meterId;
+        }
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (array_key_exists('repeatWindowSeconds', get_object_vars($data))) {
+            if (null !== $data->repeatWindowSeconds) {
+                $dataArray['repeatWindowSeconds'] = $data->repeatWindowSeconds;
+            } else {
+                $dataArray['repeatWindowSeconds'] = null;
+            }
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

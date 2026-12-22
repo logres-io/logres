@@ -5,55 +5,45 @@ namespace Logres\Generated\Model;
 class PermissionResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $category;
+    /**
+     * @var string|null
+     */
+    public ?string $description;
+    /**
+     * @var string|null
+     */
+    public ?string $name;
+    /**
+     * @var string|null
+     */
+    public ?string $permission;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $category;
-    /**
-     * @var string|null
-     */
-    protected $description;
-    /**
-     * @var string|null
-     */
-    protected $name;
-    /**
-     * @var string|null
-     */
-    protected $permission;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -61,17 +51,15 @@ class PermissionResponse
      */
     public function getCategory(): ?string
     {
-        return $this->category;
+        return $this->category ?? null;
     }
     /**
      * @param string|null $category
-     *
-     * @return self
      */
     public function setCategory(?string $category): self
     {
-        $this->initialized['category'] = true;
         $this->category = $category;
+
         return $this;
     }
     /**
@@ -79,17 +67,15 @@ class PermissionResponse
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class PermissionResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class PermissionResponse
      */
     public function getPermission(): ?string
     {
-        return $this->permission;
+        return $this->permission ?? null;
     }
     /**
      * @param string|null $permission
-     *
-     * @return self
      */
     public function setPermission(?string $permission): self
     {
-        $this->initialized['permission'] = true;
         $this->permission = $permission;
+
         return $this;
     }
 }

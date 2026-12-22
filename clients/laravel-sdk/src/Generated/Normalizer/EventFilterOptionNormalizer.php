@@ -29,33 +29,40 @@ class EventFilterOptionNormalizer implements DenormalizerInterface, NormalizerIn
     {
         $object = new \Logres\Generated\Model\EventFilterOption();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\EventFilterOption::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('label', $data) && $data['label'] !== null) {
-            $object->setLabel($data['label']);
+            $object->label = $data['label'];
         }
-        elseif (\array_key_exists('label', $data) && $data['label'] === null) {
-            $object->setLabel(null);
+        elseif (\array_key_exists('label', $data)) {
+            $object->label = null;
         }
         if (\array_key_exists('value', $data) && $data['value'] !== null) {
-            $object->setValue($data['value']);
+            $object->value = $data['value'];
         }
-        elseif (\array_key_exists('value', $data) && $data['value'] === null) {
-            $object->setValue(null);
+        elseif (\array_key_exists('value', $data)) {
+            $object->value = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['label'] = $data->getLabel();
-        $dataArray['value'] = $data->getValue();
+        if (null !== ($data->label ?? null)) {
+            $dataArray['label'] = $data->label;
+        }
+        if (null !== ($data->value ?? null)) {
+            $dataArray['value'] = $data->value;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

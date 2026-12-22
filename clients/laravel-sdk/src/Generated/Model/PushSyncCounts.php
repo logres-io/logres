@@ -5,41 +5,35 @@ namespace Logres\Generated\Model;
 class PushSyncCounts
 {
     /**
-     * @var array
+     * @var int|null
      */
-    protected $initialized = [];
+    public ?int $created;
+    /**
+     * @var int|null
+     */
+    public ?int $deleted;
+    /**
+     * @var int|null
+     */
+    public ?int $updated;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var int|null
-     */
-    protected $created;
-    /**
-     * @var int|null
-     */
-    protected $deleted;
-    /**
-     * @var int|null
-     */
-    protected $updated;
     /**
      * @return int|null
      */
     public function getCreated(): ?int
     {
-        return $this->created;
+        return $this->created ?? null;
     }
     /**
      * @param int|null $created
-     *
-     * @return self
      */
     public function setCreated(?int $created): self
     {
-        $this->initialized['created'] = true;
         $this->created = $created;
+
         return $this;
     }
     /**
@@ -47,17 +41,15 @@ class PushSyncCounts
      */
     public function getDeleted(): ?int
     {
-        return $this->deleted;
+        return $this->deleted ?? null;
     }
     /**
      * @param int|null $deleted
-     *
-     * @return self
      */
     public function setDeleted(?int $deleted): self
     {
-        $this->initialized['deleted'] = true;
         $this->deleted = $deleted;
+
         return $this;
     }
     /**
@@ -65,17 +57,15 @@ class PushSyncCounts
      */
     public function getUpdated(): ?int
     {
-        return $this->updated;
+        return $this->updated ?? null;
     }
     /**
      * @param int|null $updated
-     *
-     * @return self
      */
     public function setUpdated(?int $updated): self
     {
-        $this->initialized['updated'] = true;
         $this->updated = $updated;
+
         return $this;
     }
 }

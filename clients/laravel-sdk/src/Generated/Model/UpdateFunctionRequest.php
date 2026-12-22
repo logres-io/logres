@@ -8,117 +8,99 @@ class UpdateFunctionRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Set true to move the function back to the default runner pool
      *
      * @var bool|null
      */
-    protected $clearPool;
+    public ?bool $clearPool;
     /**
      * Set true to return the function to its application's service account
      *
      * @var bool|null
      */
-    protected $clearServiceAccount;
+    public ?bool $clearServiceAccount;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var LimitsDTO|null
      */
-    protected $limits;
+    public ?LimitsDTO $limits;
     /**
      * @var string|null
      */
-    protected $pool;
+    public ?string $pool;
     /**
      * Set the webhook verifier service account (id or code); must exist, be active and be reachable by the caller
      *
      * @var string|null
      */
-    protected $serviceAccountId;
+    public ?string $serviceAccountId;
     /**
      * @var bool|null
      */
-    protected $warm;
+    public ?bool $warm;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'clearPool' => 'clearPool', 'clearServiceAccount' => 'clearServiceAccount', 'description' => 'description', 'limits' => 'limits', 'pool' => 'pool', 'serviceAccountId' => 'serviceAccountId', 'warm' => 'warm'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Set true to move the function back to the default runner pool
-     *
      * @return bool|null
      */
     public function getClearPool(): ?bool
     {
-        return $this->clearPool;
+        return $this->clearPool ?? null;
     }
     /**
-     * Set true to move the function back to the default runner pool
-     *
      * @param bool|null $clearPool
-     *
-     * @return self
      */
     public function setClearPool(?bool $clearPool): self
     {
-        $this->initialized['clearPool'] = true;
         $this->clearPool = $clearPool;
+
         return $this;
     }
     /**
-     * Set true to return the function to its application's service account
-     *
      * @return bool|null
      */
     public function getClearServiceAccount(): ?bool
     {
-        return $this->clearServiceAccount;
+        return $this->clearServiceAccount ?? null;
     }
     /**
-     * Set true to return the function to its application's service account
-     *
      * @param bool|null $clearServiceAccount
-     *
-     * @return self
      */
     public function setClearServiceAccount(?bool $clearServiceAccount): self
     {
-        $this->initialized['clearServiceAccount'] = true;
         $this->clearServiceAccount = $clearServiceAccount;
+
         return $this;
     }
     /**
@@ -126,35 +108,31 @@ class UpdateFunctionRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
      * @return LimitsDTO|null
      */
-    public function getLimits(): ?LimitsDTO
+    public function getLimits(): ?\Logres\Generated\Model\LimitsDTO
     {
-        return $this->limits;
+        return $this->limits ?? null;
     }
     /**
      * @param LimitsDTO|null $limits
-     *
-     * @return self
      */
-    public function setLimits(?LimitsDTO $limits): self
+    public function setLimits(?\Logres\Generated\Model\LimitsDTO $limits): self
     {
-        $this->initialized['limits'] = true;
         $this->limits = $limits;
+
         return $this;
     }
     /**
@@ -162,39 +140,31 @@ class UpdateFunctionRequest implements AdditionalPropertiesInterface
      */
     public function getPool(): ?string
     {
-        return $this->pool;
+        return $this->pool ?? null;
     }
     /**
      * @param string|null $pool
-     *
-     * @return self
      */
     public function setPool(?string $pool): self
     {
-        $this->initialized['pool'] = true;
         $this->pool = $pool;
+
         return $this;
     }
     /**
-     * Set the webhook verifier service account (id or code); must exist, be active and be reachable by the caller
-     *
      * @return string|null
      */
     public function getServiceAccountId(): ?string
     {
-        return $this->serviceAccountId;
+        return $this->serviceAccountId ?? null;
     }
     /**
-     * Set the webhook verifier service account (id or code); must exist, be active and be reachable by the caller
-     *
      * @param string|null $serviceAccountId
-     *
-     * @return self
      */
     public function setServiceAccountId(?string $serviceAccountId): self
     {
-        $this->initialized['serviceAccountId'] = true;
         $this->serviceAccountId = $serviceAccountId;
+
         return $this;
     }
     /**
@@ -202,21 +172,15 @@ class UpdateFunctionRequest implements AdditionalPropertiesInterface
      */
     public function getWarm(): ?bool
     {
-        return $this->warm;
+        return $this->warm ?? null;
     }
     /**
      * @param bool|null $warm
-     *
-     * @return self
      */
     public function setWarm(?bool $warm): self
     {
-        $this->initialized['warm'] = true;
         $this->warm = $warm;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'clearPool' => ['clearPool', 'getClearPool', 'setClearPool'], 'clearServiceAccount' => ['clearServiceAccount', 'getClearServiceAccount', 'setClearServiceAccount'], 'description' => ['description', 'getDescription', 'setDescription'], 'limits' => ['limits', 'getLimits', 'setLimits'], 'pool' => ['pool', 'getPool', 'setPool'], 'serviceAccountId' => ['serviceAccountId', 'getServiceAccountId', 'setServiceAccountId'], 'warm' => ['warm', 'getWarm', 'setWarm']];
     }
 }

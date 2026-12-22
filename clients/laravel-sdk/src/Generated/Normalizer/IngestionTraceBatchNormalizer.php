@@ -29,20 +29,23 @@ class IngestionTraceBatchNormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\IngestionTraceBatch();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionTraceBatch::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('records', $data) && $data['records'] !== null) {
@@ -50,19 +53,19 @@ class IngestionTraceBatchNormalizer implements DenormalizerInterface, Normalizer
             foreach ($data['records'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\IngestionTraceRecord::class, 'json', $context);
             }
-            $object->setRecords($values);
+            $object->records = $values;
             unset($data['records']);
         }
-        elseif (\array_key_exists('records', $data) && $data['records'] === null) {
-            $object->setRecords(null);
+        elseif (\array_key_exists('records', $data)) {
+            $object->records = null;
             unset($data['records']);
         }
         if (\array_key_exists('runtimeId', $data) && $data['runtimeId'] !== null) {
-            $object->setRuntimeId($data['runtimeId']);
+            $object->runtimeId = $data['runtimeId'];
             unset($data['runtimeId']);
         }
-        elseif (\array_key_exists('runtimeId', $data) && $data['runtimeId'] === null) {
-            $object->setRuntimeId(null);
+        elseif (\array_key_exists('runtimeId', $data)) {
+            $object->runtimeId = null;
             unset($data['runtimeId']);
         }
         foreach ($data as $key => $value_1) {
@@ -75,12 +78,17 @@ class IngestionTraceBatchNormalizer implements DenormalizerInterface, Normalizer
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getRecords() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->records ?? null)) {
+            $values = [];
+            foreach ($data->records as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['records'] = $values;
         }
-        $dataArray['records'] = $values;
-        $dataArray['runtimeId'] = $data->getRuntimeId();
+        if (null !== ($data->runtimeId ?? null)) {
+            $dataArray['runtimeId'] = $data->runtimeId;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_1;

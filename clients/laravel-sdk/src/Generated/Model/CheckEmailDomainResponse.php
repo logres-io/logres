@@ -5,91 +5,81 @@ namespace Logres\Generated\Model;
 class CheckEmailDomainResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<string>|null
      */
-    protected $allowedClientIds;
+    public ?array $allowedClientIds;
     /**
      * @var string|null
      */
-    protected $authMethod;
+    public ?string $authMethod;
     /**
      * @var string|null
      */
-    protected $authProvider;
+    public ?string $authProvider;
     /**
      * @var string|null
      */
-    protected $derivedScope;
+    public ?string $derivedScope;
     /**
      * @var string|null
      */
-    protected $domain;
+    public ?string $domain;
     /**
      * @var bool|null
      */
-    protected $emailExists;
+    public ?bool $emailExists;
     /**
      * @var bool|null
      */
-    protected $hasIdpConfig;
+    public ?bool $hasIdpConfig;
     /**
      * @var string|null
      */
-    protected $idpIssuer;
+    public ?string $idpIssuer;
     /**
      * @var string|null
      */
-    protected $info;
+    public ?string $info;
     /**
      * @var bool|null
      */
-    protected $isAnchorDomain;
+    public ?bool $isAnchorDomain;
     /**
      * @var string|null
      */
-    protected $loginUrl;
+    public ?string $loginUrl;
     /**
      * @var bool|null
      */
-    protected $requiresClientId;
+    public ?bool $requiresClientId;
     /**
      * @var string|null
      */
-    protected $warning;
+    public ?string $warning;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -97,17 +87,15 @@ class CheckEmailDomainResponse
      */
     public function getAllowedClientIds(): ?array
     {
-        return $this->allowedClientIds;
+        return $this->allowedClientIds ?? null;
     }
     /**
      * @param list<string>|null $allowedClientIds
-     *
-     * @return self
      */
     public function setAllowedClientIds(?array $allowedClientIds): self
     {
-        $this->initialized['allowedClientIds'] = true;
         $this->allowedClientIds = $allowedClientIds;
+
         return $this;
     }
     /**
@@ -115,17 +103,15 @@ class CheckEmailDomainResponse
      */
     public function getAuthMethod(): ?string
     {
-        return $this->authMethod;
+        return $this->authMethod ?? null;
     }
     /**
      * @param string|null $authMethod
-     *
-     * @return self
      */
     public function setAuthMethod(?string $authMethod): self
     {
-        $this->initialized['authMethod'] = true;
         $this->authMethod = $authMethod;
+
         return $this;
     }
     /**
@@ -133,17 +119,15 @@ class CheckEmailDomainResponse
      */
     public function getAuthProvider(): ?string
     {
-        return $this->authProvider;
+        return $this->authProvider ?? null;
     }
     /**
      * @param string|null $authProvider
-     *
-     * @return self
      */
     public function setAuthProvider(?string $authProvider): self
     {
-        $this->initialized['authProvider'] = true;
         $this->authProvider = $authProvider;
+
         return $this;
     }
     /**
@@ -151,17 +135,15 @@ class CheckEmailDomainResponse
      */
     public function getDerivedScope(): ?string
     {
-        return $this->derivedScope;
+        return $this->derivedScope ?? null;
     }
     /**
      * @param string|null $derivedScope
-     *
-     * @return self
      */
     public function setDerivedScope(?string $derivedScope): self
     {
-        $this->initialized['derivedScope'] = true;
         $this->derivedScope = $derivedScope;
+
         return $this;
     }
     /**
@@ -169,17 +151,15 @@ class CheckEmailDomainResponse
      */
     public function getDomain(): ?string
     {
-        return $this->domain;
+        return $this->domain ?? null;
     }
     /**
      * @param string|null $domain
-     *
-     * @return self
      */
     public function setDomain(?string $domain): self
     {
-        $this->initialized['domain'] = true;
         $this->domain = $domain;
+
         return $this;
     }
     /**
@@ -187,17 +167,15 @@ class CheckEmailDomainResponse
      */
     public function getEmailExists(): ?bool
     {
-        return $this->emailExists;
+        return $this->emailExists ?? null;
     }
     /**
      * @param bool|null $emailExists
-     *
-     * @return self
      */
     public function setEmailExists(?bool $emailExists): self
     {
-        $this->initialized['emailExists'] = true;
         $this->emailExists = $emailExists;
+
         return $this;
     }
     /**
@@ -205,17 +183,15 @@ class CheckEmailDomainResponse
      */
     public function getHasIdpConfig(): ?bool
     {
-        return $this->hasIdpConfig;
+        return $this->hasIdpConfig ?? null;
     }
     /**
      * @param bool|null $hasIdpConfig
-     *
-     * @return self
      */
     public function setHasIdpConfig(?bool $hasIdpConfig): self
     {
-        $this->initialized['hasIdpConfig'] = true;
         $this->hasIdpConfig = $hasIdpConfig;
+
         return $this;
     }
     /**
@@ -223,17 +199,15 @@ class CheckEmailDomainResponse
      */
     public function getIdpIssuer(): ?string
     {
-        return $this->idpIssuer;
+        return $this->idpIssuer ?? null;
     }
     /**
      * @param string|null $idpIssuer
-     *
-     * @return self
      */
     public function setIdpIssuer(?string $idpIssuer): self
     {
-        $this->initialized['idpIssuer'] = true;
         $this->idpIssuer = $idpIssuer;
+
         return $this;
     }
     /**
@@ -241,17 +215,15 @@ class CheckEmailDomainResponse
      */
     public function getInfo(): ?string
     {
-        return $this->info;
+        return $this->info ?? null;
     }
     /**
      * @param string|null $info
-     *
-     * @return self
      */
     public function setInfo(?string $info): self
     {
-        $this->initialized['info'] = true;
         $this->info = $info;
+
         return $this;
     }
     /**
@@ -259,17 +231,15 @@ class CheckEmailDomainResponse
      */
     public function getIsAnchorDomain(): ?bool
     {
-        return $this->isAnchorDomain;
+        return $this->isAnchorDomain ?? null;
     }
     /**
      * @param bool|null $isAnchorDomain
-     *
-     * @return self
      */
     public function setIsAnchorDomain(?bool $isAnchorDomain): self
     {
-        $this->initialized['isAnchorDomain'] = true;
         $this->isAnchorDomain = $isAnchorDomain;
+
         return $this;
     }
     /**
@@ -277,17 +247,15 @@ class CheckEmailDomainResponse
      */
     public function getLoginUrl(): ?string
     {
-        return $this->loginUrl;
+        return $this->loginUrl ?? null;
     }
     /**
      * @param string|null $loginUrl
-     *
-     * @return self
      */
     public function setLoginUrl(?string $loginUrl): self
     {
-        $this->initialized['loginUrl'] = true;
         $this->loginUrl = $loginUrl;
+
         return $this;
     }
     /**
@@ -295,17 +263,15 @@ class CheckEmailDomainResponse
      */
     public function getRequiresClientId(): ?bool
     {
-        return $this->requiresClientId;
+        return $this->requiresClientId ?? null;
     }
     /**
      * @param bool|null $requiresClientId
-     *
-     * @return self
      */
     public function setRequiresClientId(?bool $requiresClientId): self
     {
-        $this->initialized['requiresClientId'] = true;
         $this->requiresClientId = $requiresClientId;
+
         return $this;
     }
     /**
@@ -313,17 +279,15 @@ class CheckEmailDomainResponse
      */
     public function getWarning(): ?string
     {
-        return $this->warning;
+        return $this->warning ?? null;
     }
     /**
      * @param string|null $warning
-     *
-     * @return self
      */
     public function setWarning(?string $warning): self
     {
-        $this->initialized['warning'] = true;
         $this->warning = $warning;
+
         return $this;
     }
 }

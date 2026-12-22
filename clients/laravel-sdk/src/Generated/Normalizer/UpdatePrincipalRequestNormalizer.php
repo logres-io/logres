@@ -29,12 +29,15 @@ class UpdatePrincipalRequestNormalizer implements DenormalizerInterface, Normali
     {
         $object = new \Logres\Generated\Model\UpdatePrincipalRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\UpdatePrincipalRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('active', $data) && \is_int($data['active'])) {
@@ -44,43 +47,43 @@ class UpdatePrincipalRequestNormalizer implements DenormalizerInterface, Normali
             $data['sharedAccount'] = (bool) $data['sharedAccount'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('active', $data) && $data['active'] !== null) {
-            $object->setActive($data['active']);
+            $object->active = $data['active'];
             unset($data['active']);
         }
-        elseif (\array_key_exists('active', $data) && $data['active'] === null) {
-            $object->setActive(null);
+        elseif (\array_key_exists('active', $data)) {
+            $object->active = null;
             unset($data['active']);
         }
         if (\array_key_exists('email', $data) && $data['email'] !== null) {
-            $object->setEmail($data['email']);
+            $object->email = $data['email'];
             unset($data['email']);
         }
-        elseif (\array_key_exists('email', $data) && $data['email'] === null) {
-            $object->setEmail(null);
+        elseif (\array_key_exists('email', $data)) {
+            $object->email = null;
             unset($data['email']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
             unset($data['name']);
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
             unset($data['name']);
         }
         if (\array_key_exists('sharedAccount', $data) && $data['sharedAccount'] !== null) {
-            $object->setSharedAccount($data['sharedAccount']);
+            $object->sharedAccount = $data['sharedAccount'];
             unset($data['sharedAccount']);
         }
-        elseif (\array_key_exists('sharedAccount', $data) && $data['sharedAccount'] === null) {
-            $object->setSharedAccount(null);
+        elseif (\array_key_exists('sharedAccount', $data)) {
+            $object->sharedAccount = null;
             unset($data['sharedAccount']);
         }
         foreach ($data as $key => $value) {
@@ -93,17 +96,17 @@ class UpdatePrincipalRequestNormalizer implements DenormalizerInterface, Normali
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('active') && null !== $data->getActive()) {
-            $dataArray['active'] = $data->getActive();
+        if (array_key_exists('active', get_object_vars($data)) && null !== ($data->active ?? null)) {
+            $dataArray['active'] = $data->active;
         }
-        if ($data->isInitialized('email') && null !== $data->getEmail()) {
-            $dataArray['email'] = $data->getEmail();
+        if (array_key_exists('email', get_object_vars($data)) && null !== ($data->email ?? null)) {
+            $dataArray['email'] = $data->email;
         }
-        if ($data->isInitialized('name') && null !== $data->getName()) {
-            $dataArray['name'] = $data->getName();
+        if (array_key_exists('name', get_object_vars($data)) && null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
         }
-        if ($data->isInitialized('sharedAccount') && null !== $data->getSharedAccount()) {
-            $dataArray['sharedAccount'] = $data->getSharedAccount();
+        if (array_key_exists('sharedAccount', get_object_vars($data)) && null !== ($data->sharedAccount ?? null)) {
+            $dataArray['sharedAccount'] = $data->sharedAccount;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

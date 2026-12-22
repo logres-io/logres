@@ -5,107 +5,95 @@ namespace Logres\Generated\Model;
 class SyncSubscriptionInputRequest
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * Connection code — stable across environments, unlike connectionId. By default resolves a connection owned by THIS application; set sharedConnection to resolve it among the shared (application-less) connections instead. Within either namespace, a client-scoped sync (clientId set) prefers its own client's connection, falling back to a global one; a client-less sync only resolves a global connection.
      *
      * @var string|null
      */
-    protected $connectionCode;
+    public ?string $connectionCode;
     /**
      * @var string|null
      */
-    protected $connectionId;
+    public ?string $connectionId;
     /**
      * @var bool|null
      */
-    protected $dataOnly;
+    public ?bool $dataOnly;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $dispatchPoolCode;
+    public ?string $dispatchPoolCode;
     /**
      * @var list<SyncSubscriptionEventTypeRequest>|null
      */
-    protected $eventTypes;
+    public ?array $eventTypes;
     /**
      * @var int|null
      */
-    protected $maxRetries;
+    public ?int $maxRetries;
     /**
      * @var string|null
      */
-    protected $mode;
+    public ?string $mode;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * Resolve connectionCode among the shared (application-less) connections instead of this application's own. Requires connectionCode.
      *
      * @var bool|null
      */
-    protected $sharedConnection;
+    public ?bool $sharedConnection;
     /**
      * @var string|null
      */
-    protected $target;
+    public ?string $target;
     /**
      * @var int|null
      */
-    protected $timeoutSeconds;
+    public ?int $timeoutSeconds;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
-     * Connection code — stable across environments, unlike connectionId. By default resolves a connection owned by THIS application; set sharedConnection to resolve it among the shared (application-less) connections instead. Within either namespace, a client-scoped sync (clientId set) prefers its own client's connection, falling back to a global one; a client-less sync only resolves a global connection.
-     *
      * @return string|null
      */
     public function getConnectionCode(): ?string
     {
-        return $this->connectionCode;
+        return $this->connectionCode ?? null;
     }
     /**
-     * Connection code — stable across environments, unlike connectionId. By default resolves a connection owned by THIS application; set sharedConnection to resolve it among the shared (application-less) connections instead. Within either namespace, a client-scoped sync (clientId set) prefers its own client's connection, falling back to a global one; a client-less sync only resolves a global connection.
-     *
      * @param string|null $connectionCode
-     *
-     * @return self
      */
     public function setConnectionCode(?string $connectionCode): self
     {
-        $this->initialized['connectionCode'] = true;
         $this->connectionCode = $connectionCode;
+
         return $this;
     }
     /**
@@ -113,17 +101,15 @@ class SyncSubscriptionInputRequest
      */
     public function getConnectionId(): ?string
     {
-        return $this->connectionId;
+        return $this->connectionId ?? null;
     }
     /**
      * @param string|null $connectionId
-     *
-     * @return self
      */
     public function setConnectionId(?string $connectionId): self
     {
-        $this->initialized['connectionId'] = true;
         $this->connectionId = $connectionId;
+
         return $this;
     }
     /**
@@ -131,17 +117,15 @@ class SyncSubscriptionInputRequest
      */
     public function getDataOnly(): ?bool
     {
-        return $this->dataOnly;
+        return $this->dataOnly ?? null;
     }
     /**
      * @param bool|null $dataOnly
-     *
-     * @return self
      */
     public function setDataOnly(?bool $dataOnly): self
     {
-        $this->initialized['dataOnly'] = true;
         $this->dataOnly = $dataOnly;
+
         return $this;
     }
     /**
@@ -149,17 +133,15 @@ class SyncSubscriptionInputRequest
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -167,17 +149,15 @@ class SyncSubscriptionInputRequest
      */
     public function getDispatchPoolCode(): ?string
     {
-        return $this->dispatchPoolCode;
+        return $this->dispatchPoolCode ?? null;
     }
     /**
      * @param string|null $dispatchPoolCode
-     *
-     * @return self
      */
     public function setDispatchPoolCode(?string $dispatchPoolCode): self
     {
-        $this->initialized['dispatchPoolCode'] = true;
         $this->dispatchPoolCode = $dispatchPoolCode;
+
         return $this;
     }
     /**
@@ -185,17 +165,15 @@ class SyncSubscriptionInputRequest
      */
     public function getEventTypes(): ?array
     {
-        return $this->eventTypes;
+        return $this->eventTypes ?? null;
     }
     /**
      * @param list<SyncSubscriptionEventTypeRequest>|null $eventTypes
-     *
-     * @return self
      */
     public function setEventTypes(?array $eventTypes): self
     {
-        $this->initialized['eventTypes'] = true;
         $this->eventTypes = $eventTypes;
+
         return $this;
     }
     /**
@@ -203,17 +181,15 @@ class SyncSubscriptionInputRequest
      */
     public function getMaxRetries(): ?int
     {
-        return $this->maxRetries;
+        return $this->maxRetries ?? null;
     }
     /**
      * @param int|null $maxRetries
-     *
-     * @return self
      */
     public function setMaxRetries(?int $maxRetries): self
     {
-        $this->initialized['maxRetries'] = true;
         $this->maxRetries = $maxRetries;
+
         return $this;
     }
     /**
@@ -221,17 +197,15 @@ class SyncSubscriptionInputRequest
      */
     public function getMode(): ?string
     {
-        return $this->mode;
+        return $this->mode ?? null;
     }
     /**
      * @param string|null $mode
-     *
-     * @return self
      */
     public function setMode(?string $mode): self
     {
-        $this->initialized['mode'] = true;
         $this->mode = $mode;
+
         return $this;
     }
     /**
@@ -239,39 +213,31 @@ class SyncSubscriptionInputRequest
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Resolve connectionCode among the shared (application-less) connections instead of this application's own. Requires connectionCode.
-     *
      * @return bool|null
      */
     public function getSharedConnection(): ?bool
     {
-        return $this->sharedConnection;
+        return $this->sharedConnection ?? null;
     }
     /**
-     * Resolve connectionCode among the shared (application-less) connections instead of this application's own. Requires connectionCode.
-     *
      * @param bool|null $sharedConnection
-     *
-     * @return self
      */
     public function setSharedConnection(?bool $sharedConnection): self
     {
-        $this->initialized['sharedConnection'] = true;
         $this->sharedConnection = $sharedConnection;
+
         return $this;
     }
     /**
@@ -279,17 +245,15 @@ class SyncSubscriptionInputRequest
      */
     public function getTarget(): ?string
     {
-        return $this->target;
+        return $this->target ?? null;
     }
     /**
      * @param string|null $target
-     *
-     * @return self
      */
     public function setTarget(?string $target): self
     {
-        $this->initialized['target'] = true;
         $this->target = $target;
+
         return $this;
     }
     /**
@@ -297,17 +261,15 @@ class SyncSubscriptionInputRequest
      */
     public function getTimeoutSeconds(): ?int
     {
-        return $this->timeoutSeconds;
+        return $this->timeoutSeconds ?? null;
     }
     /**
      * @param int|null $timeoutSeconds
-     *
-     * @return self
      */
     public function setTimeoutSeconds(?int $timeoutSeconds): self
     {
-        $this->initialized['timeoutSeconds'] = true;
         $this->timeoutSeconds = $timeoutSeconds;
+
         return $this;
     }
 }

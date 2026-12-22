@@ -29,48 +29,58 @@ class AppDocsGroupNormalizer implements DenormalizerInterface, NormalizerInterfa
     {
         $object = new \Logres\Generated\Model\AppDocsGroup();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\AppDocsGroup::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
         }
         if (\array_key_exists('applicationName', $data) && $data['applicationName'] !== null) {
-            $object->setApplicationName($data['applicationName']);
+            $object->applicationName = $data['applicationName'];
         }
-        elseif (\array_key_exists('applicationName', $data) && $data['applicationName'] === null) {
-            $object->setApplicationName(null);
+        elseif (\array_key_exists('applicationName', $data)) {
+            $object->applicationName = null;
         }
         if (\array_key_exists('docs', $data) && $data['docs'] !== null) {
             $values = [];
             foreach ($data['docs'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\DocSummary::class, 'json', $context);
             }
-            $object->setDocs($values);
+            $object->docs = $values;
         }
-        elseif (\array_key_exists('docs', $data) && $data['docs'] === null) {
-            $object->setDocs(null);
+        elseif (\array_key_exists('docs', $data)) {
+            $object->docs = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['applicationCode'] = $data->getApplicationCode();
-        $dataArray['applicationName'] = $data->getApplicationName();
-        $values = [];
-        foreach ($data->getDocs() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
         }
-        $dataArray['docs'] = $values;
+        if (null !== ($data->applicationName ?? null)) {
+            $dataArray['applicationName'] = $data->applicationName;
+        }
+        if (null !== ($data->docs ?? null)) {
+            $values = [];
+            foreach ($data->docs as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['docs'] = $values;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

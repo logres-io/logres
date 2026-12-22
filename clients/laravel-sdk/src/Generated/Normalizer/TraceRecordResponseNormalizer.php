@@ -29,12 +29,15 @@ class TraceRecordResponseNormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\TraceRecordResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\TraceRecordResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('bodiesRedacted', $data) && \is_int($data['bodiesRedacted'])) {
@@ -46,7 +49,7 @@ class TraceRecordResponseNormalizer implements DenormalizerInterface, Normalizer
         if (\array_key_exists('at', $data) && $data['at'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['at']);
             if (false === $date) {
-                if (is_string($data['at']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['at'])) {
+                if (is_string($data['at']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['at'])) {
                     try {
                         $date = new \DateTime($data['at']);
                     } catch (\Exception) {
@@ -56,112 +59,148 @@ class TraceRecordResponseNormalizer implements DenormalizerInterface, Normalizer
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['at'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setAt($date);
+            $object->at = $date;
         }
-        elseif (\array_key_exists('at', $data) && $data['at'] === null) {
-            $object->setAt(null);
+        elseif (\array_key_exists('at', $data)) {
+            $object->at = null;
         }
         if (\array_key_exists('bodiesRedacted', $data) && $data['bodiesRedacted'] !== null) {
-            $object->setBodiesRedacted($data['bodiesRedacted']);
+            $object->bodiesRedacted = $data['bodiesRedacted'];
         }
-        elseif (\array_key_exists('bodiesRedacted', $data) && $data['bodiesRedacted'] === null) {
-            $object->setBodiesRedacted(null);
+        elseif (\array_key_exists('bodiesRedacted', $data)) {
+            $object->bodiesRedacted = null;
         }
         if (\array_key_exists('context', $data) && $data['context'] !== null) {
-            $object->setContext($data['context']);
+            $object->context = $data['context'];
         }
-        elseif (\array_key_exists('context', $data) && $data['context'] === null) {
-            $object->setContext(null);
+        elseif (\array_key_exists('context', $data)) {
+            $object->context = null;
         }
         if (\array_key_exists('correlationId', $data) && $data['correlationId'] !== null) {
-            $object->setCorrelationId($data['correlationId']);
+            $object->correlationId = $data['correlationId'];
         }
-        elseif (\array_key_exists('correlationId', $data) && $data['correlationId'] === null) {
-            $object->setCorrelationId(null);
+        elseif (\array_key_exists('correlationId', $data)) {
+            $object->correlationId = null;
         }
         if (\array_key_exists('data', $data) && $data['data'] !== null) {
-            $object->setData($data['data']);
+            $object->data = $data['data'];
         }
-        elseif (\array_key_exists('data', $data) && $data['data'] === null) {
-            $object->setData(null);
+        elseif (\array_key_exists('data', $data)) {
+            $object->data = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('invocationId', $data) && $data['invocationId'] !== null) {
-            $object->setInvocationId($data['invocationId']);
+            $object->invocationId = $data['invocationId'];
         }
-        elseif (\array_key_exists('invocationId', $data) && $data['invocationId'] === null) {
-            $object->setInvocationId(null);
+        elseif (\array_key_exists('invocationId', $data)) {
+            $object->invocationId = null;
         }
         if (\array_key_exists('kind', $data) && $data['kind'] !== null) {
-            $object->setKind($data['kind']);
+            $object->kind = $data['kind'];
         }
-        elseif (\array_key_exists('kind', $data) && $data['kind'] === null) {
-            $object->setKind(null);
+        elseif (\array_key_exists('kind', $data)) {
+            $object->kind = null;
         }
         if (\array_key_exists('level', $data) && $data['level'] !== null) {
-            $object->setLevel($data['level']);
+            $object->level = $data['level'];
         }
-        elseif (\array_key_exists('level', $data) && $data['level'] === null) {
-            $object->setLevel(null);
+        elseif (\array_key_exists('level', $data)) {
+            $object->level = null;
         }
         if (\array_key_exists('message', $data) && $data['message'] !== null) {
-            $object->setMessage($data['message']);
+            $object->message = $data['message'];
         }
-        elseif (\array_key_exists('message', $data) && $data['message'] === null) {
-            $object->setMessage(null);
+        elseif (\array_key_exists('message', $data)) {
+            $object->message = null;
         }
         if (\array_key_exists('redacted', $data) && $data['redacted'] !== null) {
-            $object->setRedacted($data['redacted']);
+            $object->redacted = $data['redacted'];
         }
-        elseif (\array_key_exists('redacted', $data) && $data['redacted'] === null) {
-            $object->setRedacted(null);
+        elseif (\array_key_exists('redacted', $data)) {
+            $object->redacted = null;
         }
         if (\array_key_exists('reference', $data) && $data['reference'] !== null) {
-            $object->setReference($data['reference']);
+            $object->reference = $data['reference'];
         }
-        elseif (\array_key_exists('reference', $data) && $data['reference'] === null) {
-            $object->setReference(null);
+        elseif (\array_key_exists('reference', $data)) {
+            $object->reference = null;
         }
         if (\array_key_exists('runnerId', $data) && $data['runnerId'] !== null) {
-            $object->setRunnerId($data['runnerId']);
+            $object->runnerId = $data['runnerId'];
         }
-        elseif (\array_key_exists('runnerId', $data) && $data['runnerId'] === null) {
-            $object->setRunnerId(null);
+        elseif (\array_key_exists('runnerId', $data)) {
+            $object->runnerId = null;
         }
         if (\array_key_exists('version', $data) && $data['version'] !== null) {
-            $object->setVersion($data['version']);
+            $object->version = $data['version'];
         }
-        elseif (\array_key_exists('version', $data) && $data['version'] === null) {
-            $object->setVersion(null);
+        elseif (\array_key_exists('version', $data)) {
+            $object->version = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['at'] = $data->getAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('bodiesRedacted') && null !== $data->getBodiesRedacted()) {
-            $dataArray['bodiesRedacted'] = $data->getBodiesRedacted();
+        if (null !== ($data->at ?? null)) {
+            $dataArray['at'] = $data->at->format('000000' === $data->at->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        $dataArray['context'] = $data->getContext();
-        $dataArray['correlationId'] = $data->getCorrelationId();
-        $dataArray['data'] = $data->getData();
-        $dataArray['id'] = $data->getId();
-        $dataArray['invocationId'] = $data->getInvocationId();
-        $dataArray['kind'] = $data->getKind();
-        $dataArray['level'] = $data->getLevel();
-        $dataArray['message'] = $data->getMessage();
-        if ($data->isInitialized('redacted') && null !== $data->getRedacted()) {
-            $dataArray['redacted'] = $data->getRedacted();
+        if (array_key_exists('bodiesRedacted', get_object_vars($data)) && null !== ($data->bodiesRedacted ?? null)) {
+            $dataArray['bodiesRedacted'] = $data->bodiesRedacted;
         }
-        $dataArray['reference'] = $data->getReference();
-        $dataArray['runnerId'] = $data->getRunnerId();
-        $dataArray['version'] = $data->getVersion();
+        if (null !== ($data->context ?? null)) {
+            $dataArray['context'] = $data->context;
+        }
+        if (array_key_exists('correlationId', get_object_vars($data))) {
+            if (null !== $data->correlationId) {
+                $dataArray['correlationId'] = $data->correlationId;
+            } else {
+                $dataArray['correlationId'] = null;
+            }
+        }
+        if (null !== ($data->data ?? null)) {
+            $dataArray['data'] = $data->data;
+        }
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->invocationId ?? null)) {
+            $dataArray['invocationId'] = $data->invocationId;
+        }
+        if (null !== ($data->kind ?? null)) {
+            $dataArray['kind'] = $data->kind;
+        }
+        if (null !== ($data->level ?? null)) {
+            $dataArray['level'] = $data->level;
+        }
+        if (null !== ($data->message ?? null)) {
+            $dataArray['message'] = $data->message;
+        }
+        if (array_key_exists('redacted', get_object_vars($data)) && null !== ($data->redacted ?? null)) {
+            $dataArray['redacted'] = $data->redacted;
+        }
+        if (array_key_exists('reference', get_object_vars($data))) {
+            if (null !== $data->reference) {
+                $dataArray['reference'] = $data->reference;
+            } else {
+                $dataArray['reference'] = null;
+            }
+        }
+        if (array_key_exists('runnerId', get_object_vars($data))) {
+            if (null !== $data->runnerId) {
+                $dataArray['runnerId'] = $data->runnerId;
+            } else {
+                $dataArray['runnerId'] = null;
+            }
+        }
+        if (null !== ($data->version ?? null)) {
+            $dataArray['version'] = $data->version;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

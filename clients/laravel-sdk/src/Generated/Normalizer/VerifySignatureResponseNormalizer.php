@@ -29,12 +29,15 @@ class VerifySignatureResponseNormalizer implements DenormalizerInterface, Normal
     {
         $object = new \Logres\Generated\Model\VerifySignatureResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\VerifySignatureResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('hybrid', $data) && \is_int($data['hybrid'])) {
@@ -44,74 +47,78 @@ class VerifySignatureResponseNormalizer implements DenormalizerInterface, Normal
             $data['valid'] = (bool) $data['valid'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('algorithms', $data) && $data['algorithms'] !== null) {
             $values = [];
             foreach ($data['algorithms'] as $value) {
                 $values[] = $value;
             }
-            $object->setAlgorithms($values);
+            $object->algorithms = $values;
         }
-        elseif (\array_key_exists('algorithms', $data) && $data['algorithms'] === null) {
-            $object->setAlgorithms(null);
+        elseif (\array_key_exists('algorithms', $data)) {
+            $object->algorithms = null;
         }
         if (\array_key_exists('contentBase64', $data) && $data['contentBase64'] !== null) {
-            $object->setContentBase64($data['contentBase64']);
+            $object->contentBase64 = $data['contentBase64'];
         }
-        elseif (\array_key_exists('contentBase64', $data) && $data['contentBase64'] === null) {
-            $object->setContentBase64(null);
+        elseif (\array_key_exists('contentBase64', $data)) {
+            $object->contentBase64 = null;
         }
         if (\array_key_exists('format', $data) && $data['format'] !== null) {
-            $object->setFormat($data['format']);
+            $object->format = $data['format'];
         }
-        elseif (\array_key_exists('format', $data) && $data['format'] === null) {
-            $object->setFormat(null);
+        elseif (\array_key_exists('format', $data)) {
+            $object->format = null;
         }
         if (\array_key_exists('hybrid', $data) && $data['hybrid'] !== null) {
-            $object->setHybrid($data['hybrid']);
+            $object->hybrid = $data['hybrid'];
         }
-        elseif (\array_key_exists('hybrid', $data) && $data['hybrid'] === null) {
-            $object->setHybrid(null);
+        elseif (\array_key_exists('hybrid', $data)) {
+            $object->hybrid = null;
         }
         if (\array_key_exists('signerIdentity', $data) && $data['signerIdentity'] !== null) {
-            $object->setSignerIdentity($data['signerIdentity']);
+            $object->signerIdentity = $data['signerIdentity'];
         }
-        elseif (\array_key_exists('signerIdentity', $data) && $data['signerIdentity'] === null) {
-            $object->setSignerIdentity(null);
+        elseif (\array_key_exists('signerIdentity', $data)) {
+            $object->signerIdentity = null;
         }
         if (\array_key_exists('valid', $data) && $data['valid'] !== null) {
-            $object->setValid($data['valid']);
+            $object->valid = $data['valid'];
         }
-        elseif (\array_key_exists('valid', $data) && $data['valid'] === null) {
-            $object->setValid(null);
+        elseif (\array_key_exists('valid', $data)) {
+            $object->valid = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('algorithms') && null !== $data->getAlgorithms()) {
+        if (array_key_exists('algorithms', get_object_vars($data)) && null !== ($data->algorithms ?? null)) {
             $values = [];
-            foreach ($data->getAlgorithms() as $value) {
+            foreach ($data->algorithms as $value) {
                 $values[] = $value;
             }
             $dataArray['algorithms'] = $values;
         }
-        if ($data->isInitialized('contentBase64') && null !== $data->getContentBase64()) {
-            $dataArray['contentBase64'] = $data->getContentBase64();
+        if (array_key_exists('contentBase64', get_object_vars($data)) && null !== ($data->contentBase64 ?? null)) {
+            $dataArray['contentBase64'] = $data->contentBase64;
         }
-        $dataArray['format'] = $data->getFormat();
-        if ($data->isInitialized('hybrid') && null !== $data->getHybrid()) {
-            $dataArray['hybrid'] = $data->getHybrid();
+        if (null !== ($data->format ?? null)) {
+            $dataArray['format'] = $data->format;
         }
-        if ($data->isInitialized('signerIdentity') && null !== $data->getSignerIdentity()) {
-            $dataArray['signerIdentity'] = $data->getSignerIdentity();
+        if (array_key_exists('hybrid', get_object_vars($data)) && null !== ($data->hybrid ?? null)) {
+            $dataArray['hybrid'] = $data->hybrid;
         }
-        $dataArray['valid'] = $data->getValid();
+        if (array_key_exists('signerIdentity', get_object_vars($data)) && null !== ($data->signerIdentity ?? null)) {
+            $dataArray['signerIdentity'] = $data->signerIdentity;
+        }
+        if (null !== ($data->valid ?? null)) {
+            $dataArray['valid'] = $data->valid;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

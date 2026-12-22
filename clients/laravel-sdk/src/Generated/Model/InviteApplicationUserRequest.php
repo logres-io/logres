@@ -8,67 +8,61 @@ class InviteApplicationUserRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $email;
+    public ?string $email;
     /**
      * @var string|null
      */
-    protected $inviteRedirectUri;
+    public ?string $inviteRedirectUri;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var bool|null
      */
-    protected $returnInviteLink;
+    public ?bool $returnInviteLink;
     /**
      * @var list<string>|null
      */
-    protected $roles;
+    public ?array $roles;
     /**
      * @var bool|null
      */
-    protected $sendInvitation;
+    public ?bool $sendInvitation;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'clientId' => 'clientId', 'email' => 'email', 'inviteRedirectUri' => 'inviteRedirectUri', 'name' => 'name', 'returnInviteLink' => 'returnInviteLink', 'roles' => 'roles', 'sendInvitation' => 'sendInvitation'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -76,17 +70,15 @@ class InviteApplicationUserRequest implements AdditionalPropertiesInterface
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -94,17 +86,15 @@ class InviteApplicationUserRequest implements AdditionalPropertiesInterface
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -112,17 +102,15 @@ class InviteApplicationUserRequest implements AdditionalPropertiesInterface
      */
     public function getInviteRedirectUri(): ?string
     {
-        return $this->inviteRedirectUri;
+        return $this->inviteRedirectUri ?? null;
     }
     /**
      * @param string|null $inviteRedirectUri
-     *
-     * @return self
      */
     public function setInviteRedirectUri(?string $inviteRedirectUri): self
     {
-        $this->initialized['inviteRedirectUri'] = true;
         $this->inviteRedirectUri = $inviteRedirectUri;
+
         return $this;
     }
     /**
@@ -130,17 +118,15 @@ class InviteApplicationUserRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -148,17 +134,15 @@ class InviteApplicationUserRequest implements AdditionalPropertiesInterface
      */
     public function getReturnInviteLink(): ?bool
     {
-        return $this->returnInviteLink;
+        return $this->returnInviteLink ?? null;
     }
     /**
      * @param bool|null $returnInviteLink
-     *
-     * @return self
      */
     public function setReturnInviteLink(?bool $returnInviteLink): self
     {
-        $this->initialized['returnInviteLink'] = true;
         $this->returnInviteLink = $returnInviteLink;
+
         return $this;
     }
     /**
@@ -166,17 +150,15 @@ class InviteApplicationUserRequest implements AdditionalPropertiesInterface
      */
     public function getRoles(): ?array
     {
-        return $this->roles;
+        return $this->roles ?? null;
     }
     /**
      * @param list<string>|null $roles
-     *
-     * @return self
      */
     public function setRoles(?array $roles): self
     {
-        $this->initialized['roles'] = true;
         $this->roles = $roles;
+
         return $this;
     }
     /**
@@ -184,21 +166,15 @@ class InviteApplicationUserRequest implements AdditionalPropertiesInterface
      */
     public function getSendInvitation(): ?bool
     {
-        return $this->sendInvitation;
+        return $this->sendInvitation ?? null;
     }
     /**
      * @param bool|null $sendInvitation
-     *
-     * @return self
      */
     public function setSendInvitation(?bool $sendInvitation): self
     {
-        $this->initialized['sendInvitation'] = true;
         $this->sendInvitation = $sendInvitation;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'email' => ['email', 'getEmail', 'setEmail'], 'inviteRedirectUri' => ['inviteRedirectUri', 'getInviteRedirectUri', 'setInviteRedirectUri'], 'name' => ['name', 'getName', 'setName'], 'returnInviteLink' => ['returnInviteLink', 'getReturnInviteLink', 'setReturnInviteLink'], 'roles' => ['roles', 'getRoles', 'setRoles'], 'sendInvitation' => ['sendInvitation', 'getSendInvitation', 'setSendInvitation']];
     }
 }

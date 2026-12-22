@@ -29,48 +29,58 @@ class ApplicationLoginClientCredentialsNormalizer implements DenormalizerInterfa
     {
         $object = new \Logres\Generated\Model\ApplicationLoginClientCredentials();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ApplicationLoginClientCredentials::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('clientType', $data) && $data['clientType'] !== null) {
-            $object->setClientType($data['clientType']);
+            $object->clientType = $data['clientType'];
         }
-        elseif (\array_key_exists('clientType', $data) && $data['clientType'] === null) {
-            $object->setClientType(null);
+        elseif (\array_key_exists('clientType', $data)) {
+            $object->clientType = null;
         }
         if (\array_key_exists('oauthClient', $data) && $data['oauthClient'] !== null) {
-            $object->setOauthClient($this->denormalizer->denormalize($data['oauthClient'], \Logres\Generated\Model\ApplicationOAuthClientCredentials::class, 'json', $context));
+            $object->oauthClient = $this->denormalizer->denormalize($data['oauthClient'], \Logres\Generated\Model\ApplicationOAuthClientCredentials::class, 'json', $context);
         }
-        elseif (\array_key_exists('oauthClient', $data) && $data['oauthClient'] === null) {
-            $object->setOauthClient(null);
+        elseif (\array_key_exists('oauthClient', $data)) {
+            $object->oauthClient = null;
         }
         if (\array_key_exists('redirectUris', $data) && $data['redirectUris'] !== null) {
             $values = [];
             foreach ($data['redirectUris'] as $value) {
                 $values[] = $value;
             }
-            $object->setRedirectUris($values);
+            $object->redirectUris = $values;
         }
-        elseif (\array_key_exists('redirectUris', $data) && $data['redirectUris'] === null) {
-            $object->setRedirectUris(null);
+        elseif (\array_key_exists('redirectUris', $data)) {
+            $object->redirectUris = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['clientType'] = $data->getClientType();
-        $dataArray['oauthClient'] = $data->getOauthClient() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getOauthClient(), 'json', $context));
-        $values = [];
-        foreach ($data->getRedirectUris() as $value) {
-            $values[] = $value;
+        if (null !== ($data->clientType ?? null)) {
+            $dataArray['clientType'] = $data->clientType;
         }
-        $dataArray['redirectUris'] = $values;
+        if (null !== ($data->oauthClient ?? null)) {
+            $normalized = $this->normalizer->normalize($data->oauthClient, 'json', $context);
+            $dataArray['oauthClient'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+        }
+        if (null !== ($data->redirectUris ?? null)) {
+            $values = [];
+            foreach ($data->redirectUris as $value) {
+                $values[] = $value;
+            }
+            $dataArray['redirectUris'] = $values;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

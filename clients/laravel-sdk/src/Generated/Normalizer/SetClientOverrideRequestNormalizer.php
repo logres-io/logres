@@ -29,12 +29,15 @@ class SetClientOverrideRequestNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\SetClientOverrideRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SetClientOverrideRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('clearValue', $data) && \is_int($data['clearValue'])) {
@@ -44,27 +47,27 @@ class SetClientOverrideRequestNormalizer implements DenormalizerInterface, Norma
             $data['locked'] = (bool) $data['locked'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('clearValue', $data) && $data['clearValue'] !== null) {
-            $object->setClearValue($data['clearValue']);
+            $object->clearValue = $data['clearValue'];
             unset($data['clearValue']);
         }
-        elseif (\array_key_exists('clearValue', $data) && $data['clearValue'] === null) {
-            $object->setClearValue(null);
+        elseif (\array_key_exists('clearValue', $data)) {
+            $object->clearValue = null;
             unset($data['clearValue']);
         }
         if (\array_key_exists('locked', $data) && $data['locked'] !== null) {
-            $object->setLocked($data['locked']);
+            $object->locked = $data['locked'];
             unset($data['locked']);
         }
-        elseif (\array_key_exists('locked', $data) && $data['locked'] === null) {
-            $object->setLocked(null);
+        elseif (\array_key_exists('locked', $data)) {
+            $object->locked = null;
             unset($data['locked']);
         }
         if (\array_key_exists('subRules', $data) && $data['subRules'] !== null) {
@@ -72,19 +75,19 @@ class SetClientOverrideRequestNormalizer implements DenormalizerInterface, Norma
             foreach ($data['subRules'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\RuleDTO::class, 'json', $context);
             }
-            $object->setSubRules($values);
+            $object->subRules = $values;
             unset($data['subRules']);
         }
-        elseif (\array_key_exists('subRules', $data) && $data['subRules'] === null) {
-            $object->setSubRules(null);
+        elseif (\array_key_exists('subRules', $data)) {
+            $object->subRules = null;
             unset($data['subRules']);
         }
         if (\array_key_exists('value', $data) && $data['value'] !== null) {
-            $object->setValue($data['value']);
+            $object->value = $data['value'];
             unset($data['value']);
         }
-        elseif (\array_key_exists('value', $data) && $data['value'] === null) {
-            $object->setValue(null);
+        elseif (\array_key_exists('value', $data)) {
+            $object->value = null;
             unset($data['value']);
         }
         foreach ($data as $key => $value_1) {
@@ -97,21 +100,22 @@ class SetClientOverrideRequestNormalizer implements DenormalizerInterface, Norma
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('clearValue') && null !== $data->getClearValue()) {
-            $dataArray['clearValue'] = $data->getClearValue();
+        if (array_key_exists('clearValue', get_object_vars($data)) && null !== ($data->clearValue ?? null)) {
+            $dataArray['clearValue'] = $data->clearValue;
         }
-        if ($data->isInitialized('locked') && null !== $data->getLocked()) {
-            $dataArray['locked'] = $data->getLocked();
+        if (array_key_exists('locked', get_object_vars($data)) && null !== ($data->locked ?? null)) {
+            $dataArray['locked'] = $data->locked;
         }
-        if ($data->isInitialized('subRules') && null !== $data->getSubRules()) {
+        if (array_key_exists('subRules', get_object_vars($data)) && null !== ($data->subRules ?? null)) {
             $values = [];
-            foreach ($data->getSubRules() as $value) {
-                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            foreach ($data->subRules as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
             }
             $dataArray['subRules'] = $values;
         }
-        if ($data->isInitialized('value') && null !== $data->getValue()) {
-            $dataArray['value'] = $data->getValue();
+        if (array_key_exists('value', get_object_vars($data)) && null !== ($data->value ?? null)) {
+            $dataArray['value'] = $data->value;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {

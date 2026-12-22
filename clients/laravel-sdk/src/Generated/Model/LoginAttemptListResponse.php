@@ -5,51 +5,41 @@ namespace Logres\Generated\Model;
 class LoginAttemptListResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var bool|null
      */
-    protected $hasMore;
+    public ?bool $hasMore;
     /**
      * @var list<LoginAttemptResponse>|null
      */
-    protected $items;
+    public ?array $items;
     /**
      * @var string|null
      */
-    protected $nextCursor;
+    public ?string $nextCursor;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -57,17 +47,15 @@ class LoginAttemptListResponse
      */
     public function getHasMore(): ?bool
     {
-        return $this->hasMore;
+        return $this->hasMore ?? null;
     }
     /**
      * @param bool|null $hasMore
-     *
-     * @return self
      */
     public function setHasMore(?bool $hasMore): self
     {
-        $this->initialized['hasMore'] = true;
         $this->hasMore = $hasMore;
+
         return $this;
     }
     /**
@@ -75,17 +63,15 @@ class LoginAttemptListResponse
      */
     public function getItems(): ?array
     {
-        return $this->items;
+        return $this->items ?? null;
     }
     /**
      * @param list<LoginAttemptResponse>|null $items
-     *
-     * @return self
      */
     public function setItems(?array $items): self
     {
-        $this->initialized['items'] = true;
         $this->items = $items;
+
         return $this;
     }
     /**
@@ -93,17 +79,15 @@ class LoginAttemptListResponse
      */
     public function getNextCursor(): ?string
     {
-        return $this->nextCursor;
+        return $this->nextCursor ?? null;
     }
     /**
      * @param string|null $nextCursor
-     *
-     * @return self
      */
     public function setNextCursor(?string $nextCursor): self
     {
-        $this->initialized['nextCursor'] = true;
         $this->nextCursor = $nextCursor;
+
         return $this;
     }
 }

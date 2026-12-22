@@ -29,40 +29,49 @@ class TraceStateNormalizer implements DenormalizerInterface, NormalizerInterface
     {
         $object = new \Logres\Generated\Model\TraceState();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\TraceState::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('context', $data) && $data['context'] !== null) {
-            $object->setContext($data['context']);
+            $object->context = $data['context'];
         }
-        elseif (\array_key_exists('context', $data) && $data['context'] === null) {
-            $object->setContext(null);
+        elseif (\array_key_exists('context', $data)) {
+            $object->context = null;
         }
         if (\array_key_exists('enabledUntilMs', $data) && $data['enabledUntilMs'] !== null) {
-            $object->setEnabledUntilMs($data['enabledUntilMs']);
+            $object->enabledUntilMs = $data['enabledUntilMs'];
         }
-        elseif (\array_key_exists('enabledUntilMs', $data) && $data['enabledUntilMs'] === null) {
-            $object->setEnabledUntilMs(null);
+        elseif (\array_key_exists('enabledUntilMs', $data)) {
+            $object->enabledUntilMs = null;
         }
         if (\array_key_exists('sampleRate', $data) && $data['sampleRate'] !== null) {
-            $object->setSampleRate($data['sampleRate']);
+            $object->sampleRate = $data['sampleRate'];
         }
-        elseif (\array_key_exists('sampleRate', $data) && $data['sampleRate'] === null) {
-            $object->setSampleRate(null);
+        elseif (\array_key_exists('sampleRate', $data)) {
+            $object->sampleRate = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['context'] = $data->getContext();
-        $dataArray['enabledUntilMs'] = $data->getEnabledUntilMs();
-        $dataArray['sampleRate'] = $data->getSampleRate();
+        if (null !== ($data->context ?? null)) {
+            $dataArray['context'] = $data->context;
+        }
+        if (null !== ($data->enabledUntilMs ?? null)) {
+            $dataArray['enabledUntilMs'] = $data->enabledUntilMs;
+        }
+        if (null !== ($data->sampleRate ?? null)) {
+            $dataArray['sampleRate'] = $data->sampleRate;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

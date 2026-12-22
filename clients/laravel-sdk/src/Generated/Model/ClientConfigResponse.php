@@ -5,71 +5,61 @@ namespace Logres\Generated\Model;
 class ClientConfigResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * @var string|null
      */
-    protected $baseUrlOverride;
+    public ?string $baseUrlOverride;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var mixed|null
      */
-    protected $configJson;
+    public $configJson;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var bool|null
      */
-    protected $enabled;
+    public ?bool $enabled;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -77,17 +67,15 @@ class ClientConfigResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -95,17 +83,15 @@ class ClientConfigResponse
      */
     public function getBaseUrlOverride(): ?string
     {
-        return $this->baseUrlOverride;
+        return $this->baseUrlOverride ?? null;
     }
     /**
      * @param string|null $baseUrlOverride
-     *
-     * @return self
      */
     public function setBaseUrlOverride(?string $baseUrlOverride): self
     {
-        $this->initialized['baseUrlOverride'] = true;
         $this->baseUrlOverride = $baseUrlOverride;
+
         return $this;
     }
     /**
@@ -113,35 +99,31 @@ class ClientConfigResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getConfigJson()
     {
-        return $this->configJson;
+        return $this->configJson ?? null;
     }
     /**
-     * @param mixed $configJson
-     *
-     * @return self
+     * @param mixed|null $configJson
      */
     public function setConfigJson($configJson): self
     {
-        $this->initialized['configJson'] = true;
         $this->configJson = $configJson;
+
         return $this;
     }
     /**
@@ -149,17 +131,15 @@ class ClientConfigResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -167,17 +147,15 @@ class ClientConfigResponse
      */
     public function getEnabled(): ?bool
     {
-        return $this->enabled;
+        return $this->enabled ?? null;
     }
     /**
      * @param bool|null $enabled
-     *
-     * @return self
      */
     public function setEnabled(?bool $enabled): self
     {
-        $this->initialized['enabled'] = true;
         $this->enabled = $enabled;
+
         return $this;
     }
     /**
@@ -185,17 +163,15 @@ class ClientConfigResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -203,17 +179,15 @@ class ClientConfigResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

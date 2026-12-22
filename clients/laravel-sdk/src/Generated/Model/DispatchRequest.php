@@ -8,81 +8,73 @@ class DispatchRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var Dispatch|null
      */
-    protected $dispatch;
+    public ?Dispatch $dispatch;
     /**
      * @var string|null
      */
-    protected $functionId;
+    public ?string $functionId;
     /**
      * @var string|null
      */
-    protected $invocationId;
+    public ?string $invocationId;
     /**
      * @var string|null
      */
-    protected $payload;
+    public ?string $payload;
     /**
      * @var string|null
      */
-    protected $requestCorrelationId;
+    public ?string $requestCorrelationId;
     /**
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'dispatch' => 'dispatch', 'functionId' => 'functionId', 'invocationId' => 'invocationId', 'payload' => 'payload', 'requestCorrelationId' => 'requestCorrelationId', 'version' => 'version'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
      * @return Dispatch|null
      */
-    public function getDispatch(): ?Dispatch
+    public function getDispatch(): ?\Logres\Generated\Model\Dispatch
     {
-        return $this->dispatch;
+        return $this->dispatch ?? null;
     }
     /**
      * @param Dispatch|null $dispatch
-     *
-     * @return self
      */
-    public function setDispatch(?Dispatch $dispatch): self
+    public function setDispatch(?\Logres\Generated\Model\Dispatch $dispatch): self
     {
-        $this->initialized['dispatch'] = true;
         $this->dispatch = $dispatch;
+
         return $this;
     }
     /**
@@ -90,17 +82,15 @@ class DispatchRequest implements AdditionalPropertiesInterface
      */
     public function getFunctionId(): ?string
     {
-        return $this->functionId;
+        return $this->functionId ?? null;
     }
     /**
      * @param string|null $functionId
-     *
-     * @return self
      */
     public function setFunctionId(?string $functionId): self
     {
-        $this->initialized['functionId'] = true;
         $this->functionId = $functionId;
+
         return $this;
     }
     /**
@@ -108,17 +98,15 @@ class DispatchRequest implements AdditionalPropertiesInterface
      */
     public function getInvocationId(): ?string
     {
-        return $this->invocationId;
+        return $this->invocationId ?? null;
     }
     /**
      * @param string|null $invocationId
-     *
-     * @return self
      */
     public function setInvocationId(?string $invocationId): self
     {
-        $this->initialized['invocationId'] = true;
         $this->invocationId = $invocationId;
+
         return $this;
     }
     /**
@@ -126,17 +114,15 @@ class DispatchRequest implements AdditionalPropertiesInterface
      */
     public function getPayload(): ?string
     {
-        return $this->payload;
+        return $this->payload ?? null;
     }
     /**
      * @param string|null $payload
-     *
-     * @return self
      */
     public function setPayload(?string $payload): self
     {
-        $this->initialized['payload'] = true;
         $this->payload = $payload;
+
         return $this;
     }
     /**
@@ -144,17 +130,15 @@ class DispatchRequest implements AdditionalPropertiesInterface
      */
     public function getRequestCorrelationId(): ?string
     {
-        return $this->requestCorrelationId;
+        return $this->requestCorrelationId ?? null;
     }
     /**
      * @param string|null $requestCorrelationId
-     *
-     * @return self
      */
     public function setRequestCorrelationId(?string $requestCorrelationId): self
     {
-        $this->initialized['requestCorrelationId'] = true;
         $this->requestCorrelationId = $requestCorrelationId;
+
         return $this;
     }
     /**
@@ -162,21 +146,15 @@ class DispatchRequest implements AdditionalPropertiesInterface
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'dispatch' => ['dispatch', 'getDispatch', 'setDispatch'], 'functionId' => ['functionId', 'getFunctionId', 'setFunctionId'], 'invocationId' => ['invocationId', 'getInvocationId', 'setInvocationId'], 'payload' => ['payload', 'getPayload', 'setPayload'], 'requestCorrelationId' => ['requestCorrelationId', 'getRequestCorrelationId', 'setRequestCorrelationId'], 'version' => ['version', 'getVersion', 'setVersion']];
     }
 }

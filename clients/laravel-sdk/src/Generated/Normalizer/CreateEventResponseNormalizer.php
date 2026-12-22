@@ -29,49 +29,59 @@ class CreateEventResponseNormalizer implements DenormalizerInterface, Normalizer
     {
         $object = new \Logres\Generated\Model\CreateEventResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\CreateEventResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('isDuplicate', $data) && \is_int($data['isDuplicate'])) {
             $data['isDuplicate'] = (bool) $data['isDuplicate'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('dispatchJobCount', $data) && $data['dispatchJobCount'] !== null) {
-            $object->setDispatchJobCount($data['dispatchJobCount']);
+            $object->dispatchJobCount = $data['dispatchJobCount'];
         }
-        elseif (\array_key_exists('dispatchJobCount', $data) && $data['dispatchJobCount'] === null) {
-            $object->setDispatchJobCount(null);
+        elseif (\array_key_exists('dispatchJobCount', $data)) {
+            $object->dispatchJobCount = null;
         }
         if (\array_key_exists('event', $data) && $data['event'] !== null) {
-            $object->setEvent($this->denormalizer->denormalize($data['event'], \Logres\Generated\Model\CreatedEvent::class, 'json', $context));
+            $object->event = $this->denormalizer->denormalize($data['event'], \Logres\Generated\Model\CreatedEvent::class, 'json', $context);
         }
-        elseif (\array_key_exists('event', $data) && $data['event'] === null) {
-            $object->setEvent(null);
+        elseif (\array_key_exists('event', $data)) {
+            $object->event = null;
         }
         if (\array_key_exists('isDuplicate', $data) && $data['isDuplicate'] !== null) {
-            $object->setIsDuplicate($data['isDuplicate']);
+            $object->isDuplicate = $data['isDuplicate'];
         }
-        elseif (\array_key_exists('isDuplicate', $data) && $data['isDuplicate'] === null) {
-            $object->setIsDuplicate(null);
+        elseif (\array_key_exists('isDuplicate', $data)) {
+            $object->isDuplicate = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['dispatchJobCount'] = $data->getDispatchJobCount();
-        $dataArray['event'] = $data->getEvent() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getEvent(), 'json', $context));
-        $dataArray['isDuplicate'] = $data->getIsDuplicate();
+        if (null !== ($data->dispatchJobCount ?? null)) {
+            $dataArray['dispatchJobCount'] = $data->dispatchJobCount;
+        }
+        if (null !== ($data->event ?? null)) {
+            $normalized = $this->normalizer->normalize($data->event, 'json', $context);
+            $dataArray['event'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+        }
+        if (null !== ($data->isDuplicate ?? null)) {
+            $dataArray['isDuplicate'] = $data->isDuplicate;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

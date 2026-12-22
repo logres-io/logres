@@ -5,55 +5,45 @@ namespace Logres\Generated\Model;
 class DisableFieldSharedWorkersResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $appCode;
+    public ?string $appCode;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var int|null
      */
-    protected $revokedSessions;
+    public ?int $revokedSessions;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -61,17 +51,15 @@ class DisableFieldSharedWorkersResponse
      */
     public function getAppCode(): ?string
     {
-        return $this->appCode;
+        return $this->appCode ?? null;
     }
     /**
      * @param string|null $appCode
-     *
-     * @return self
      */
     public function setAppCode(?string $appCode): self
     {
-        $this->initialized['appCode'] = true;
         $this->appCode = $appCode;
+
         return $this;
     }
     /**
@@ -79,17 +67,15 @@ class DisableFieldSharedWorkersResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class DisableFieldSharedWorkersResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class DisableFieldSharedWorkersResponse
      */
     public function getRevokedSessions(): ?int
     {
-        return $this->revokedSessions;
+        return $this->revokedSessions ?? null;
     }
     /**
      * @param int|null $revokedSessions
-     *
-     * @return self
      */
     public function setRevokedSessions(?int $revokedSessions): self
     {
-        $this->initialized['revokedSessions'] = true;
         $this->revokedSessions = $revokedSessions;
+
         return $this;
     }
 }

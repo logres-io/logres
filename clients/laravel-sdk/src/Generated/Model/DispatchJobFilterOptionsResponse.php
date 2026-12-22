@@ -5,71 +5,61 @@ namespace Logres\Generated\Model;
 class DispatchJobFilterOptionsResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<string>|null
      */
-    protected $clientIds;
+    public ?array $clientIds;
     /**
      * @var list<string>|null
      */
-    protected $codes;
+    public ?array $codes;
     /**
      * @var list<string>|null
      */
-    protected $dispatchPoolIds;
+    public ?array $dispatchPoolIds;
     /**
      * @var list<string>|null
      */
-    protected $eventTypes;
+    public ?array $eventTypes;
     /**
      * @var list<string>|null
      */
-    protected $kinds;
+    public ?array $kinds;
     /**
      * @var list<string>|null
      */
-    protected $statuses;
+    public ?array $statuses;
     /**
      * @var list<string>|null
      */
-    protected $subscriptionIds;
+    public ?array $subscriptionIds;
     /**
      * @var WindowResponse|null
      */
-    protected $window;
+    public ?WindowResponse $window;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -77,17 +67,15 @@ class DispatchJobFilterOptionsResponse
      */
     public function getClientIds(): ?array
     {
-        return $this->clientIds;
+        return $this->clientIds ?? null;
     }
     /**
      * @param list<string>|null $clientIds
-     *
-     * @return self
      */
     public function setClientIds(?array $clientIds): self
     {
-        $this->initialized['clientIds'] = true;
         $this->clientIds = $clientIds;
+
         return $this;
     }
     /**
@@ -95,17 +83,15 @@ class DispatchJobFilterOptionsResponse
      */
     public function getCodes(): ?array
     {
-        return $this->codes;
+        return $this->codes ?? null;
     }
     /**
      * @param list<string>|null $codes
-     *
-     * @return self
      */
     public function setCodes(?array $codes): self
     {
-        $this->initialized['codes'] = true;
         $this->codes = $codes;
+
         return $this;
     }
     /**
@@ -113,17 +99,15 @@ class DispatchJobFilterOptionsResponse
      */
     public function getDispatchPoolIds(): ?array
     {
-        return $this->dispatchPoolIds;
+        return $this->dispatchPoolIds ?? null;
     }
     /**
      * @param list<string>|null $dispatchPoolIds
-     *
-     * @return self
      */
     public function setDispatchPoolIds(?array $dispatchPoolIds): self
     {
-        $this->initialized['dispatchPoolIds'] = true;
         $this->dispatchPoolIds = $dispatchPoolIds;
+
         return $this;
     }
     /**
@@ -131,17 +115,15 @@ class DispatchJobFilterOptionsResponse
      */
     public function getEventTypes(): ?array
     {
-        return $this->eventTypes;
+        return $this->eventTypes ?? null;
     }
     /**
      * @param list<string>|null $eventTypes
-     *
-     * @return self
      */
     public function setEventTypes(?array $eventTypes): self
     {
-        $this->initialized['eventTypes'] = true;
         $this->eventTypes = $eventTypes;
+
         return $this;
     }
     /**
@@ -149,17 +131,15 @@ class DispatchJobFilterOptionsResponse
      */
     public function getKinds(): ?array
     {
-        return $this->kinds;
+        return $this->kinds ?? null;
     }
     /**
      * @param list<string>|null $kinds
-     *
-     * @return self
      */
     public function setKinds(?array $kinds): self
     {
-        $this->initialized['kinds'] = true;
         $this->kinds = $kinds;
+
         return $this;
     }
     /**
@@ -167,17 +147,15 @@ class DispatchJobFilterOptionsResponse
      */
     public function getStatuses(): ?array
     {
-        return $this->statuses;
+        return $this->statuses ?? null;
     }
     /**
      * @param list<string>|null $statuses
-     *
-     * @return self
      */
     public function setStatuses(?array $statuses): self
     {
-        $this->initialized['statuses'] = true;
         $this->statuses = $statuses;
+
         return $this;
     }
     /**
@@ -185,35 +163,31 @@ class DispatchJobFilterOptionsResponse
      */
     public function getSubscriptionIds(): ?array
     {
-        return $this->subscriptionIds;
+        return $this->subscriptionIds ?? null;
     }
     /**
      * @param list<string>|null $subscriptionIds
-     *
-     * @return self
      */
     public function setSubscriptionIds(?array $subscriptionIds): self
     {
-        $this->initialized['subscriptionIds'] = true;
         $this->subscriptionIds = $subscriptionIds;
+
         return $this;
     }
     /**
      * @return WindowResponse|null
      */
-    public function getWindow(): ?WindowResponse
+    public function getWindow(): ?\Logres\Generated\Model\WindowResponse
     {
-        return $this->window;
+        return $this->window ?? null;
     }
     /**
      * @param WindowResponse|null $window
-     *
-     * @return self
      */
-    public function setWindow(?WindowResponse $window): self
+    public function setWindow(?\Logres\Generated\Model\WindowResponse $window): self
     {
-        $this->initialized['window'] = true;
         $this->window = $window;
+
         return $this;
     }
 }

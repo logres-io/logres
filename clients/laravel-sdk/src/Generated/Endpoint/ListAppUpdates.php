@@ -5,6 +5,7 @@ namespace Logres\Generated\Endpoint;
 class ListAppUpdates extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     /**
+     * List an application's updates, newest first
      * @param array{
      *    "applicationCode": string,
      *    "appKey"?: string,
@@ -18,7 +19,7 @@ class ListAppUpdates extends \Logres\Generated\Runtime\Client\BaseEndpoint imple
      *    "page_size"?: int,
      * } $queryParameters
      */
-    public function __construct(array $queryParameters = [])
+    public function __construct(array $queryParameters)
     {
         $this->queryParameters = $queryParameters;
     }
@@ -31,7 +32,7 @@ class ListAppUpdates extends \Logres\Generated\Runtime\Client\BaseEndpoint imple
     {
         return '/api/app-updates/updates';
     }
-    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
+    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer): array
     {
         return [[], null];
     }
@@ -64,22 +65,39 @@ class ListAppUpdates extends \Logres\Generated\Runtime\Client\BaseEndpoint imple
     /**
      * {@inheritdoc}
      *
+     * @throws \Logres\Generated\Exception\ListAppUpdatesDefaultException
      *
      * @return null|\Logres\Generated\Model\OffsetPageAppUpdateResponse|\Logres\Generated\Model\ErrorModel
      */
-    protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
+    protected function transformResponseBody(\Symfony\Contracts\HttpClient\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
-        $body = (string) $response->getBody();
-        if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\OffsetPageAppUpdateResponse', 'json');
+        $body = $response->getContent(false);
+        if ($contentType !== null && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
+            return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\OffsetPageAppUpdateResponse', 'json');
         }
-        if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
+        if ($status >= 200 && $status < 300) {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json');
+            }
+        } else {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                throw new \Logres\Generated\Exception\ListAppUpdatesDefaultException($this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
+            }
+            throw new \Logres\Generated\Exception\ListAppUpdatesDefaultException(null, $response);
         }
+        return null;
     }
     public function getAuthenticationScopes(): array
     {
         return [];
+    }
+    public function getFetchMode(): string
+    {
+        return \Jane\Component\OpenApiRuntime\Client\FetchMode::Eager->value;
+    }
+    public function getTargetClass(): ?string
+    {
+        return null;
     }
 }

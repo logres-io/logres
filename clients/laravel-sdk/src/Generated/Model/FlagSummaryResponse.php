@@ -5,113 +5,107 @@ namespace Logres\Generated\Model;
 class FlagSummaryResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var list<string>|null
      */
-    protected $allowedValues;
+    public ?array $allowedValues;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * @var mixed|null
      */
-    protected $codeDefault;
+    public $codeDefault;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var mixed|null
      */
-    protected $defaultOverride;
+    public $defaultOverride;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var bool|null
      */
-    protected $exposeToClient;
+    public ?bool $exposeToClient;
     /**
      * @var string|null
      */
-    protected $governance;
+    public ?string $governance;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var bool|null
      */
-    protected $inCode;
+    public ?bool $inCode;
     /**
      * @var string|null
      */
-    protected $key;
+    public ?string $key;
     /**
      * @var bool|null
      */
-    protected $killed;
+    public ?bool $killed;
     /**
      * @var string|null
      */
-    protected $lifecycle;
+    public ?string $lifecycle;
     /**
      * @var int|null
      */
-    protected $overrideCount;
+    public ?int $overrideCount;
     /**
      * @var bool|null
      */
-    protected $pastReview;
+    public ?bool $pastReview;
     /**
      * @var string|null
      */
-    protected $reviewAfter;
+    public ?string $reviewAfter;
     /**
      * @var int|null
      */
-    protected $ruleCount;
+    public ?int $ruleCount;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var string|null
      */
-    protected $valueType;
+    public ?string $valueType;
     /**
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return list<string>|null
      */
     public function getAllowedValues(): ?array
     {
-        return $this->allowedValues;
+        return $this->allowedValues ?? null;
     }
     /**
      * @param list<string>|null $allowedValues
-     *
-     * @return self
      */
     public function setAllowedValues(?array $allowedValues): self
     {
-        $this->initialized['allowedValues'] = true;
         $this->allowedValues = $allowedValues;
+
         return $this;
     }
     /**
@@ -119,17 +113,15 @@ class FlagSummaryResponse
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -137,35 +129,31 @@ class FlagSummaryResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getCodeDefault()
     {
-        return $this->codeDefault;
+        return $this->codeDefault ?? null;
     }
     /**
-     * @param mixed $codeDefault
-     *
-     * @return self
+     * @param mixed|null $codeDefault
      */
     public function setCodeDefault($codeDefault): self
     {
-        $this->initialized['codeDefault'] = true;
         $this->codeDefault = $codeDefault;
+
         return $this;
     }
     /**
@@ -173,35 +161,31 @@ class FlagSummaryResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getDefaultOverride()
     {
-        return $this->defaultOverride;
+        return $this->defaultOverride ?? null;
     }
     /**
-     * @param mixed $defaultOverride
-     *
-     * @return self
+     * @param mixed|null $defaultOverride
      */
     public function setDefaultOverride($defaultOverride): self
     {
-        $this->initialized['defaultOverride'] = true;
         $this->defaultOverride = $defaultOverride;
+
         return $this;
     }
     /**
@@ -209,17 +193,15 @@ class FlagSummaryResponse
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -227,17 +209,15 @@ class FlagSummaryResponse
      */
     public function getExposeToClient(): ?bool
     {
-        return $this->exposeToClient;
+        return $this->exposeToClient ?? null;
     }
     /**
      * @param bool|null $exposeToClient
-     *
-     * @return self
      */
     public function setExposeToClient(?bool $exposeToClient): self
     {
-        $this->initialized['exposeToClient'] = true;
         $this->exposeToClient = $exposeToClient;
+
         return $this;
     }
     /**
@@ -245,17 +225,15 @@ class FlagSummaryResponse
      */
     public function getGovernance(): ?string
     {
-        return $this->governance;
+        return $this->governance ?? null;
     }
     /**
      * @param string|null $governance
-     *
-     * @return self
      */
     public function setGovernance(?string $governance): self
     {
-        $this->initialized['governance'] = true;
         $this->governance = $governance;
+
         return $this;
     }
     /**
@@ -263,17 +241,15 @@ class FlagSummaryResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -281,17 +257,15 @@ class FlagSummaryResponse
      */
     public function getInCode(): ?bool
     {
-        return $this->inCode;
+        return $this->inCode ?? null;
     }
     /**
      * @param bool|null $inCode
-     *
-     * @return self
      */
     public function setInCode(?bool $inCode): self
     {
-        $this->initialized['inCode'] = true;
         $this->inCode = $inCode;
+
         return $this;
     }
     /**
@@ -299,17 +273,15 @@ class FlagSummaryResponse
      */
     public function getKey(): ?string
     {
-        return $this->key;
+        return $this->key ?? null;
     }
     /**
      * @param string|null $key
-     *
-     * @return self
      */
     public function setKey(?string $key): self
     {
-        $this->initialized['key'] = true;
         $this->key = $key;
+
         return $this;
     }
     /**
@@ -317,17 +289,15 @@ class FlagSummaryResponse
      */
     public function getKilled(): ?bool
     {
-        return $this->killed;
+        return $this->killed ?? null;
     }
     /**
      * @param bool|null $killed
-     *
-     * @return self
      */
     public function setKilled(?bool $killed): self
     {
-        $this->initialized['killed'] = true;
         $this->killed = $killed;
+
         return $this;
     }
     /**
@@ -335,17 +305,15 @@ class FlagSummaryResponse
      */
     public function getLifecycle(): ?string
     {
-        return $this->lifecycle;
+        return $this->lifecycle ?? null;
     }
     /**
      * @param string|null $lifecycle
-     *
-     * @return self
      */
     public function setLifecycle(?string $lifecycle): self
     {
-        $this->initialized['lifecycle'] = true;
         $this->lifecycle = $lifecycle;
+
         return $this;
     }
     /**
@@ -353,17 +321,15 @@ class FlagSummaryResponse
      */
     public function getOverrideCount(): ?int
     {
-        return $this->overrideCount;
+        return $this->overrideCount ?? null;
     }
     /**
      * @param int|null $overrideCount
-     *
-     * @return self
      */
     public function setOverrideCount(?int $overrideCount): self
     {
-        $this->initialized['overrideCount'] = true;
         $this->overrideCount = $overrideCount;
+
         return $this;
     }
     /**
@@ -371,17 +337,15 @@ class FlagSummaryResponse
      */
     public function getPastReview(): ?bool
     {
-        return $this->pastReview;
+        return $this->pastReview ?? null;
     }
     /**
      * @param bool|null $pastReview
-     *
-     * @return self
      */
     public function setPastReview(?bool $pastReview): self
     {
-        $this->initialized['pastReview'] = true;
         $this->pastReview = $pastReview;
+
         return $this;
     }
     /**
@@ -389,17 +353,15 @@ class FlagSummaryResponse
      */
     public function getReviewAfter(): ?string
     {
-        return $this->reviewAfter;
+        return $this->reviewAfter ?? null;
     }
     /**
      * @param string|null $reviewAfter
-     *
-     * @return self
      */
     public function setReviewAfter(?string $reviewAfter): self
     {
-        $this->initialized['reviewAfter'] = true;
         $this->reviewAfter = $reviewAfter;
+
         return $this;
     }
     /**
@@ -407,17 +369,15 @@ class FlagSummaryResponse
      */
     public function getRuleCount(): ?int
     {
-        return $this->ruleCount;
+        return $this->ruleCount ?? null;
     }
     /**
      * @param int|null $ruleCount
-     *
-     * @return self
      */
     public function setRuleCount(?int $ruleCount): self
     {
-        $this->initialized['ruleCount'] = true;
         $this->ruleCount = $ruleCount;
+
         return $this;
     }
     /**
@@ -425,17 +385,15 @@ class FlagSummaryResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -443,17 +401,15 @@ class FlagSummaryResponse
      */
     public function getValueType(): ?string
     {
-        return $this->valueType;
+        return $this->valueType ?? null;
     }
     /**
      * @param string|null $valueType
-     *
-     * @return self
      */
     public function setValueType(?string $valueType): self
     {
-        $this->initialized['valueType'] = true;
         $this->valueType = $valueType;
+
         return $this;
     }
     /**
@@ -461,17 +417,15 @@ class FlagSummaryResponse
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

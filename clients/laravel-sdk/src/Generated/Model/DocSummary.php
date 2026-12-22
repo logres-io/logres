@@ -5,37 +5,31 @@ namespace Logres\Generated\Model;
 class DocSummary
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $slug;
+    /**
+     * @var string|null
+     */
+    public ?string $title;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $slug;
-    /**
-     * @var string|null
-     */
-    protected $title;
     /**
      * @return string|null
      */
     public function getSlug(): ?string
     {
-        return $this->slug;
+        return $this->slug ?? null;
     }
     /**
      * @param string|null $slug
-     *
-     * @return self
      */
     public function setSlug(?string $slug): self
     {
-        $this->initialized['slug'] = true;
         $this->slug = $slug;
+
         return $this;
     }
     /**
@@ -43,17 +37,15 @@ class DocSummary
      */
     public function getTitle(): ?string
     {
-        return $this->title;
+        return $this->title ?? null;
     }
     /**
      * @param string|null $title
-     *
-     * @return self
      */
     public function setTitle(?string $title): self
     {
-        $this->initialized['title'] = true;
         $this->title = $title;
+
         return $this;
     }
 }

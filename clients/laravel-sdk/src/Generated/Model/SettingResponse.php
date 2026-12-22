@@ -5,55 +5,45 @@ namespace Logres\Generated\Model;
 class SettingResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $key;
+    public ?string $key;
     /**
      * @var string|null
      */
-    protected $kind;
+    public ?string $kind;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var string|null
      */
-    protected $value;
+    public ?string $value;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -61,17 +51,15 @@ class SettingResponse
      */
     public function getKey(): ?string
     {
-        return $this->key;
+        return $this->key ?? null;
     }
     /**
      * @param string|null $key
-     *
-     * @return self
      */
     public function setKey(?string $key): self
     {
-        $this->initialized['key'] = true;
         $this->key = $key;
+
         return $this;
     }
     /**
@@ -79,17 +67,15 @@ class SettingResponse
      */
     public function getKind(): ?string
     {
-        return $this->kind;
+        return $this->kind ?? null;
     }
     /**
      * @param string|null $kind
-     *
-     * @return self
      */
     public function setKind(?string $kind): self
     {
-        $this->initialized['kind'] = true;
         $this->kind = $kind;
+
         return $this;
     }
     /**
@@ -97,17 +83,15 @@ class SettingResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -115,17 +99,15 @@ class SettingResponse
      */
     public function getValue(): ?string
     {
-        return $this->value;
+        return $this->value ?? null;
     }
     /**
      * @param string|null $value
-     *
-     * @return self
      */
     public function setValue(?string $value): self
     {
-        $this->initialized['value'] = true;
         $this->value = $value;
+
         return $this;
     }
 }

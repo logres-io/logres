@@ -5,59 +5,51 @@ namespace Logres\Generated\Model;
 class ApplicationLoginClientCredentials
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $clientType;
+    public ?string $clientType;
     /**
      * @var ApplicationOAuthClientCredentials|null
      */
-    protected $oauthClient;
+    public ?ApplicationOAuthClientCredentials $oauthClient;
     /**
      * @var list<string>|null
      */
-    protected $redirectUris;
+    public ?array $redirectUris;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getClientType(): ?string
     {
-        return $this->clientType;
+        return $this->clientType ?? null;
     }
     /**
      * @param string|null $clientType
-     *
-     * @return self
      */
     public function setClientType(?string $clientType): self
     {
-        $this->initialized['clientType'] = true;
         $this->clientType = $clientType;
+
         return $this;
     }
     /**
      * @return ApplicationOAuthClientCredentials|null
      */
-    public function getOauthClient(): ?ApplicationOAuthClientCredentials
+    public function getOauthClient(): ?\Logres\Generated\Model\ApplicationOAuthClientCredentials
     {
-        return $this->oauthClient;
+        return $this->oauthClient ?? null;
     }
     /**
      * @param ApplicationOAuthClientCredentials|null $oauthClient
-     *
-     * @return self
      */
-    public function setOauthClient(?ApplicationOAuthClientCredentials $oauthClient): self
+    public function setOauthClient(?\Logres\Generated\Model\ApplicationOAuthClientCredentials $oauthClient): self
     {
-        $this->initialized['oauthClient'] = true;
         $this->oauthClient = $oauthClient;
+
         return $this;
     }
     /**
@@ -65,17 +57,15 @@ class ApplicationLoginClientCredentials
      */
     public function getRedirectUris(): ?array
     {
-        return $this->redirectUris;
+        return $this->redirectUris ?? null;
     }
     /**
      * @param list<string>|null $redirectUris
-     *
-     * @return self
      */
     public function setRedirectUris(?array $redirectUris): self
     {
-        $this->initialized['redirectUris'] = true;
         $this->redirectUris = $redirectUris;
+
         return $this;
     }
 }

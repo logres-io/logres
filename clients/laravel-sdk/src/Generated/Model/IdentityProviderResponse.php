@@ -5,123 +5,107 @@ namespace Logres\Generated\Model;
 class IdentityProviderResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Domains currently routed to this provider (derived from email-domain mappings)
      *
      * @var list<string>|null
      */
-    protected $allowedEmailDomains;
+    public ?array $allowedEmailDomains;
     /**
      * @var list<string>|null
      */
-    protected $allowedRoleIds;
+    public ?array $allowedRoleIds;
     /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var bool|null
      */
-    protected $hasClientSecret;
+    public ?bool $hasClientSecret;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $oidcClientAuthMethod;
+    public ?string $oidcClientAuthMethod;
     /**
      * @var string|null
      */
-    protected $oidcClientId;
+    public ?string $oidcClientId;
     /**
      * @var string|null
      */
-    protected $oidcIssuerPattern;
+    public ?string $oidcIssuerPattern;
     /**
      * @var string|null
      */
-    protected $oidcIssuerUrl;
+    public ?string $oidcIssuerUrl;
     /**
      * @var bool|null
      */
-    protected $oidcMultiTenant;
+    public ?bool $oidcMultiTenant;
     /**
      * @var bool|null
      */
-    protected $syncRolesFromIdp;
+    public ?bool $syncRolesFromIdp;
     /**
      * @var string|null
      */
-    protected $type;
+    public ?string $type;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Domains currently routed to this provider (derived from email-domain mappings)
-     *
      * @return list<string>|null
      */
     public function getAllowedEmailDomains(): ?array
     {
-        return $this->allowedEmailDomains;
+        return $this->allowedEmailDomains ?? null;
     }
     /**
-     * Domains currently routed to this provider (derived from email-domain mappings)
-     *
      * @param list<string>|null $allowedEmailDomains
-     *
-     * @return self
      */
     public function setAllowedEmailDomains(?array $allowedEmailDomains): self
     {
-        $this->initialized['allowedEmailDomains'] = true;
         $this->allowedEmailDomains = $allowedEmailDomains;
+
         return $this;
     }
     /**
@@ -129,17 +113,15 @@ class IdentityProviderResponse
      */
     public function getAllowedRoleIds(): ?array
     {
-        return $this->allowedRoleIds;
+        return $this->allowedRoleIds ?? null;
     }
     /**
      * @param list<string>|null $allowedRoleIds
-     *
-     * @return self
      */
     public function setAllowedRoleIds(?array $allowedRoleIds): self
     {
-        $this->initialized['allowedRoleIds'] = true;
         $this->allowedRoleIds = $allowedRoleIds;
+
         return $this;
     }
     /**
@@ -147,17 +129,15 @@ class IdentityProviderResponse
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -165,17 +145,15 @@ class IdentityProviderResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -183,17 +161,15 @@ class IdentityProviderResponse
      */
     public function getHasClientSecret(): ?bool
     {
-        return $this->hasClientSecret;
+        return $this->hasClientSecret ?? null;
     }
     /**
      * @param bool|null $hasClientSecret
-     *
-     * @return self
      */
     public function setHasClientSecret(?bool $hasClientSecret): self
     {
-        $this->initialized['hasClientSecret'] = true;
         $this->hasClientSecret = $hasClientSecret;
+
         return $this;
     }
     /**
@@ -201,17 +177,15 @@ class IdentityProviderResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -219,17 +193,15 @@ class IdentityProviderResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -237,17 +209,15 @@ class IdentityProviderResponse
      */
     public function getOidcClientAuthMethod(): ?string
     {
-        return $this->oidcClientAuthMethod;
+        return $this->oidcClientAuthMethod ?? null;
     }
     /**
      * @param string|null $oidcClientAuthMethod
-     *
-     * @return self
      */
     public function setOidcClientAuthMethod(?string $oidcClientAuthMethod): self
     {
-        $this->initialized['oidcClientAuthMethod'] = true;
         $this->oidcClientAuthMethod = $oidcClientAuthMethod;
+
         return $this;
     }
     /**
@@ -255,17 +225,15 @@ class IdentityProviderResponse
      */
     public function getOidcClientId(): ?string
     {
-        return $this->oidcClientId;
+        return $this->oidcClientId ?? null;
     }
     /**
      * @param string|null $oidcClientId
-     *
-     * @return self
      */
     public function setOidcClientId(?string $oidcClientId): self
     {
-        $this->initialized['oidcClientId'] = true;
         $this->oidcClientId = $oidcClientId;
+
         return $this;
     }
     /**
@@ -273,17 +241,15 @@ class IdentityProviderResponse
      */
     public function getOidcIssuerPattern(): ?string
     {
-        return $this->oidcIssuerPattern;
+        return $this->oidcIssuerPattern ?? null;
     }
     /**
      * @param string|null $oidcIssuerPattern
-     *
-     * @return self
      */
     public function setOidcIssuerPattern(?string $oidcIssuerPattern): self
     {
-        $this->initialized['oidcIssuerPattern'] = true;
         $this->oidcIssuerPattern = $oidcIssuerPattern;
+
         return $this;
     }
     /**
@@ -291,17 +257,15 @@ class IdentityProviderResponse
      */
     public function getOidcIssuerUrl(): ?string
     {
-        return $this->oidcIssuerUrl;
+        return $this->oidcIssuerUrl ?? null;
     }
     /**
      * @param string|null $oidcIssuerUrl
-     *
-     * @return self
      */
     public function setOidcIssuerUrl(?string $oidcIssuerUrl): self
     {
-        $this->initialized['oidcIssuerUrl'] = true;
         $this->oidcIssuerUrl = $oidcIssuerUrl;
+
         return $this;
     }
     /**
@@ -309,17 +273,15 @@ class IdentityProviderResponse
      */
     public function getOidcMultiTenant(): ?bool
     {
-        return $this->oidcMultiTenant;
+        return $this->oidcMultiTenant ?? null;
     }
     /**
      * @param bool|null $oidcMultiTenant
-     *
-     * @return self
      */
     public function setOidcMultiTenant(?bool $oidcMultiTenant): self
     {
-        $this->initialized['oidcMultiTenant'] = true;
         $this->oidcMultiTenant = $oidcMultiTenant;
+
         return $this;
     }
     /**
@@ -327,17 +289,15 @@ class IdentityProviderResponse
      */
     public function getSyncRolesFromIdp(): ?bool
     {
-        return $this->syncRolesFromIdp;
+        return $this->syncRolesFromIdp ?? null;
     }
     /**
      * @param bool|null $syncRolesFromIdp
-     *
-     * @return self
      */
     public function setSyncRolesFromIdp(?bool $syncRolesFromIdp): self
     {
-        $this->initialized['syncRolesFromIdp'] = true;
         $this->syncRolesFromIdp = $syncRolesFromIdp;
+
         return $this;
     }
     /**
@@ -345,17 +305,15 @@ class IdentityProviderResponse
      */
     public function getType(): ?string
     {
-        return $this->type;
+        return $this->type ?? null;
     }
     /**
      * @param string|null $type
-     *
-     * @return self
      */
     public function setType(?string $type): self
     {
-        $this->initialized['type'] = true;
         $this->type = $type;
+
         return $this;
     }
     /**
@@ -363,17 +321,15 @@ class IdentityProviderResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

@@ -8,71 +8,55 @@ class CreateFieldSignInCodeRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * The application the worker is signed in to
      *
      * @var string|null
      */
-    protected $appCode;
+    public ?string $appCode;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'appCode' => 'appCode'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * The application the worker is signed in to
-     *
      * @return string|null
      */
     public function getAppCode(): ?string
     {
-        return $this->appCode;
+        return $this->appCode ?? null;
     }
     /**
-     * The application the worker is signed in to
-     *
      * @param string|null $appCode
-     *
-     * @return self
      */
     public function setAppCode(?string $appCode): self
     {
-        $this->initialized['appCode'] = true;
         $this->appCode = $appCode;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'appCode' => ['appCode', 'getAppCode', 'setAppCode']];
     }
 }

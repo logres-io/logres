@@ -5,6 +5,7 @@ namespace Logres\Generated\Endpoint;
 class DispatchJobFilterOptions extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     /**
+     * Distinct facet values for dispatch jobs
      * @param array{
      *    "since"?: string, //RFC3339; start of the created_at window the values are read from (default: 24 hours before until/now)
      *    "until"?: string, //RFC3339; end of the window (default: now)
@@ -23,7 +24,7 @@ class DispatchJobFilterOptions extends \Logres\Generated\Runtime\Client\BaseEndp
     {
         return '/api/dispatch-jobs/filter-options';
     }
-    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
+    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer): array
     {
         return [[], null];
     }
@@ -48,22 +49,39 @@ class DispatchJobFilterOptions extends \Logres\Generated\Runtime\Client\BaseEndp
     /**
      * {@inheritdoc}
      *
+     * @throws \Logres\Generated\Exception\DispatchJobFilterOptionsDefaultException
      *
      * @return null|\Logres\Generated\Model\DispatchJobFilterOptionsResponse|\Logres\Generated\Model\ErrorModel
      */
-    protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
+    protected function transformResponseBody(\Symfony\Contracts\HttpClient\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
-        $body = (string) $response->getBody();
-        if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\DispatchJobFilterOptionsResponse', 'json');
+        $body = $response->getContent(false);
+        if ($contentType !== null && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
+            return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\DispatchJobFilterOptionsResponse', 'json');
         }
-        if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
+        if ($status >= 200 && $status < 300) {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json');
+            }
+        } else {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                throw new \Logres\Generated\Exception\DispatchJobFilterOptionsDefaultException($this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
+            }
+            throw new \Logres\Generated\Exception\DispatchJobFilterOptionsDefaultException(null, $response);
         }
+        return null;
     }
     public function getAuthenticationScopes(): array
     {
         return [];
+    }
+    public function getFetchMode(): string
+    {
+        return \Jane\Component\OpenApiRuntime\Client\FetchMode::Eager->value;
+    }
+    public function getTargetClass(): ?string
+    {
+        return null;
     }
 }

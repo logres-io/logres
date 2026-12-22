@@ -29,75 +29,90 @@ class SyncFlagsResponseNormalizer implements DenormalizerInterface, NormalizerIn
     {
         $object = new \Logres\Generated\Model\SyncFlagsResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\SyncFlagsResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
         }
         if (\array_key_exists('created', $data) && $data['created'] !== null) {
-            $object->setCreated($data['created']);
+            $object->created = $data['created'];
         }
-        elseif (\array_key_exists('created', $data) && $data['created'] === null) {
-            $object->setCreated(null);
+        elseif (\array_key_exists('created', $data)) {
+            $object->created = null;
         }
         if (\array_key_exists('orphaned', $data) && $data['orphaned'] !== null) {
-            $object->setOrphaned($data['orphaned']);
+            $object->orphaned = $data['orphaned'];
         }
-        elseif (\array_key_exists('orphaned', $data) && $data['orphaned'] === null) {
-            $object->setOrphaned(null);
+        elseif (\array_key_exists('orphaned', $data)) {
+            $object->orphaned = null;
         }
         if (\array_key_exists('revision', $data) && $data['revision'] !== null) {
-            $object->setRevision($data['revision']);
+            $object->revision = $data['revision'];
         }
-        elseif (\array_key_exists('revision', $data) && $data['revision'] === null) {
-            $object->setRevision(null);
+        elseif (\array_key_exists('revision', $data)) {
+            $object->revision = null;
         }
         if (\array_key_exists('syncedKeys', $data) && $data['syncedKeys'] !== null) {
             $values = [];
             foreach ($data['syncedKeys'] as $value) {
                 $values[] = $value;
             }
-            $object->setSyncedKeys($values);
+            $object->syncedKeys = $values;
         }
-        elseif (\array_key_exists('syncedKeys', $data) && $data['syncedKeys'] === null) {
-            $object->setSyncedKeys(null);
+        elseif (\array_key_exists('syncedKeys', $data)) {
+            $object->syncedKeys = null;
         }
         if (\array_key_exists('updated', $data) && $data['updated'] !== null) {
-            $object->setUpdated($data['updated']);
+            $object->updated = $data['updated'];
         }
-        elseif (\array_key_exists('updated', $data) && $data['updated'] === null) {
-            $object->setUpdated(null);
+        elseif (\array_key_exists('updated', $data)) {
+            $object->updated = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['applicationCode'] = $data->getApplicationCode();
-        $dataArray['created'] = $data->getCreated();
-        $dataArray['orphaned'] = $data->getOrphaned();
-        $dataArray['revision'] = $data->getRevision();
-        $values = [];
-        foreach ($data->getSyncedKeys() as $value) {
-            $values[] = $value;
+        if (null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
         }
-        $dataArray['syncedKeys'] = $values;
-        $dataArray['updated'] = $data->getUpdated();
+        if (null !== ($data->created ?? null)) {
+            $dataArray['created'] = $data->created;
+        }
+        if (null !== ($data->orphaned ?? null)) {
+            $dataArray['orphaned'] = $data->orphaned;
+        }
+        if (null !== ($data->revision ?? null)) {
+            $dataArray['revision'] = $data->revision;
+        }
+        if (null !== ($data->syncedKeys ?? null)) {
+            $values = [];
+            foreach ($data->syncedKeys as $value) {
+                $values[] = $value;
+            }
+            $dataArray['syncedKeys'] = $values;
+        }
+        if (null !== ($data->updated ?? null)) {
+            $dataArray['updated'] = $data->updated;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

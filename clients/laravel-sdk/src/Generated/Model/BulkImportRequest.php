@@ -8,71 +8,59 @@ class BulkImportRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Client all imported users are created under
      *
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var list<BulkImportUser>|null
      */
-    protected $users;
+    public ?array $users;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'clientId' => 'clientId', 'users' => 'users'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Client all imported users are created under
-     *
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
-     * Client all imported users are created under
-     *
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -80,21 +68,15 @@ class BulkImportRequest implements AdditionalPropertiesInterface
      */
     public function getUsers(): ?array
     {
-        return $this->users;
+        return $this->users ?? null;
     }
     /**
      * @param list<BulkImportUser>|null $users
-     *
-     * @return self
      */
     public function setUsers(?array $users): self
     {
-        $this->initialized['users'] = true;
         $this->users = $users;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'users' => ['users', 'getUsers', 'setUsers']];
     }
 }

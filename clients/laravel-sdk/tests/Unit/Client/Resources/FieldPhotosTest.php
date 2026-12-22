@@ -4,16 +4,11 @@ declare(strict_types=1);
 
 namespace Logres\Tests\Unit\Client\Resources;
 
-use Logres\Client\Auth\TokenProviderInterface;
 use Logres\Client\LogresClient;
-use Logres\Generated\Client as GeneratedClient;
 use Logres\Exceptions\LogresException;
 use Logres\Generated\Model\PutFieldPolicyRequest;
-use GuzzleHttp\Client;
-use GuzzleHttp\Handler\MockHandler;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
+use Logres\Tests\Support\GeneratedClientHarness;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,25 +23,8 @@ final class FieldPhotosTest extends TestCase
     private function client(array $responses): LogresClient
     {
         $this->history = new \ArrayObject();
-        $stack = HandlerStack::create(new MockHandler($responses));
-        $stack->push(Middleware::history($this->history));
-        $generated = GeneratedClient::create(new Client(['handler' => $stack, 'http_errors' => false, 'base_uri' => 'https://fc.test']));
-        $provider = new class implements TokenProviderInterface {
-            public function getAccessToken(): string { return 'tok'; }
-            public function refreshToken(): string { return 'tok'; }
-        };
 
-        return new class($provider, $generated) extends LogresClient {
-            public function __construct(TokenProviderInterface $p, private readonly GeneratedClient $g)
-            {
-                parent::__construct(tokenProvider: $p, baseUrl: 'https://fc.test');
-            }
-
-            public function generated(): GeneratedClient
-            {
-                return $this->g;
-            }
-        };
+        return GeneratedClientHarness::client($responses, $this->history);
     }
 
     private function json(array $body, int $status = 200): Response

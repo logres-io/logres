@@ -29,48 +29,54 @@ class PortalAppListResponseNormalizer implements DenormalizerInterface, Normaliz
     {
         $object = new \Logres\Generated\Model\PortalAppListResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\PortalAppListResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('portalApps', $data) && $data['portalApps'] !== null) {
             $values = [];
             foreach ($data['portalApps'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\PortalAppResponse::class, 'json', $context);
             }
-            $object->setPortalApps($values);
+            $object->portalApps = $values;
         }
-        elseif (\array_key_exists('portalApps', $data) && $data['portalApps'] === null) {
-            $object->setPortalApps(null);
+        elseif (\array_key_exists('portalApps', $data)) {
+            $object->portalApps = null;
         }
         if (\array_key_exists('unassignedUsers', $data) && $data['unassignedUsers'] !== null) {
-            $object->setUnassignedUsers($data['unassignedUsers']);
+            $object->unassignedUsers = $data['unassignedUsers'];
         }
-        elseif (\array_key_exists('unassignedUsers', $data) && $data['unassignedUsers'] === null) {
-            $object->setUnassignedUsers(null);
+        elseif (\array_key_exists('unassignedUsers', $data)) {
+            $object->unassignedUsers = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getPortalApps() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->portalApps ?? null)) {
+            $values = [];
+            foreach ($data->portalApps as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['portalApps'] = $values;
         }
-        $dataArray['portalApps'] = $values;
-        if ($data->isInitialized('unassignedUsers') && null !== $data->getUnassignedUsers()) {
-            $dataArray['unassignedUsers'] = $data->getUnassignedUsers();
+        if (array_key_exists('unassignedUsers', get_object_vars($data)) && null !== ($data->unassignedUsers ?? null)) {
+            $dataArray['unassignedUsers'] = $data->unassignedUsers;
         }
         return $dataArray;
     }

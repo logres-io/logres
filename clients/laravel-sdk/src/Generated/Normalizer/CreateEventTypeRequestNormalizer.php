@@ -29,79 +29,82 @@ class CreateEventTypeRequestNormalizer implements DenormalizerInterface, Normali
     {
         $object = new \Logres\Generated\Model\CreateEventTypeRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\CreateEventTypeRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('clientScoped', $data) && \is_int($data['clientScoped'])) {
             $data['clientScoped'] = (bool) $data['clientScoped'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
             unset($data['clientId']);
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
             unset($data['clientId']);
         }
         if (\array_key_exists('clientScoped', $data) && $data['clientScoped'] !== null) {
-            $object->setClientScoped($data['clientScoped']);
+            $object->clientScoped = $data['clientScoped'];
             unset($data['clientScoped']);
         }
-        elseif (\array_key_exists('clientScoped', $data) && $data['clientScoped'] === null) {
-            $object->setClientScoped(null);
+        elseif (\array_key_exists('clientScoped', $data)) {
+            $object->clientScoped = null;
             unset($data['clientScoped']);
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
             unset($data['code']);
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
             unset($data['code']);
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
             unset($data['description']);
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
             unset($data['description']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
             unset($data['name']);
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
             unset($data['name']);
         }
         if (\array_key_exists('schema', $data) && $data['schema'] !== null) {
-            $object->setSchema($data['schema']);
+            $object->schema = $data['schema'];
             unset($data['schema']);
         }
-        elseif (\array_key_exists('schema', $data) && $data['schema'] === null) {
-            $object->setSchema(null);
+        elseif (\array_key_exists('schema', $data)) {
+            $object->schema = null;
             unset($data['schema']);
         }
         if (\array_key_exists('storageMode', $data) && $data['storageMode'] !== null) {
-            $object->setStorageMode($data['storageMode']);
+            $object->storageMode = $data['storageMode'];
             unset($data['storageMode']);
         }
-        elseif (\array_key_exists('storageMode', $data) && $data['storageMode'] === null) {
-            $object->setStorageMode(null);
+        elseif (\array_key_exists('storageMode', $data)) {
+            $object->storageMode = null;
             unset($data['storageMode']);
         }
         foreach ($data as $key => $value) {
@@ -114,22 +117,26 @@ class CreateEventTypeRequestNormalizer implements DenormalizerInterface, Normali
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('clientId') && null !== $data->getClientId()) {
-            $dataArray['clientId'] = $data->getClientId();
+        if (array_key_exists('clientId', get_object_vars($data)) && null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        if ($data->isInitialized('clientScoped') && null !== $data->getClientScoped()) {
-            $dataArray['clientScoped'] = $data->getClientScoped();
+        if (array_key_exists('clientScoped', get_object_vars($data)) && null !== ($data->clientScoped ?? null)) {
+            $dataArray['clientScoped'] = $data->clientScoped;
         }
-        $dataArray['code'] = $data->getCode();
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('schema') && null !== $data->getSchema()) {
-            $dataArray['schema'] = $data->getSchema();
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        if ($data->isInitialized('storageMode') && null !== $data->getStorageMode()) {
-            $dataArray['storageMode'] = $data->getStorageMode();
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (array_key_exists('schema', get_object_vars($data)) && null !== ($data->schema ?? null)) {
+            $dataArray['schema'] = $data->schema;
+        }
+        if (array_key_exists('storageMode', get_object_vars($data)) && null !== ($data->storageMode ?? null)) {
+            $dataArray['storageMode'] = $data->storageMode;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

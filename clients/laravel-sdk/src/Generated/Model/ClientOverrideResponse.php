@@ -5,83 +5,73 @@ namespace Logres\Generated\Model;
 class ClientOverrideResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientIdentifier;
+    public ?string $clientIdentifier;
     /**
      * @var string|null
      */
-    protected $clientName;
+    public ?string $clientName;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $flagId;
+    public ?string $flagId;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var bool|null
      */
-    protected $locked;
+    public ?bool $locked;
     /**
      * @var list<RuleDTO>|null
      */
-    protected $subRules;
+    public ?array $subRules;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var mixed|null
      */
-    protected $value;
+    public $value;
     /**
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -89,17 +79,15 @@ class ClientOverrideResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -107,17 +95,15 @@ class ClientOverrideResponse
      */
     public function getClientIdentifier(): ?string
     {
-        return $this->clientIdentifier;
+        return $this->clientIdentifier ?? null;
     }
     /**
      * @param string|null $clientIdentifier
-     *
-     * @return self
      */
     public function setClientIdentifier(?string $clientIdentifier): self
     {
-        $this->initialized['clientIdentifier'] = true;
         $this->clientIdentifier = $clientIdentifier;
+
         return $this;
     }
     /**
@@ -125,17 +111,15 @@ class ClientOverrideResponse
      */
     public function getClientName(): ?string
     {
-        return $this->clientName;
+        return $this->clientName ?? null;
     }
     /**
      * @param string|null $clientName
-     *
-     * @return self
      */
     public function setClientName(?string $clientName): self
     {
-        $this->initialized['clientName'] = true;
         $this->clientName = $clientName;
+
         return $this;
     }
     /**
@@ -143,17 +127,15 @@ class ClientOverrideResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -161,17 +143,15 @@ class ClientOverrideResponse
      */
     public function getFlagId(): ?string
     {
-        return $this->flagId;
+        return $this->flagId ?? null;
     }
     /**
      * @param string|null $flagId
-     *
-     * @return self
      */
     public function setFlagId(?string $flagId): self
     {
-        $this->initialized['flagId'] = true;
         $this->flagId = $flagId;
+
         return $this;
     }
     /**
@@ -179,17 +159,15 @@ class ClientOverrideResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -197,17 +175,15 @@ class ClientOverrideResponse
      */
     public function getLocked(): ?bool
     {
-        return $this->locked;
+        return $this->locked ?? null;
     }
     /**
      * @param bool|null $locked
-     *
-     * @return self
      */
     public function setLocked(?bool $locked): self
     {
-        $this->initialized['locked'] = true;
         $this->locked = $locked;
+
         return $this;
     }
     /**
@@ -215,17 +191,15 @@ class ClientOverrideResponse
      */
     public function getSubRules(): ?array
     {
-        return $this->subRules;
+        return $this->subRules ?? null;
     }
     /**
      * @param list<RuleDTO>|null $subRules
-     *
-     * @return self
      */
     public function setSubRules(?array $subRules): self
     {
-        $this->initialized['subRules'] = true;
         $this->subRules = $subRules;
+
         return $this;
     }
     /**
@@ -233,35 +207,31 @@ class ClientOverrideResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getValue()
     {
-        return $this->value;
+        return $this->value ?? null;
     }
     /**
-     * @param mixed $value
-     *
-     * @return self
+     * @param mixed|null $value
      */
     public function setValue($value): self
     {
-        $this->initialized['value'] = true;
         $this->value = $value;
+
         return $this;
     }
     /**
@@ -269,17 +239,15 @@ class ClientOverrideResponse
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

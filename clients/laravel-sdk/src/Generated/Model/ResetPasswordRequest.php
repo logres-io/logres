@@ -8,55 +8,49 @@ class ResetPasswordRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var bool|null
+     */
+    public ?bool $enforcePasswordComplexity;
+    /**
+     * @var bool|null
+     */
+    public ?bool $generatePassword;
+    /**
+     * @var string|null
+     */
+    public ?string $newPassword;
+    /**
+     * @var bool|null
+     */
+    public ?bool $requirePasswordChange;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'enforcePasswordComplexity' => 'enforcePasswordComplexity', 'generatePassword' => 'generatePassword', 'newPassword' => 'newPassword', 'requirePasswordChange' => 'requirePasswordChange'];
+    }
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var bool|null
-     */
-    protected $enforcePasswordComplexity;
-    /**
-     * @var bool|null
-     */
-    protected $generatePassword;
-    /**
-     * @var string|null
-     */
-    protected $newPassword;
-    /**
-     * @var bool|null
-     */
-    protected $requirePasswordChange;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -64,17 +58,15 @@ class ResetPasswordRequest implements AdditionalPropertiesInterface
      */
     public function getEnforcePasswordComplexity(): ?bool
     {
-        return $this->enforcePasswordComplexity;
+        return $this->enforcePasswordComplexity ?? null;
     }
     /**
      * @param bool|null $enforcePasswordComplexity
-     *
-     * @return self
      */
     public function setEnforcePasswordComplexity(?bool $enforcePasswordComplexity): self
     {
-        $this->initialized['enforcePasswordComplexity'] = true;
         $this->enforcePasswordComplexity = $enforcePasswordComplexity;
+
         return $this;
     }
     /**
@@ -82,17 +74,15 @@ class ResetPasswordRequest implements AdditionalPropertiesInterface
      */
     public function getGeneratePassword(): ?bool
     {
-        return $this->generatePassword;
+        return $this->generatePassword ?? null;
     }
     /**
      * @param bool|null $generatePassword
-     *
-     * @return self
      */
     public function setGeneratePassword(?bool $generatePassword): self
     {
-        $this->initialized['generatePassword'] = true;
         $this->generatePassword = $generatePassword;
+
         return $this;
     }
     /**
@@ -100,17 +90,15 @@ class ResetPasswordRequest implements AdditionalPropertiesInterface
      */
     public function getNewPassword(): ?string
     {
-        return $this->newPassword;
+        return $this->newPassword ?? null;
     }
     /**
      * @param string|null $newPassword
-     *
-     * @return self
      */
     public function setNewPassword(?string $newPassword): self
     {
-        $this->initialized['newPassword'] = true;
         $this->newPassword = $newPassword;
+
         return $this;
     }
     /**
@@ -118,21 +106,15 @@ class ResetPasswordRequest implements AdditionalPropertiesInterface
      */
     public function getRequirePasswordChange(): ?bool
     {
-        return $this->requirePasswordChange;
+        return $this->requirePasswordChange ?? null;
     }
     /**
      * @param bool|null $requirePasswordChange
-     *
-     * @return self
      */
     public function setRequirePasswordChange(?bool $requirePasswordChange): self
     {
-        $this->initialized['requirePasswordChange'] = true;
         $this->requirePasswordChange = $requirePasswordChange;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'enforcePasswordComplexity' => ['enforcePasswordComplexity', 'getEnforcePasswordComplexity', 'setEnforcePasswordComplexity'], 'generatePassword' => ['generatePassword', 'getGeneratePassword', 'setGeneratePassword'], 'newPassword' => ['newPassword', 'getNewPassword', 'setNewPassword'], 'requirePasswordChange' => ['requirePasswordChange', 'getRequirePasswordChange', 'setRequirePasswordChange']];
     }
 }

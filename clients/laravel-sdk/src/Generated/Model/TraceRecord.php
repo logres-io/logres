@@ -8,77 +8,75 @@ class TraceRecord implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $address;
+    public ?string $address;
     /**
      * @var int|null
      */
-    protected $at;
+    public ?int $at;
     /**
      * @var string|null
      */
-    protected $context;
+    public ?string $context;
     /**
      * @var string|null
      */
-    protected $correlationId;
+    public ?string $correlationId;
     /**
      * @var mixed|null
      */
-    protected $data;
+    public $data;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $invocationId;
+    public ?string $invocationId;
     /**
      * @var string|null
      */
-    protected $kind;
+    public ?string $kind;
     /**
      * @var string|null
      */
-    protected $level;
+    public ?string $level;
     /**
      * @var string|null
      */
-    protected $message;
+    public ?string $message;
     /**
      * @var string|null
      */
-    protected $reference;
+    public ?string $reference;
     /**
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
+    public function definedProperties(): array
+    {
+        return ['address' => 'address', 'at' => 'at', 'context' => 'context', 'correlationId' => 'correlationId', 'data' => 'data', 'id' => 'id', 'invocationId' => 'invocationId', 'kind' => 'kind', 'level' => 'level', 'message' => 'message', 'reference' => 'reference', 'version' => 'version'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAddress(): ?string
     {
-        return $this->address;
+        return $this->address ?? null;
     }
     /**
      * @param string|null $address
-     *
-     * @return self
      */
     public function setAddress(?string $address): self
     {
-        $this->initialized['address'] = true;
         $this->address = $address;
+
         return $this;
     }
     /**
@@ -86,17 +84,15 @@ class TraceRecord implements AdditionalPropertiesInterface
      */
     public function getAt(): ?int
     {
-        return $this->at;
+        return $this->at ?? null;
     }
     /**
      * @param int|null $at
-     *
-     * @return self
      */
     public function setAt(?int $at): self
     {
-        $this->initialized['at'] = true;
         $this->at = $at;
+
         return $this;
     }
     /**
@@ -104,17 +100,15 @@ class TraceRecord implements AdditionalPropertiesInterface
      */
     public function getContext(): ?string
     {
-        return $this->context;
+        return $this->context ?? null;
     }
     /**
      * @param string|null $context
-     *
-     * @return self
      */
     public function setContext(?string $context): self
     {
-        $this->initialized['context'] = true;
         $this->context = $context;
+
         return $this;
     }
     /**
@@ -122,35 +116,31 @@ class TraceRecord implements AdditionalPropertiesInterface
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getData()
     {
-        return $this->data;
+        return $this->data ?? null;
     }
     /**
-     * @param mixed $data
-     *
-     * @return self
+     * @param mixed|null $data
      */
     public function setData($data): self
     {
-        $this->initialized['data'] = true;
         $this->data = $data;
+
         return $this;
     }
     /**
@@ -158,17 +148,15 @@ class TraceRecord implements AdditionalPropertiesInterface
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -176,17 +164,15 @@ class TraceRecord implements AdditionalPropertiesInterface
      */
     public function getInvocationId(): ?string
     {
-        return $this->invocationId;
+        return $this->invocationId ?? null;
     }
     /**
      * @param string|null $invocationId
-     *
-     * @return self
      */
     public function setInvocationId(?string $invocationId): self
     {
-        $this->initialized['invocationId'] = true;
         $this->invocationId = $invocationId;
+
         return $this;
     }
     /**
@@ -194,17 +180,15 @@ class TraceRecord implements AdditionalPropertiesInterface
      */
     public function getKind(): ?string
     {
-        return $this->kind;
+        return $this->kind ?? null;
     }
     /**
      * @param string|null $kind
-     *
-     * @return self
      */
     public function setKind(?string $kind): self
     {
-        $this->initialized['kind'] = true;
         $this->kind = $kind;
+
         return $this;
     }
     /**
@@ -212,17 +196,15 @@ class TraceRecord implements AdditionalPropertiesInterface
      */
     public function getLevel(): ?string
     {
-        return $this->level;
+        return $this->level ?? null;
     }
     /**
      * @param string|null $level
-     *
-     * @return self
      */
     public function setLevel(?string $level): self
     {
-        $this->initialized['level'] = true;
         $this->level = $level;
+
         return $this;
     }
     /**
@@ -230,17 +212,15 @@ class TraceRecord implements AdditionalPropertiesInterface
      */
     public function getMessage(): ?string
     {
-        return $this->message;
+        return $this->message ?? null;
     }
     /**
      * @param string|null $message
-     *
-     * @return self
      */
     public function setMessage(?string $message): self
     {
-        $this->initialized['message'] = true;
         $this->message = $message;
+
         return $this;
     }
     /**
@@ -248,17 +228,15 @@ class TraceRecord implements AdditionalPropertiesInterface
      */
     public function getReference(): ?string
     {
-        return $this->reference;
+        return $this->reference ?? null;
     }
     /**
      * @param string|null $reference
-     *
-     * @return self
      */
     public function setReference(?string $reference): self
     {
-        $this->initialized['reference'] = true;
         $this->reference = $reference;
+
         return $this;
     }
     /**
@@ -266,21 +244,15 @@ class TraceRecord implements AdditionalPropertiesInterface
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['address' => ['address', 'getAddress', 'setAddress'], 'at' => ['at', 'getAt', 'setAt'], 'context' => ['context', 'getContext', 'setContext'], 'correlationId' => ['correlationId', 'getCorrelationId', 'setCorrelationId'], 'data' => ['data', 'getData', 'setData'], 'id' => ['id', 'getId', 'setId'], 'invocationId' => ['invocationId', 'getInvocationId', 'setInvocationId'], 'kind' => ['kind', 'getKind', 'setKind'], 'level' => ['level', 'getLevel', 'setLevel'], 'message' => ['message', 'getMessage', 'setMessage'], 'reference' => ['reference', 'getReference', 'setReference'], 'version' => ['version', 'getVersion', 'setVersion']];
     }
 }

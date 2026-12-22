@@ -29,63 +29,66 @@ class MailSettingsNormalizer implements DenormalizerInterface, NormalizerInterfa
     {
         $object = new \Logres\Generated\Model\MailSettings();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\MailSettings::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('ingestPaused', $data) && \is_int($data['ingestPaused'])) {
             $data['ingestPaused'] = (bool) $data['ingestPaused'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('ingestBurst', $data) && $data['ingestBurst'] !== null) {
-            $object->setIngestBurst($data['ingestBurst']);
+            $object->ingestBurst = $data['ingestBurst'];
             unset($data['ingestBurst']);
         }
-        elseif (\array_key_exists('ingestBurst', $data) && $data['ingestBurst'] === null) {
-            $object->setIngestBurst(null);
+        elseif (\array_key_exists('ingestBurst', $data)) {
+            $object->ingestBurst = null;
             unset($data['ingestBurst']);
         }
         if (\array_key_exists('ingestPaused', $data) && $data['ingestPaused'] !== null) {
-            $object->setIngestPaused($data['ingestPaused']);
+            $object->ingestPaused = $data['ingestPaused'];
             unset($data['ingestPaused']);
         }
-        elseif (\array_key_exists('ingestPaused', $data) && $data['ingestPaused'] === null) {
-            $object->setIngestPaused(null);
+        elseif (\array_key_exists('ingestPaused', $data)) {
+            $object->ingestPaused = null;
             unset($data['ingestPaused']);
         }
         if (\array_key_exists('ingestRate', $data) && $data['ingestRate'] !== null) {
-            $object->setIngestRate($data['ingestRate']);
+            $object->ingestRate = $data['ingestRate'];
             unset($data['ingestRate']);
         }
-        elseif (\array_key_exists('ingestRate', $data) && $data['ingestRate'] === null) {
-            $object->setIngestRate(null);
+        elseif (\array_key_exists('ingestRate', $data)) {
+            $object->ingestRate = null;
             unset($data['ingestRate']);
         }
         if (\array_key_exists('recipientPerDay', $data) && $data['recipientPerDay'] !== null) {
-            $object->setRecipientPerDay($data['recipientPerDay']);
+            $object->recipientPerDay = $data['recipientPerDay'];
             unset($data['recipientPerDay']);
         }
-        elseif (\array_key_exists('recipientPerDay', $data) && $data['recipientPerDay'] === null) {
-            $object->setRecipientPerDay(null);
+        elseif (\array_key_exists('recipientPerDay', $data)) {
+            $object->recipientPerDay = null;
             unset($data['recipientPerDay']);
         }
         if (\array_key_exists('recipientPerHour', $data) && $data['recipientPerHour'] !== null) {
-            $object->setRecipientPerHour($data['recipientPerHour']);
+            $object->recipientPerHour = $data['recipientPerHour'];
             unset($data['recipientPerHour']);
         }
-        elseif (\array_key_exists('recipientPerHour', $data) && $data['recipientPerHour'] === null) {
-            $object->setRecipientPerHour(null);
+        elseif (\array_key_exists('recipientPerHour', $data)) {
+            $object->recipientPerHour = null;
             unset($data['recipientPerHour']);
         }
         foreach ($data as $key => $value) {
@@ -98,11 +101,37 @@ class MailSettingsNormalizer implements DenormalizerInterface, NormalizerInterfa
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['ingestBurst'] = $data->getIngestBurst();
-        $dataArray['ingestPaused'] = $data->getIngestPaused();
-        $dataArray['ingestRate'] = $data->getIngestRate();
-        $dataArray['recipientPerDay'] = $data->getRecipientPerDay();
-        $dataArray['recipientPerHour'] = $data->getRecipientPerHour();
+        if (array_key_exists('ingestBurst', get_object_vars($data))) {
+            if (null !== $data->ingestBurst) {
+                $dataArray['ingestBurst'] = $data->ingestBurst;
+            } else {
+                $dataArray['ingestBurst'] = null;
+            }
+        }
+        if (null !== ($data->ingestPaused ?? null)) {
+            $dataArray['ingestPaused'] = $data->ingestPaused;
+        }
+        if (array_key_exists('ingestRate', get_object_vars($data))) {
+            if (null !== $data->ingestRate) {
+                $dataArray['ingestRate'] = $data->ingestRate;
+            } else {
+                $dataArray['ingestRate'] = null;
+            }
+        }
+        if (array_key_exists('recipientPerDay', get_object_vars($data))) {
+            if (null !== $data->recipientPerDay) {
+                $dataArray['recipientPerDay'] = $data->recipientPerDay;
+            } else {
+                $dataArray['recipientPerDay'] = null;
+            }
+        }
+        if (array_key_exists('recipientPerHour', get_object_vars($data))) {
+            if (null !== $data->recipientPerHour) {
+                $dataArray['recipientPerHour'] = $data->recipientPerHour;
+            } else {
+                $dataArray['recipientPerHour'] = null;
+            }
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

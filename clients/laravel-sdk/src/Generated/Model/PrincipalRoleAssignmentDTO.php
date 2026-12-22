@@ -5,45 +5,39 @@ namespace Logres\Generated\Model;
 class PrincipalRoleAssignmentDTO
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var \DateTime|null
      */
-    protected $assignedAt;
+    public ?\DateTime $assignedAt;
     /**
      * @var string|null
      */
-    protected $assignmentSource;
+    public ?string $assignmentSource;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $roleName;
+    public ?string $roleName;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return \DateTime|null
      */
     public function getAssignedAt(): ?\DateTime
     {
-        return $this->assignedAt;
+        return $this->assignedAt ?? null;
     }
     /**
      * @param \DateTime|null $assignedAt
-     *
-     * @return self
      */
     public function setAssignedAt(?\DateTime $assignedAt): self
     {
-        $this->initialized['assignedAt'] = true;
         $this->assignedAt = $assignedAt;
+
         return $this;
     }
     /**
@@ -51,17 +45,15 @@ class PrincipalRoleAssignmentDTO
      */
     public function getAssignmentSource(): ?string
     {
-        return $this->assignmentSource;
+        return $this->assignmentSource ?? null;
     }
     /**
      * @param string|null $assignmentSource
-     *
-     * @return self
      */
     public function setAssignmentSource(?string $assignmentSource): self
     {
-        $this->initialized['assignmentSource'] = true;
         $this->assignmentSource = $assignmentSource;
+
         return $this;
     }
     /**
@@ -69,17 +61,15 @@ class PrincipalRoleAssignmentDTO
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -87,17 +77,15 @@ class PrincipalRoleAssignmentDTO
      */
     public function getRoleName(): ?string
     {
-        return $this->roleName;
+        return $this->roleName ?? null;
     }
     /**
      * @param string|null $roleName
-     *
-     * @return self
      */
     public function setRoleName(?string $roleName): self
     {
-        $this->initialized['roleName'] = true;
         $this->roleName = $roleName;
+
         return $this;
     }
 }

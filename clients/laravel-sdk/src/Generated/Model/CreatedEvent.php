@@ -5,85 +5,79 @@ namespace Logres\Generated\Model;
 class CreatedEvent
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $causationId;
     /**
      * @var string|null
      */
-    protected $causationId;
-    /**
-     * @var string|null
-     */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var list<ContextEntryDTO>|null
      */
-    protected $contextData;
+    public ?array $contextData;
     /**
      * @var string|null
      */
-    protected $correlationId;
+    public ?string $correlationId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var mixed|null
      */
-    protected $data;
+    public $data;
     /**
      * @var string|null
      */
-    protected $deduplicationId;
+    public ?string $deduplicationId;
     /**
      * @var string|null
      */
-    protected $eventType;
+    public ?string $eventType;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $messageGroup;
+    public ?string $messageGroup;
     /**
      * @var string|null
      */
-    protected $source;
+    public ?string $source;
     /**
      * @var string|null
      */
-    protected $specVersion;
+    public ?string $specVersion;
     /**
      * @var string|null
      */
-    protected $subject;
+    public ?string $subject;
     /**
      * @var \DateTime|null
      */
-    protected $time;
+    public ?\DateTime $time;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getCausationId(): ?string
     {
-        return $this->causationId;
+        return $this->causationId ?? null;
     }
     /**
      * @param string|null $causationId
-     *
-     * @return self
      */
     public function setCausationId(?string $causationId): self
     {
-        $this->initialized['causationId'] = true;
         $this->causationId = $causationId;
+
         return $this;
     }
     /**
@@ -91,17 +85,15 @@ class CreatedEvent
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -109,17 +101,15 @@ class CreatedEvent
      */
     public function getContextData(): ?array
     {
-        return $this->contextData;
+        return $this->contextData ?? null;
     }
     /**
      * @param list<ContextEntryDTO>|null $contextData
-     *
-     * @return self
      */
     public function setContextData(?array $contextData): self
     {
-        $this->initialized['contextData'] = true;
         $this->contextData = $contextData;
+
         return $this;
     }
     /**
@@ -127,17 +117,15 @@ class CreatedEvent
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
@@ -145,35 +133,31 @@ class CreatedEvent
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getData()
     {
-        return $this->data;
+        return $this->data ?? null;
     }
     /**
-     * @param mixed $data
-     *
-     * @return self
+     * @param mixed|null $data
      */
     public function setData($data): self
     {
-        $this->initialized['data'] = true;
         $this->data = $data;
+
         return $this;
     }
     /**
@@ -181,17 +165,15 @@ class CreatedEvent
      */
     public function getDeduplicationId(): ?string
     {
-        return $this->deduplicationId;
+        return $this->deduplicationId ?? null;
     }
     /**
      * @param string|null $deduplicationId
-     *
-     * @return self
      */
     public function setDeduplicationId(?string $deduplicationId): self
     {
-        $this->initialized['deduplicationId'] = true;
         $this->deduplicationId = $deduplicationId;
+
         return $this;
     }
     /**
@@ -199,17 +181,15 @@ class CreatedEvent
      */
     public function getEventType(): ?string
     {
-        return $this->eventType;
+        return $this->eventType ?? null;
     }
     /**
      * @param string|null $eventType
-     *
-     * @return self
      */
     public function setEventType(?string $eventType): self
     {
-        $this->initialized['eventType'] = true;
         $this->eventType = $eventType;
+
         return $this;
     }
     /**
@@ -217,17 +197,15 @@ class CreatedEvent
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -235,17 +213,15 @@ class CreatedEvent
      */
     public function getMessageGroup(): ?string
     {
-        return $this->messageGroup;
+        return $this->messageGroup ?? null;
     }
     /**
      * @param string|null $messageGroup
-     *
-     * @return self
      */
     public function setMessageGroup(?string $messageGroup): self
     {
-        $this->initialized['messageGroup'] = true;
         $this->messageGroup = $messageGroup;
+
         return $this;
     }
     /**
@@ -253,17 +229,15 @@ class CreatedEvent
      */
     public function getSource(): ?string
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
      * @param string|null $source
-     *
-     * @return self
      */
     public function setSource(?string $source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
@@ -271,17 +245,15 @@ class CreatedEvent
      */
     public function getSpecVersion(): ?string
     {
-        return $this->specVersion;
+        return $this->specVersion ?? null;
     }
     /**
      * @param string|null $specVersion
-     *
-     * @return self
      */
     public function setSpecVersion(?string $specVersion): self
     {
-        $this->initialized['specVersion'] = true;
         $this->specVersion = $specVersion;
+
         return $this;
     }
     /**
@@ -289,17 +261,15 @@ class CreatedEvent
      */
     public function getSubject(): ?string
     {
-        return $this->subject;
+        return $this->subject ?? null;
     }
     /**
      * @param string|null $subject
-     *
-     * @return self
      */
     public function setSubject(?string $subject): self
     {
-        $this->initialized['subject'] = true;
         $this->subject = $subject;
+
         return $this;
     }
     /**
@@ -307,17 +277,15 @@ class CreatedEvent
      */
     public function getTime(): ?\DateTime
     {
-        return $this->time;
+        return $this->time ?? null;
     }
     /**
      * @param \DateTime|null $time
-     *
-     * @return self
      */
     public function setTime(?\DateTime $time): self
     {
-        $this->initialized['time'] = true;
         $this->time = $time;
+
         return $this;
     }
 }

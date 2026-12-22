@@ -5,93 +5,87 @@ namespace Logres\Generated\Model;
 class BatchEventItem
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $causationId;
     /**
      * @var string|null
      */
-    protected $causationId;
+    public ?string $clientCode;
     /**
      * @var string|null
      */
-    protected $clientCode;
-    /**
-     * @var string|null
-     */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var list<ContextEntryDTO>|null
      */
-    protected $contextData;
+    public ?array $contextData;
     /**
      * @var string|null
      */
-    protected $correlationId;
+    public ?string $correlationId;
     /**
      * @var mixed|null
      */
-    protected $data;
+    public $data;
     /**
      * Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough.
      *
      * @var string|null
      */
-    protected $deduplicationId;
+    public ?string $deduplicationId;
     /**
      * The event's id. A TSID id also gives the event its createdAt, so an item sent again with the same id is the same event and is not stored twice. Absent: minted by the platform.
      *
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $messageGroup;
+    public ?string $messageGroup;
     /**
      * Event source: who produced the event. When absent or blank, stored as unknown
      *
      * @var string|null
      */
-    protected $source;
+    public ?string $source;
     /**
      * @var string|null
      */
-    protected $specVersion;
+    public ?string $specVersion;
     /**
      * @var string|null
      */
-    protected $subject;
+    public ?string $subject;
     /**
      * When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. It does not set createdAt, which is the id's time for a TSID id and the ingest time otherwise.
      *
      * @var string|null
      */
-    protected $time;
+    public ?string $time;
     /**
      * @var string|null
      */
-    protected $type;
+    public ?string $type;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getCausationId(): ?string
     {
-        return $this->causationId;
+        return $this->causationId ?? null;
     }
     /**
      * @param string|null $causationId
-     *
-     * @return self
      */
     public function setCausationId(?string $causationId): self
     {
-        $this->initialized['causationId'] = true;
         $this->causationId = $causationId;
+
         return $this;
     }
     /**
@@ -99,17 +93,15 @@ class BatchEventItem
      */
     public function getClientCode(): ?string
     {
-        return $this->clientCode;
+        return $this->clientCode ?? null;
     }
     /**
      * @param string|null $clientCode
-     *
-     * @return self
      */
     public function setClientCode(?string $clientCode): self
     {
-        $this->initialized['clientCode'] = true;
         $this->clientCode = $clientCode;
+
         return $this;
     }
     /**
@@ -117,17 +109,15 @@ class BatchEventItem
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -135,17 +125,15 @@ class BatchEventItem
      */
     public function getContextData(): ?array
     {
-        return $this->contextData;
+        return $this->contextData ?? null;
     }
     /**
      * @param list<ContextEntryDTO>|null $contextData
-     *
-     * @return self
      */
     public function setContextData(?array $contextData): self
     {
-        $this->initialized['contextData'] = true;
         $this->contextData = $contextData;
+
         return $this;
     }
     /**
@@ -153,79 +141,63 @@ class BatchEventItem
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getData()
     {
-        return $this->data;
+        return $this->data ?? null;
     }
     /**
-     * @param mixed $data
-     *
-     * @return self
+     * @param mixed|null $data
      */
     public function setData($data): self
     {
-        $this->initialized['data'] = true;
         $this->data = $data;
+
         return $this;
     }
     /**
-     * Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough.
-     *
      * @return string|null
      */
     public function getDeduplicationId(): ?string
     {
-        return $this->deduplicationId;
+        return $this->deduplicationId ?? null;
     }
     /**
-     * Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough.
-     *
      * @param string|null $deduplicationId
-     *
-     * @return self
      */
     public function setDeduplicationId(?string $deduplicationId): self
     {
-        $this->initialized['deduplicationId'] = true;
         $this->deduplicationId = $deduplicationId;
+
         return $this;
     }
     /**
-     * The event's id. A TSID id also gives the event its createdAt, so an item sent again with the same id is the same event and is not stored twice. Absent: minted by the platform.
-     *
      * @return string|null
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
-     * The event's id. A TSID id also gives the event its createdAt, so an item sent again with the same id is the same event and is not stored twice. Absent: minted by the platform.
-     *
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -233,39 +205,31 @@ class BatchEventItem
      */
     public function getMessageGroup(): ?string
     {
-        return $this->messageGroup;
+        return $this->messageGroup ?? null;
     }
     /**
      * @param string|null $messageGroup
-     *
-     * @return self
      */
     public function setMessageGroup(?string $messageGroup): self
     {
-        $this->initialized['messageGroup'] = true;
         $this->messageGroup = $messageGroup;
+
         return $this;
     }
     /**
-     * Event source: who produced the event. When absent or blank, stored as unknown
-     *
      * @return string|null
      */
     public function getSource(): ?string
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
-     * Event source: who produced the event. When absent or blank, stored as unknown
-     *
      * @param string|null $source
-     *
-     * @return self
      */
     public function setSource(?string $source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
@@ -273,17 +237,15 @@ class BatchEventItem
      */
     public function getSpecVersion(): ?string
     {
-        return $this->specVersion;
+        return $this->specVersion ?? null;
     }
     /**
      * @param string|null $specVersion
-     *
-     * @return self
      */
     public function setSpecVersion(?string $specVersion): self
     {
-        $this->initialized['specVersion'] = true;
         $this->specVersion = $specVersion;
+
         return $this;
     }
     /**
@@ -291,39 +253,31 @@ class BatchEventItem
      */
     public function getSubject(): ?string
     {
-        return $this->subject;
+        return $this->subject ?? null;
     }
     /**
      * @param string|null $subject
-     *
-     * @return self
      */
     public function setSubject(?string $subject): self
     {
-        $this->initialized['subject'] = true;
         $this->subject = $subject;
+
         return $this;
     }
     /**
-     * When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. It does not set createdAt, which is the id's time for a TSID id and the ingest time otherwise.
-     *
      * @return string|null
      */
     public function getTime(): ?string
     {
-        return $this->time;
+        return $this->time ?? null;
     }
     /**
-     * When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. It does not set createdAt, which is the id's time for a TSID id and the ingest time otherwise.
-     *
      * @param string|null $time
-     *
-     * @return self
      */
     public function setTime(?string $time): self
     {
-        $this->initialized['time'] = true;
         $this->time = $time;
+
         return $this;
     }
     /**
@@ -331,17 +285,15 @@ class BatchEventItem
      */
     public function getType(): ?string
     {
-        return $this->type;
+        return $this->type ?? null;
     }
     /**
      * @param string|null $type
-     *
-     * @return self
      */
     public function setType(?string $type): self
     {
-        $this->initialized['type'] = true;
         $this->type = $type;
+
         return $this;
     }
 }

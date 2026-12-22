@@ -29,33 +29,40 @@ class TokenAuthNormalizer implements DenormalizerInterface, NormalizerInterface,
     {
         $object = new \Logres\Generated\Model\TokenAuth();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\TokenAuth::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('audience', $data) && $data['audience'] !== null) {
-            $object->setAudience($data['audience']);
+            $object->audience = $data['audience'];
         }
-        elseif (\array_key_exists('audience', $data) && $data['audience'] === null) {
-            $object->setAudience(null);
+        elseif (\array_key_exists('audience', $data)) {
+            $object->audience = null;
         }
         if (\array_key_exists('issuer', $data) && $data['issuer'] !== null) {
-            $object->setIssuer($data['issuer']);
+            $object->issuer = $data['issuer'];
         }
-        elseif (\array_key_exists('issuer', $data) && $data['issuer'] === null) {
-            $object->setIssuer(null);
+        elseif (\array_key_exists('issuer', $data)) {
+            $object->issuer = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['audience'] = $data->getAudience();
-        $dataArray['issuer'] = $data->getIssuer();
+        if (null !== ($data->audience ?? null)) {
+            $dataArray['audience'] = $data->audience;
+        }
+        if (null !== ($data->issuer ?? null)) {
+            $dataArray['issuer'] = $data->issuer;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

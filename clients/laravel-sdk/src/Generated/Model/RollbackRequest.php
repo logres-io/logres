@@ -8,69 +8,63 @@ class RollbackRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $appKey;
+    public ?string $appKey;
     /**
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $channel;
+    public ?string $channel;
     /**
      * @var string|null
      */
-    protected $message;
+    public ?string $message;
     /**
      * @var string|null
      */
-    protected $platform;
+    public ?string $platform;
     /**
      * @var string|null
      */
-    protected $runtimeVersion;
+    public ?string $runtimeVersion;
     /**
      * PREVIOUS republishes the update before the current one; EMBEDDED tells phones to run their embedded bundle
      *
      * @var string|null
      */
-    protected $to;
+    public ?string $to;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'appKey' => 'appKey', 'applicationCode' => 'applicationCode', 'channel' => 'channel', 'message' => 'message', 'platform' => 'platform', 'runtimeVersion' => 'runtimeVersion', 'to' => 'to'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -78,17 +72,15 @@ class RollbackRequest implements AdditionalPropertiesInterface
      */
     public function getAppKey(): ?string
     {
-        return $this->appKey;
+        return $this->appKey ?? null;
     }
     /**
      * @param string|null $appKey
-     *
-     * @return self
      */
     public function setAppKey(?string $appKey): self
     {
-        $this->initialized['appKey'] = true;
         $this->appKey = $appKey;
+
         return $this;
     }
     /**
@@ -96,17 +88,15 @@ class RollbackRequest implements AdditionalPropertiesInterface
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -114,17 +104,15 @@ class RollbackRequest implements AdditionalPropertiesInterface
      */
     public function getChannel(): ?string
     {
-        return $this->channel;
+        return $this->channel ?? null;
     }
     /**
      * @param string|null $channel
-     *
-     * @return self
      */
     public function setChannel(?string $channel): self
     {
-        $this->initialized['channel'] = true;
         $this->channel = $channel;
+
         return $this;
     }
     /**
@@ -132,17 +120,15 @@ class RollbackRequest implements AdditionalPropertiesInterface
      */
     public function getMessage(): ?string
     {
-        return $this->message;
+        return $this->message ?? null;
     }
     /**
      * @param string|null $message
-     *
-     * @return self
      */
     public function setMessage(?string $message): self
     {
-        $this->initialized['message'] = true;
         $this->message = $message;
+
         return $this;
     }
     /**
@@ -150,17 +136,15 @@ class RollbackRequest implements AdditionalPropertiesInterface
      */
     public function getPlatform(): ?string
     {
-        return $this->platform;
+        return $this->platform ?? null;
     }
     /**
      * @param string|null $platform
-     *
-     * @return self
      */
     public function setPlatform(?string $platform): self
     {
-        $this->initialized['platform'] = true;
         $this->platform = $platform;
+
         return $this;
     }
     /**
@@ -168,43 +152,31 @@ class RollbackRequest implements AdditionalPropertiesInterface
      */
     public function getRuntimeVersion(): ?string
     {
-        return $this->runtimeVersion;
+        return $this->runtimeVersion ?? null;
     }
     /**
      * @param string|null $runtimeVersion
-     *
-     * @return self
      */
     public function setRuntimeVersion(?string $runtimeVersion): self
     {
-        $this->initialized['runtimeVersion'] = true;
         $this->runtimeVersion = $runtimeVersion;
+
         return $this;
     }
     /**
-     * PREVIOUS republishes the update before the current one; EMBEDDED tells phones to run their embedded bundle
-     *
      * @return string|null
      */
     public function getTo(): ?string
     {
-        return $this->to;
+        return $this->to ?? null;
     }
     /**
-     * PREVIOUS republishes the update before the current one; EMBEDDED tells phones to run their embedded bundle
-     *
      * @param string|null $to
-     *
-     * @return self
      */
     public function setTo(?string $to): self
     {
-        $this->initialized['to'] = true;
         $this->to = $to;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'appKey' => ['appKey', 'getAppKey', 'setAppKey'], 'applicationCode' => ['applicationCode', 'getApplicationCode', 'setApplicationCode'], 'channel' => ['channel', 'getChannel', 'setChannel'], 'message' => ['message', 'getMessage', 'setMessage'], 'platform' => ['platform', 'getPlatform', 'setPlatform'], 'runtimeVersion' => ['runtimeVersion', 'getRuntimeVersion', 'setRuntimeVersion'], 'to' => ['to', 'getTo', 'setTo']];
     }
 }

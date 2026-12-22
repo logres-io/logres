@@ -8,43 +8,37 @@ class SyncMailTypesRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<SyncMailTypeRequest>|null
      */
-    protected $mailTypes;
+    public ?array $mailTypes;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'mailTypes' => 'mailTypes'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -52,21 +46,15 @@ class SyncMailTypesRequest implements AdditionalPropertiesInterface
      */
     public function getMailTypes(): ?array
     {
-        return $this->mailTypes;
+        return $this->mailTypes ?? null;
     }
     /**
      * @param list<SyncMailTypeRequest>|null $mailTypes
-     *
-     * @return self
      */
     public function setMailTypes(?array $mailTypes): self
     {
-        $this->initialized['mailTypes'] = true;
         $this->mailTypes = $mailTypes;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'mailTypes' => ['mailTypes', 'getMailTypes', 'setMailTypes']];
     }
 }

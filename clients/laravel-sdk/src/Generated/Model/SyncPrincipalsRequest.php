@@ -8,43 +8,37 @@ class SyncPrincipalsRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<SyncPrincipalInputRequest>|null
      */
-    protected $principals;
+    public ?array $principals;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'principals' => 'principals'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -52,21 +46,15 @@ class SyncPrincipalsRequest implements AdditionalPropertiesInterface
      */
     public function getPrincipals(): ?array
     {
-        return $this->principals;
+        return $this->principals ?? null;
     }
     /**
      * @param list<SyncPrincipalInputRequest>|null $principals
-     *
-     * @return self
      */
     public function setPrincipals(?array $principals): self
     {
-        $this->initialized['principals'] = true;
         $this->principals = $principals;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'principals' => ['principals', 'getPrincipals', 'setPrincipals']];
     }
 }

@@ -5,127 +5,117 @@ namespace Logres\Generated\Model;
 class PrincipalResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var bool|null
+     */
+    public ?bool $active;
+    /**
+     * @var string|null
+     */
+    public ?string $clientId;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $createdAt;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $developerCredentialUpdatedAt;
+    /**
+     * @var string|null
+     */
+    public ?string $email;
+    /**
+     * @var string|null
+     */
+    public ?string $generatedPassword;
+    /**
+     * @var list<string>|null
+     */
+    public ?array $grantedClientIds;
+    /**
+     * @var bool|null
+     */
+    public ?bool $hasDeveloperCredential;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var string|null
+     */
+    public ?string $idpType;
+    /**
+     * @var string|null
+     */
+    public ?string $inviteLink;
+    /**
+     * @var bool|null
+     */
+    public ?bool $isAnchorUser;
+    /**
+     * @var string|null
+     */
+    public ?string $name;
+    /**
+     * @var bool|null
+     */
+    public ?bool $passwordChangeRequired;
+    /**
+     * @var list<string>|null
+     */
+    public ?array $roles;
+    /**
+     * @var string|null
+     */
+    public ?string $scope;
+    /**
+     * @var string|null
+     */
+    public ?string $serviceAccountId;
+    /**
+     * @var bool|null
+     */
+    public ?bool $sharedAccount;
+    /**
+     * @var bool|null
+     */
+    public ?bool $synthetic;
+    /**
+     * @var list<string>|null
+     */
+    public ?array $twoFactorMethods;
+    /**
+     * @var string|null
+     */
+    public ?string $type;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $updatedAt;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var bool|null
-     */
-    protected $active;
-    /**
-     * @var string|null
-     */
-    protected $clientId;
-    /**
-     * @var \DateTime|null
-     */
-    protected $createdAt;
-    /**
-     * @var \DateTime|null
-     */
-    protected $developerCredentialUpdatedAt;
-    /**
-     * @var string|null
-     */
-    protected $email;
-    /**
-     * @var string|null
-     */
-    protected $generatedPassword;
-    /**
-     * @var list<string>|null
-     */
-    protected $grantedClientIds;
-    /**
-     * @var bool|null
-     */
-    protected $hasDeveloperCredential;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var string|null
-     */
-    protected $idpType;
-    /**
-     * @var string|null
-     */
-    protected $inviteLink;
-    /**
-     * @var bool|null
-     */
-    protected $isAnchorUser;
-    /**
-     * @var string|null
-     */
-    protected $name;
-    /**
-     * @var bool|null
-     */
-    protected $passwordChangeRequired;
-    /**
-     * @var list<string>|null
-     */
-    protected $roles;
-    /**
-     * @var string|null
-     */
-    protected $scope;
-    /**
-     * @var string|null
-     */
-    protected $serviceAccountId;
-    /**
-     * @var bool|null
-     */
-    protected $sharedAccount;
-    /**
-     * @var bool|null
-     */
-    protected $synthetic;
-    /**
-     * @var list<string>|null
-     */
-    protected $twoFactorMethods;
-    /**
-     * @var string|null
-     */
-    protected $type;
-    /**
-     * @var \DateTime|null
-     */
-    protected $updatedAt;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -133,17 +123,15 @@ class PrincipalResponse
      */
     public function getActive(): ?bool
     {
-        return $this->active;
+        return $this->active ?? null;
     }
     /**
      * @param bool|null $active
-     *
-     * @return self
      */
     public function setActive(?bool $active): self
     {
-        $this->initialized['active'] = true;
         $this->active = $active;
+
         return $this;
     }
     /**
@@ -151,17 +139,15 @@ class PrincipalResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -169,17 +155,15 @@ class PrincipalResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -187,17 +171,15 @@ class PrincipalResponse
      */
     public function getDeveloperCredentialUpdatedAt(): ?\DateTime
     {
-        return $this->developerCredentialUpdatedAt;
+        return $this->developerCredentialUpdatedAt ?? null;
     }
     /**
      * @param \DateTime|null $developerCredentialUpdatedAt
-     *
-     * @return self
      */
     public function setDeveloperCredentialUpdatedAt(?\DateTime $developerCredentialUpdatedAt): self
     {
-        $this->initialized['developerCredentialUpdatedAt'] = true;
         $this->developerCredentialUpdatedAt = $developerCredentialUpdatedAt;
+
         return $this;
     }
     /**
@@ -205,17 +187,15 @@ class PrincipalResponse
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -223,17 +203,15 @@ class PrincipalResponse
      */
     public function getGeneratedPassword(): ?string
     {
-        return $this->generatedPassword;
+        return $this->generatedPassword ?? null;
     }
     /**
      * @param string|null $generatedPassword
-     *
-     * @return self
      */
     public function setGeneratedPassword(?string $generatedPassword): self
     {
-        $this->initialized['generatedPassword'] = true;
         $this->generatedPassword = $generatedPassword;
+
         return $this;
     }
     /**
@@ -241,17 +219,15 @@ class PrincipalResponse
      */
     public function getGrantedClientIds(): ?array
     {
-        return $this->grantedClientIds;
+        return $this->grantedClientIds ?? null;
     }
     /**
      * @param list<string>|null $grantedClientIds
-     *
-     * @return self
      */
     public function setGrantedClientIds(?array $grantedClientIds): self
     {
-        $this->initialized['grantedClientIds'] = true;
         $this->grantedClientIds = $grantedClientIds;
+
         return $this;
     }
     /**
@@ -259,17 +235,15 @@ class PrincipalResponse
      */
     public function getHasDeveloperCredential(): ?bool
     {
-        return $this->hasDeveloperCredential;
+        return $this->hasDeveloperCredential ?? null;
     }
     /**
      * @param bool|null $hasDeveloperCredential
-     *
-     * @return self
      */
     public function setHasDeveloperCredential(?bool $hasDeveloperCredential): self
     {
-        $this->initialized['hasDeveloperCredential'] = true;
         $this->hasDeveloperCredential = $hasDeveloperCredential;
+
         return $this;
     }
     /**
@@ -277,17 +251,15 @@ class PrincipalResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -295,17 +267,15 @@ class PrincipalResponse
      */
     public function getIdpType(): ?string
     {
-        return $this->idpType;
+        return $this->idpType ?? null;
     }
     /**
      * @param string|null $idpType
-     *
-     * @return self
      */
     public function setIdpType(?string $idpType): self
     {
-        $this->initialized['idpType'] = true;
         $this->idpType = $idpType;
+
         return $this;
     }
     /**
@@ -313,17 +283,15 @@ class PrincipalResponse
      */
     public function getInviteLink(): ?string
     {
-        return $this->inviteLink;
+        return $this->inviteLink ?? null;
     }
     /**
      * @param string|null $inviteLink
-     *
-     * @return self
      */
     public function setInviteLink(?string $inviteLink): self
     {
-        $this->initialized['inviteLink'] = true;
         $this->inviteLink = $inviteLink;
+
         return $this;
     }
     /**
@@ -331,17 +299,15 @@ class PrincipalResponse
      */
     public function getIsAnchorUser(): ?bool
     {
-        return $this->isAnchorUser;
+        return $this->isAnchorUser ?? null;
     }
     /**
      * @param bool|null $isAnchorUser
-     *
-     * @return self
      */
     public function setIsAnchorUser(?bool $isAnchorUser): self
     {
-        $this->initialized['isAnchorUser'] = true;
         $this->isAnchorUser = $isAnchorUser;
+
         return $this;
     }
     /**
@@ -349,17 +315,15 @@ class PrincipalResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -367,17 +331,15 @@ class PrincipalResponse
      */
     public function getPasswordChangeRequired(): ?bool
     {
-        return $this->passwordChangeRequired;
+        return $this->passwordChangeRequired ?? null;
     }
     /**
      * @param bool|null $passwordChangeRequired
-     *
-     * @return self
      */
     public function setPasswordChangeRequired(?bool $passwordChangeRequired): self
     {
-        $this->initialized['passwordChangeRequired'] = true;
         $this->passwordChangeRequired = $passwordChangeRequired;
+
         return $this;
     }
     /**
@@ -385,17 +347,15 @@ class PrincipalResponse
      */
     public function getRoles(): ?array
     {
-        return $this->roles;
+        return $this->roles ?? null;
     }
     /**
      * @param list<string>|null $roles
-     *
-     * @return self
      */
     public function setRoles(?array $roles): self
     {
-        $this->initialized['roles'] = true;
         $this->roles = $roles;
+
         return $this;
     }
     /**
@@ -403,17 +363,15 @@ class PrincipalResponse
      */
     public function getScope(): ?string
     {
-        return $this->scope;
+        return $this->scope ?? null;
     }
     /**
      * @param string|null $scope
-     *
-     * @return self
      */
     public function setScope(?string $scope): self
     {
-        $this->initialized['scope'] = true;
         $this->scope = $scope;
+
         return $this;
     }
     /**
@@ -421,17 +379,15 @@ class PrincipalResponse
      */
     public function getServiceAccountId(): ?string
     {
-        return $this->serviceAccountId;
+        return $this->serviceAccountId ?? null;
     }
     /**
      * @param string|null $serviceAccountId
-     *
-     * @return self
      */
     public function setServiceAccountId(?string $serviceAccountId): self
     {
-        $this->initialized['serviceAccountId'] = true;
         $this->serviceAccountId = $serviceAccountId;
+
         return $this;
     }
     /**
@@ -439,17 +395,15 @@ class PrincipalResponse
      */
     public function getSharedAccount(): ?bool
     {
-        return $this->sharedAccount;
+        return $this->sharedAccount ?? null;
     }
     /**
      * @param bool|null $sharedAccount
-     *
-     * @return self
      */
     public function setSharedAccount(?bool $sharedAccount): self
     {
-        $this->initialized['sharedAccount'] = true;
         $this->sharedAccount = $sharedAccount;
+
         return $this;
     }
     /**
@@ -457,17 +411,15 @@ class PrincipalResponse
      */
     public function getSynthetic(): ?bool
     {
-        return $this->synthetic;
+        return $this->synthetic ?? null;
     }
     /**
      * @param bool|null $synthetic
-     *
-     * @return self
      */
     public function setSynthetic(?bool $synthetic): self
     {
-        $this->initialized['synthetic'] = true;
         $this->synthetic = $synthetic;
+
         return $this;
     }
     /**
@@ -475,17 +427,15 @@ class PrincipalResponse
      */
     public function getTwoFactorMethods(): ?array
     {
-        return $this->twoFactorMethods;
+        return $this->twoFactorMethods ?? null;
     }
     /**
      * @param list<string>|null $twoFactorMethods
-     *
-     * @return self
      */
     public function setTwoFactorMethods(?array $twoFactorMethods): self
     {
-        $this->initialized['twoFactorMethods'] = true;
         $this->twoFactorMethods = $twoFactorMethods;
+
         return $this;
     }
     /**
@@ -493,17 +443,15 @@ class PrincipalResponse
      */
     public function getType(): ?string
     {
-        return $this->type;
+        return $this->type ?? null;
     }
     /**
      * @param string|null $type
-     *
-     * @return self
      */
     public function setType(?string $type): self
     {
-        $this->initialized['type'] = true;
         $this->type = $type;
+
         return $this;
     }
     /**
@@ -511,17 +459,15 @@ class PrincipalResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

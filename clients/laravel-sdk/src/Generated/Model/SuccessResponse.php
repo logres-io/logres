@@ -5,47 +5,37 @@ namespace Logres\Generated\Model;
 class SuccessResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $message;
+    public ?string $message;
     /**
      * @var bool|null
      */
-    protected $success;
+    public ?bool $success;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -53,17 +43,15 @@ class SuccessResponse
      */
     public function getMessage(): ?string
     {
-        return $this->message;
+        return $this->message ?? null;
     }
     /**
      * @param string|null $message
-     *
-     * @return self
      */
     public function setMessage(?string $message): self
     {
-        $this->initialized['message'] = true;
         $this->message = $message;
+
         return $this;
     }
     /**
@@ -71,17 +59,15 @@ class SuccessResponse
      */
     public function getSuccess(): ?bool
     {
-        return $this->success;
+        return $this->success ?? null;
     }
     /**
      * @param bool|null $success
-     *
-     * @return self
      */
     public function setSuccess(?bool $success): self
     {
-        $this->initialized['success'] = true;
         $this->success = $success;
+
         return $this;
     }
 }

@@ -5,41 +5,35 @@ namespace Logres\Generated\Model;
 class BatchResultItem
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $error;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var string|null
+     */
+    public ?string $status;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $error;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var string|null
-     */
-    protected $status;
     /**
      * @return string|null
      */
     public function getError(): ?string
     {
-        return $this->error;
+        return $this->error ?? null;
     }
     /**
      * @param string|null $error
-     *
-     * @return self
      */
     public function setError(?string $error): self
     {
-        $this->initialized['error'] = true;
         $this->error = $error;
+
         return $this;
     }
     /**
@@ -47,17 +41,15 @@ class BatchResultItem
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -65,17 +57,15 @@ class BatchResultItem
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
 }

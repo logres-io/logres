@@ -5,51 +5,41 @@ namespace Logres\Generated\Model;
 class MatchEmailsResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<string>|null
      */
-    protected $invalid;
+    public ?array $invalid;
     /**
      * @var list<PrincipalResponse>|null
      */
-    protected $matches;
+    public ?array $matches;
     /**
      * @var list<string>|null
      */
-    protected $unmatched;
+    public ?array $unmatched;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -57,17 +47,15 @@ class MatchEmailsResponse
      */
     public function getInvalid(): ?array
     {
-        return $this->invalid;
+        return $this->invalid ?? null;
     }
     /**
      * @param list<string>|null $invalid
-     *
-     * @return self
      */
     public function setInvalid(?array $invalid): self
     {
-        $this->initialized['invalid'] = true;
         $this->invalid = $invalid;
+
         return $this;
     }
     /**
@@ -75,17 +63,15 @@ class MatchEmailsResponse
      */
     public function getMatches(): ?array
     {
-        return $this->matches;
+        return $this->matches ?? null;
     }
     /**
      * @param list<PrincipalResponse>|null $matches
-     *
-     * @return self
      */
     public function setMatches(?array $matches): self
     {
-        $this->initialized['matches'] = true;
         $this->matches = $matches;
+
         return $this;
     }
     /**
@@ -93,17 +79,15 @@ class MatchEmailsResponse
      */
     public function getUnmatched(): ?array
     {
-        return $this->unmatched;
+        return $this->unmatched ?? null;
     }
     /**
      * @param list<string>|null $unmatched
-     *
-     * @return self
      */
     public function setUnmatched(?array $unmatched): self
     {
-        $this->initialized['unmatched'] = true;
         $this->unmatched = $unmatched;
+
         return $this;
     }
 }

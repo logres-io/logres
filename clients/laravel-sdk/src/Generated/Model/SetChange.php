@@ -5,57 +5,51 @@ namespace Logres\Generated\Model;
 class SetChange
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $action;
+    /**
+     * @var string|null
+     */
+    public ?string $application;
+    /**
+     * @var list<string>|null
+     */
+    public ?array $changed;
+    /**
+     * @var string|null
+     */
+    public ?string $client;
+    /**
+     * @var string|null
+     */
+    public ?string $code;
+    /**
+     * @var string|null
+     */
+    public ?string $ingestionId;
+    /**
+     * @var list<string>|null
+     */
+    public ?array $warnings;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $action;
-    /**
-     * @var string|null
-     */
-    protected $application;
-    /**
-     * @var list<string>|null
-     */
-    protected $changed;
-    /**
-     * @var string|null
-     */
-    protected $client;
-    /**
-     * @var string|null
-     */
-    protected $code;
-    /**
-     * @var string|null
-     */
-    protected $ingestionId;
-    /**
-     * @var list<string>|null
-     */
-    protected $warnings;
     /**
      * @return string|null
      */
     public function getAction(): ?string
     {
-        return $this->action;
+        return $this->action ?? null;
     }
     /**
      * @param string|null $action
-     *
-     * @return self
      */
     public function setAction(?string $action): self
     {
-        $this->initialized['action'] = true;
         $this->action = $action;
+
         return $this;
     }
     /**
@@ -63,17 +57,15 @@ class SetChange
      */
     public function getApplication(): ?string
     {
-        return $this->application;
+        return $this->application ?? null;
     }
     /**
      * @param string|null $application
-     *
-     * @return self
      */
     public function setApplication(?string $application): self
     {
-        $this->initialized['application'] = true;
         $this->application = $application;
+
         return $this;
     }
     /**
@@ -81,17 +73,15 @@ class SetChange
      */
     public function getChanged(): ?array
     {
-        return $this->changed;
+        return $this->changed ?? null;
     }
     /**
      * @param list<string>|null $changed
-     *
-     * @return self
      */
     public function setChanged(?array $changed): self
     {
-        $this->initialized['changed'] = true;
         $this->changed = $changed;
+
         return $this;
     }
     /**
@@ -99,17 +89,15 @@ class SetChange
      */
     public function getClient(): ?string
     {
-        return $this->client;
+        return $this->client ?? null;
     }
     /**
      * @param string|null $client
-     *
-     * @return self
      */
     public function setClient(?string $client): self
     {
-        $this->initialized['client'] = true;
         $this->client = $client;
+
         return $this;
     }
     /**
@@ -117,17 +105,15 @@ class SetChange
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -135,17 +121,15 @@ class SetChange
      */
     public function getIngestionId(): ?string
     {
-        return $this->ingestionId;
+        return $this->ingestionId ?? null;
     }
     /**
      * @param string|null $ingestionId
-     *
-     * @return self
      */
     public function setIngestionId(?string $ingestionId): self
     {
-        $this->initialized['ingestionId'] = true;
         $this->ingestionId = $ingestionId;
+
         return $this;
     }
     /**
@@ -153,17 +137,15 @@ class SetChange
      */
     public function getWarnings(): ?array
     {
-        return $this->warnings;
+        return $this->warnings ?? null;
     }
     /**
      * @param list<string>|null $warnings
-     *
-     * @return self
      */
     public function setWarnings(?array $warnings): self
     {
-        $this->initialized['warnings'] = true;
         $this->warnings = $warnings;
+
         return $this;
     }
 }

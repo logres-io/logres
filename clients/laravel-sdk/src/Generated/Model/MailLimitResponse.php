@@ -5,75 +5,69 @@ namespace Logres\Generated\Model;
 class MailLimitResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $action;
     /**
      * @var string|null
      */
-    protected $action;
-    /**
-     * @var string|null
-     */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * Absent: every client, each counted on its own
      *
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $level;
+    public ?string $level;
     /**
      * @var int|null
      */
-    protected $perDay;
+    public ?int $perDay;
     /**
      * @var int|null
      */
-    protected $perHour;
+    public ?int $perHour;
     /**
      * @var int|null
      */
-    protected $perMonth;
+    public ?int $perMonth;
     /**
      * @var string|null
      */
-    protected $subdomain;
+    public ?string $subdomain;
     /**
      * @var string|null
      */
-    protected $typeId;
+    public ?string $typeId;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAction(): ?string
     {
-        return $this->action;
+        return $this->action ?? null;
     }
     /**
      * @param string|null $action
-     *
-     * @return self
      */
     public function setAction(?string $action): self
     {
-        $this->initialized['action'] = true;
         $this->action = $action;
+
         return $this;
     }
     /**
@@ -81,39 +75,31 @@ class MailLimitResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
-     * Absent: every client, each counted on its own
-     *
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
-     * Absent: every client, each counted on its own
-     *
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -121,17 +107,15 @@ class MailLimitResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -139,17 +123,15 @@ class MailLimitResponse
      */
     public function getLevel(): ?string
     {
-        return $this->level;
+        return $this->level ?? null;
     }
     /**
      * @param string|null $level
-     *
-     * @return self
      */
     public function setLevel(?string $level): self
     {
-        $this->initialized['level'] = true;
         $this->level = $level;
+
         return $this;
     }
     /**
@@ -157,17 +139,15 @@ class MailLimitResponse
      */
     public function getPerDay(): ?int
     {
-        return $this->perDay;
+        return $this->perDay ?? null;
     }
     /**
      * @param int|null $perDay
-     *
-     * @return self
      */
     public function setPerDay(?int $perDay): self
     {
-        $this->initialized['perDay'] = true;
         $this->perDay = $perDay;
+
         return $this;
     }
     /**
@@ -175,17 +155,15 @@ class MailLimitResponse
      */
     public function getPerHour(): ?int
     {
-        return $this->perHour;
+        return $this->perHour ?? null;
     }
     /**
      * @param int|null $perHour
-     *
-     * @return self
      */
     public function setPerHour(?int $perHour): self
     {
-        $this->initialized['perHour'] = true;
         $this->perHour = $perHour;
+
         return $this;
     }
     /**
@@ -193,17 +171,15 @@ class MailLimitResponse
      */
     public function getPerMonth(): ?int
     {
-        return $this->perMonth;
+        return $this->perMonth ?? null;
     }
     /**
      * @param int|null $perMonth
-     *
-     * @return self
      */
     public function setPerMonth(?int $perMonth): self
     {
-        $this->initialized['perMonth'] = true;
         $this->perMonth = $perMonth;
+
         return $this;
     }
     /**
@@ -211,17 +187,15 @@ class MailLimitResponse
      */
     public function getSubdomain(): ?string
     {
-        return $this->subdomain;
+        return $this->subdomain ?? null;
     }
     /**
      * @param string|null $subdomain
-     *
-     * @return self
      */
     public function setSubdomain(?string $subdomain): self
     {
-        $this->initialized['subdomain'] = true;
         $this->subdomain = $subdomain;
+
         return $this;
     }
     /**
@@ -229,17 +203,15 @@ class MailLimitResponse
      */
     public function getTypeId(): ?string
     {
-        return $this->typeId;
+        return $this->typeId ?? null;
     }
     /**
      * @param string|null $typeId
-     *
-     * @return self
      */
     public function setTypeId(?string $typeId): self
     {
-        $this->initialized['typeId'] = true;
         $this->typeId = $typeId;
+
         return $this;
     }
     /**
@@ -247,17 +219,15 @@ class MailLimitResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

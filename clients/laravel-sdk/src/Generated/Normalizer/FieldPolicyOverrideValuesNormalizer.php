@@ -29,12 +29,15 @@ class FieldPolicyOverrideValuesNormalizer implements DenormalizerInterface, Norm
     {
         $object = new \Logres\Generated\Model\FieldPolicyOverrideValues();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\FieldPolicyOverrideValues::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('badgeOnlyLogin', $data) && \is_int($data['badgeOnlyLogin'])) {
@@ -50,81 +53,81 @@ class FieldPolicyOverrideValuesNormalizer implements DenormalizerInterface, Norm
             $data['unlockKeysEnabled'] = (bool) $data['unlockKeysEnabled'];
         }
         if (\array_key_exists('badgeOnlyLogin', $data) && $data['badgeOnlyLogin'] !== null) {
-            $object->setBadgeOnlyLogin($data['badgeOnlyLogin']);
+            $object->badgeOnlyLogin = $data['badgeOnlyLogin'];
         }
-        elseif (\array_key_exists('badgeOnlyLogin', $data) && $data['badgeOnlyLogin'] === null) {
-            $object->setBadgeOnlyLogin(null);
+        elseif (\array_key_exists('badgeOnlyLogin', $data)) {
+            $object->badgeOnlyLogin = null;
         }
         if (\array_key_exists('personalIdleSecs', $data) && $data['personalIdleSecs'] !== null) {
-            $object->setPersonalIdleSecs($data['personalIdleSecs']);
+            $object->personalIdleSecs = $data['personalIdleSecs'];
         }
-        elseif (\array_key_exists('personalIdleSecs', $data) && $data['personalIdleSecs'] === null) {
-            $object->setPersonalIdleSecs(null);
+        elseif (\array_key_exists('personalIdleSecs', $data)) {
+            $object->personalIdleSecs = null;
         }
         if (\array_key_exists('photosEnabled', $data) && $data['photosEnabled'] !== null) {
-            $object->setPhotosEnabled($data['photosEnabled']);
+            $object->photosEnabled = $data['photosEnabled'];
         }
-        elseif (\array_key_exists('photosEnabled', $data) && $data['photosEnabled'] === null) {
-            $object->setPhotosEnabled(null);
+        elseif (\array_key_exists('photosEnabled', $data)) {
+            $object->photosEnabled = null;
         }
         if (\array_key_exists('requireEnrolledDevice', $data) && $data['requireEnrolledDevice'] !== null) {
-            $object->setRequireEnrolledDevice($data['requireEnrolledDevice']);
+            $object->requireEnrolledDevice = $data['requireEnrolledDevice'];
         }
-        elseif (\array_key_exists('requireEnrolledDevice', $data) && $data['requireEnrolledDevice'] === null) {
-            $object->setRequireEnrolledDevice(null);
+        elseif (\array_key_exists('requireEnrolledDevice', $data)) {
+            $object->requireEnrolledDevice = null;
         }
         if (\array_key_exists('sharedIdleSecs', $data) && $data['sharedIdleSecs'] !== null) {
-            $object->setSharedIdleSecs($data['sharedIdleSecs']);
+            $object->sharedIdleSecs = $data['sharedIdleSecs'];
         }
-        elseif (\array_key_exists('sharedIdleSecs', $data) && $data['sharedIdleSecs'] === null) {
-            $object->setSharedIdleSecs(null);
+        elseif (\array_key_exists('sharedIdleSecs', $data)) {
+            $object->sharedIdleSecs = null;
         }
         if (\array_key_exists('shiftMaxSecs', $data) && $data['shiftMaxSecs'] !== null) {
-            $object->setShiftMaxSecs($data['shiftMaxSecs']);
+            $object->shiftMaxSecs = $data['shiftMaxSecs'];
         }
-        elseif (\array_key_exists('shiftMaxSecs', $data) && $data['shiftMaxSecs'] === null) {
-            $object->setShiftMaxSecs(null);
+        elseif (\array_key_exists('shiftMaxSecs', $data)) {
+            $object->shiftMaxSecs = null;
         }
         if (\array_key_exists('unenrolledIdleSecs', $data) && $data['unenrolledIdleSecs'] !== null) {
-            $object->setUnenrolledIdleSecs($data['unenrolledIdleSecs']);
+            $object->unenrolledIdleSecs = $data['unenrolledIdleSecs'];
         }
-        elseif (\array_key_exists('unenrolledIdleSecs', $data) && $data['unenrolledIdleSecs'] === null) {
-            $object->setUnenrolledIdleSecs(null);
+        elseif (\array_key_exists('unenrolledIdleSecs', $data)) {
+            $object->unenrolledIdleSecs = null;
         }
         if (\array_key_exists('unlockKeysEnabled', $data) && $data['unlockKeysEnabled'] !== null) {
-            $object->setUnlockKeysEnabled($data['unlockKeysEnabled']);
+            $object->unlockKeysEnabled = $data['unlockKeysEnabled'];
         }
-        elseif (\array_key_exists('unlockKeysEnabled', $data) && $data['unlockKeysEnabled'] === null) {
-            $object->setUnlockKeysEnabled(null);
+        elseif (\array_key_exists('unlockKeysEnabled', $data)) {
+            $object->unlockKeysEnabled = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('badgeOnlyLogin') && null !== $data->getBadgeOnlyLogin()) {
-            $dataArray['badgeOnlyLogin'] = $data->getBadgeOnlyLogin();
+        if (array_key_exists('badgeOnlyLogin', get_object_vars($data)) && null !== ($data->badgeOnlyLogin ?? null)) {
+            $dataArray['badgeOnlyLogin'] = $data->badgeOnlyLogin;
         }
-        if ($data->isInitialized('personalIdleSecs') && null !== $data->getPersonalIdleSecs()) {
-            $dataArray['personalIdleSecs'] = $data->getPersonalIdleSecs();
+        if (array_key_exists('personalIdleSecs', get_object_vars($data)) && null !== ($data->personalIdleSecs ?? null)) {
+            $dataArray['personalIdleSecs'] = $data->personalIdleSecs;
         }
-        if ($data->isInitialized('photosEnabled') && null !== $data->getPhotosEnabled()) {
-            $dataArray['photosEnabled'] = $data->getPhotosEnabled();
+        if (array_key_exists('photosEnabled', get_object_vars($data)) && null !== ($data->photosEnabled ?? null)) {
+            $dataArray['photosEnabled'] = $data->photosEnabled;
         }
-        if ($data->isInitialized('requireEnrolledDevice') && null !== $data->getRequireEnrolledDevice()) {
-            $dataArray['requireEnrolledDevice'] = $data->getRequireEnrolledDevice();
+        if (array_key_exists('requireEnrolledDevice', get_object_vars($data)) && null !== ($data->requireEnrolledDevice ?? null)) {
+            $dataArray['requireEnrolledDevice'] = $data->requireEnrolledDevice;
         }
-        if ($data->isInitialized('sharedIdleSecs') && null !== $data->getSharedIdleSecs()) {
-            $dataArray['sharedIdleSecs'] = $data->getSharedIdleSecs();
+        if (array_key_exists('sharedIdleSecs', get_object_vars($data)) && null !== ($data->sharedIdleSecs ?? null)) {
+            $dataArray['sharedIdleSecs'] = $data->sharedIdleSecs;
         }
-        if ($data->isInitialized('shiftMaxSecs') && null !== $data->getShiftMaxSecs()) {
-            $dataArray['shiftMaxSecs'] = $data->getShiftMaxSecs();
+        if (array_key_exists('shiftMaxSecs', get_object_vars($data)) && null !== ($data->shiftMaxSecs ?? null)) {
+            $dataArray['shiftMaxSecs'] = $data->shiftMaxSecs;
         }
-        if ($data->isInitialized('unenrolledIdleSecs') && null !== $data->getUnenrolledIdleSecs()) {
-            $dataArray['unenrolledIdleSecs'] = $data->getUnenrolledIdleSecs();
+        if (array_key_exists('unenrolledIdleSecs', get_object_vars($data)) && null !== ($data->unenrolledIdleSecs ?? null)) {
+            $dataArray['unenrolledIdleSecs'] = $data->unenrolledIdleSecs;
         }
-        if ($data->isInitialized('unlockKeysEnabled') && null !== $data->getUnlockKeysEnabled()) {
-            $dataArray['unlockKeysEnabled'] = $data->getUnlockKeysEnabled();
+        if (array_key_exists('unlockKeysEnabled', get_object_vars($data)) && null !== ($data->unlockKeysEnabled ?? null)) {
+            $dataArray['unlockKeysEnabled'] = $data->unlockKeysEnabled;
         }
         return $dataArray;
     }

@@ -5,45 +5,39 @@ namespace Logres\Generated\Model;
 class WebauthnCredentialSummary
 {
     /**
-     * @var array
+     * @var \DateTime|null
      */
-    protected $initialized = [];
+    public ?\DateTime $createdAt;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $lastUsedAt;
+    /**
+     * @var string|null
+     */
+    public ?string $name;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var \DateTime|null
-     */
-    protected $createdAt;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var \DateTime|null
-     */
-    protected $lastUsedAt;
-    /**
-     * @var string|null
-     */
-    protected $name;
     /**
      * @return \DateTime|null
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -51,17 +45,15 @@ class WebauthnCredentialSummary
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -69,17 +61,15 @@ class WebauthnCredentialSummary
      */
     public function getLastUsedAt(): ?\DateTime
     {
-        return $this->lastUsedAt;
+        return $this->lastUsedAt ?? null;
     }
     /**
      * @param \DateTime|null $lastUsedAt
-     *
-     * @return self
      */
     public function setLastUsedAt(?\DateTime $lastUsedAt): self
     {
-        $this->initialized['lastUsedAt'] = true;
         $this->lastUsedAt = $lastUsedAt;
+
         return $this;
     }
     /**
@@ -87,17 +77,15 @@ class WebauthnCredentialSummary
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
 }

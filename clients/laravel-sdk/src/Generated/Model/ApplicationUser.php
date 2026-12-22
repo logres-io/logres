@@ -5,79 +5,69 @@ namespace Logres\Generated\Model;
 class ApplicationUser
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var bool|null
      */
-    protected $active;
+    public ?bool $active;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $email;
+    public ?string $email;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $idpType;
+    public ?string $idpType;
     /**
      * @var string|null
      */
-    protected $invitation;
+    public ?string $invitation;
     /**
      * @var \DateTime|null
      */
-    protected $lastLoginAt;
+    public ?\DateTime $lastLoginAt;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var list<string>|null
      */
-    protected $roles;
+    public ?array $roles;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -85,17 +75,15 @@ class ApplicationUser
      */
     public function getActive(): ?bool
     {
-        return $this->active;
+        return $this->active ?? null;
     }
     /**
      * @param bool|null $active
-     *
-     * @return self
      */
     public function setActive(?bool $active): self
     {
-        $this->initialized['active'] = true;
         $this->active = $active;
+
         return $this;
     }
     /**
@@ -103,17 +91,15 @@ class ApplicationUser
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -121,17 +107,15 @@ class ApplicationUser
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -139,17 +123,15 @@ class ApplicationUser
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -157,17 +139,15 @@ class ApplicationUser
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -175,17 +155,15 @@ class ApplicationUser
      */
     public function getIdpType(): ?string
     {
-        return $this->idpType;
+        return $this->idpType ?? null;
     }
     /**
      * @param string|null $idpType
-     *
-     * @return self
      */
     public function setIdpType(?string $idpType): self
     {
-        $this->initialized['idpType'] = true;
         $this->idpType = $idpType;
+
         return $this;
     }
     /**
@@ -193,17 +171,15 @@ class ApplicationUser
      */
     public function getInvitation(): ?string
     {
-        return $this->invitation;
+        return $this->invitation ?? null;
     }
     /**
      * @param string|null $invitation
-     *
-     * @return self
      */
     public function setInvitation(?string $invitation): self
     {
-        $this->initialized['invitation'] = true;
         $this->invitation = $invitation;
+
         return $this;
     }
     /**
@@ -211,17 +187,15 @@ class ApplicationUser
      */
     public function getLastLoginAt(): ?\DateTime
     {
-        return $this->lastLoginAt;
+        return $this->lastLoginAt ?? null;
     }
     /**
      * @param \DateTime|null $lastLoginAt
-     *
-     * @return self
      */
     public function setLastLoginAt(?\DateTime $lastLoginAt): self
     {
-        $this->initialized['lastLoginAt'] = true;
         $this->lastLoginAt = $lastLoginAt;
+
         return $this;
     }
     /**
@@ -229,17 +203,15 @@ class ApplicationUser
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -247,17 +219,15 @@ class ApplicationUser
      */
     public function getRoles(): ?array
     {
-        return $this->roles;
+        return $this->roles ?? null;
     }
     /**
      * @param list<string>|null $roles
-     *
-     * @return self
      */
     public function setRoles(?array $roles): self
     {
-        $this->initialized['roles'] = true;
         $this->roles = $roles;
+
         return $this;
     }
 }

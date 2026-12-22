@@ -8,69 +8,67 @@ class ExchangeWindow implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
+     * @var int|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?int $completed;
     /**
      * @var int|null
      */
-    protected $completed;
+    public ?int $dispatchJobs;
     /**
      * @var int|null
      */
-    protected $dispatchJobs;
-    /**
-     * @var int|null
-     */
-    protected $failed;
+    public ?int $failed;
     /**
      * @var \DateTime|null
      */
-    protected $from;
+    public ?\DateTime $from;
     /**
      * @var string|null
      */
-    protected $ingestionId;
+    public ?string $ingestionId;
     /**
      * When the last poll in the window ended
      *
      * @var \DateTime|null
      */
-    protected $lastPollAt;
+    public ?\DateTime $lastPollAt;
     /**
      * Polls finished in the window, empty ones included
      *
      * @var int|null
      */
-    protected $polls;
+    public ?int $polls;
     /**
      * @var int|null
      */
-    protected $records;
+    public ?int $records;
     /**
      * @var \DateTime|null
      */
-    protected $to;
+    public ?\DateTime $to;
+    public function definedProperties(): array
+    {
+        return ['completed' => 'completed', 'dispatchJobs' => 'dispatchJobs', 'failed' => 'failed', 'from' => 'from', 'ingestionId' => 'ingestionId', 'lastPollAt' => 'lastPollAt', 'polls' => 'polls', 'records' => 'records', 'to' => 'to'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return int|null
      */
     public function getCompleted(): ?int
     {
-        return $this->completed;
+        return $this->completed ?? null;
     }
     /**
      * @param int|null $completed
-     *
-     * @return self
      */
     public function setCompleted(?int $completed): self
     {
-        $this->initialized['completed'] = true;
         $this->completed = $completed;
+
         return $this;
     }
     /**
@@ -78,17 +76,15 @@ class ExchangeWindow implements AdditionalPropertiesInterface
      */
     public function getDispatchJobs(): ?int
     {
-        return $this->dispatchJobs;
+        return $this->dispatchJobs ?? null;
     }
     /**
      * @param int|null $dispatchJobs
-     *
-     * @return self
      */
     public function setDispatchJobs(?int $dispatchJobs): self
     {
-        $this->initialized['dispatchJobs'] = true;
         $this->dispatchJobs = $dispatchJobs;
+
         return $this;
     }
     /**
@@ -96,17 +92,15 @@ class ExchangeWindow implements AdditionalPropertiesInterface
      */
     public function getFailed(): ?int
     {
-        return $this->failed;
+        return $this->failed ?? null;
     }
     /**
      * @param int|null $failed
-     *
-     * @return self
      */
     public function setFailed(?int $failed): self
     {
-        $this->initialized['failed'] = true;
         $this->failed = $failed;
+
         return $this;
     }
     /**
@@ -114,17 +108,15 @@ class ExchangeWindow implements AdditionalPropertiesInterface
      */
     public function getFrom(): ?\DateTime
     {
-        return $this->from;
+        return $this->from ?? null;
     }
     /**
      * @param \DateTime|null $from
-     *
-     * @return self
      */
     public function setFrom(?\DateTime $from): self
     {
-        $this->initialized['from'] = true;
         $this->from = $from;
+
         return $this;
     }
     /**
@@ -132,61 +124,47 @@ class ExchangeWindow implements AdditionalPropertiesInterface
      */
     public function getIngestionId(): ?string
     {
-        return $this->ingestionId;
+        return $this->ingestionId ?? null;
     }
     /**
      * @param string|null $ingestionId
-     *
-     * @return self
      */
     public function setIngestionId(?string $ingestionId): self
     {
-        $this->initialized['ingestionId'] = true;
         $this->ingestionId = $ingestionId;
+
         return $this;
     }
     /**
-     * When the last poll in the window ended
-     *
      * @return \DateTime|null
      */
     public function getLastPollAt(): ?\DateTime
     {
-        return $this->lastPollAt;
+        return $this->lastPollAt ?? null;
     }
     /**
-     * When the last poll in the window ended
-     *
      * @param \DateTime|null $lastPollAt
-     *
-     * @return self
      */
     public function setLastPollAt(?\DateTime $lastPollAt): self
     {
-        $this->initialized['lastPollAt'] = true;
         $this->lastPollAt = $lastPollAt;
+
         return $this;
     }
     /**
-     * Polls finished in the window, empty ones included
-     *
      * @return int|null
      */
     public function getPolls(): ?int
     {
-        return $this->polls;
+        return $this->polls ?? null;
     }
     /**
-     * Polls finished in the window, empty ones included
-     *
      * @param int|null $polls
-     *
-     * @return self
      */
     public function setPolls(?int $polls): self
     {
-        $this->initialized['polls'] = true;
         $this->polls = $polls;
+
         return $this;
     }
     /**
@@ -194,17 +172,15 @@ class ExchangeWindow implements AdditionalPropertiesInterface
      */
     public function getRecords(): ?int
     {
-        return $this->records;
+        return $this->records ?? null;
     }
     /**
      * @param int|null $records
-     *
-     * @return self
      */
     public function setRecords(?int $records): self
     {
-        $this->initialized['records'] = true;
         $this->records = $records;
+
         return $this;
     }
     /**
@@ -212,21 +188,15 @@ class ExchangeWindow implements AdditionalPropertiesInterface
      */
     public function getTo(): ?\DateTime
     {
-        return $this->to;
+        return $this->to ?? null;
     }
     /**
      * @param \DateTime|null $to
-     *
-     * @return self
      */
     public function setTo(?\DateTime $to): self
     {
-        $this->initialized['to'] = true;
         $this->to = $to;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['completed' => ['completed', 'getCompleted', 'setCompleted'], 'dispatchJobs' => ['dispatchJobs', 'getDispatchJobs', 'setDispatchJobs'], 'failed' => ['failed', 'getFailed', 'setFailed'], 'from' => ['from', 'getFrom', 'setFrom'], 'ingestionId' => ['ingestionId', 'getIngestionId', 'setIngestionId'], 'lastPollAt' => ['lastPollAt', 'getLastPollAt', 'setLastPollAt'], 'polls' => ['polls', 'getPolls', 'setPolls'], 'records' => ['records', 'getRecords', 'setRecords'], 'to' => ['to', 'getTo', 'setTo']];
     }
 }

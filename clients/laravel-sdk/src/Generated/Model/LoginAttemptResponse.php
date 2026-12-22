@@ -5,81 +5,75 @@ namespace Logres\Generated\Model;
 class LoginAttemptResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $attemptType;
+    public ?string $attemptType;
     /**
      * @var \DateTime|null
      */
-    protected $attemptedAt;
+    public ?\DateTime $attemptedAt;
     /**
      * @var string|null
      */
-    protected $failureReason;
+    public ?string $failureReason;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $identifier;
+    public ?string $identifier;
     /**
-     * @var array<string, string>|null
+     * @var iterable<string, string>|null
      */
-    protected $idpClaims;
-    /**
-     * @var string|null
-     */
-    protected $ipAddress;
+    public ?iterable $idpClaims;
     /**
      * @var string|null
      */
-    protected $oauthClientId;
+    public ?string $ipAddress;
     /**
      * @var string|null
      */
-    protected $outcome;
+    public ?string $oauthClientId;
     /**
      * @var string|null
      */
-    protected $principalId;
+    public ?string $outcome;
     /**
      * @var string|null
      */
-    protected $redirectUri;
+    public ?string $principalId;
     /**
      * @var string|null
      */
-    protected $requestedIdentifier;
+    public ?string $redirectUri;
     /**
      * @var string|null
      */
-    protected $userAgent;
+    public ?string $requestedIdentifier;
+    /**
+     * @var string|null
+     */
+    public ?string $userAgent;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAttemptType(): ?string
     {
-        return $this->attemptType;
+        return $this->attemptType ?? null;
     }
     /**
      * @param string|null $attemptType
-     *
-     * @return self
      */
     public function setAttemptType(?string $attemptType): self
     {
-        $this->initialized['attemptType'] = true;
         $this->attemptType = $attemptType;
+
         return $this;
     }
     /**
@@ -87,17 +81,15 @@ class LoginAttemptResponse
      */
     public function getAttemptedAt(): ?\DateTime
     {
-        return $this->attemptedAt;
+        return $this->attemptedAt ?? null;
     }
     /**
      * @param \DateTime|null $attemptedAt
-     *
-     * @return self
      */
     public function setAttemptedAt(?\DateTime $attemptedAt): self
     {
-        $this->initialized['attemptedAt'] = true;
         $this->attemptedAt = $attemptedAt;
+
         return $this;
     }
     /**
@@ -105,17 +97,15 @@ class LoginAttemptResponse
      */
     public function getFailureReason(): ?string
     {
-        return $this->failureReason;
+        return $this->failureReason ?? null;
     }
     /**
      * @param string|null $failureReason
-     *
-     * @return self
      */
     public function setFailureReason(?string $failureReason): self
     {
-        $this->initialized['failureReason'] = true;
         $this->failureReason = $failureReason;
+
         return $this;
     }
     /**
@@ -123,17 +113,15 @@ class LoginAttemptResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -141,35 +129,31 @@ class LoginAttemptResponse
      */
     public function getIdentifier(): ?string
     {
-        return $this->identifier;
+        return $this->identifier ?? null;
     }
     /**
      * @param string|null $identifier
-     *
-     * @return self
      */
     public function setIdentifier(?string $identifier): self
     {
-        $this->initialized['identifier'] = true;
         $this->identifier = $identifier;
+
         return $this;
     }
     /**
-     * @return array<string, string>|null
+     * @return iterable<string, string>|null
      */
     public function getIdpClaims(): ?iterable
     {
-        return $this->idpClaims;
+        return $this->idpClaims ?? null;
     }
     /**
-     * @param array<string, string>|null $idpClaims
-     *
-     * @return self
+     * @param iterable<string, string>|null $idpClaims
      */
     public function setIdpClaims(?iterable $idpClaims): self
     {
-        $this->initialized['idpClaims'] = true;
         $this->idpClaims = $idpClaims;
+
         return $this;
     }
     /**
@@ -177,17 +161,15 @@ class LoginAttemptResponse
      */
     public function getIpAddress(): ?string
     {
-        return $this->ipAddress;
+        return $this->ipAddress ?? null;
     }
     /**
      * @param string|null $ipAddress
-     *
-     * @return self
      */
     public function setIpAddress(?string $ipAddress): self
     {
-        $this->initialized['ipAddress'] = true;
         $this->ipAddress = $ipAddress;
+
         return $this;
     }
     /**
@@ -195,17 +177,15 @@ class LoginAttemptResponse
      */
     public function getOauthClientId(): ?string
     {
-        return $this->oauthClientId;
+        return $this->oauthClientId ?? null;
     }
     /**
      * @param string|null $oauthClientId
-     *
-     * @return self
      */
     public function setOauthClientId(?string $oauthClientId): self
     {
-        $this->initialized['oauthClientId'] = true;
         $this->oauthClientId = $oauthClientId;
+
         return $this;
     }
     /**
@@ -213,17 +193,15 @@ class LoginAttemptResponse
      */
     public function getOutcome(): ?string
     {
-        return $this->outcome;
+        return $this->outcome ?? null;
     }
     /**
      * @param string|null $outcome
-     *
-     * @return self
      */
     public function setOutcome(?string $outcome): self
     {
-        $this->initialized['outcome'] = true;
         $this->outcome = $outcome;
+
         return $this;
     }
     /**
@@ -231,17 +209,15 @@ class LoginAttemptResponse
      */
     public function getPrincipalId(): ?string
     {
-        return $this->principalId;
+        return $this->principalId ?? null;
     }
     /**
      * @param string|null $principalId
-     *
-     * @return self
      */
     public function setPrincipalId(?string $principalId): self
     {
-        $this->initialized['principalId'] = true;
         $this->principalId = $principalId;
+
         return $this;
     }
     /**
@@ -249,17 +225,15 @@ class LoginAttemptResponse
      */
     public function getRedirectUri(): ?string
     {
-        return $this->redirectUri;
+        return $this->redirectUri ?? null;
     }
     /**
      * @param string|null $redirectUri
-     *
-     * @return self
      */
     public function setRedirectUri(?string $redirectUri): self
     {
-        $this->initialized['redirectUri'] = true;
         $this->redirectUri = $redirectUri;
+
         return $this;
     }
     /**
@@ -267,17 +241,15 @@ class LoginAttemptResponse
      */
     public function getRequestedIdentifier(): ?string
     {
-        return $this->requestedIdentifier;
+        return $this->requestedIdentifier ?? null;
     }
     /**
      * @param string|null $requestedIdentifier
-     *
-     * @return self
      */
     public function setRequestedIdentifier(?string $requestedIdentifier): self
     {
-        $this->initialized['requestedIdentifier'] = true;
         $this->requestedIdentifier = $requestedIdentifier;
+
         return $this;
     }
     /**
@@ -285,17 +257,15 @@ class LoginAttemptResponse
      */
     public function getUserAgent(): ?string
     {
-        return $this->userAgent;
+        return $this->userAgent ?? null;
     }
     /**
      * @param string|null $userAgent
-     *
-     * @return self
      */
     public function setUserAgent(?string $userAgent): self
     {
-        $this->initialized['userAgent'] = true;
         $this->userAgent = $userAgent;
+
         return $this;
     }
 }

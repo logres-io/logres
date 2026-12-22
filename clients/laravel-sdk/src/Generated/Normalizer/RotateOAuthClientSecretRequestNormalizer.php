@@ -29,28 +29,31 @@ class RotateOAuthClientSecretRequestNormalizer implements DenormalizerInterface,
     {
         $object = new \Logres\Generated\Model\RotateOAuthClientSecretRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RotateOAuthClientSecretRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('graceSeconds', $data) && $data['graceSeconds'] !== null) {
-            $object->setGraceSeconds($data['graceSeconds']);
+            $object->graceSeconds = $data['graceSeconds'];
             unset($data['graceSeconds']);
         }
-        elseif (\array_key_exists('graceSeconds', $data) && $data['graceSeconds'] === null) {
-            $object->setGraceSeconds(null);
+        elseif (\array_key_exists('graceSeconds', $data)) {
+            $object->graceSeconds = null;
             unset($data['graceSeconds']);
         }
         foreach ($data as $key => $value) {
@@ -63,8 +66,8 @@ class RotateOAuthClientSecretRequestNormalizer implements DenormalizerInterface,
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('graceSeconds') && null !== $data->getGraceSeconds()) {
-            $dataArray['graceSeconds'] = $data->getGraceSeconds();
+        if (array_key_exists('graceSeconds', get_object_vars($data)) && null !== ($data->graceSeconds ?? null)) {
+            $dataArray['graceSeconds'] = $data->graceSeconds;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

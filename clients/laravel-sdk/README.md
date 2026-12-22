@@ -23,8 +23,8 @@ talk to the **event-driven control plane** — all from idiomatic Laravel.
 
 ## Requirements
 
-- PHP 8.1+
-- Laravel 10, 11, 12, or 13
+- PHP 8.4+
+- Laravel 12 or 13
 - For the Outbox: MySQL 8.0+ / PostgreSQL 12+ / MongoDB 4.4+
 - For local authorization mirroring (optional): `spatie/laravel-permission`
 
@@ -749,10 +749,24 @@ forgot-password) is platform-hosted — the portal app never implements any
 of it. Full walkthrough:
 [docs/portal-implementation-guide.md](../../docs/portal-implementation-guide.md).
 
+## The generated client
+
+`FlowCatalyst::generated()` covers the whole OpenAPI surface (built with
+[Jane](https://github.com/janephp/janephp) 8.2 on Symfony HttpClient).
+
+- An error status **throws** `Logres\Generated\Exception\<Operation>DefaultException`
+  (all implement `Exception\ApiException`): `getCode()` is the status, `getErrorModel()?->getError()`
+  the platform's code.
+- Models have `getX()` / `setX()`; a field the answer did not carry reads as `null`, and
+  `isInitialized('x')` tells it apart from an explicit `null`. A field you never set is not sent.
+- Redirects are not followed. A network failure throws Symfony's `TransportExceptionInterface`.
+- To use your own transport (proxy, tracing, a mock):
+  `GeneratedClientFactory::create($tokenProvider, $baseUrl, $symfonyHttpClient)`.
+
 ## Field workers
 
 Field workers (drivers, pickers, yard staff) sign in on an **enrolled device** with a PIN, at the
-platform's `/field/*`. The platform issues a short RS256 access token (`typ: fc-field+jwt`,
+platform's `/field/*`. The platform issues a short RS256 access token (`typ: fc-field+jwt` or `logres-field+jwt`,
 `token_use: "field"`, `aud` = your application code) bound to the device key (`cnf.jkt`). The device
 presents it to your backend as `Authorization: DPoP <token>` plus a `DPoP: <proof>` header (an ES256
 JWS signed by the device key). PINs never reach your backend: the SDK only verifies.
@@ -803,7 +817,7 @@ ML-DSA-44/87, is refused):
 |---|---|
 | RS256 | yes (`openssl_verify`) |
 | EdDSA | yes (ext-sodium) |
-| ML-DSA-65 | only where PHP's OpenSSL extension can verify it, through `openssl_verify` with a SubjectPublicKeyInfo built from the JWK's 1952-byte `pub` (no pure-PHP implementation, no `openssl` binary). Tested: PHP 8.4.28 and 8.6.0 with OpenSSL 4.1.0 verify the vector; PHP 8.2.35 and 8.3.36 (OpenSSL 4.0.3) cannot. A runtime probe decides (`JwtSignature::mlDsaSupported()`); where it fails the token is refused and a warning names what is missing. The SDK supports PHP ^8.1, so an OAuth client whose tokens a Laravel application verifies must stay on RS256 (or EdDSA) unless every deployment runs a PHP that passes the probe. |
+| ML-DSA-65 | only where PHP's OpenSSL extension can verify it, through `openssl_verify` with a SubjectPublicKeyInfo built from the JWK's 1952-byte `pub` (no pure-PHP implementation, no `openssl` binary). Tested: PHP 8.4.28 and 8.6.0 with OpenSSL 4.1.0 verify the vector; PHP 8.2.35 and 8.3.36 (OpenSSL 4.0.3) cannot. A runtime probe decides (`JwtSignature::mlDsaSupported()`); where it fails the token is refused and a warning names what is missing. The SDK needs PHP ^8.4, but its OpenSSL may still lack ML-DSA (below 3.5), so an OAuth client whose tokens a Laravel application verifies must stay on RS256 (or EdDSA) unless every deployment runs a PHP that passes the probe. |
 
 Online check (the session must still be live; needs `platform:iam:field-token:introspect`):
 

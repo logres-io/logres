@@ -29,12 +29,15 @@ class UpdateFlagRequestNormalizer implements DenormalizerInterface, NormalizerIn
     {
         $object = new \Logres\Generated\Model\UpdateFlagRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\UpdateFlagRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('clearDefaultOverride', $data) && \is_int($data['clearDefaultOverride'])) {
@@ -47,43 +50,43 @@ class UpdateFlagRequestNormalizer implements DenormalizerInterface, NormalizerIn
             $data['rotateSalt'] = (bool) $data['rotateSalt'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('clearDefaultOverride', $data) && $data['clearDefaultOverride'] !== null) {
-            $object->setClearDefaultOverride($data['clearDefaultOverride']);
+            $object->clearDefaultOverride = $data['clearDefaultOverride'];
             unset($data['clearDefaultOverride']);
         }
-        elseif (\array_key_exists('clearDefaultOverride', $data) && $data['clearDefaultOverride'] === null) {
-            $object->setClearDefaultOverride(null);
+        elseif (\array_key_exists('clearDefaultOverride', $data)) {
+            $object->clearDefaultOverride = null;
             unset($data['clearDefaultOverride']);
         }
         if (\array_key_exists('defaultOverride', $data) && $data['defaultOverride'] !== null) {
-            $object->setDefaultOverride($data['defaultOverride']);
+            $object->defaultOverride = $data['defaultOverride'];
             unset($data['defaultOverride']);
         }
-        elseif (\array_key_exists('defaultOverride', $data) && $data['defaultOverride'] === null) {
-            $object->setDefaultOverride(null);
+        elseif (\array_key_exists('defaultOverride', $data)) {
+            $object->defaultOverride = null;
             unset($data['defaultOverride']);
         }
         if (\array_key_exists('killed', $data) && $data['killed'] !== null) {
-            $object->setKilled($data['killed']);
+            $object->killed = $data['killed'];
             unset($data['killed']);
         }
-        elseif (\array_key_exists('killed', $data) && $data['killed'] === null) {
-            $object->setKilled(null);
+        elseif (\array_key_exists('killed', $data)) {
+            $object->killed = null;
             unset($data['killed']);
         }
         if (\array_key_exists('rotateSalt', $data) && $data['rotateSalt'] !== null) {
-            $object->setRotateSalt($data['rotateSalt']);
+            $object->rotateSalt = $data['rotateSalt'];
             unset($data['rotateSalt']);
         }
-        elseif (\array_key_exists('rotateSalt', $data) && $data['rotateSalt'] === null) {
-            $object->setRotateSalt(null);
+        elseif (\array_key_exists('rotateSalt', $data)) {
+            $object->rotateSalt = null;
             unset($data['rotateSalt']);
         }
         if (\array_key_exists('rules', $data) && $data['rules'] !== null) {
@@ -91,11 +94,11 @@ class UpdateFlagRequestNormalizer implements DenormalizerInterface, NormalizerIn
             foreach ($data['rules'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\RuleDTO::class, 'json', $context);
             }
-            $object->setRules($values);
+            $object->rules = $values;
             unset($data['rules']);
         }
-        elseif (\array_key_exists('rules', $data) && $data['rules'] === null) {
-            $object->setRules(null);
+        elseif (\array_key_exists('rules', $data)) {
+            $object->rules = null;
             unset($data['rules']);
         }
         foreach ($data as $key => $value_1) {
@@ -108,22 +111,23 @@ class UpdateFlagRequestNormalizer implements DenormalizerInterface, NormalizerIn
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('clearDefaultOverride') && null !== $data->getClearDefaultOverride()) {
-            $dataArray['clearDefaultOverride'] = $data->getClearDefaultOverride();
+        if (array_key_exists('clearDefaultOverride', get_object_vars($data)) && null !== ($data->clearDefaultOverride ?? null)) {
+            $dataArray['clearDefaultOverride'] = $data->clearDefaultOverride;
         }
-        if ($data->isInitialized('defaultOverride') && null !== $data->getDefaultOverride()) {
-            $dataArray['defaultOverride'] = $data->getDefaultOverride();
+        if (array_key_exists('defaultOverride', get_object_vars($data)) && null !== ($data->defaultOverride ?? null)) {
+            $dataArray['defaultOverride'] = $data->defaultOverride;
         }
-        if ($data->isInitialized('killed') && null !== $data->getKilled()) {
-            $dataArray['killed'] = $data->getKilled();
+        if (array_key_exists('killed', get_object_vars($data)) && null !== ($data->killed ?? null)) {
+            $dataArray['killed'] = $data->killed;
         }
-        if ($data->isInitialized('rotateSalt') && null !== $data->getRotateSalt()) {
-            $dataArray['rotateSalt'] = $data->getRotateSalt();
+        if (array_key_exists('rotateSalt', get_object_vars($data)) && null !== ($data->rotateSalt ?? null)) {
+            $dataArray['rotateSalt'] = $data->rotateSalt;
         }
-        if ($data->isInitialized('rules') && null !== $data->getRules()) {
+        if (array_key_exists('rules', get_object_vars($data)) && null !== ($data->rules ?? null)) {
             $values = [];
-            foreach ($data->getRules() as $value) {
-                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            foreach ($data->rules as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
             }
             $dataArray['rules'] = $values;
         }

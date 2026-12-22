@@ -29,12 +29,15 @@ class UpdateFieldWorkerRequestNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\UpdateFieldWorkerRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\UpdateFieldWorkerRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('canImpersonate', $data) && \is_int($data['canImpersonate'])) {
@@ -44,51 +47,51 @@ class UpdateFieldWorkerRequestNormalizer implements DenormalizerInterface, Norma
             $data['isTest'] = (bool) $data['isTest'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('canImpersonate', $data) && $data['canImpersonate'] !== null) {
-            $object->setCanImpersonate($data['canImpersonate']);
+            $object->canImpersonate = $data['canImpersonate'];
             unset($data['canImpersonate']);
         }
-        elseif (\array_key_exists('canImpersonate', $data) && $data['canImpersonate'] === null) {
-            $object->setCanImpersonate(null);
+        elseif (\array_key_exists('canImpersonate', $data)) {
+            $object->canImpersonate = null;
             unset($data['canImpersonate']);
         }
         if (\array_key_exists('email', $data) && $data['email'] !== null) {
-            $object->setEmail($data['email']);
+            $object->email = $data['email'];
             unset($data['email']);
         }
-        elseif (\array_key_exists('email', $data) && $data['email'] === null) {
-            $object->setEmail(null);
+        elseif (\array_key_exists('email', $data)) {
+            $object->email = null;
             unset($data['email']);
         }
         if (\array_key_exists('isTest', $data) && $data['isTest'] !== null) {
-            $object->setIsTest($data['isTest']);
+            $object->isTest = $data['isTest'];
             unset($data['isTest']);
         }
-        elseif (\array_key_exists('isTest', $data) && $data['isTest'] === null) {
-            $object->setIsTest(null);
+        elseif (\array_key_exists('isTest', $data)) {
+            $object->isTest = null;
             unset($data['isTest']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
             unset($data['name']);
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
             unset($data['name']);
         }
         if (\array_key_exists('phone', $data) && $data['phone'] !== null) {
-            $object->setPhone($data['phone']);
+            $object->phone = $data['phone'];
             unset($data['phone']);
         }
-        elseif (\array_key_exists('phone', $data) && $data['phone'] === null) {
-            $object->setPhone(null);
+        elseif (\array_key_exists('phone', $data)) {
+            $object->phone = null;
             unset($data['phone']);
         }
         foreach ($data as $key => $value) {
@@ -101,18 +104,20 @@ class UpdateFieldWorkerRequestNormalizer implements DenormalizerInterface, Norma
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('canImpersonate') && null !== $data->getCanImpersonate()) {
-            $dataArray['canImpersonate'] = $data->getCanImpersonate();
+        if (array_key_exists('canImpersonate', get_object_vars($data)) && null !== ($data->canImpersonate ?? null)) {
+            $dataArray['canImpersonate'] = $data->canImpersonate;
         }
-        if ($data->isInitialized('email') && null !== $data->getEmail()) {
-            $dataArray['email'] = $data->getEmail();
+        if (array_key_exists('email', get_object_vars($data)) && null !== ($data->email ?? null)) {
+            $dataArray['email'] = $data->email;
         }
-        if ($data->isInitialized('isTest') && null !== $data->getIsTest()) {
-            $dataArray['isTest'] = $data->getIsTest();
+        if (array_key_exists('isTest', get_object_vars($data)) && null !== ($data->isTest ?? null)) {
+            $dataArray['isTest'] = $data->isTest;
         }
-        $dataArray['name'] = $data->getName();
-        if ($data->isInitialized('phone') && null !== $data->getPhone()) {
-            $dataArray['phone'] = $data->getPhone();
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (array_key_exists('phone', get_object_vars($data)) && null !== ($data->phone ?? null)) {
+            $dataArray['phone'] = $data->phone;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

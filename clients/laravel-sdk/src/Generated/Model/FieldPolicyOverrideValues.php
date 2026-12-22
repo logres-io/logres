@@ -5,91 +5,79 @@ namespace Logres\Generated\Model;
 class FieldPolicyOverrideValues
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var bool|null
      */
-    protected $badgeOnlyLogin;
+    public ?bool $badgeOnlyLogin;
     /**
      * 60 to 86400
      *
      * @var int|null
      */
-    protected $personalIdleSecs;
+    public ?int $personalIdleSecs;
     /**
      * @var bool|null
      */
-    protected $photosEnabled;
+    public ?bool $photosEnabled;
     /**
      * @var bool|null
      */
-    protected $requireEnrolledDevice;
+    public ?bool $requireEnrolledDevice;
     /**
      * 60 to 86400
      *
      * @var int|null
      */
-    protected $sharedIdleSecs;
+    public ?int $sharedIdleSecs;
     /**
      * 3600 to 86400
      *
      * @var int|null
      */
-    protected $shiftMaxSecs;
+    public ?int $shiftMaxSecs;
     /**
      * 60 to 86400
      *
      * @var int|null
      */
-    protected $unenrolledIdleSecs;
+    public ?int $unenrolledIdleSecs;
     /**
      * @var bool|null
      */
-    protected $unlockKeysEnabled;
+    public ?bool $unlockKeysEnabled;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return bool|null
      */
     public function getBadgeOnlyLogin(): ?bool
     {
-        return $this->badgeOnlyLogin;
+        return $this->badgeOnlyLogin ?? null;
     }
     /**
      * @param bool|null $badgeOnlyLogin
-     *
-     * @return self
      */
     public function setBadgeOnlyLogin(?bool $badgeOnlyLogin): self
     {
-        $this->initialized['badgeOnlyLogin'] = true;
         $this->badgeOnlyLogin = $badgeOnlyLogin;
+
         return $this;
     }
     /**
-     * 60 to 86400
-     *
      * @return int|null
      */
     public function getPersonalIdleSecs(): ?int
     {
-        return $this->personalIdleSecs;
+        return $this->personalIdleSecs ?? null;
     }
     /**
-     * 60 to 86400
-     *
      * @param int|null $personalIdleSecs
-     *
-     * @return self
      */
     public function setPersonalIdleSecs(?int $personalIdleSecs): self
     {
-        $this->initialized['personalIdleSecs'] = true;
         $this->personalIdleSecs = $personalIdleSecs;
+
         return $this;
     }
     /**
@@ -97,17 +85,15 @@ class FieldPolicyOverrideValues
      */
     public function getPhotosEnabled(): ?bool
     {
-        return $this->photosEnabled;
+        return $this->photosEnabled ?? null;
     }
     /**
      * @param bool|null $photosEnabled
-     *
-     * @return self
      */
     public function setPhotosEnabled(?bool $photosEnabled): self
     {
-        $this->initialized['photosEnabled'] = true;
         $this->photosEnabled = $photosEnabled;
+
         return $this;
     }
     /**
@@ -115,83 +101,63 @@ class FieldPolicyOverrideValues
      */
     public function getRequireEnrolledDevice(): ?bool
     {
-        return $this->requireEnrolledDevice;
+        return $this->requireEnrolledDevice ?? null;
     }
     /**
      * @param bool|null $requireEnrolledDevice
-     *
-     * @return self
      */
     public function setRequireEnrolledDevice(?bool $requireEnrolledDevice): self
     {
-        $this->initialized['requireEnrolledDevice'] = true;
         $this->requireEnrolledDevice = $requireEnrolledDevice;
+
         return $this;
     }
     /**
-     * 60 to 86400
-     *
      * @return int|null
      */
     public function getSharedIdleSecs(): ?int
     {
-        return $this->sharedIdleSecs;
+        return $this->sharedIdleSecs ?? null;
     }
     /**
-     * 60 to 86400
-     *
      * @param int|null $sharedIdleSecs
-     *
-     * @return self
      */
     public function setSharedIdleSecs(?int $sharedIdleSecs): self
     {
-        $this->initialized['sharedIdleSecs'] = true;
         $this->sharedIdleSecs = $sharedIdleSecs;
+
         return $this;
     }
     /**
-     * 3600 to 86400
-     *
      * @return int|null
      */
     public function getShiftMaxSecs(): ?int
     {
-        return $this->shiftMaxSecs;
+        return $this->shiftMaxSecs ?? null;
     }
     /**
-     * 3600 to 86400
-     *
      * @param int|null $shiftMaxSecs
-     *
-     * @return self
      */
     public function setShiftMaxSecs(?int $shiftMaxSecs): self
     {
-        $this->initialized['shiftMaxSecs'] = true;
         $this->shiftMaxSecs = $shiftMaxSecs;
+
         return $this;
     }
     /**
-     * 60 to 86400
-     *
      * @return int|null
      */
     public function getUnenrolledIdleSecs(): ?int
     {
-        return $this->unenrolledIdleSecs;
+        return $this->unenrolledIdleSecs ?? null;
     }
     /**
-     * 60 to 86400
-     *
      * @param int|null $unenrolledIdleSecs
-     *
-     * @return self
      */
     public function setUnenrolledIdleSecs(?int $unenrolledIdleSecs): self
     {
-        $this->initialized['unenrolledIdleSecs'] = true;
         $this->unenrolledIdleSecs = $unenrolledIdleSecs;
+
         return $this;
     }
     /**
@@ -199,17 +165,15 @@ class FieldPolicyOverrideValues
      */
     public function getUnlockKeysEnabled(): ?bool
     {
-        return $this->unlockKeysEnabled;
+        return $this->unlockKeysEnabled ?? null;
     }
     /**
      * @param bool|null $unlockKeysEnabled
-     *
-     * @return self
      */
     public function setUnlockKeysEnabled(?bool $unlockKeysEnabled): self
     {
-        $this->initialized['unlockKeysEnabled'] = true;
         $this->unlockKeysEnabled = $unlockKeysEnabled;
+
         return $this;
     }
 }

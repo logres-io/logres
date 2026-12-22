@@ -5,77 +5,71 @@ namespace Logres\Generated\Model;
 class _Function
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $address;
     /**
      * @var string|null
      */
-    protected $address;
+    public ?string $applicationId;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $clientId;
+    /**
+     * @var iterable<string, string>|null
+     */
+    public ?iterable $config;
+    /**
+     * @var iterable<string, string>|null
+     */
+    public ?iterable $db;
     /**
      * @var string|null
      */
-    protected $clientId;
-    /**
-     * @var array<string, string>|null
-     */
-    protected $config;
-    /**
-     * @var array<string, string>|null
-     */
-    protected $db;
-    /**
-     * @var string|null
-     */
-    protected $id;
+    public ?string $id;
     /**
      * @var Limits|null
      */
-    protected $limits;
+    public ?Limits $limits;
     /**
-     * @var array<string, string>|null
+     * @var iterable<string, string>|null
      */
-    protected $secrets;
+    public ?iterable $secrets;
     /**
      * @var list<TraceState>|null
      */
-    protected $trace;
+    public ?array $trace;
     /**
      * @var list<Version>|null
      */
-    protected $versions;
+    public ?array $versions;
     /**
      * @var bool|null
      */
-    protected $warm;
+    public ?bool $warm;
     /**
      * @var string|null
      */
-    protected $webhookSecret;
+    public ?string $webhookSecret;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getAddress(): ?string
     {
-        return $this->address;
+        return $this->address ?? null;
     }
     /**
      * @param string|null $address
-     *
-     * @return self
      */
     public function setAddress(?string $address): self
     {
-        $this->initialized['address'] = true;
         $this->address = $address;
+
         return $this;
     }
     /**
@@ -83,17 +77,15 @@ class _Function
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -101,53 +93,47 @@ class _Function
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
-     * @return array<string, string>|null
+     * @return iterable<string, string>|null
      */
     public function getConfig(): ?iterable
     {
-        return $this->config;
+        return $this->config ?? null;
     }
     /**
-     * @param array<string, string>|null $config
-     *
-     * @return self
+     * @param iterable<string, string>|null $config
      */
     public function setConfig(?iterable $config): self
     {
-        $this->initialized['config'] = true;
         $this->config = $config;
+
         return $this;
     }
     /**
-     * @return array<string, string>|null
+     * @return iterable<string, string>|null
      */
     public function getDb(): ?iterable
     {
-        return $this->db;
+        return $this->db ?? null;
     }
     /**
-     * @param array<string, string>|null $db
-     *
-     * @return self
+     * @param iterable<string, string>|null $db
      */
     public function setDb(?iterable $db): self
     {
-        $this->initialized['db'] = true;
         $this->db = $db;
+
         return $this;
     }
     /**
@@ -155,53 +141,47 @@ class _Function
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
      * @return Limits|null
      */
-    public function getLimits(): ?Limits
+    public function getLimits(): ?\Logres\Generated\Model\Limits
     {
-        return $this->limits;
+        return $this->limits ?? null;
     }
     /**
      * @param Limits|null $limits
-     *
-     * @return self
      */
-    public function setLimits(?Limits $limits): self
+    public function setLimits(?\Logres\Generated\Model\Limits $limits): self
     {
-        $this->initialized['limits'] = true;
         $this->limits = $limits;
+
         return $this;
     }
     /**
-     * @return array<string, string>|null
+     * @return iterable<string, string>|null
      */
     public function getSecrets(): ?iterable
     {
-        return $this->secrets;
+        return $this->secrets ?? null;
     }
     /**
-     * @param array<string, string>|null $secrets
-     *
-     * @return self
+     * @param iterable<string, string>|null $secrets
      */
     public function setSecrets(?iterable $secrets): self
     {
-        $this->initialized['secrets'] = true;
         $this->secrets = $secrets;
+
         return $this;
     }
     /**
@@ -209,17 +189,15 @@ class _Function
      */
     public function getTrace(): ?array
     {
-        return $this->trace;
+        return $this->trace ?? null;
     }
     /**
      * @param list<TraceState>|null $trace
-     *
-     * @return self
      */
     public function setTrace(?array $trace): self
     {
-        $this->initialized['trace'] = true;
         $this->trace = $trace;
+
         return $this;
     }
     /**
@@ -227,17 +205,15 @@ class _Function
      */
     public function getVersions(): ?array
     {
-        return $this->versions;
+        return $this->versions ?? null;
     }
     /**
      * @param list<Version>|null $versions
-     *
-     * @return self
      */
     public function setVersions(?array $versions): self
     {
-        $this->initialized['versions'] = true;
         $this->versions = $versions;
+
         return $this;
     }
     /**
@@ -245,17 +221,15 @@ class _Function
      */
     public function getWarm(): ?bool
     {
-        return $this->warm;
+        return $this->warm ?? null;
     }
     /**
      * @param bool|null $warm
-     *
-     * @return self
      */
     public function setWarm(?bool $warm): self
     {
-        $this->initialized['warm'] = true;
         $this->warm = $warm;
+
         return $this;
     }
     /**
@@ -263,17 +237,15 @@ class _Function
      */
     public function getWebhookSecret(): ?string
     {
-        return $this->webhookSecret;
+        return $this->webhookSecret ?? null;
     }
     /**
      * @param string|null $webhookSecret
-     *
-     * @return self
      */
     public function setWebhookSecret(?string $webhookSecret): self
     {
-        $this->initialized['webhookSecret'] = true;
         $this->webhookSecret = $webhookSecret;
+
         return $this;
     }
 }

@@ -5,157 +5,141 @@ namespace Logres\Generated\Model;
 class OAuthClientResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Algorithm that signs access tokens issued to this client; absent = the platform default.
      *
      * @var string|null
      */
-    protected $accessTokenSignedResponseAlg;
+    public ?string $accessTokenSignedResponseAlg;
     /**
      * @var bool|null
      */
-    protected $active;
+    public ?bool $active;
     /**
      * @var list<string>|null
      */
-    protected $allowedOrigins;
+    public ?array $allowedOrigins;
     /**
      * @var bool|null
      */
-    protected $apiAccess;
+    public ?bool $apiAccess;
     /**
      * @var list<string>|null
      */
-    protected $applicationIds;
+    public ?array $applicationIds;
     /**
      * @var list<OAuthClientApplicationRef>|null
      */
-    protected $applications;
+    public ?array $applications;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientName;
+    public ?string $clientName;
     /**
      * @var string|null
      */
-    protected $clientType;
+    public ?string $clientType;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var list<string>|null
      */
-    protected $defaultScopes;
+    public ?array $defaultScopes;
     /**
      * @var list<string>|null
      */
-    protected $grantTypes;
+    public ?array $grantTypes;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * Algorithm that signs ID tokens issued to this client (OIDC id_token_signed_response_alg).
      *
      * @var string|null
      */
-    protected $idTokenSignedResponseAlg;
+    public ?string $idTokenSignedResponseAlg;
     /**
      * @var bool|null
      */
-    protected $pkceRequired;
+    public ?bool $pkceRequired;
     /**
      * @var string|null
      */
-    protected $portalAppId;
+    public ?string $portalAppId;
     /**
      * @var string|null
      */
-    protected $portalClientId;
+    public ?string $portalClientId;
     /**
      * @var list<string>|null
      */
-    protected $postLogoutRedirectUris;
+    public ?array $postLogoutRedirectUris;
     /**
      * @var \DateTime|null
      */
-    protected $previousSecretExpiresAt;
+    public ?\DateTime $previousSecretExpiresAt;
     /**
      * @var \DateTime|null
      */
-    protected $previousSecretLastUsedAt;
+    public ?\DateTime $previousSecretLastUsedAt;
     /**
      * @var list<string>|null
      */
-    protected $redirectUris;
+    public ?array $redirectUris;
     /**
      * @var string|null
      */
-    protected $serviceAccountPrincipalId;
+    public ?string $serviceAccountPrincipalId;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Algorithm that signs access tokens issued to this client; absent = the platform default.
-     *
      * @return string|null
      */
     public function getAccessTokenSignedResponseAlg(): ?string
     {
-        return $this->accessTokenSignedResponseAlg;
+        return $this->accessTokenSignedResponseAlg ?? null;
     }
     /**
-     * Algorithm that signs access tokens issued to this client; absent = the platform default.
-     *
      * @param string|null $accessTokenSignedResponseAlg
-     *
-     * @return self
      */
     public function setAccessTokenSignedResponseAlg(?string $accessTokenSignedResponseAlg): self
     {
-        $this->initialized['accessTokenSignedResponseAlg'] = true;
         $this->accessTokenSignedResponseAlg = $accessTokenSignedResponseAlg;
+
         return $this;
     }
     /**
@@ -163,17 +147,15 @@ class OAuthClientResponse
      */
     public function getActive(): ?bool
     {
-        return $this->active;
+        return $this->active ?? null;
     }
     /**
      * @param bool|null $active
-     *
-     * @return self
      */
     public function setActive(?bool $active): self
     {
-        $this->initialized['active'] = true;
         $this->active = $active;
+
         return $this;
     }
     /**
@@ -181,17 +163,15 @@ class OAuthClientResponse
      */
     public function getAllowedOrigins(): ?array
     {
-        return $this->allowedOrigins;
+        return $this->allowedOrigins ?? null;
     }
     /**
      * @param list<string>|null $allowedOrigins
-     *
-     * @return self
      */
     public function setAllowedOrigins(?array $allowedOrigins): self
     {
-        $this->initialized['allowedOrigins'] = true;
         $this->allowedOrigins = $allowedOrigins;
+
         return $this;
     }
     /**
@@ -199,17 +179,15 @@ class OAuthClientResponse
      */
     public function getApiAccess(): ?bool
     {
-        return $this->apiAccess;
+        return $this->apiAccess ?? null;
     }
     /**
      * @param bool|null $apiAccess
-     *
-     * @return self
      */
     public function setApiAccess(?bool $apiAccess): self
     {
-        $this->initialized['apiAccess'] = true;
         $this->apiAccess = $apiAccess;
+
         return $this;
     }
     /**
@@ -217,17 +195,15 @@ class OAuthClientResponse
      */
     public function getApplicationIds(): ?array
     {
-        return $this->applicationIds;
+        return $this->applicationIds ?? null;
     }
     /**
      * @param list<string>|null $applicationIds
-     *
-     * @return self
      */
     public function setApplicationIds(?array $applicationIds): self
     {
-        $this->initialized['applicationIds'] = true;
         $this->applicationIds = $applicationIds;
+
         return $this;
     }
     /**
@@ -235,17 +211,15 @@ class OAuthClientResponse
      */
     public function getApplications(): ?array
     {
-        return $this->applications;
+        return $this->applications ?? null;
     }
     /**
      * @param list<OAuthClientApplicationRef>|null $applications
-     *
-     * @return self
      */
     public function setApplications(?array $applications): self
     {
-        $this->initialized['applications'] = true;
         $this->applications = $applications;
+
         return $this;
     }
     /**
@@ -253,17 +227,15 @@ class OAuthClientResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -271,17 +243,15 @@ class OAuthClientResponse
      */
     public function getClientName(): ?string
     {
-        return $this->clientName;
+        return $this->clientName ?? null;
     }
     /**
      * @param string|null $clientName
-     *
-     * @return self
      */
     public function setClientName(?string $clientName): self
     {
-        $this->initialized['clientName'] = true;
         $this->clientName = $clientName;
+
         return $this;
     }
     /**
@@ -289,17 +259,15 @@ class OAuthClientResponse
      */
     public function getClientType(): ?string
     {
-        return $this->clientType;
+        return $this->clientType ?? null;
     }
     /**
      * @param string|null $clientType
-     *
-     * @return self
      */
     public function setClientType(?string $clientType): self
     {
-        $this->initialized['clientType'] = true;
         $this->clientType = $clientType;
+
         return $this;
     }
     /**
@@ -307,17 +275,15 @@ class OAuthClientResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -325,17 +291,15 @@ class OAuthClientResponse
      */
     public function getDefaultScopes(): ?array
     {
-        return $this->defaultScopes;
+        return $this->defaultScopes ?? null;
     }
     /**
      * @param list<string>|null $defaultScopes
-     *
-     * @return self
      */
     public function setDefaultScopes(?array $defaultScopes): self
     {
-        $this->initialized['defaultScopes'] = true;
         $this->defaultScopes = $defaultScopes;
+
         return $this;
     }
     /**
@@ -343,17 +307,15 @@ class OAuthClientResponse
      */
     public function getGrantTypes(): ?array
     {
-        return $this->grantTypes;
+        return $this->grantTypes ?? null;
     }
     /**
      * @param list<string>|null $grantTypes
-     *
-     * @return self
      */
     public function setGrantTypes(?array $grantTypes): self
     {
-        $this->initialized['grantTypes'] = true;
         $this->grantTypes = $grantTypes;
+
         return $this;
     }
     /**
@@ -361,39 +323,31 @@ class OAuthClientResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
-     * Algorithm that signs ID tokens issued to this client (OIDC id_token_signed_response_alg).
-     *
      * @return string|null
      */
     public function getIdTokenSignedResponseAlg(): ?string
     {
-        return $this->idTokenSignedResponseAlg;
+        return $this->idTokenSignedResponseAlg ?? null;
     }
     /**
-     * Algorithm that signs ID tokens issued to this client (OIDC id_token_signed_response_alg).
-     *
      * @param string|null $idTokenSignedResponseAlg
-     *
-     * @return self
      */
     public function setIdTokenSignedResponseAlg(?string $idTokenSignedResponseAlg): self
     {
-        $this->initialized['idTokenSignedResponseAlg'] = true;
         $this->idTokenSignedResponseAlg = $idTokenSignedResponseAlg;
+
         return $this;
     }
     /**
@@ -401,17 +355,15 @@ class OAuthClientResponse
      */
     public function getPkceRequired(): ?bool
     {
-        return $this->pkceRequired;
+        return $this->pkceRequired ?? null;
     }
     /**
      * @param bool|null $pkceRequired
-     *
-     * @return self
      */
     public function setPkceRequired(?bool $pkceRequired): self
     {
-        $this->initialized['pkceRequired'] = true;
         $this->pkceRequired = $pkceRequired;
+
         return $this;
     }
     /**
@@ -419,17 +371,15 @@ class OAuthClientResponse
      */
     public function getPortalAppId(): ?string
     {
-        return $this->portalAppId;
+        return $this->portalAppId ?? null;
     }
     /**
      * @param string|null $portalAppId
-     *
-     * @return self
      */
     public function setPortalAppId(?string $portalAppId): self
     {
-        $this->initialized['portalAppId'] = true;
         $this->portalAppId = $portalAppId;
+
         return $this;
     }
     /**
@@ -437,17 +387,15 @@ class OAuthClientResponse
      */
     public function getPortalClientId(): ?string
     {
-        return $this->portalClientId;
+        return $this->portalClientId ?? null;
     }
     /**
      * @param string|null $portalClientId
-     *
-     * @return self
      */
     public function setPortalClientId(?string $portalClientId): self
     {
-        $this->initialized['portalClientId'] = true;
         $this->portalClientId = $portalClientId;
+
         return $this;
     }
     /**
@@ -455,17 +403,15 @@ class OAuthClientResponse
      */
     public function getPostLogoutRedirectUris(): ?array
     {
-        return $this->postLogoutRedirectUris;
+        return $this->postLogoutRedirectUris ?? null;
     }
     /**
      * @param list<string>|null $postLogoutRedirectUris
-     *
-     * @return self
      */
     public function setPostLogoutRedirectUris(?array $postLogoutRedirectUris): self
     {
-        $this->initialized['postLogoutRedirectUris'] = true;
         $this->postLogoutRedirectUris = $postLogoutRedirectUris;
+
         return $this;
     }
     /**
@@ -473,17 +419,15 @@ class OAuthClientResponse
      */
     public function getPreviousSecretExpiresAt(): ?\DateTime
     {
-        return $this->previousSecretExpiresAt;
+        return $this->previousSecretExpiresAt ?? null;
     }
     /**
      * @param \DateTime|null $previousSecretExpiresAt
-     *
-     * @return self
      */
     public function setPreviousSecretExpiresAt(?\DateTime $previousSecretExpiresAt): self
     {
-        $this->initialized['previousSecretExpiresAt'] = true;
         $this->previousSecretExpiresAt = $previousSecretExpiresAt;
+
         return $this;
     }
     /**
@@ -491,17 +435,15 @@ class OAuthClientResponse
      */
     public function getPreviousSecretLastUsedAt(): ?\DateTime
     {
-        return $this->previousSecretLastUsedAt;
+        return $this->previousSecretLastUsedAt ?? null;
     }
     /**
      * @param \DateTime|null $previousSecretLastUsedAt
-     *
-     * @return self
      */
     public function setPreviousSecretLastUsedAt(?\DateTime $previousSecretLastUsedAt): self
     {
-        $this->initialized['previousSecretLastUsedAt'] = true;
         $this->previousSecretLastUsedAt = $previousSecretLastUsedAt;
+
         return $this;
     }
     /**
@@ -509,17 +451,15 @@ class OAuthClientResponse
      */
     public function getRedirectUris(): ?array
     {
-        return $this->redirectUris;
+        return $this->redirectUris ?? null;
     }
     /**
      * @param list<string>|null $redirectUris
-     *
-     * @return self
      */
     public function setRedirectUris(?array $redirectUris): self
     {
-        $this->initialized['redirectUris'] = true;
         $this->redirectUris = $redirectUris;
+
         return $this;
     }
     /**
@@ -527,17 +467,15 @@ class OAuthClientResponse
      */
     public function getServiceAccountPrincipalId(): ?string
     {
-        return $this->serviceAccountPrincipalId;
+        return $this->serviceAccountPrincipalId ?? null;
     }
     /**
      * @param string|null $serviceAccountPrincipalId
-     *
-     * @return self
      */
     public function setServiceAccountPrincipalId(?string $serviceAccountPrincipalId): self
     {
-        $this->initialized['serviceAccountPrincipalId'] = true;
         $this->serviceAccountPrincipalId = $serviceAccountPrincipalId;
+
         return $this;
     }
     /**
@@ -545,17 +483,15 @@ class OAuthClientResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
 }

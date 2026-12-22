@@ -5,53 +5,43 @@ namespace Logres\Generated\Model;
 class AppBinaryCheckResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var int|null
      */
-    protected $count;
+    public ?int $count;
     /**
      * @var AppBinaryResponse|null
      */
-    protected $newest;
+    public ?AppBinaryResponse $newest;
     /**
      * A binary of this runtime version is published on the channel (any variant)
      *
      * @var bool|null
      */
-    protected $published;
+    public ?bool $published;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -59,57 +49,47 @@ class AppBinaryCheckResponse
      */
     public function getCount(): ?int
     {
-        return $this->count;
+        return $this->count ?? null;
     }
     /**
      * @param int|null $count
-     *
-     * @return self
      */
     public function setCount(?int $count): self
     {
-        $this->initialized['count'] = true;
         $this->count = $count;
+
         return $this;
     }
     /**
      * @return AppBinaryResponse|null
      */
-    public function getNewest(): ?AppBinaryResponse
+    public function getNewest(): ?\Logres\Generated\Model\AppBinaryResponse
     {
-        return $this->newest;
+        return $this->newest ?? null;
     }
     /**
      * @param AppBinaryResponse|null $newest
-     *
-     * @return self
      */
-    public function setNewest(?AppBinaryResponse $newest): self
+    public function setNewest(?\Logres\Generated\Model\AppBinaryResponse $newest): self
     {
-        $this->initialized['newest'] = true;
         $this->newest = $newest;
+
         return $this;
     }
     /**
-     * A binary of this runtime version is published on the channel (any variant)
-     *
      * @return bool|null
      */
     public function getPublished(): ?bool
     {
-        return $this->published;
+        return $this->published ?? null;
     }
     /**
-     * A binary of this runtime version is published on the channel (any variant)
-     *
      * @param bool|null $published
-     *
-     * @return self
      */
     public function setPublished(?bool $published): self
     {
-        $this->initialized['published'] = true;
         $this->published = $published;
+
         return $this;
     }
 }

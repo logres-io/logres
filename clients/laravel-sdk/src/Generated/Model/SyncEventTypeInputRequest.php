@@ -5,53 +5,43 @@ namespace Logres\Generated\Model;
 class SyncEventTypeInputRequest
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * Full code (application:subdomain:aggregate:event)
      *
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * Storage mode: DURABLE (default) or STREAM
      *
      * @var string|null
      */
-    protected $storageMode;
+    public ?string $storageMode;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * Full code (application:subdomain:aggregate:event)
-     *
      * @return string|null
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
-     * Full code (application:subdomain:aggregate:event)
-     *
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -59,17 +49,15 @@ class SyncEventTypeInputRequest
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -77,39 +65,31 @@ class SyncEventTypeInputRequest
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Storage mode: DURABLE (default) or STREAM
-     *
      * @return string|null
      */
     public function getStorageMode(): ?string
     {
-        return $this->storageMode;
+        return $this->storageMode ?? null;
     }
     /**
-     * Storage mode: DURABLE (default) or STREAM
-     *
      * @param string|null $storageMode
-     *
-     * @return self
      */
     public function setStorageMode(?string $storageMode): self
     {
-        $this->initialized['storageMode'] = true;
         $this->storageMode = $storageMode;
+
         return $this;
     }
 }

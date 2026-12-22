@@ -5,45 +5,39 @@ namespace Logres\Generated\Model;
 class SyncConnectionInputRequest
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $code;
+    /**
+     * @var string|null
+     */
+    public ?string $description;
+    /**
+     * @var string|null
+     */
+    public ?string $externalId;
+    /**
+     * @var string|null
+     */
+    public ?string $name;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $code;
-    /**
-     * @var string|null
-     */
-    protected $description;
-    /**
-     * @var string|null
-     */
-    protected $externalId;
-    /**
-     * @var string|null
-     */
-    protected $name;
     /**
      * @return string|null
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -51,17 +45,15 @@ class SyncConnectionInputRequest
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -69,17 +61,15 @@ class SyncConnectionInputRequest
      */
     public function getExternalId(): ?string
     {
-        return $this->externalId;
+        return $this->externalId ?? null;
     }
     /**
      * @param string|null $externalId
-     *
-     * @return self
      */
     public function setExternalId(?string $externalId): self
     {
-        $this->initialized['externalId'] = true;
         $this->externalId = $externalId;
+
         return $this;
     }
     /**
@@ -87,17 +77,15 @@ class SyncConnectionInputRequest
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
 }

@@ -8,127 +8,99 @@ class PauseMailRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * The application (or give typeCode)
      *
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * Only this client (its id or identifier)
      *
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * Pause only this type (the application receives platform:mail:type:paused)
      *
      * @var string|null
      */
-    protected $typeCode;
+    public ?string $typeCode;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'applicationCode' => 'applicationCode', 'clientId' => 'clientId', 'typeCode' => 'typeCode'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * The application (or give typeCode)
-     *
      * @return string|null
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
-     * The application (or give typeCode)
-     *
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
-     * Only this client (its id or identifier)
-     *
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
-     * Only this client (its id or identifier)
-     *
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
-     * Pause only this type (the application receives platform:mail:type:paused)
-     *
      * @return string|null
      */
     public function getTypeCode(): ?string
     {
-        return $this->typeCode;
+        return $this->typeCode ?? null;
     }
     /**
-     * Pause only this type (the application receives platform:mail:type:paused)
-     *
      * @param string|null $typeCode
-     *
-     * @return self
      */
     public function setTypeCode(?string $typeCode): self
     {
-        $this->initialized['typeCode'] = true;
         $this->typeCode = $typeCode;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'applicationCode' => ['applicationCode', 'getApplicationCode', 'setApplicationCode'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'typeCode' => ['typeCode', 'getTypeCode', 'setTypeCode']];
     }
 }

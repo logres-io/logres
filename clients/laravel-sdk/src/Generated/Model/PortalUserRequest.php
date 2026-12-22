@@ -8,63 +8,57 @@ class PortalUserRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $email;
+    public ?string $email;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $portalAppCode;
+    public ?string $portalAppCode;
     /**
      * @var string|null
      */
-    protected $redirectUri;
+    public ?string $redirectUri;
     /**
      * @var bool|null
      */
-    protected $returnInviteLink;
+    public ?bool $returnInviteLink;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'clientId' => 'clientId', 'email' => 'email', 'name' => 'name', 'portalAppCode' => 'portalAppCode', 'redirectUri' => 'redirectUri', 'returnInviteLink' => 'returnInviteLink'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -72,17 +66,15 @@ class PortalUserRequest implements AdditionalPropertiesInterface
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -90,17 +82,15 @@ class PortalUserRequest implements AdditionalPropertiesInterface
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -108,17 +98,15 @@ class PortalUserRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -126,17 +114,15 @@ class PortalUserRequest implements AdditionalPropertiesInterface
      */
     public function getPortalAppCode(): ?string
     {
-        return $this->portalAppCode;
+        return $this->portalAppCode ?? null;
     }
     /**
      * @param string|null $portalAppCode
-     *
-     * @return self
      */
     public function setPortalAppCode(?string $portalAppCode): self
     {
-        $this->initialized['portalAppCode'] = true;
         $this->portalAppCode = $portalAppCode;
+
         return $this;
     }
     /**
@@ -144,17 +130,15 @@ class PortalUserRequest implements AdditionalPropertiesInterface
      */
     public function getRedirectUri(): ?string
     {
-        return $this->redirectUri;
+        return $this->redirectUri ?? null;
     }
     /**
      * @param string|null $redirectUri
-     *
-     * @return self
      */
     public function setRedirectUri(?string $redirectUri): self
     {
-        $this->initialized['redirectUri'] = true;
         $this->redirectUri = $redirectUri;
+
         return $this;
     }
     /**
@@ -162,21 +146,15 @@ class PortalUserRequest implements AdditionalPropertiesInterface
      */
     public function getReturnInviteLink(): ?bool
     {
-        return $this->returnInviteLink;
+        return $this->returnInviteLink ?? null;
     }
     /**
      * @param bool|null $returnInviteLink
-     *
-     * @return self
      */
     public function setReturnInviteLink(?bool $returnInviteLink): self
     {
-        $this->initialized['returnInviteLink'] = true;
         $this->returnInviteLink = $returnInviteLink;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'email' => ['email', 'getEmail', 'setEmail'], 'name' => ['name', 'getName', 'setName'], 'portalAppCode' => ['portalAppCode', 'getPortalAppCode', 'setPortalAppCode'], 'redirectUri' => ['redirectUri', 'getRedirectUri', 'setRedirectUri'], 'returnInviteLink' => ['returnInviteLink', 'getReturnInviteLink', 'setReturnInviteLink']];
     }
 }

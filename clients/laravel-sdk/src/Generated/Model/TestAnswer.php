@@ -8,57 +8,51 @@ class TestAnswer implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * The start of the answer; the platform keeps it only if the tested definition keeps failed payloads
      *
      * @var string|null
      */
-    protected $excerpt;
+    public ?string $excerpt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $outcome;
+    public ?string $outcome;
     /**
      * @var int|null
      */
-    protected $records;
+    public ?int $records;
     /**
      * What happened, step by step, for a person; no secret or token
      *
      * @var list<string>|null
      */
-    protected $steps;
+    public ?array $steps;
+    public function definedProperties(): array
+    {
+        return ['excerpt' => 'excerpt', 'id' => 'id', 'outcome' => 'outcome', 'records' => 'records', 'steps' => 'steps'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * The start of the answer; the platform keeps it only if the tested definition keeps failed payloads
-     *
      * @return string|null
      */
     public function getExcerpt(): ?string
     {
-        return $this->excerpt;
+        return $this->excerpt ?? null;
     }
     /**
-     * The start of the answer; the platform keeps it only if the tested definition keeps failed payloads
-     *
      * @param string|null $excerpt
-     *
-     * @return self
      */
     public function setExcerpt(?string $excerpt): self
     {
-        $this->initialized['excerpt'] = true;
         $this->excerpt = $excerpt;
+
         return $this;
     }
     /**
@@ -66,17 +60,15 @@ class TestAnswer implements AdditionalPropertiesInterface
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -84,17 +76,15 @@ class TestAnswer implements AdditionalPropertiesInterface
      */
     public function getOutcome(): ?string
     {
-        return $this->outcome;
+        return $this->outcome ?? null;
     }
     /**
      * @param string|null $outcome
-     *
-     * @return self
      */
     public function setOutcome(?string $outcome): self
     {
-        $this->initialized['outcome'] = true;
         $this->outcome = $outcome;
+
         return $this;
     }
     /**
@@ -102,43 +92,31 @@ class TestAnswer implements AdditionalPropertiesInterface
      */
     public function getRecords(): ?int
     {
-        return $this->records;
+        return $this->records ?? null;
     }
     /**
      * @param int|null $records
-     *
-     * @return self
      */
     public function setRecords(?int $records): self
     {
-        $this->initialized['records'] = true;
         $this->records = $records;
+
         return $this;
     }
     /**
-     * What happened, step by step, for a person; no secret or token
-     *
      * @return list<string>|null
      */
     public function getSteps(): ?array
     {
-        return $this->steps;
+        return $this->steps ?? null;
     }
     /**
-     * What happened, step by step, for a person; no secret or token
-     *
      * @param list<string>|null $steps
-     *
-     * @return self
      */
     public function setSteps(?array $steps): self
     {
-        $this->initialized['steps'] = true;
         $this->steps = $steps;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['excerpt' => ['excerpt', 'getExcerpt', 'setExcerpt'], 'id' => ['id', 'getId', 'setId'], 'outcome' => ['outcome', 'getOutcome', 'setOutcome'], 'records' => ['records', 'getRecords', 'setRecords'], 'steps' => ['steps', 'getSteps', 'setSteps']];
     }
 }

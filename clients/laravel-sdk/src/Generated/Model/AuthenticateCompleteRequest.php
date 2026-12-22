@@ -8,73 +8,65 @@ class AuthenticateCompleteRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var mixed|null
      */
-    protected $credential;
+    public $credential;
     /**
      * @var string|null
      */
-    protected $oauthClientId;
+    public ?string $oauthClientId;
     /**
      * @var string|null
      */
-    protected $redirectUri;
+    public ?string $redirectUri;
     /**
      * @var string|null
      */
-    protected $stateId;
+    public ?string $stateId;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'credential' => 'credential', 'oauthClientId' => 'oauthClientId', 'redirectUri' => 'redirectUri', 'stateId' => 'stateId'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getCredential()
     {
-        return $this->credential;
+        return $this->credential ?? null;
     }
     /**
-     * @param mixed $credential
-     *
-     * @return self
+     * @param mixed|null $credential
      */
     public function setCredential($credential): self
     {
-        $this->initialized['credential'] = true;
         $this->credential = $credential;
+
         return $this;
     }
     /**
@@ -82,17 +74,15 @@ class AuthenticateCompleteRequest implements AdditionalPropertiesInterface
      */
     public function getOauthClientId(): ?string
     {
-        return $this->oauthClientId;
+        return $this->oauthClientId ?? null;
     }
     /**
      * @param string|null $oauthClientId
-     *
-     * @return self
      */
     public function setOauthClientId(?string $oauthClientId): self
     {
-        $this->initialized['oauthClientId'] = true;
         $this->oauthClientId = $oauthClientId;
+
         return $this;
     }
     /**
@@ -100,17 +90,15 @@ class AuthenticateCompleteRequest implements AdditionalPropertiesInterface
      */
     public function getRedirectUri(): ?string
     {
-        return $this->redirectUri;
+        return $this->redirectUri ?? null;
     }
     /**
      * @param string|null $redirectUri
-     *
-     * @return self
      */
     public function setRedirectUri(?string $redirectUri): self
     {
-        $this->initialized['redirectUri'] = true;
         $this->redirectUri = $redirectUri;
+
         return $this;
     }
     /**
@@ -118,21 +106,15 @@ class AuthenticateCompleteRequest implements AdditionalPropertiesInterface
      */
     public function getStateId(): ?string
     {
-        return $this->stateId;
+        return $this->stateId ?? null;
     }
     /**
      * @param string|null $stateId
-     *
-     * @return self
      */
     public function setStateId(?string $stateId): self
     {
-        $this->initialized['stateId'] = true;
         $this->stateId = $stateId;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'credential' => ['credential', 'getCredential', 'setCredential'], 'oauthClientId' => ['oauthClientId', 'getOauthClientId', 'setOauthClientId'], 'redirectUri' => ['redirectUri', 'getRedirectUri', 'setRedirectUri'], 'stateId' => ['stateId', 'getStateId', 'setStateId']];
     }
 }

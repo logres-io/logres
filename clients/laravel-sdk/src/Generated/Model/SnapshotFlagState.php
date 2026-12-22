@@ -5,75 +5,67 @@ namespace Logres\Generated\Model;
 class SnapshotFlagState
 {
     /**
-     * @var array
+     * @var iterable<string, SnapshotClientOverride>|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
-     * @var array<string, SnapshotClientOverride>|null
-     */
-    protected $clientOverrides;
+    public ?iterable $clientOverrides;
     /**
      * @var mixed|null
      */
-    protected $defaultValue;
+    public $defaultValue;
     /**
      * @var string|null
      */
-    protected $key;
+    public ?string $key;
     /**
      * @var bool|null
      */
-    protected $killed;
+    public ?bool $killed;
     /**
      * @var list<Rule>|null
      */
-    protected $rules;
+    public ?array $rules;
     /**
      * @var string|null
      */
-    protected $salt;
+    public ?string $salt;
     /**
      * @var string|null
      */
-    protected $valueType;
+    public ?string $valueType;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * @return array<string, SnapshotClientOverride>|null
+     * @return iterable<string, SnapshotClientOverride>|null
      */
     public function getClientOverrides(): ?iterable
     {
-        return $this->clientOverrides;
+        return $this->clientOverrides ?? null;
     }
     /**
-     * @param array<string, SnapshotClientOverride>|null $clientOverrides
-     *
-     * @return self
+     * @param iterable<string, SnapshotClientOverride>|null $clientOverrides
      */
     public function setClientOverrides(?iterable $clientOverrides): self
     {
-        $this->initialized['clientOverrides'] = true;
         $this->clientOverrides = $clientOverrides;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getDefaultValue()
     {
-        return $this->defaultValue;
+        return $this->defaultValue ?? null;
     }
     /**
-     * @param mixed $defaultValue
-     *
-     * @return self
+     * @param mixed|null $defaultValue
      */
     public function setDefaultValue($defaultValue): self
     {
-        $this->initialized['defaultValue'] = true;
         $this->defaultValue = $defaultValue;
+
         return $this;
     }
     /**
@@ -81,17 +73,15 @@ class SnapshotFlagState
      */
     public function getKey(): ?string
     {
-        return $this->key;
+        return $this->key ?? null;
     }
     /**
      * @param string|null $key
-     *
-     * @return self
      */
     public function setKey(?string $key): self
     {
-        $this->initialized['key'] = true;
         $this->key = $key;
+
         return $this;
     }
     /**
@@ -99,17 +89,15 @@ class SnapshotFlagState
      */
     public function getKilled(): ?bool
     {
-        return $this->killed;
+        return $this->killed ?? null;
     }
     /**
      * @param bool|null $killed
-     *
-     * @return self
      */
     public function setKilled(?bool $killed): self
     {
-        $this->initialized['killed'] = true;
         $this->killed = $killed;
+
         return $this;
     }
     /**
@@ -117,17 +105,15 @@ class SnapshotFlagState
      */
     public function getRules(): ?array
     {
-        return $this->rules;
+        return $this->rules ?? null;
     }
     /**
      * @param list<Rule>|null $rules
-     *
-     * @return self
      */
     public function setRules(?array $rules): self
     {
-        $this->initialized['rules'] = true;
         $this->rules = $rules;
+
         return $this;
     }
     /**
@@ -135,17 +121,15 @@ class SnapshotFlagState
      */
     public function getSalt(): ?string
     {
-        return $this->salt;
+        return $this->salt ?? null;
     }
     /**
      * @param string|null $salt
-     *
-     * @return self
      */
     public function setSalt(?string $salt): self
     {
-        $this->initialized['salt'] = true;
         $this->salt = $salt;
+
         return $this;
     }
     /**
@@ -153,17 +137,15 @@ class SnapshotFlagState
      */
     public function getValueType(): ?string
     {
-        return $this->valueType;
+        return $this->valueType ?? null;
     }
     /**
      * @param string|null $valueType
-     *
-     * @return self
      */
     public function setValueType(?string $valueType): self
     {
-        $this->initialized['valueType'] = true;
         $this->valueType = $valueType;
+
         return $this;
     }
 }

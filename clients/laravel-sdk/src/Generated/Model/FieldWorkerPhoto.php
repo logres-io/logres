@@ -5,61 +5,49 @@ namespace Logres\Generated\Model;
 class FieldWorkerPhoto
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * Changes whenever the photo does; 16 hex characters
      *
      * @var string|null
      */
-    protected $version;
+    public ?string $version;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return \DateTime|null
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
-     * Changes whenever the photo does; 16 hex characters
-     *
      * @return string|null
      */
     public function getVersion(): ?string
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
-     * Changes whenever the photo does; 16 hex characters
-     *
      * @param string|null $version
-     *
-     * @return self
      */
     public function setVersion(?string $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

@@ -29,12 +29,15 @@ class RequestSummaryNormalizer implements DenormalizerInterface, NormalizerInter
     {
         $object = new \Logres\Generated\Model\RequestSummary();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RequestSummary::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('bearer', $data) && \is_int($data['bearer'])) {
@@ -44,76 +47,80 @@ class RequestSummaryNormalizer implements DenormalizerInterface, NormalizerInter
             $data['signature'] = (bool) $data['signature'];
         }
         if (\array_key_exists('bearer', $data) && $data['bearer'] !== null) {
-            $object->setBearer($data['bearer']);
+            $object->bearer = $data['bearer'];
         }
-        elseif (\array_key_exists('bearer', $data) && $data['bearer'] === null) {
-            $object->setBearer(null);
+        elseif (\array_key_exists('bearer', $data)) {
+            $object->bearer = null;
         }
         if (\array_key_exists('headers', $data) && $data['headers'] !== null) {
             $values = [];
             foreach ($data['headers'] as $value) {
                 $values[] = $value;
             }
-            $object->setHeaders($values);
+            $object->headers = $values;
         }
-        elseif (\array_key_exists('headers', $data) && $data['headers'] === null) {
-            $object->setHeaders(null);
+        elseif (\array_key_exists('headers', $data)) {
+            $object->headers = null;
         }
         if (\array_key_exists('signature', $data) && $data['signature'] !== null) {
-            $object->setSignature($data['signature']);
+            $object->signature = $data['signature'];
         }
-        elseif (\array_key_exists('signature', $data) && $data['signature'] === null) {
-            $object->setSignature(null);
+        elseif (\array_key_exists('signature', $data)) {
+            $object->signature = null;
         }
         if (\array_key_exists('signedBy', $data) && $data['signedBy'] !== null) {
-            $object->setSignedBy($data['signedBy']);
+            $object->signedBy = $data['signedBy'];
         }
-        elseif (\array_key_exists('signedBy', $data) && $data['signedBy'] === null) {
-            $object->setSignedBy(null);
+        elseif (\array_key_exists('signedBy', $data)) {
+            $object->signedBy = null;
         }
         if (\array_key_exists('target', $data) && $data['target'] !== null) {
-            $object->setTarget($data['target']);
+            $object->target = $data['target'];
         }
-        elseif (\array_key_exists('target', $data) && $data['target'] === null) {
-            $object->setTarget(null);
+        elseif (\array_key_exists('target', $data)) {
+            $object->target = null;
         }
         if (\array_key_exists('timestamp', $data) && $data['timestamp'] !== null) {
-            $object->setTimestamp($data['timestamp']);
+            $object->timestamp = $data['timestamp'];
         }
-        elseif (\array_key_exists('timestamp', $data) && $data['timestamp'] === null) {
-            $object->setTimestamp(null);
+        elseif (\array_key_exists('timestamp', $data)) {
+            $object->timestamp = null;
         }
         if (\array_key_exists('unsignedReason', $data) && $data['unsignedReason'] !== null) {
-            $object->setUnsignedReason($data['unsignedReason']);
+            $object->unsignedReason = $data['unsignedReason'];
         }
-        elseif (\array_key_exists('unsignedReason', $data) && $data['unsignedReason'] === null) {
-            $object->setUnsignedReason(null);
+        elseif (\array_key_exists('unsignedReason', $data)) {
+            $object->unsignedReason = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['bearer'] = $data->getBearer();
-        if ($data->isInitialized('headers') && null !== $data->getHeaders()) {
+        if (null !== ($data->bearer ?? null)) {
+            $dataArray['bearer'] = $data->bearer;
+        }
+        if (array_key_exists('headers', get_object_vars($data)) && null !== ($data->headers ?? null)) {
             $values = [];
-            foreach ($data->getHeaders() as $value) {
+            foreach ($data->headers as $value) {
                 $values[] = $value;
             }
             $dataArray['headers'] = $values;
         }
-        $dataArray['signature'] = $data->getSignature();
-        if ($data->isInitialized('signedBy') && null !== $data->getSignedBy()) {
-            $dataArray['signedBy'] = $data->getSignedBy();
+        if (null !== ($data->signature ?? null)) {
+            $dataArray['signature'] = $data->signature;
         }
-        if ($data->isInitialized('target') && null !== $data->getTarget()) {
-            $dataArray['target'] = $data->getTarget();
+        if (array_key_exists('signedBy', get_object_vars($data)) && null !== ($data->signedBy ?? null)) {
+            $dataArray['signedBy'] = $data->signedBy;
         }
-        if ($data->isInitialized('timestamp') && null !== $data->getTimestamp()) {
-            $dataArray['timestamp'] = $data->getTimestamp();
+        if (array_key_exists('target', get_object_vars($data)) && null !== ($data->target ?? null)) {
+            $dataArray['target'] = $data->target;
         }
-        if ($data->isInitialized('unsignedReason') && null !== $data->getUnsignedReason()) {
-            $dataArray['unsignedReason'] = $data->getUnsignedReason();
+        if (array_key_exists('timestamp', get_object_vars($data)) && null !== ($data->timestamp ?? null)) {
+            $dataArray['timestamp'] = $data->timestamp;
+        }
+        if (array_key_exists('unsignedReason', get_object_vars($data)) && null !== ($data->unsignedReason ?? null)) {
+            $dataArray['unsignedReason'] = $data->unsignedReason;
         }
         return $dataArray;
     }

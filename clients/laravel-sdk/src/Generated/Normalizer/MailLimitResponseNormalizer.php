@@ -29,78 +29,81 @@ class MailLimitResponseNormalizer implements DenormalizerInterface, NormalizerIn
     {
         $object = new \Logres\Generated\Model\MailLimitResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\MailLimitResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('action', $data) && $data['action'] !== null) {
-            $object->setAction($data['action']);
+            $object->action = $data['action'];
         }
-        elseif (\array_key_exists('action', $data) && $data['action'] === null) {
-            $object->setAction(null);
+        elseif (\array_key_exists('action', $data)) {
+            $object->action = null;
         }
         if (\array_key_exists('applicationId', $data) && $data['applicationId'] !== null) {
-            $object->setApplicationId($data['applicationId']);
+            $object->applicationId = $data['applicationId'];
         }
-        elseif (\array_key_exists('applicationId', $data) && $data['applicationId'] === null) {
-            $object->setApplicationId(null);
+        elseif (\array_key_exists('applicationId', $data)) {
+            $object->applicationId = null;
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
-            $object->setClientId($data['clientId']);
+            $object->clientId = $data['clientId'];
         }
-        elseif (\array_key_exists('clientId', $data) && $data['clientId'] === null) {
-            $object->setClientId(null);
+        elseif (\array_key_exists('clientId', $data)) {
+            $object->clientId = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('level', $data) && $data['level'] !== null) {
-            $object->setLevel($data['level']);
+            $object->level = $data['level'];
         }
-        elseif (\array_key_exists('level', $data) && $data['level'] === null) {
-            $object->setLevel(null);
+        elseif (\array_key_exists('level', $data)) {
+            $object->level = null;
         }
         if (\array_key_exists('perDay', $data) && $data['perDay'] !== null) {
-            $object->setPerDay($data['perDay']);
+            $object->perDay = $data['perDay'];
         }
-        elseif (\array_key_exists('perDay', $data) && $data['perDay'] === null) {
-            $object->setPerDay(null);
+        elseif (\array_key_exists('perDay', $data)) {
+            $object->perDay = null;
         }
         if (\array_key_exists('perHour', $data) && $data['perHour'] !== null) {
-            $object->setPerHour($data['perHour']);
+            $object->perHour = $data['perHour'];
         }
-        elseif (\array_key_exists('perHour', $data) && $data['perHour'] === null) {
-            $object->setPerHour(null);
+        elseif (\array_key_exists('perHour', $data)) {
+            $object->perHour = null;
         }
         if (\array_key_exists('perMonth', $data) && $data['perMonth'] !== null) {
-            $object->setPerMonth($data['perMonth']);
+            $object->perMonth = $data['perMonth'];
         }
-        elseif (\array_key_exists('perMonth', $data) && $data['perMonth'] === null) {
-            $object->setPerMonth(null);
+        elseif (\array_key_exists('perMonth', $data)) {
+            $object->perMonth = null;
         }
         if (\array_key_exists('subdomain', $data) && $data['subdomain'] !== null) {
-            $object->setSubdomain($data['subdomain']);
+            $object->subdomain = $data['subdomain'];
         }
-        elseif (\array_key_exists('subdomain', $data) && $data['subdomain'] === null) {
-            $object->setSubdomain(null);
+        elseif (\array_key_exists('subdomain', $data)) {
+            $object->subdomain = null;
         }
         if (\array_key_exists('typeId', $data) && $data['typeId'] !== null) {
-            $object->setTypeId($data['typeId']);
+            $object->typeId = $data['typeId'];
         }
-        elseif (\array_key_exists('typeId', $data) && $data['typeId'] === null) {
-            $object->setTypeId(null);
+        elseif (\array_key_exists('typeId', $data)) {
+            $object->typeId = null;
         }
         if (\array_key_exists('updatedAt', $data) && $data['updatedAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['updatedAt']);
             if (false === $date) {
-                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
+                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
                     try {
                         $date = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
@@ -110,35 +113,61 @@ class MailLimitResponseNormalizer implements DenormalizerInterface, NormalizerIn
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setUpdatedAt($date);
+            $object->updatedAt = $date;
         }
-        elseif (\array_key_exists('updatedAt', $data) && $data['updatedAt'] === null) {
-            $object->setUpdatedAt(null);
+        elseif (\array_key_exists('updatedAt', $data)) {
+            $object->updatedAt = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['action'] = $data->getAction();
-        if ($data->isInitialized('applicationId') && null !== $data->getApplicationId()) {
-            $dataArray['applicationId'] = $data->getApplicationId();
+        if (null !== ($data->action ?? null)) {
+            $dataArray['action'] = $data->action;
         }
-        if ($data->isInitialized('clientId') && null !== $data->getClientId()) {
-            $dataArray['clientId'] = $data->getClientId();
+        if (array_key_exists('applicationId', get_object_vars($data)) && null !== ($data->applicationId ?? null)) {
+            $dataArray['applicationId'] = $data->applicationId;
         }
-        $dataArray['id'] = $data->getId();
-        $dataArray['level'] = $data->getLevel();
-        $dataArray['perDay'] = $data->getPerDay();
-        $dataArray['perHour'] = $data->getPerHour();
-        $dataArray['perMonth'] = $data->getPerMonth();
-        if ($data->isInitialized('subdomain') && null !== $data->getSubdomain()) {
-            $dataArray['subdomain'] = $data->getSubdomain();
+        if (array_key_exists('clientId', get_object_vars($data)) && null !== ($data->clientId ?? null)) {
+            $dataArray['clientId'] = $data->clientId;
         }
-        if ($data->isInitialized('typeId') && null !== $data->getTypeId()) {
-            $dataArray['typeId'] = $data->getTypeId();
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
         }
-        $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->level ?? null)) {
+            $dataArray['level'] = $data->level;
+        }
+        if (array_key_exists('perDay', get_object_vars($data))) {
+            if (null !== $data->perDay) {
+                $dataArray['perDay'] = $data->perDay;
+            } else {
+                $dataArray['perDay'] = null;
+            }
+        }
+        if (array_key_exists('perHour', get_object_vars($data))) {
+            if (null !== $data->perHour) {
+                $dataArray['perHour'] = $data->perHour;
+            } else {
+                $dataArray['perHour'] = null;
+            }
+        }
+        if (array_key_exists('perMonth', get_object_vars($data))) {
+            if (null !== $data->perMonth) {
+                $dataArray['perMonth'] = $data->perMonth;
+            } else {
+                $dataArray['perMonth'] = null;
+            }
+        }
+        if (array_key_exists('subdomain', get_object_vars($data)) && null !== ($data->subdomain ?? null)) {
+            $dataArray['subdomain'] = $data->subdomain;
+        }
+        if (array_key_exists('typeId', get_object_vars($data)) && null !== ($data->typeId ?? null)) {
+            $dataArray['typeId'] = $data->typeId;
+        }
+        if (null !== ($data->updatedAt ?? null)) {
+            $dataArray['updatedAt'] = $data->updatedAt->format('000000' === $data->updatedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

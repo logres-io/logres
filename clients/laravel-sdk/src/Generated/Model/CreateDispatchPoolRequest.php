@@ -8,69 +8,63 @@ class CreateDispatchPoolRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * Pool code (lowercase, alphanumeric, hyphens)
      *
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * Max concurrent dispatches (default 10)
      *
      * @var int|null
      */
-    protected $concurrency;
+    public ?int $concurrency;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * Messages per minute (nil = no rate limit)
      *
      * @var int|null
      */
-    protected $rateLimit;
+    public ?int $rateLimit;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'clientId' => 'clientId', 'code' => 'code', 'concurrency' => 'concurrency', 'description' => 'description', 'name' => 'name', 'rateLimit' => 'rateLimit'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -78,61 +72,47 @@ class CreateDispatchPoolRequest implements AdditionalPropertiesInterface
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
-     * Pool code (lowercase, alphanumeric, hyphens)
-     *
      * @return string|null
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
-     * Pool code (lowercase, alphanumeric, hyphens)
-     *
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
-     * Max concurrent dispatches (default 10)
-     *
      * @return int|null
      */
     public function getConcurrency(): ?int
     {
-        return $this->concurrency;
+        return $this->concurrency ?? null;
     }
     /**
-     * Max concurrent dispatches (default 10)
-     *
      * @param int|null $concurrency
-     *
-     * @return self
      */
     public function setConcurrency(?int $concurrency): self
     {
-        $this->initialized['concurrency'] = true;
         $this->concurrency = $concurrency;
+
         return $this;
     }
     /**
@@ -140,17 +120,15 @@ class CreateDispatchPoolRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -158,43 +136,31 @@ class CreateDispatchPoolRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Messages per minute (nil = no rate limit)
-     *
      * @return int|null
      */
     public function getRateLimit(): ?int
     {
-        return $this->rateLimit;
+        return $this->rateLimit ?? null;
     }
     /**
-     * Messages per minute (nil = no rate limit)
-     *
      * @param int|null $rateLimit
-     *
-     * @return self
      */
     public function setRateLimit(?int $rateLimit): self
     {
-        $this->initialized['rateLimit'] = true;
         $this->rateLimit = $rateLimit;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'code' => ['code', 'getCode', 'setCode'], 'concurrency' => ['concurrency', 'getConcurrency', 'setConcurrency'], 'description' => ['description', 'getDescription', 'setDescription'], 'name' => ['name', 'getName', 'setName'], 'rateLimit' => ['rateLimit', 'getRateLimit', 'setRateLimit']];
     }
 }

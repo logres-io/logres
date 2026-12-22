@@ -8,299 +8,251 @@ class PutFieldPolicyRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Let a badge sign in without a PIN on an enrolled device (default false)
      *
      * @var bool|null
      */
-    protected $badgeOnlyLogin;
+    public ?bool $badgeOnlyLogin;
     /**
      * softLockThreshold to 50 (default 10)
      *
      * @var int|null
      */
-    protected $hardLockThreshold;
+    public ?int $hardLockThreshold;
     /**
      * 300 to 43200 (default 14400)
      *
      * @var int|null
      */
-    protected $impersonationMaxSecs;
+    public ?int $impersonationMaxSecs;
     /**
      * 60 to 86400 (default 7200)
      *
      * @var int|null
      */
-    protected $personalIdleSecs;
+    public ?int $personalIdleSecs;
     /**
      * Field-worker photos for this client (default true). False hides them: none can be set and none is shown, but the stored photos are kept (DELETE /api/field-policies/{clientId}/photos deletes them)
      *
      * @var bool|null
      */
-    protected $photosEnabled;
+    public ?bool $photosEnabled;
     /**
      * 4 to 12 (default 6)
      *
      * @var int|null
      */
-    protected $pinMinLength;
+    public ?int $pinMinLength;
     /**
      * 0 to 90 (default 0): the days an unlock key signs a worker in after they last entered their PIN on the device; 0 forces no periodic PIN
      *
      * @var int|null
      */
-    protected $pinReauthDays;
+    public ?int $pinReauthDays;
     /**
      * @var bool|null
      */
-    protected $requireAttestation;
+    public ?bool $requireAttestation;
     /**
      * Refuse sign-in from a key that is not an enrolled device (default false)
      *
      * @var bool|null
      */
-    protected $requireEnrolledDevice;
+    public ?bool $requireEnrolledDevice;
     /**
      * 60 to 86400 (default 900)
      *
      * @var int|null
      */
-    protected $sharedIdleSecs;
+    public ?int $sharedIdleSecs;
     /**
      * 3600 to 86400 (default 50400)
      *
      * @var int|null
      */
-    protected $shiftMaxSecs;
+    public ?int $shiftMaxSecs;
     /**
      * 30 to 86400 (default 900)
      *
      * @var int|null
      */
-    protected $softLockSecs;
+    public ?int $softLockSecs;
     /**
      * 1 to 20 (default 5)
      *
      * @var int|null
      */
-    protected $softLockThreshold;
+    public ?int $softLockThreshold;
     /**
      * 60 to 86400 (default 900)
      *
      * @var int|null
      */
-    protected $unenrolledIdleSecs;
+    public ?int $unenrolledIdleSecs;
     /**
      * NONE (default): an unlock key's attestation is recorded, not enforced. REQUIRED: only a key with a trusted Android key attestation (secure hardware, strong biometric for every use) may be registered; needs FC_FIELD_ATTESTATION_ROOTS, and switching to it revokes the client's keys that do not meet it
      *
      * @var string|null
      */
-    protected $unlockKeyAttestation;
+    public ?string $unlockKeyAttestation;
     /**
      * Let a worker register an unlock key on a PERSONAL device and sign in again with a fingerprint or face (default false). Switching it off revokes every unlock key of the client
      *
      * @var bool|null
      */
-    protected $unlockKeysEnabled;
+    public ?bool $unlockKeysEnabled;
     /**
      * Digits after the three letters of a worker code the platform generates, 3 to 6 (default 3); applies to codes generated afterwards only
      *
      * @var int|null
      */
-    protected $workerCodeDigits;
+    public ?int $workerCodeDigits;
     /**
      * Let a signed-in worker set and remove their own photo from the device (default false)
      *
      * @var bool|null
      */
-    protected $workerMaySetOwnPhoto;
+    public ?bool $workerMaySetOwnPhoto;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'badgeOnlyLogin' => 'badgeOnlyLogin', 'hardLockThreshold' => 'hardLockThreshold', 'impersonationMaxSecs' => 'impersonationMaxSecs', 'personalIdleSecs' => 'personalIdleSecs', 'photosEnabled' => 'photosEnabled', 'pinMinLength' => 'pinMinLength', 'pinReauthDays' => 'pinReauthDays', 'requireAttestation' => 'requireAttestation', 'requireEnrolledDevice' => 'requireEnrolledDevice', 'sharedIdleSecs' => 'sharedIdleSecs', 'shiftMaxSecs' => 'shiftMaxSecs', 'softLockSecs' => 'softLockSecs', 'softLockThreshold' => 'softLockThreshold', 'unenrolledIdleSecs' => 'unenrolledIdleSecs', 'unlockKeyAttestation' => 'unlockKeyAttestation', 'unlockKeysEnabled' => 'unlockKeysEnabled', 'workerCodeDigits' => 'workerCodeDigits', 'workerMaySetOwnPhoto' => 'workerMaySetOwnPhoto'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Let a badge sign in without a PIN on an enrolled device (default false)
-     *
      * @return bool|null
      */
     public function getBadgeOnlyLogin(): ?bool
     {
-        return $this->badgeOnlyLogin;
+        return $this->badgeOnlyLogin ?? null;
     }
     /**
-     * Let a badge sign in without a PIN on an enrolled device (default false)
-     *
      * @param bool|null $badgeOnlyLogin
-     *
-     * @return self
      */
     public function setBadgeOnlyLogin(?bool $badgeOnlyLogin): self
     {
-        $this->initialized['badgeOnlyLogin'] = true;
         $this->badgeOnlyLogin = $badgeOnlyLogin;
+
         return $this;
     }
     /**
-     * softLockThreshold to 50 (default 10)
-     *
      * @return int|null
      */
     public function getHardLockThreshold(): ?int
     {
-        return $this->hardLockThreshold;
+        return $this->hardLockThreshold ?? null;
     }
     /**
-     * softLockThreshold to 50 (default 10)
-     *
      * @param int|null $hardLockThreshold
-     *
-     * @return self
      */
     public function setHardLockThreshold(?int $hardLockThreshold): self
     {
-        $this->initialized['hardLockThreshold'] = true;
         $this->hardLockThreshold = $hardLockThreshold;
+
         return $this;
     }
     /**
-     * 300 to 43200 (default 14400)
-     *
      * @return int|null
      */
     public function getImpersonationMaxSecs(): ?int
     {
-        return $this->impersonationMaxSecs;
+        return $this->impersonationMaxSecs ?? null;
     }
     /**
-     * 300 to 43200 (default 14400)
-     *
      * @param int|null $impersonationMaxSecs
-     *
-     * @return self
      */
     public function setImpersonationMaxSecs(?int $impersonationMaxSecs): self
     {
-        $this->initialized['impersonationMaxSecs'] = true;
         $this->impersonationMaxSecs = $impersonationMaxSecs;
+
         return $this;
     }
     /**
-     * 60 to 86400 (default 7200)
-     *
      * @return int|null
      */
     public function getPersonalIdleSecs(): ?int
     {
-        return $this->personalIdleSecs;
+        return $this->personalIdleSecs ?? null;
     }
     /**
-     * 60 to 86400 (default 7200)
-     *
      * @param int|null $personalIdleSecs
-     *
-     * @return self
      */
     public function setPersonalIdleSecs(?int $personalIdleSecs): self
     {
-        $this->initialized['personalIdleSecs'] = true;
         $this->personalIdleSecs = $personalIdleSecs;
+
         return $this;
     }
     /**
-     * Field-worker photos for this client (default true). False hides them: none can be set and none is shown, but the stored photos are kept (DELETE /api/field-policies/{clientId}/photos deletes them)
-     *
      * @return bool|null
      */
     public function getPhotosEnabled(): ?bool
     {
-        return $this->photosEnabled;
+        return $this->photosEnabled ?? null;
     }
     /**
-     * Field-worker photos for this client (default true). False hides them: none can be set and none is shown, but the stored photos are kept (DELETE /api/field-policies/{clientId}/photos deletes them)
-     *
      * @param bool|null $photosEnabled
-     *
-     * @return self
      */
     public function setPhotosEnabled(?bool $photosEnabled): self
     {
-        $this->initialized['photosEnabled'] = true;
         $this->photosEnabled = $photosEnabled;
+
         return $this;
     }
     /**
-     * 4 to 12 (default 6)
-     *
      * @return int|null
      */
     public function getPinMinLength(): ?int
     {
-        return $this->pinMinLength;
+        return $this->pinMinLength ?? null;
     }
     /**
-     * 4 to 12 (default 6)
-     *
      * @param int|null $pinMinLength
-     *
-     * @return self
      */
     public function setPinMinLength(?int $pinMinLength): self
     {
-        $this->initialized['pinMinLength'] = true;
         $this->pinMinLength = $pinMinLength;
+
         return $this;
     }
     /**
-     * 0 to 90 (default 0): the days an unlock key signs a worker in after they last entered their PIN on the device; 0 forces no periodic PIN
-     *
      * @return int|null
      */
     public function getPinReauthDays(): ?int
     {
-        return $this->pinReauthDays;
+        return $this->pinReauthDays ?? null;
     }
     /**
-     * 0 to 90 (default 0): the days an unlock key signs a worker in after they last entered their PIN on the device; 0 forces no periodic PIN
-     *
      * @param int|null $pinReauthDays
-     *
-     * @return self
      */
     public function setPinReauthDays(?int $pinReauthDays): self
     {
-        $this->initialized['pinReauthDays'] = true;
         $this->pinReauthDays = $pinReauthDays;
+
         return $this;
     }
     /**
@@ -308,241 +260,175 @@ class PutFieldPolicyRequest implements AdditionalPropertiesInterface
      */
     public function getRequireAttestation(): ?bool
     {
-        return $this->requireAttestation;
+        return $this->requireAttestation ?? null;
     }
     /**
      * @param bool|null $requireAttestation
-     *
-     * @return self
      */
     public function setRequireAttestation(?bool $requireAttestation): self
     {
-        $this->initialized['requireAttestation'] = true;
         $this->requireAttestation = $requireAttestation;
+
         return $this;
     }
     /**
-     * Refuse sign-in from a key that is not an enrolled device (default false)
-     *
      * @return bool|null
      */
     public function getRequireEnrolledDevice(): ?bool
     {
-        return $this->requireEnrolledDevice;
+        return $this->requireEnrolledDevice ?? null;
     }
     /**
-     * Refuse sign-in from a key that is not an enrolled device (default false)
-     *
      * @param bool|null $requireEnrolledDevice
-     *
-     * @return self
      */
     public function setRequireEnrolledDevice(?bool $requireEnrolledDevice): self
     {
-        $this->initialized['requireEnrolledDevice'] = true;
         $this->requireEnrolledDevice = $requireEnrolledDevice;
+
         return $this;
     }
     /**
-     * 60 to 86400 (default 900)
-     *
      * @return int|null
      */
     public function getSharedIdleSecs(): ?int
     {
-        return $this->sharedIdleSecs;
+        return $this->sharedIdleSecs ?? null;
     }
     /**
-     * 60 to 86400 (default 900)
-     *
      * @param int|null $sharedIdleSecs
-     *
-     * @return self
      */
     public function setSharedIdleSecs(?int $sharedIdleSecs): self
     {
-        $this->initialized['sharedIdleSecs'] = true;
         $this->sharedIdleSecs = $sharedIdleSecs;
+
         return $this;
     }
     /**
-     * 3600 to 86400 (default 50400)
-     *
      * @return int|null
      */
     public function getShiftMaxSecs(): ?int
     {
-        return $this->shiftMaxSecs;
+        return $this->shiftMaxSecs ?? null;
     }
     /**
-     * 3600 to 86400 (default 50400)
-     *
      * @param int|null $shiftMaxSecs
-     *
-     * @return self
      */
     public function setShiftMaxSecs(?int $shiftMaxSecs): self
     {
-        $this->initialized['shiftMaxSecs'] = true;
         $this->shiftMaxSecs = $shiftMaxSecs;
+
         return $this;
     }
     /**
-     * 30 to 86400 (default 900)
-     *
      * @return int|null
      */
     public function getSoftLockSecs(): ?int
     {
-        return $this->softLockSecs;
+        return $this->softLockSecs ?? null;
     }
     /**
-     * 30 to 86400 (default 900)
-     *
      * @param int|null $softLockSecs
-     *
-     * @return self
      */
     public function setSoftLockSecs(?int $softLockSecs): self
     {
-        $this->initialized['softLockSecs'] = true;
         $this->softLockSecs = $softLockSecs;
+
         return $this;
     }
     /**
-     * 1 to 20 (default 5)
-     *
      * @return int|null
      */
     public function getSoftLockThreshold(): ?int
     {
-        return $this->softLockThreshold;
+        return $this->softLockThreshold ?? null;
     }
     /**
-     * 1 to 20 (default 5)
-     *
      * @param int|null $softLockThreshold
-     *
-     * @return self
      */
     public function setSoftLockThreshold(?int $softLockThreshold): self
     {
-        $this->initialized['softLockThreshold'] = true;
         $this->softLockThreshold = $softLockThreshold;
+
         return $this;
     }
     /**
-     * 60 to 86400 (default 900)
-     *
      * @return int|null
      */
     public function getUnenrolledIdleSecs(): ?int
     {
-        return $this->unenrolledIdleSecs;
+        return $this->unenrolledIdleSecs ?? null;
     }
     /**
-     * 60 to 86400 (default 900)
-     *
      * @param int|null $unenrolledIdleSecs
-     *
-     * @return self
      */
     public function setUnenrolledIdleSecs(?int $unenrolledIdleSecs): self
     {
-        $this->initialized['unenrolledIdleSecs'] = true;
         $this->unenrolledIdleSecs = $unenrolledIdleSecs;
+
         return $this;
     }
     /**
-     * NONE (default): an unlock key's attestation is recorded, not enforced. REQUIRED: only a key with a trusted Android key attestation (secure hardware, strong biometric for every use) may be registered; needs FC_FIELD_ATTESTATION_ROOTS, and switching to it revokes the client's keys that do not meet it
-     *
      * @return string|null
      */
     public function getUnlockKeyAttestation(): ?string
     {
-        return $this->unlockKeyAttestation;
+        return $this->unlockKeyAttestation ?? null;
     }
     /**
-     * NONE (default): an unlock key's attestation is recorded, not enforced. REQUIRED: only a key with a trusted Android key attestation (secure hardware, strong biometric for every use) may be registered; needs FC_FIELD_ATTESTATION_ROOTS, and switching to it revokes the client's keys that do not meet it
-     *
      * @param string|null $unlockKeyAttestation
-     *
-     * @return self
      */
     public function setUnlockKeyAttestation(?string $unlockKeyAttestation): self
     {
-        $this->initialized['unlockKeyAttestation'] = true;
         $this->unlockKeyAttestation = $unlockKeyAttestation;
+
         return $this;
     }
     /**
-     * Let a worker register an unlock key on a PERSONAL device and sign in again with a fingerprint or face (default false). Switching it off revokes every unlock key of the client
-     *
      * @return bool|null
      */
     public function getUnlockKeysEnabled(): ?bool
     {
-        return $this->unlockKeysEnabled;
+        return $this->unlockKeysEnabled ?? null;
     }
     /**
-     * Let a worker register an unlock key on a PERSONAL device and sign in again with a fingerprint or face (default false). Switching it off revokes every unlock key of the client
-     *
      * @param bool|null $unlockKeysEnabled
-     *
-     * @return self
      */
     public function setUnlockKeysEnabled(?bool $unlockKeysEnabled): self
     {
-        $this->initialized['unlockKeysEnabled'] = true;
         $this->unlockKeysEnabled = $unlockKeysEnabled;
+
         return $this;
     }
     /**
-     * Digits after the three letters of a worker code the platform generates, 3 to 6 (default 3); applies to codes generated afterwards only
-     *
      * @return int|null
      */
     public function getWorkerCodeDigits(): ?int
     {
-        return $this->workerCodeDigits;
+        return $this->workerCodeDigits ?? null;
     }
     /**
-     * Digits after the three letters of a worker code the platform generates, 3 to 6 (default 3); applies to codes generated afterwards only
-     *
      * @param int|null $workerCodeDigits
-     *
-     * @return self
      */
     public function setWorkerCodeDigits(?int $workerCodeDigits): self
     {
-        $this->initialized['workerCodeDigits'] = true;
         $this->workerCodeDigits = $workerCodeDigits;
+
         return $this;
     }
     /**
-     * Let a signed-in worker set and remove their own photo from the device (default false)
-     *
      * @return bool|null
      */
     public function getWorkerMaySetOwnPhoto(): ?bool
     {
-        return $this->workerMaySetOwnPhoto;
+        return $this->workerMaySetOwnPhoto ?? null;
     }
     /**
-     * Let a signed-in worker set and remove their own photo from the device (default false)
-     *
      * @param bool|null $workerMaySetOwnPhoto
-     *
-     * @return self
      */
     public function setWorkerMaySetOwnPhoto(?bool $workerMaySetOwnPhoto): self
     {
-        $this->initialized['workerMaySetOwnPhoto'] = true;
         $this->workerMaySetOwnPhoto = $workerMaySetOwnPhoto;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'badgeOnlyLogin' => ['badgeOnlyLogin', 'getBadgeOnlyLogin', 'setBadgeOnlyLogin'], 'hardLockThreshold' => ['hardLockThreshold', 'getHardLockThreshold', 'setHardLockThreshold'], 'impersonationMaxSecs' => ['impersonationMaxSecs', 'getImpersonationMaxSecs', 'setImpersonationMaxSecs'], 'personalIdleSecs' => ['personalIdleSecs', 'getPersonalIdleSecs', 'setPersonalIdleSecs'], 'photosEnabled' => ['photosEnabled', 'getPhotosEnabled', 'setPhotosEnabled'], 'pinMinLength' => ['pinMinLength', 'getPinMinLength', 'setPinMinLength'], 'pinReauthDays' => ['pinReauthDays', 'getPinReauthDays', 'setPinReauthDays'], 'requireAttestation' => ['requireAttestation', 'getRequireAttestation', 'setRequireAttestation'], 'requireEnrolledDevice' => ['requireEnrolledDevice', 'getRequireEnrolledDevice', 'setRequireEnrolledDevice'], 'sharedIdleSecs' => ['sharedIdleSecs', 'getSharedIdleSecs', 'setSharedIdleSecs'], 'shiftMaxSecs' => ['shiftMaxSecs', 'getShiftMaxSecs', 'setShiftMaxSecs'], 'softLockSecs' => ['softLockSecs', 'getSoftLockSecs', 'setSoftLockSecs'], 'softLockThreshold' => ['softLockThreshold', 'getSoftLockThreshold', 'setSoftLockThreshold'], 'unenrolledIdleSecs' => ['unenrolledIdleSecs', 'getUnenrolledIdleSecs', 'setUnenrolledIdleSecs'], 'unlockKeyAttestation' => ['unlockKeyAttestation', 'getUnlockKeyAttestation', 'setUnlockKeyAttestation'], 'unlockKeysEnabled' => ['unlockKeysEnabled', 'getUnlockKeysEnabled', 'setUnlockKeysEnabled'], 'workerCodeDigits' => ['workerCodeDigits', 'getWorkerCodeDigits', 'setWorkerCodeDigits'], 'workerMaySetOwnPhoto' => ['workerMaySetOwnPhoto', 'getWorkerMaySetOwnPhoto', 'setWorkerMaySetOwnPhoto']];
     }
 }

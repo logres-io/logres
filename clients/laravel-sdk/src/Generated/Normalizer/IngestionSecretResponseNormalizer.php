@@ -29,51 +29,61 @@ class IngestionSecretResponseNormalizer implements DenormalizerInterface, Normal
     {
         $object = new \Logres\Generated\Model\IngestionSecretResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionSecretResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('bound', $data) && \is_int($data['bound'])) {
             $data['bound'] = (bool) $data['bound'];
         }
         if (\array_key_exists('bound', $data) && $data['bound'] !== null) {
-            $object->setBound($data['bound']);
+            $object->bound = $data['bound'];
         }
-        elseif (\array_key_exists('bound', $data) && $data['bound'] === null) {
-            $object->setBound(null);
+        elseif (\array_key_exists('bound', $data)) {
+            $object->bound = null;
         }
         if (\array_key_exists('fetches', $data) && $data['fetches'] !== null) {
             $values = [];
             foreach ($data['fetches'] as $value) {
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\IngestionSecretFetchResponse::class, 'json', $context);
             }
-            $object->setFetches($values);
+            $object->fetches = $values;
         }
-        elseif (\array_key_exists('fetches', $data) && $data['fetches'] === null) {
-            $object->setFetches(null);
+        elseif (\array_key_exists('fetches', $data)) {
+            $object->fetches = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['bound'] = $data->getBound();
-        $values = [];
-        foreach ($data->getFetches() as $value) {
-            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+        if (null !== ($data->bound ?? null)) {
+            $dataArray['bound'] = $data->bound;
         }
-        $dataArray['fetches'] = $values;
-        $dataArray['name'] = $data->getName();
+        if (null !== ($data->fetches ?? null)) {
+            $values = [];
+            foreach ($data->fetches as $value) {
+                $normalized = $value === null ? null : $this->normalizer->normalize($value, 'json', $context);
+                $values[] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+            }
+            $dataArray['fetches'] = $values;
+        }
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

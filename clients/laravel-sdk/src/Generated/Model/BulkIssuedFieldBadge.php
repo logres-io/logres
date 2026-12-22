@@ -5,49 +5,43 @@ namespace Logres\Generated\Model;
 class BulkIssuedFieldBadge
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var FieldBadgeResponse|null
      */
-    protected $badge;
+    public ?FieldBadgeResponse $badge;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var string|null
      */
-    protected $token;
+    public ?string $token;
     /**
      * @var string|null
      */
-    protected $workerCode;
+    public ?string $workerCode;
     /**
      * @var string|null
      */
-    protected $workerId;
+    public ?string $workerId;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return FieldBadgeResponse|null
      */
-    public function getBadge(): ?FieldBadgeResponse
+    public function getBadge(): ?\Logres\Generated\Model\FieldBadgeResponse
     {
-        return $this->badge;
+        return $this->badge ?? null;
     }
     /**
      * @param FieldBadgeResponse|null $badge
-     *
-     * @return self
      */
-    public function setBadge(?FieldBadgeResponse $badge): self
+    public function setBadge(?\Logres\Generated\Model\FieldBadgeResponse $badge): self
     {
-        $this->initialized['badge'] = true;
         $this->badge = $badge;
+
         return $this;
     }
     /**
@@ -55,17 +49,15 @@ class BulkIssuedFieldBadge
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -73,17 +65,15 @@ class BulkIssuedFieldBadge
      */
     public function getToken(): ?string
     {
-        return $this->token;
+        return $this->token ?? null;
     }
     /**
      * @param string|null $token
-     *
-     * @return self
      */
     public function setToken(?string $token): self
     {
-        $this->initialized['token'] = true;
         $this->token = $token;
+
         return $this;
     }
     /**
@@ -91,17 +81,15 @@ class BulkIssuedFieldBadge
      */
     public function getWorkerCode(): ?string
     {
-        return $this->workerCode;
+        return $this->workerCode ?? null;
     }
     /**
      * @param string|null $workerCode
-     *
-     * @return self
      */
     public function setWorkerCode(?string $workerCode): self
     {
-        $this->initialized['workerCode'] = true;
         $this->workerCode = $workerCode;
+
         return $this;
     }
     /**
@@ -109,17 +97,15 @@ class BulkIssuedFieldBadge
      */
     public function getWorkerId(): ?string
     {
-        return $this->workerId;
+        return $this->workerId ?? null;
     }
     /**
      * @param string|null $workerId
-     *
-     * @return self
      */
     public function setWorkerId(?string $workerId): self
     {
-        $this->initialized['workerId'] = true;
         $this->workerId = $workerId;
+
         return $this;
     }
 }

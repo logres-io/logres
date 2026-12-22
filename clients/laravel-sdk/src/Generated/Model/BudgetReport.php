@@ -5,65 +5,59 @@ namespace Logres\Generated\Model;
 class BudgetReport
 {
     /**
-     * @var array
+     * @var int|null
      */
-    protected $initialized = [];
+    public ?int $budgetBytes;
+    /**
+     * @var int|null
+     */
+    public ?int $compiledBytes;
+    /**
+     * @var int|null
+     */
+    public ?int $evictions;
+    /**
+     * @var int|null
+     */
+    public ?int $limitBytes;
+    /**
+     * @var int|null
+     */
+    public ?int $linearBytes;
+    /**
+     * @var int|null
+     */
+    public ?int $loaded;
+    /**
+     * @var int|null
+     */
+    public ?int $refused;
+    /**
+     * @var int|null
+     */
+    public ?int $reserveBytes;
+    /**
+     * @var int|null
+     */
+    public ?int $rssBytes;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var int|null
-     */
-    protected $budgetBytes;
-    /**
-     * @var int|null
-     */
-    protected $compiledBytes;
-    /**
-     * @var int|null
-     */
-    protected $evictions;
-    /**
-     * @var int|null
-     */
-    protected $limitBytes;
-    /**
-     * @var int|null
-     */
-    protected $linearBytes;
-    /**
-     * @var int|null
-     */
-    protected $loaded;
-    /**
-     * @var int|null
-     */
-    protected $refused;
-    /**
-     * @var int|null
-     */
-    protected $reserveBytes;
-    /**
-     * @var int|null
-     */
-    protected $rssBytes;
     /**
      * @return int|null
      */
     public function getBudgetBytes(): ?int
     {
-        return $this->budgetBytes;
+        return $this->budgetBytes ?? null;
     }
     /**
      * @param int|null $budgetBytes
-     *
-     * @return self
      */
     public function setBudgetBytes(?int $budgetBytes): self
     {
-        $this->initialized['budgetBytes'] = true;
         $this->budgetBytes = $budgetBytes;
+
         return $this;
     }
     /**
@@ -71,17 +65,15 @@ class BudgetReport
      */
     public function getCompiledBytes(): ?int
     {
-        return $this->compiledBytes;
+        return $this->compiledBytes ?? null;
     }
     /**
      * @param int|null $compiledBytes
-     *
-     * @return self
      */
     public function setCompiledBytes(?int $compiledBytes): self
     {
-        $this->initialized['compiledBytes'] = true;
         $this->compiledBytes = $compiledBytes;
+
         return $this;
     }
     /**
@@ -89,17 +81,15 @@ class BudgetReport
      */
     public function getEvictions(): ?int
     {
-        return $this->evictions;
+        return $this->evictions ?? null;
     }
     /**
      * @param int|null $evictions
-     *
-     * @return self
      */
     public function setEvictions(?int $evictions): self
     {
-        $this->initialized['evictions'] = true;
         $this->evictions = $evictions;
+
         return $this;
     }
     /**
@@ -107,17 +97,15 @@ class BudgetReport
      */
     public function getLimitBytes(): ?int
     {
-        return $this->limitBytes;
+        return $this->limitBytes ?? null;
     }
     /**
      * @param int|null $limitBytes
-     *
-     * @return self
      */
     public function setLimitBytes(?int $limitBytes): self
     {
-        $this->initialized['limitBytes'] = true;
         $this->limitBytes = $limitBytes;
+
         return $this;
     }
     /**
@@ -125,17 +113,15 @@ class BudgetReport
      */
     public function getLinearBytes(): ?int
     {
-        return $this->linearBytes;
+        return $this->linearBytes ?? null;
     }
     /**
      * @param int|null $linearBytes
-     *
-     * @return self
      */
     public function setLinearBytes(?int $linearBytes): self
     {
-        $this->initialized['linearBytes'] = true;
         $this->linearBytes = $linearBytes;
+
         return $this;
     }
     /**
@@ -143,17 +129,15 @@ class BudgetReport
      */
     public function getLoaded(): ?int
     {
-        return $this->loaded;
+        return $this->loaded ?? null;
     }
     /**
      * @param int|null $loaded
-     *
-     * @return self
      */
     public function setLoaded(?int $loaded): self
     {
-        $this->initialized['loaded'] = true;
         $this->loaded = $loaded;
+
         return $this;
     }
     /**
@@ -161,17 +145,15 @@ class BudgetReport
      */
     public function getRefused(): ?int
     {
-        return $this->refused;
+        return $this->refused ?? null;
     }
     /**
      * @param int|null $refused
-     *
-     * @return self
      */
     public function setRefused(?int $refused): self
     {
-        $this->initialized['refused'] = true;
         $this->refused = $refused;
+
         return $this;
     }
     /**
@@ -179,17 +161,15 @@ class BudgetReport
      */
     public function getReserveBytes(): ?int
     {
-        return $this->reserveBytes;
+        return $this->reserveBytes ?? null;
     }
     /**
      * @param int|null $reserveBytes
-     *
-     * @return self
      */
     public function setReserveBytes(?int $reserveBytes): self
     {
-        $this->initialized['reserveBytes'] = true;
         $this->reserveBytes = $reserveBytes;
+
         return $this;
     }
     /**
@@ -197,17 +177,15 @@ class BudgetReport
      */
     public function getRssBytes(): ?int
     {
-        return $this->rssBytes;
+        return $this->rssBytes ?? null;
     }
     /**
      * @param int|null $rssBytes
-     *
-     * @return self
      */
     public function setRssBytes(?int $rssBytes): self
     {
-        $this->initialized['rssBytes'] = true;
         $this->rssBytes = $rssBytes;
+
         return $this;
     }
 }

@@ -8,51 +8,45 @@ class CreateIdpRoleMappingRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $idpRoleName;
+    /**
+     * @var string|null
+     */
+    public ?string $idpType;
+    /**
+     * @var string|null
+     */
+    public ?string $platformRoleName;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'idpRoleName' => 'idpRoleName', 'idpType' => 'idpType', 'platformRoleName' => 'platformRoleName'];
+    }
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $idpRoleName;
-    /**
-     * @var string|null
-     */
-    protected $idpType;
-    /**
-     * @var string|null
-     */
-    protected $platformRoleName;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -60,17 +54,15 @@ class CreateIdpRoleMappingRequest implements AdditionalPropertiesInterface
      */
     public function getIdpRoleName(): ?string
     {
-        return $this->idpRoleName;
+        return $this->idpRoleName ?? null;
     }
     /**
      * @param string|null $idpRoleName
-     *
-     * @return self
      */
     public function setIdpRoleName(?string $idpRoleName): self
     {
-        $this->initialized['idpRoleName'] = true;
         $this->idpRoleName = $idpRoleName;
+
         return $this;
     }
     /**
@@ -78,17 +70,15 @@ class CreateIdpRoleMappingRequest implements AdditionalPropertiesInterface
      */
     public function getIdpType(): ?string
     {
-        return $this->idpType;
+        return $this->idpType ?? null;
     }
     /**
      * @param string|null $idpType
-     *
-     * @return self
      */
     public function setIdpType(?string $idpType): self
     {
-        $this->initialized['idpType'] = true;
         $this->idpType = $idpType;
+
         return $this;
     }
     /**
@@ -96,21 +86,15 @@ class CreateIdpRoleMappingRequest implements AdditionalPropertiesInterface
      */
     public function getPlatformRoleName(): ?string
     {
-        return $this->platformRoleName;
+        return $this->platformRoleName ?? null;
     }
     /**
      * @param string|null $platformRoleName
-     *
-     * @return self
      */
     public function setPlatformRoleName(?string $platformRoleName): self
     {
-        $this->initialized['platformRoleName'] = true;
         $this->platformRoleName = $platformRoleName;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'idpRoleName' => ['idpRoleName', 'getIdpRoleName', 'setIdpRoleName'], 'idpType' => ['idpType', 'getIdpType', 'setIdpType'], 'platformRoleName' => ['platformRoleName', 'getPlatformRoleName', 'setPlatformRoleName']];
     }
 }

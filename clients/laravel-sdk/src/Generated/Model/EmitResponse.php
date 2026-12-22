@@ -5,43 +5,33 @@ namespace Logres\Generated\Model;
 class EmitResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $eventId;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $eventId;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -49,17 +39,15 @@ class EmitResponse
      */
     public function getEventId(): ?string
     {
-        return $this->eventId;
+        return $this->eventId ?? null;
     }
     /**
      * @param string|null $eventId
-     *
-     * @return self
      */
     public function setEventId(?string $eventId): self
     {
-        $this->initialized['eventId'] = true;
         $this->eventId = $eventId;
+
         return $this;
     }
 }

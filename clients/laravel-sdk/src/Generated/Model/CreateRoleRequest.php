@@ -8,117 +8,99 @@ class CreateRoleRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Application code (e.g. platform, iam)
      *
      * @var string|null
      */
-    protected $applicationCode;
+    public ?string $applicationCode;
     /**
      * Whether the role is managed at client scope
      *
      * @var bool|null
      */
-    protected $clientManaged;
+    public ?bool $clientManaged;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * Human-readable role name
      *
      * @var string|null
      */
-    protected $displayName;
+    public ?string $displayName;
     /**
      * Permission codes assigned to the role
      *
      * @var list<string>|null
      */
-    protected $permissions;
+    public ?array $permissions;
     /**
      * Role name within the application
      *
      * @var string|null
      */
-    protected $roleName;
+    public ?string $roleName;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'applicationCode' => 'applicationCode', 'clientManaged' => 'clientManaged', 'description' => 'description', 'displayName' => 'displayName', 'permissions' => 'permissions', 'roleName' => 'roleName'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Application code (e.g. platform, iam)
-     *
      * @return string|null
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
-     * Application code (e.g. platform, iam)
-     *
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
-     * Whether the role is managed at client scope
-     *
      * @return bool|null
      */
     public function getClientManaged(): ?bool
     {
-        return $this->clientManaged;
+        return $this->clientManaged ?? null;
     }
     /**
-     * Whether the role is managed at client scope
-     *
      * @param bool|null $clientManaged
-     *
-     * @return self
      */
     public function setClientManaged(?bool $clientManaged): self
     {
-        $this->initialized['clientManaged'] = true;
         $this->clientManaged = $clientManaged;
+
         return $this;
     }
     /**
@@ -126,87 +108,63 @@ class CreateRoleRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
-     * Human-readable role name
-     *
      * @return string|null
      */
     public function getDisplayName(): ?string
     {
-        return $this->displayName;
+        return $this->displayName ?? null;
     }
     /**
-     * Human-readable role name
-     *
      * @param string|null $displayName
-     *
-     * @return self
      */
     public function setDisplayName(?string $displayName): self
     {
-        $this->initialized['displayName'] = true;
         $this->displayName = $displayName;
+
         return $this;
     }
     /**
-     * Permission codes assigned to the role
-     *
      * @return list<string>|null
      */
     public function getPermissions(): ?array
     {
-        return $this->permissions;
+        return $this->permissions ?? null;
     }
     /**
-     * Permission codes assigned to the role
-     *
      * @param list<string>|null $permissions
-     *
-     * @return self
      */
     public function setPermissions(?array $permissions): self
     {
-        $this->initialized['permissions'] = true;
         $this->permissions = $permissions;
+
         return $this;
     }
     /**
-     * Role name within the application
-     *
      * @return string|null
      */
     public function getRoleName(): ?string
     {
-        return $this->roleName;
+        return $this->roleName ?? null;
     }
     /**
-     * Role name within the application
-     *
      * @param string|null $roleName
-     *
-     * @return self
      */
     public function setRoleName(?string $roleName): self
     {
-        $this->initialized['roleName'] = true;
         $this->roleName = $roleName;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'applicationCode' => ['applicationCode', 'getApplicationCode', 'setApplicationCode'], 'clientManaged' => ['clientManaged', 'getClientManaged', 'setClientManaged'], 'description' => ['description', 'getDescription', 'setDescription'], 'displayName' => ['displayName', 'getDisplayName', 'setDisplayName'], 'permissions' => ['permissions', 'getPermissions', 'setPermissions'], 'roleName' => ['roleName', 'getRoleName', 'setRoleName']];
     }
 }

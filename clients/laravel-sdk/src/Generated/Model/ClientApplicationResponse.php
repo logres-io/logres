@@ -5,57 +5,51 @@ namespace Logres\Generated\Model;
 class ClientApplicationResponse
 {
     /**
-     * @var array
+     * @var bool|null
      */
-    protected $initialized = [];
+    public ?bool $active;
+    /**
+     * @var string|null
+     */
+    public ?string $code;
+    /**
+     * @var string|null
+     */
+    public ?string $description;
+    /**
+     * @var bool|null
+     */
+    public ?bool $enabledForClient;
+    /**
+     * @var string|null
+     */
+    public ?string $iconUrl;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var string|null
+     */
+    public ?string $name;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var bool|null
-     */
-    protected $active;
-    /**
-     * @var string|null
-     */
-    protected $code;
-    /**
-     * @var string|null
-     */
-    protected $description;
-    /**
-     * @var bool|null
-     */
-    protected $enabledForClient;
-    /**
-     * @var string|null
-     */
-    protected $iconUrl;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var string|null
-     */
-    protected $name;
     /**
      * @return bool|null
      */
     public function getActive(): ?bool
     {
-        return $this->active;
+        return $this->active ?? null;
     }
     /**
      * @param bool|null $active
-     *
-     * @return self
      */
     public function setActive(?bool $active): self
     {
-        $this->initialized['active'] = true;
         $this->active = $active;
+
         return $this;
     }
     /**
@@ -63,17 +57,15 @@ class ClientApplicationResponse
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -81,17 +73,15 @@ class ClientApplicationResponse
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -99,17 +89,15 @@ class ClientApplicationResponse
      */
     public function getEnabledForClient(): ?bool
     {
-        return $this->enabledForClient;
+        return $this->enabledForClient ?? null;
     }
     /**
      * @param bool|null $enabledForClient
-     *
-     * @return self
      */
     public function setEnabledForClient(?bool $enabledForClient): self
     {
-        $this->initialized['enabledForClient'] = true;
         $this->enabledForClient = $enabledForClient;
+
         return $this;
     }
     /**
@@ -117,17 +105,15 @@ class ClientApplicationResponse
      */
     public function getIconUrl(): ?string
     {
-        return $this->iconUrl;
+        return $this->iconUrl ?? null;
     }
     /**
      * @param string|null $iconUrl
-     *
-     * @return self
      */
     public function setIconUrl(?string $iconUrl): self
     {
-        $this->initialized['iconUrl'] = true;
         $this->iconUrl = $iconUrl;
+
         return $this;
     }
     /**
@@ -135,17 +121,15 @@ class ClientApplicationResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -153,17 +137,15 @@ class ClientApplicationResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
 }

@@ -5,41 +5,35 @@ namespace Logres\Generated\Model;
 class AppDocsGroup
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $applicationCode;
     /**
      * @var string|null
      */
-    protected $applicationCode;
-    /**
-     * @var string|null
-     */
-    protected $applicationName;
+    public ?string $applicationName;
     /**
      * @var list<DocSummary>|null
      */
-    protected $docs;
+    public ?array $docs;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getApplicationCode(): ?string
     {
-        return $this->applicationCode;
+        return $this->applicationCode ?? null;
     }
     /**
      * @param string|null $applicationCode
-     *
-     * @return self
      */
     public function setApplicationCode(?string $applicationCode): self
     {
-        $this->initialized['applicationCode'] = true;
         $this->applicationCode = $applicationCode;
+
         return $this;
     }
     /**
@@ -47,17 +41,15 @@ class AppDocsGroup
      */
     public function getApplicationName(): ?string
     {
-        return $this->applicationName;
+        return $this->applicationName ?? null;
     }
     /**
      * @param string|null $applicationName
-     *
-     * @return self
      */
     public function setApplicationName(?string $applicationName): self
     {
-        $this->initialized['applicationName'] = true;
         $this->applicationName = $applicationName;
+
         return $this;
     }
     /**
@@ -65,17 +57,15 @@ class AppDocsGroup
      */
     public function getDocs(): ?array
     {
-        return $this->docs;
+        return $this->docs ?? null;
     }
     /**
      * @param list<DocSummary>|null $docs
-     *
-     * @return self
      */
     public function setDocs(?array $docs): self
     {
-        $this->initialized['docs'] = true;
         $this->docs = $docs;
+
         return $this;
     }
 }

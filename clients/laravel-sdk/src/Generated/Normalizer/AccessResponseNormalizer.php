@@ -29,12 +29,15 @@ class AccessResponseNormalizer implements DenormalizerInterface, NormalizerInter
     {
         $object = new \Logres\Generated\Model\AccessResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\AccessResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('canRead', $data) && \is_int($data['canRead'])) {
@@ -44,27 +47,27 @@ class AccessResponseNormalizer implements DenormalizerInterface, NormalizerInter
             $data['canWrite'] = (bool) $data['canWrite'];
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
         }
         if (\array_key_exists('canRead', $data) && $data['canRead'] !== null) {
-            $object->setCanRead($data['canRead']);
+            $object->canRead = $data['canRead'];
         }
-        elseif (\array_key_exists('canRead', $data) && $data['canRead'] === null) {
-            $object->setCanRead(null);
+        elseif (\array_key_exists('canRead', $data)) {
+            $object->canRead = null;
         }
         if (\array_key_exists('canWrite', $data) && $data['canWrite'] !== null) {
-            $object->setCanWrite($data['canWrite']);
+            $object->canWrite = $data['canWrite'];
         }
-        elseif (\array_key_exists('canWrite', $data) && $data['canWrite'] === null) {
-            $object->setCanWrite(null);
+        elseif (\array_key_exists('canWrite', $data)) {
+            $object->canWrite = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -74,34 +77,46 @@ class AccessResponseNormalizer implements DenormalizerInterface, NormalizerInter
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('roleCode', $data) && $data['roleCode'] !== null) {
-            $object->setRoleCode($data['roleCode']);
+            $object->roleCode = $data['roleCode'];
         }
-        elseif (\array_key_exists('roleCode', $data) && $data['roleCode'] === null) {
-            $object->setRoleCode(null);
+        elseif (\array_key_exists('roleCode', $data)) {
+            $object->roleCode = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['applicationCode'] = $data->getApplicationCode();
-        $dataArray['canRead'] = $data->getCanRead();
-        $dataArray['canWrite'] = $data->getCanWrite();
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['id'] = $data->getId();
-        $dataArray['roleCode'] = $data->getRoleCode();
+        if (null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
+        }
+        if (null !== ($data->canRead ?? null)) {
+            $dataArray['canRead'] = $data->canRead;
+        }
+        if (null !== ($data->canWrite ?? null)) {
+            $dataArray['canWrite'] = $data->canWrite;
+        }
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->roleCode ?? null)) {
+            $dataArray['roleCode'] = $data->roleCode;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

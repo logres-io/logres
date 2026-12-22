@@ -5,85 +5,75 @@ namespace Logres\Generated\Model;
 class AdjustmentResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $clientIdentifier;
+    public ?string $clientIdentifier;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $createdBy;
+    public ?string $createdBy;
     /**
      * @var string|null
      */
-    protected $forPeriod;
+    public ?string $forPeriod;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $meter;
+    public ?string $meter;
     /**
      * The statement it lands on, YYYY-MM
      *
      * @var string|null
      */
-    protected $period;
+    public ?string $period;
     /**
      * @var int|null
      */
-    protected $quantity;
+    public ?int $quantity;
     /**
      * @var string|null
      */
-    protected $reason;
+    public ?string $reason;
     /**
      * @var string|null
      */
-    protected $unit;
+    public ?string $unit;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -91,17 +81,15 @@ class AdjustmentResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -109,17 +97,15 @@ class AdjustmentResponse
      */
     public function getClientIdentifier(): ?string
     {
-        return $this->clientIdentifier;
+        return $this->clientIdentifier ?? null;
     }
     /**
      * @param string|null $clientIdentifier
-     *
-     * @return self
      */
     public function setClientIdentifier(?string $clientIdentifier): self
     {
-        $this->initialized['clientIdentifier'] = true;
         $this->clientIdentifier = $clientIdentifier;
+
         return $this;
     }
     /**
@@ -127,17 +113,15 @@ class AdjustmentResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -145,17 +129,15 @@ class AdjustmentResponse
      */
     public function getCreatedBy(): ?string
     {
-        return $this->createdBy;
+        return $this->createdBy ?? null;
     }
     /**
      * @param string|null $createdBy
-     *
-     * @return self
      */
     public function setCreatedBy(?string $createdBy): self
     {
-        $this->initialized['createdBy'] = true;
         $this->createdBy = $createdBy;
+
         return $this;
     }
     /**
@@ -163,17 +145,15 @@ class AdjustmentResponse
      */
     public function getForPeriod(): ?string
     {
-        return $this->forPeriod;
+        return $this->forPeriod ?? null;
     }
     /**
      * @param string|null $forPeriod
-     *
-     * @return self
      */
     public function setForPeriod(?string $forPeriod): self
     {
-        $this->initialized['forPeriod'] = true;
         $this->forPeriod = $forPeriod;
+
         return $this;
     }
     /**
@@ -181,17 +161,15 @@ class AdjustmentResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -199,39 +177,31 @@ class AdjustmentResponse
      */
     public function getMeter(): ?string
     {
-        return $this->meter;
+        return $this->meter ?? null;
     }
     /**
      * @param string|null $meter
-     *
-     * @return self
      */
     public function setMeter(?string $meter): self
     {
-        $this->initialized['meter'] = true;
         $this->meter = $meter;
+
         return $this;
     }
     /**
-     * The statement it lands on, YYYY-MM
-     *
      * @return string|null
      */
     public function getPeriod(): ?string
     {
-        return $this->period;
+        return $this->period ?? null;
     }
     /**
-     * The statement it lands on, YYYY-MM
-     *
      * @param string|null $period
-     *
-     * @return self
      */
     public function setPeriod(?string $period): self
     {
-        $this->initialized['period'] = true;
         $this->period = $period;
+
         return $this;
     }
     /**
@@ -239,17 +209,15 @@ class AdjustmentResponse
      */
     public function getQuantity(): ?int
     {
-        return $this->quantity;
+        return $this->quantity ?? null;
     }
     /**
      * @param int|null $quantity
-     *
-     * @return self
      */
     public function setQuantity(?int $quantity): self
     {
-        $this->initialized['quantity'] = true;
         $this->quantity = $quantity;
+
         return $this;
     }
     /**
@@ -257,17 +225,15 @@ class AdjustmentResponse
      */
     public function getReason(): ?string
     {
-        return $this->reason;
+        return $this->reason ?? null;
     }
     /**
      * @param string|null $reason
-     *
-     * @return self
      */
     public function setReason(?string $reason): self
     {
-        $this->initialized['reason'] = true;
         $this->reason = $reason;
+
         return $this;
     }
     /**
@@ -275,17 +241,15 @@ class AdjustmentResponse
      */
     public function getUnit(): ?string
     {
-        return $this->unit;
+        return $this->unit ?? null;
     }
     /**
      * @param string|null $unit
-     *
-     * @return self
      */
     public function setUnit(?string $unit): self
     {
-        $this->initialized['unit'] = true;
         $this->unit = $unit;
+
         return $this;
     }
 }

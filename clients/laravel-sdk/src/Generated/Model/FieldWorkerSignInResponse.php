@@ -5,65 +5,59 @@ namespace Logres\Generated\Model;
 class FieldWorkerSignInResponse
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $actorId;
     /**
      * @var string|null
      */
-    protected $actorId;
-    /**
-     * @var string|null
-     */
-    protected $appCode;
+    public ?string $appCode;
     /**
      * @var \DateTime|null
      */
-    protected $attemptedAt;
+    public ?\DateTime $attemptedAt;
     /**
      * @var string|null
      */
-    protected $authMethod;
+    public ?string $authMethod;
     /**
      * @var string|null
      */
-    protected $deviceId;
+    public ?string $deviceId;
     /**
      * @var string|null
      */
-    protected $failureReason;
+    public ?string $failureReason;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $ipAddress;
+    public ?string $ipAddress;
     /**
      * @var string|null
      */
-    protected $outcome;
+    public ?string $outcome;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getActorId(): ?string
     {
-        return $this->actorId;
+        return $this->actorId ?? null;
     }
     /**
      * @param string|null $actorId
-     *
-     * @return self
      */
     public function setActorId(?string $actorId): self
     {
-        $this->initialized['actorId'] = true;
         $this->actorId = $actorId;
+
         return $this;
     }
     /**
@@ -71,17 +65,15 @@ class FieldWorkerSignInResponse
      */
     public function getAppCode(): ?string
     {
-        return $this->appCode;
+        return $this->appCode ?? null;
     }
     /**
      * @param string|null $appCode
-     *
-     * @return self
      */
     public function setAppCode(?string $appCode): self
     {
-        $this->initialized['appCode'] = true;
         $this->appCode = $appCode;
+
         return $this;
     }
     /**
@@ -89,17 +81,15 @@ class FieldWorkerSignInResponse
      */
     public function getAttemptedAt(): ?\DateTime
     {
-        return $this->attemptedAt;
+        return $this->attemptedAt ?? null;
     }
     /**
      * @param \DateTime|null $attemptedAt
-     *
-     * @return self
      */
     public function setAttemptedAt(?\DateTime $attemptedAt): self
     {
-        $this->initialized['attemptedAt'] = true;
         $this->attemptedAt = $attemptedAt;
+
         return $this;
     }
     /**
@@ -107,17 +97,15 @@ class FieldWorkerSignInResponse
      */
     public function getAuthMethod(): ?string
     {
-        return $this->authMethod;
+        return $this->authMethod ?? null;
     }
     /**
      * @param string|null $authMethod
-     *
-     * @return self
      */
     public function setAuthMethod(?string $authMethod): self
     {
-        $this->initialized['authMethod'] = true;
         $this->authMethod = $authMethod;
+
         return $this;
     }
     /**
@@ -125,17 +113,15 @@ class FieldWorkerSignInResponse
      */
     public function getDeviceId(): ?string
     {
-        return $this->deviceId;
+        return $this->deviceId ?? null;
     }
     /**
      * @param string|null $deviceId
-     *
-     * @return self
      */
     public function setDeviceId(?string $deviceId): self
     {
-        $this->initialized['deviceId'] = true;
         $this->deviceId = $deviceId;
+
         return $this;
     }
     /**
@@ -143,17 +129,15 @@ class FieldWorkerSignInResponse
      */
     public function getFailureReason(): ?string
     {
-        return $this->failureReason;
+        return $this->failureReason ?? null;
     }
     /**
      * @param string|null $failureReason
-     *
-     * @return self
      */
     public function setFailureReason(?string $failureReason): self
     {
-        $this->initialized['failureReason'] = true;
         $this->failureReason = $failureReason;
+
         return $this;
     }
     /**
@@ -161,17 +145,15 @@ class FieldWorkerSignInResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -179,17 +161,15 @@ class FieldWorkerSignInResponse
      */
     public function getIpAddress(): ?string
     {
-        return $this->ipAddress;
+        return $this->ipAddress ?? null;
     }
     /**
      * @param string|null $ipAddress
-     *
-     * @return self
      */
     public function setIpAddress(?string $ipAddress): self
     {
-        $this->initialized['ipAddress'] = true;
         $this->ipAddress = $ipAddress;
+
         return $this;
     }
     /**
@@ -197,17 +177,15 @@ class FieldWorkerSignInResponse
      */
     public function getOutcome(): ?string
     {
-        return $this->outcome;
+        return $this->outcome ?? null;
     }
     /**
      * @param string|null $outcome
-     *
-     * @return self
      */
     public function setOutcome(?string $outcome): self
     {
-        $this->initialized['outcome'] = true;
         $this->outcome = $outcome;
+
         return $this;
     }
 }

@@ -29,68 +29,71 @@ class UsageItemNormalizer implements DenormalizerInterface, NormalizerInterface,
     {
         $object = new \Logres\Generated\Model\UsageItem();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\UsageItem::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('clientCode', $data) && $data['clientCode'] !== null) {
-            $object->setClientCode($data['clientCode']);
+            $object->clientCode = $data['clientCode'];
             unset($data['clientCode']);
         }
-        elseif (\array_key_exists('clientCode', $data) && $data['clientCode'] === null) {
-            $object->setClientCode(null);
+        elseif (\array_key_exists('clientCode', $data)) {
+            $object->clientCode = null;
             unset($data['clientCode']);
         }
         if (\array_key_exists('correlationId', $data) && $data['correlationId'] !== null) {
-            $object->setCorrelationId($data['correlationId']);
+            $object->correlationId = $data['correlationId'];
             unset($data['correlationId']);
         }
-        elseif (\array_key_exists('correlationId', $data) && $data['correlationId'] === null) {
-            $object->setCorrelationId(null);
+        elseif (\array_key_exists('correlationId', $data)) {
+            $object->correlationId = null;
             unset($data['correlationId']);
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
             unset($data['id']);
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
             unset($data['id']);
         }
         if (\array_key_exists('meter', $data) && $data['meter'] !== null) {
-            $object->setMeter($data['meter']);
+            $object->meter = $data['meter'];
             unset($data['meter']);
         }
-        elseif (\array_key_exists('meter', $data) && $data['meter'] === null) {
-            $object->setMeter(null);
+        elseif (\array_key_exists('meter', $data)) {
+            $object->meter = null;
             unset($data['meter']);
         }
         if (\array_key_exists('occurredAt', $data) && $data['occurredAt'] !== null) {
-            $object->setOccurredAt($data['occurredAt']);
+            $object->occurredAt = $data['occurredAt'];
             unset($data['occurredAt']);
         }
-        elseif (\array_key_exists('occurredAt', $data) && $data['occurredAt'] === null) {
-            $object->setOccurredAt(null);
+        elseif (\array_key_exists('occurredAt', $data)) {
+            $object->occurredAt = null;
             unset($data['occurredAt']);
         }
         if (\array_key_exists('quantity', $data) && $data['quantity'] !== null) {
-            $object->setQuantity($data['quantity']);
+            $object->quantity = $data['quantity'];
             unset($data['quantity']);
         }
-        elseif (\array_key_exists('quantity', $data) && $data['quantity'] === null) {
-            $object->setQuantity(null);
+        elseif (\array_key_exists('quantity', $data)) {
+            $object->quantity = null;
             unset($data['quantity']);
         }
         if (\array_key_exists('reference', $data) && $data['reference'] !== null) {
-            $object->setReference($data['reference']);
+            $object->reference = $data['reference'];
             unset($data['reference']);
         }
-        elseif (\array_key_exists('reference', $data) && $data['reference'] === null) {
-            $object->setReference(null);
+        elseif (\array_key_exists('reference', $data)) {
+            $object->reference = null;
             unset($data['reference']);
         }
         foreach ($data as $key => $value) {
@@ -103,26 +106,26 @@ class UsageItemNormalizer implements DenormalizerInterface, NormalizerInterface,
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('clientCode') && null !== $data->getClientCode()) {
-            $dataArray['clientCode'] = $data->getClientCode();
+        if (array_key_exists('clientCode', get_object_vars($data)) && null !== ($data->clientCode ?? null)) {
+            $dataArray['clientCode'] = $data->clientCode;
         }
-        if ($data->isInitialized('correlationId') && null !== $data->getCorrelationId()) {
-            $dataArray['correlationId'] = $data->getCorrelationId();
+        if (array_key_exists('correlationId', get_object_vars($data)) && null !== ($data->correlationId ?? null)) {
+            $dataArray['correlationId'] = $data->correlationId;
         }
-        if ($data->isInitialized('id') && null !== $data->getId()) {
-            $dataArray['id'] = $data->getId();
+        if (array_key_exists('id', get_object_vars($data)) && null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
         }
-        if ($data->isInitialized('meter') && null !== $data->getMeter()) {
-            $dataArray['meter'] = $data->getMeter();
+        if (array_key_exists('meter', get_object_vars($data)) && null !== ($data->meter ?? null)) {
+            $dataArray['meter'] = $data->meter;
         }
-        if ($data->isInitialized('occurredAt') && null !== $data->getOccurredAt()) {
-            $dataArray['occurredAt'] = $data->getOccurredAt();
+        if (array_key_exists('occurredAt', get_object_vars($data)) && null !== ($data->occurredAt ?? null)) {
+            $dataArray['occurredAt'] = $data->occurredAt;
         }
-        if ($data->isInitialized('quantity') && null !== $data->getQuantity()) {
-            $dataArray['quantity'] = $data->getQuantity();
+        if (array_key_exists('quantity', get_object_vars($data)) && null !== ($data->quantity ?? null)) {
+            $dataArray['quantity'] = $data->quantity;
         }
-        if ($data->isInitialized('reference') && null !== $data->getReference()) {
-            $dataArray['reference'] = $data->getReference();
+        if (array_key_exists('reference', get_object_vars($data)) && null !== ($data->reference ?? null)) {
+            $dataArray['reference'] = $data->reference;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

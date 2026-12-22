@@ -29,26 +29,29 @@ class FailureNormalizer implements DenormalizerInterface, NormalizerInterface, D
     {
         $object = new \Logres\Generated\Model\Failure();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\Failure::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('afterRecords', $data) && $data['afterRecords'] !== null) {
-            $object->setAfterRecords($data['afterRecords']);
+            $object->afterRecords = $data['afterRecords'];
             unset($data['afterRecords']);
         }
-        elseif (\array_key_exists('afterRecords', $data) && $data['afterRecords'] === null) {
-            $object->setAfterRecords(null);
+        elseif (\array_key_exists('afterRecords', $data)) {
+            $object->afterRecords = null;
             unset($data['afterRecords']);
         }
         if (\array_key_exists('at', $data) && $data['at'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['at']);
             if (false === $date) {
-                if (is_string($data['at']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['at'])) {
+                if (is_string($data['at']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['at'])) {
                     try {
                         $date = new \DateTime($data['at']);
                     } catch (\Exception) {
@@ -58,59 +61,59 @@ class FailureNormalizer implements DenormalizerInterface, NormalizerInterface, D
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['at'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setAt($date);
+            $object->at = $date;
             unset($data['at']);
         }
-        elseif (\array_key_exists('at', $data) && $data['at'] === null) {
-            $object->setAt(null);
+        elseif (\array_key_exists('at', $data)) {
+            $object->at = null;
             unset($data['at']);
         }
         if (\array_key_exists('category', $data) && $data['category'] !== null) {
-            $object->setCategory($data['category']);
+            $object->category = $data['category'];
             unset($data['category']);
         }
-        elseif (\array_key_exists('category', $data) && $data['category'] === null) {
-            $object->setCategory(null);
+        elseif (\array_key_exists('category', $data)) {
+            $object->category = null;
             unset($data['category']);
         }
         if (\array_key_exists('excerpt', $data) && $data['excerpt'] !== null) {
-            $object->setExcerpt($data['excerpt']);
+            $object->excerpt = $data['excerpt'];
             unset($data['excerpt']);
         }
-        elseif (\array_key_exists('excerpt', $data) && $data['excerpt'] === null) {
-            $object->setExcerpt(null);
+        elseif (\array_key_exists('excerpt', $data)) {
+            $object->excerpt = null;
             unset($data['excerpt']);
         }
         if (\array_key_exists('ingestionId', $data) && $data['ingestionId'] !== null) {
-            $object->setIngestionId($data['ingestionId']);
+            $object->ingestionId = $data['ingestionId'];
             unset($data['ingestionId']);
         }
-        elseif (\array_key_exists('ingestionId', $data) && $data['ingestionId'] === null) {
-            $object->setIngestionId(null);
+        elseif (\array_key_exists('ingestionId', $data)) {
+            $object->ingestionId = null;
             unset($data['ingestionId']);
         }
         if (\array_key_exists('kind', $data) && $data['kind'] !== null) {
-            $object->setKind($data['kind']);
+            $object->kind = $data['kind'];
             unset($data['kind']);
         }
-        elseif (\array_key_exists('kind', $data) && $data['kind'] === null) {
-            $object->setKind(null);
+        elseif (\array_key_exists('kind', $data)) {
+            $object->kind = null;
             unset($data['kind']);
         }
         if (\array_key_exists('message', $data) && $data['message'] !== null) {
-            $object->setMessage($data['message']);
+            $object->message = $data['message'];
             unset($data['message']);
         }
-        elseif (\array_key_exists('message', $data) && $data['message'] === null) {
-            $object->setMessage(null);
+        elseif (\array_key_exists('message', $data)) {
+            $object->message = null;
             unset($data['message']);
         }
         if (\array_key_exists('version', $data) && $data['version'] !== null) {
-            $object->setVersion($data['version']);
+            $object->version = $data['version'];
             unset($data['version']);
         }
-        elseif (\array_key_exists('version', $data) && $data['version'] === null) {
-            $object->setVersion(null);
+        elseif (\array_key_exists('version', $data)) {
+            $object->version = null;
             unset($data['version']);
         }
         foreach ($data as $key => $value) {
@@ -123,20 +126,30 @@ class FailureNormalizer implements DenormalizerInterface, NormalizerInterface, D
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('afterRecords') && null !== $data->getAfterRecords()) {
-            $dataArray['afterRecords'] = $data->getAfterRecords();
+        if (array_key_exists('afterRecords', get_object_vars($data)) && null !== ($data->afterRecords ?? null)) {
+            $dataArray['afterRecords'] = $data->afterRecords;
         }
-        $dataArray['at'] = $data->getAt()->format('Y-m-d\TH:i:sP');
-        if ($data->isInitialized('category') && null !== $data->getCategory()) {
-            $dataArray['category'] = $data->getCategory();
+        if (null !== ($data->at ?? null)) {
+            $dataArray['at'] = $data->at->format('000000' === $data->at->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('excerpt') && null !== $data->getExcerpt()) {
-            $dataArray['excerpt'] = $data->getExcerpt();
+        if (array_key_exists('category', get_object_vars($data)) && null !== ($data->category ?? null)) {
+            $dataArray['category'] = $data->category;
         }
-        $dataArray['ingestionId'] = $data->getIngestionId();
-        $dataArray['kind'] = $data->getKind();
-        $dataArray['message'] = $data->getMessage();
-        $dataArray['version'] = $data->getVersion();
+        if (array_key_exists('excerpt', get_object_vars($data)) && null !== ($data->excerpt ?? null)) {
+            $dataArray['excerpt'] = $data->excerpt;
+        }
+        if (null !== ($data->ingestionId ?? null)) {
+            $dataArray['ingestionId'] = $data->ingestionId;
+        }
+        if (null !== ($data->kind ?? null)) {
+            $dataArray['kind'] = $data->kind;
+        }
+        if (null !== ($data->message ?? null)) {
+            $dataArray['message'] = $data->message;
+        }
+        if (null !== ($data->version ?? null)) {
+            $dataArray['version'] = $data->version;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

@@ -29,36 +29,39 @@ class AttachServiceAccountRequestNormalizer implements DenormalizerInterface, No
     {
         $object = new \Logres\Generated\Model\AttachServiceAccountRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\AttachServiceAccountRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('serviceAccountCode', $data) && $data['serviceAccountCode'] !== null) {
-            $object->setServiceAccountCode($data['serviceAccountCode']);
+            $object->serviceAccountCode = $data['serviceAccountCode'];
             unset($data['serviceAccountCode']);
         }
-        elseif (\array_key_exists('serviceAccountCode', $data) && $data['serviceAccountCode'] === null) {
-            $object->setServiceAccountCode(null);
+        elseif (\array_key_exists('serviceAccountCode', $data)) {
+            $object->serviceAccountCode = null;
             unset($data['serviceAccountCode']);
         }
         if (\array_key_exists('serviceAccountId', $data) && $data['serviceAccountId'] !== null) {
-            $object->setServiceAccountId($data['serviceAccountId']);
+            $object->serviceAccountId = $data['serviceAccountId'];
             unset($data['serviceAccountId']);
         }
-        elseif (\array_key_exists('serviceAccountId', $data) && $data['serviceAccountId'] === null) {
-            $object->setServiceAccountId(null);
+        elseif (\array_key_exists('serviceAccountId', $data)) {
+            $object->serviceAccountId = null;
             unset($data['serviceAccountId']);
         }
         foreach ($data as $key => $value) {
@@ -71,8 +74,12 @@ class AttachServiceAccountRequestNormalizer implements DenormalizerInterface, No
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['serviceAccountCode'] = $data->getServiceAccountCode();
-        $dataArray['serviceAccountId'] = $data->getServiceAccountId();
+        if (null !== ($data->serviceAccountCode ?? null)) {
+            $dataArray['serviceAccountCode'] = $data->serviceAccountCode;
+        }
+        if (null !== ($data->serviceAccountId ?? null)) {
+            $dataArray['serviceAccountId'] = $data->serviceAccountId;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

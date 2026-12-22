@@ -13,4 +13,8 @@ return [
     'use-fixer' => false,
     'fixer-config-file' => null,
     'throw-unexpected-status-code' => false,
+    // A field never set is left out of a request body instead of refused.
+    'skip-required-fields' => true,
+    // Jane 8 defers GETs behind lazy proxies on PHP 8.4; send at call time.
+    'default-fetch-mode' => 'eager',
 ];

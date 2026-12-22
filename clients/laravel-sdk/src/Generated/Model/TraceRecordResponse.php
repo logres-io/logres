@@ -5,89 +5,83 @@ namespace Logres\Generated\Model;
 class TraceRecordResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var \DateTime|null
      */
-    protected $at;
+    public ?\DateTime $at;
     /**
      * @var bool|null
      */
-    protected $bodiesRedacted;
+    public ?bool $bodiesRedacted;
     /**
      * @var string|null
      */
-    protected $context;
+    public ?string $context;
     /**
      * @var string|null
      */
-    protected $correlationId;
+    public ?string $correlationId;
     /**
      * The record's data. For kind http: request, response, durationMs, outcome. For kind outbound (a call the function made): client, request (with url), response, durationMs, attempt, failure.
      *
      * @var mixed|null
      */
-    protected $data;
+    public $data;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $invocationId;
+    public ?string $invocationId;
     /**
      * @var string|null
      */
-    protected $kind;
+    public ?string $kind;
     /**
      * @var string|null
      */
-    protected $level;
+    public ?string $level;
     /**
      * @var string|null
      */
-    protected $message;
+    public ?string $message;
     /**
      * Sensitive parts withheld (no platform:function:trace:view-bodies): an http record keeps only method, path without query, status, duration, outcome and body sizes; a log record its metadata (message empty, no data); a trace record its message (no data)
      *
      * @var bool|null
      */
-    protected $redacted;
+    public ?bool $redacted;
     /**
      * @var string|null
      */
-    protected $reference;
+    public ?string $reference;
     /**
      * @var string|null
      */
-    protected $runnerId;
+    public ?string $runnerId;
     /**
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return \DateTime|null
      */
     public function getAt(): ?\DateTime
     {
-        return $this->at;
+        return $this->at ?? null;
     }
     /**
      * @param \DateTime|null $at
-     *
-     * @return self
      */
     public function setAt(?\DateTime $at): self
     {
-        $this->initialized['at'] = true;
         $this->at = $at;
+
         return $this;
     }
     /**
@@ -95,17 +89,15 @@ class TraceRecordResponse
      */
     public function getBodiesRedacted(): ?bool
     {
-        return $this->bodiesRedacted;
+        return $this->bodiesRedacted ?? null;
     }
     /**
      * @param bool|null $bodiesRedacted
-     *
-     * @return self
      */
     public function setBodiesRedacted(?bool $bodiesRedacted): self
     {
-        $this->initialized['bodiesRedacted'] = true;
         $this->bodiesRedacted = $bodiesRedacted;
+
         return $this;
     }
     /**
@@ -113,17 +105,15 @@ class TraceRecordResponse
      */
     public function getContext(): ?string
     {
-        return $this->context;
+        return $this->context ?? null;
     }
     /**
      * @param string|null $context
-     *
-     * @return self
      */
     public function setContext(?string $context): self
     {
-        $this->initialized['context'] = true;
         $this->context = $context;
+
         return $this;
     }
     /**
@@ -131,39 +121,31 @@ class TraceRecordResponse
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
-     * The record's data. For kind http: request, response, durationMs, outcome. For kind outbound (a call the function made): client, request (with url), response, durationMs, attempt, failure.
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getData()
     {
-        return $this->data;
+        return $this->data ?? null;
     }
     /**
-     * The record's data. For kind http: request, response, durationMs, outcome. For kind outbound (a call the function made): client, request (with url), response, durationMs, attempt, failure.
-     *
-     * @param mixed $data
-     *
-     * @return self
+     * @param mixed|null $data
      */
     public function setData($data): self
     {
-        $this->initialized['data'] = true;
         $this->data = $data;
+
         return $this;
     }
     /**
@@ -171,17 +153,15 @@ class TraceRecordResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -189,17 +169,15 @@ class TraceRecordResponse
      */
     public function getInvocationId(): ?string
     {
-        return $this->invocationId;
+        return $this->invocationId ?? null;
     }
     /**
      * @param string|null $invocationId
-     *
-     * @return self
      */
     public function setInvocationId(?string $invocationId): self
     {
-        $this->initialized['invocationId'] = true;
         $this->invocationId = $invocationId;
+
         return $this;
     }
     /**
@@ -207,17 +185,15 @@ class TraceRecordResponse
      */
     public function getKind(): ?string
     {
-        return $this->kind;
+        return $this->kind ?? null;
     }
     /**
      * @param string|null $kind
-     *
-     * @return self
      */
     public function setKind(?string $kind): self
     {
-        $this->initialized['kind'] = true;
         $this->kind = $kind;
+
         return $this;
     }
     /**
@@ -225,17 +201,15 @@ class TraceRecordResponse
      */
     public function getLevel(): ?string
     {
-        return $this->level;
+        return $this->level ?? null;
     }
     /**
      * @param string|null $level
-     *
-     * @return self
      */
     public function setLevel(?string $level): self
     {
-        $this->initialized['level'] = true;
         $this->level = $level;
+
         return $this;
     }
     /**
@@ -243,39 +217,31 @@ class TraceRecordResponse
      */
     public function getMessage(): ?string
     {
-        return $this->message;
+        return $this->message ?? null;
     }
     /**
      * @param string|null $message
-     *
-     * @return self
      */
     public function setMessage(?string $message): self
     {
-        $this->initialized['message'] = true;
         $this->message = $message;
+
         return $this;
     }
     /**
-     * Sensitive parts withheld (no platform:function:trace:view-bodies): an http record keeps only method, path without query, status, duration, outcome and body sizes; a log record its metadata (message empty, no data); a trace record its message (no data)
-     *
      * @return bool|null
      */
     public function getRedacted(): ?bool
     {
-        return $this->redacted;
+        return $this->redacted ?? null;
     }
     /**
-     * Sensitive parts withheld (no platform:function:trace:view-bodies): an http record keeps only method, path without query, status, duration, outcome and body sizes; a log record its metadata (message empty, no data); a trace record its message (no data)
-     *
      * @param bool|null $redacted
-     *
-     * @return self
      */
     public function setRedacted(?bool $redacted): self
     {
-        $this->initialized['redacted'] = true;
         $this->redacted = $redacted;
+
         return $this;
     }
     /**
@@ -283,17 +249,15 @@ class TraceRecordResponse
      */
     public function getReference(): ?string
     {
-        return $this->reference;
+        return $this->reference ?? null;
     }
     /**
      * @param string|null $reference
-     *
-     * @return self
      */
     public function setReference(?string $reference): self
     {
-        $this->initialized['reference'] = true;
         $this->reference = $reference;
+
         return $this;
     }
     /**
@@ -301,17 +265,15 @@ class TraceRecordResponse
      */
     public function getRunnerId(): ?string
     {
-        return $this->runnerId;
+        return $this->runnerId ?? null;
     }
     /**
      * @param string|null $runnerId
-     *
-     * @return self
      */
     public function setRunnerId(?string $runnerId): self
     {
-        $this->initialized['runnerId'] = true;
         $this->runnerId = $runnerId;
+
         return $this;
     }
     /**
@@ -319,17 +281,15 @@ class TraceRecordResponse
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

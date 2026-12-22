@@ -29,61 +29,76 @@ class WebauthnAuthenticateCompleteResponseNormalizer implements DenormalizerInte
     {
         $object = new \Logres\Generated\Model\WebauthnAuthenticateCompleteResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\WebauthnAuthenticateCompleteResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('email', $data) && $data['email'] !== null) {
-            $object->setEmail($data['email']);
+            $object->email = $data['email'];
         }
-        elseif (\array_key_exists('email', $data) && $data['email'] === null) {
-            $object->setEmail(null);
+        elseif (\array_key_exists('email', $data)) {
+            $object->email = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('principalId', $data) && $data['principalId'] !== null) {
-            $object->setPrincipalId($data['principalId']);
+            $object->principalId = $data['principalId'];
         }
-        elseif (\array_key_exists('principalId', $data) && $data['principalId'] === null) {
-            $object->setPrincipalId(null);
+        elseif (\array_key_exists('principalId', $data)) {
+            $object->principalId = null;
         }
         if (\array_key_exists('roles', $data) && $data['roles'] !== null) {
             $values = [];
             foreach ($data['roles'] as $value) {
                 $values[] = $value;
             }
-            $object->setRoles($values);
+            $object->roles = $values;
         }
-        elseif (\array_key_exists('roles', $data) && $data['roles'] === null) {
-            $object->setRoles(null);
+        elseif (\array_key_exists('roles', $data)) {
+            $object->roles = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['email'] = $data->getEmail();
-        $dataArray['name'] = $data->getName();
-        $dataArray['principalId'] = $data->getPrincipalId();
-        $values = [];
-        foreach ($data->getRoles() as $value) {
-            $values[] = $value;
+        if (array_key_exists('email', get_object_vars($data))) {
+            if (null !== $data->email) {
+                $dataArray['email'] = $data->email;
+            } else {
+                $dataArray['email'] = null;
+            }
         }
-        $dataArray['roles'] = $values;
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (null !== ($data->principalId ?? null)) {
+            $dataArray['principalId'] = $data->principalId;
+        }
+        if (null !== ($data->roles ?? null)) {
+            $values = [];
+            foreach ($data->roles as $value) {
+                $values[] = $value;
+            }
+            $dataArray['roles'] = $values;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

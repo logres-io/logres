@@ -29,36 +29,39 @@ class IngestionEnableTraceRequestNormalizer implements DenormalizerInterface, No
     {
         $object = new \Logres\Generated\Model\IngestionEnableTraceRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionEnableTraceRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('sampleEverySecs', $data) && $data['sampleEverySecs'] !== null) {
-            $object->setSampleEverySecs($data['sampleEverySecs']);
+            $object->sampleEverySecs = $data['sampleEverySecs'];
             unset($data['sampleEverySecs']);
         }
-        elseif (\array_key_exists('sampleEverySecs', $data) && $data['sampleEverySecs'] === null) {
-            $object->setSampleEverySecs(null);
+        elseif (\array_key_exists('sampleEverySecs', $data)) {
+            $object->sampleEverySecs = null;
             unset($data['sampleEverySecs']);
         }
         if (\array_key_exists('windowSecs', $data) && $data['windowSecs'] !== null) {
-            $object->setWindowSecs($data['windowSecs']);
+            $object->windowSecs = $data['windowSecs'];
             unset($data['windowSecs']);
         }
-        elseif (\array_key_exists('windowSecs', $data) && $data['windowSecs'] === null) {
-            $object->setWindowSecs(null);
+        elseif (\array_key_exists('windowSecs', $data)) {
+            $object->windowSecs = null;
             unset($data['windowSecs']);
         }
         foreach ($data as $key => $value) {
@@ -71,11 +74,11 @@ class IngestionEnableTraceRequestNormalizer implements DenormalizerInterface, No
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('sampleEverySecs') && null !== $data->getSampleEverySecs()) {
-            $dataArray['sampleEverySecs'] = $data->getSampleEverySecs();
+        if (array_key_exists('sampleEverySecs', get_object_vars($data)) && null !== ($data->sampleEverySecs ?? null)) {
+            $dataArray['sampleEverySecs'] = $data->sampleEverySecs;
         }
-        if ($data->isInitialized('windowSecs') && null !== $data->getWindowSecs()) {
-            $dataArray['windowSecs'] = $data->getWindowSecs();
+        if (array_key_exists('windowSecs', get_object_vars($data)) && null !== ($data->windowSecs ?? null)) {
+            $dataArray['windowSecs'] = $data->windowSecs;
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

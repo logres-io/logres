@@ -29,12 +29,15 @@ class IngestionSourceKindResponseNormalizer implements DenormalizerInterface, No
     {
         $object = new \Logres\Generated\Model\IngestionSourceKindResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IngestionSourceKindResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('builtIn', $data) && \is_int($data['builtIn'])) {
@@ -44,58 +47,64 @@ class IngestionSourceKindResponseNormalizer implements DenormalizerInterface, No
             $data['singleOwner'] = (bool) $data['singleOwner'];
         }
         if (\array_key_exists('builtIn', $data) && $data['builtIn'] !== null) {
-            $object->setBuiltIn($data['builtIn']);
+            $object->builtIn = $data['builtIn'];
         }
-        elseif (\array_key_exists('builtIn', $data) && $data['builtIn'] === null) {
-            $object->setBuiltIn(null);
+        elseif (\array_key_exists('builtIn', $data)) {
+            $object->builtIn = null;
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
         }
         if (\array_key_exists('kind', $data) && $data['kind'] !== null) {
-            $object->setKind($data['kind']);
+            $object->kind = $data['kind'];
         }
-        elseif (\array_key_exists('kind', $data) && $data['kind'] === null) {
-            $object->setKind(null);
+        elseif (\array_key_exists('kind', $data)) {
+            $object->kind = null;
         }
         if (\array_key_exists('requiredPermission', $data) && $data['requiredPermission'] !== null) {
-            $object->setRequiredPermission($data['requiredPermission']);
+            $object->requiredPermission = $data['requiredPermission'];
         }
-        elseif (\array_key_exists('requiredPermission', $data) && $data['requiredPermission'] === null) {
-            $object->setRequiredPermission(null);
+        elseif (\array_key_exists('requiredPermission', $data)) {
+            $object->requiredPermission = null;
         }
         if (\array_key_exists('settings', $data) && $data['settings'] !== null) {
-            $object->setSettings($data['settings']);
+            $object->settings = $data['settings'];
         }
-        elseif (\array_key_exists('settings', $data) && $data['settings'] === null) {
-            $object->setSettings(null);
+        elseif (\array_key_exists('settings', $data)) {
+            $object->settings = null;
         }
         if (\array_key_exists('singleOwner', $data) && $data['singleOwner'] !== null) {
-            $object->setSingleOwner($data['singleOwner']);
+            $object->singleOwner = $data['singleOwner'];
         }
-        elseif (\array_key_exists('singleOwner', $data) && $data['singleOwner'] === null) {
-            $object->setSingleOwner(null);
+        elseif (\array_key_exists('singleOwner', $data)) {
+            $object->singleOwner = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['builtIn'] = $data->getBuiltIn();
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (null !== ($data->builtIn ?? null)) {
+            $dataArray['builtIn'] = $data->builtIn;
         }
-        $dataArray['kind'] = $data->getKind();
-        if ($data->isInitialized('requiredPermission') && null !== $data->getRequiredPermission()) {
-            $dataArray['requiredPermission'] = $data->getRequiredPermission();
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
         }
-        if ($data->isInitialized('settings') && null !== $data->getSettings()) {
-            $dataArray['settings'] = $data->getSettings();
+        if (null !== ($data->kind ?? null)) {
+            $dataArray['kind'] = $data->kind;
         }
-        $dataArray['singleOwner'] = $data->getSingleOwner();
+        if (array_key_exists('requiredPermission', get_object_vars($data)) && null !== ($data->requiredPermission ?? null)) {
+            $dataArray['requiredPermission'] = $data->requiredPermission;
+        }
+        if (array_key_exists('settings', get_object_vars($data)) && null !== ($data->settings ?? null)) {
+            $dataArray['settings'] = $data->settings;
+        }
+        if (null !== ($data->singleOwner ?? null)) {
+            $dataArray['singleOwner'] = $data->singleOwner;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

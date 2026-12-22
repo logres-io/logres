@@ -29,48 +29,57 @@ class ClauseDTONormalizer implements DenormalizerInterface, NormalizerInterface,
     {
         $object = new \Logres\Generated\Model\ClauseDTO();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ClauseDTO::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('attribute', $data) && $data['attribute'] !== null) {
-            $object->setAttribute($data['attribute']);
+            $object->attribute = $data['attribute'];
         }
-        elseif (\array_key_exists('attribute', $data) && $data['attribute'] === null) {
-            $object->setAttribute(null);
+        elseif (\array_key_exists('attribute', $data)) {
+            $object->attribute = null;
         }
         if (\array_key_exists('op', $data) && $data['op'] !== null) {
-            $object->setOp($data['op']);
+            $object->op = $data['op'];
         }
-        elseif (\array_key_exists('op', $data) && $data['op'] === null) {
-            $object->setOp(null);
+        elseif (\array_key_exists('op', $data)) {
+            $object->op = null;
         }
         if (\array_key_exists('values', $data) && $data['values'] !== null) {
             $values = [];
             foreach ($data['values'] as $value) {
                 $values[] = $value;
             }
-            $object->setValues($values);
+            $object->values = $values;
         }
-        elseif (\array_key_exists('values', $data) && $data['values'] === null) {
-            $object->setValues(null);
+        elseif (\array_key_exists('values', $data)) {
+            $object->values = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['attribute'] = $data->getAttribute();
-        $dataArray['op'] = $data->getOp();
-        $values = [];
-        foreach ($data->getValues() as $value) {
-            $values[] = $value;
+        if (null !== ($data->attribute ?? null)) {
+            $dataArray['attribute'] = $data->attribute;
         }
-        $dataArray['values'] = $values;
+        if (null !== ($data->op ?? null)) {
+            $dataArray['op'] = $data->op;
+        }
+        if (null !== ($data->values ?? null)) {
+            $values = [];
+            foreach ($data->values as $value) {
+                $values[] = $value;
+            }
+            $dataArray['values'] = $values;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

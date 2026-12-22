@@ -5,101 +5,91 @@ namespace Logres\Generated\Model;
 class FieldDeviceResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var int|null
      */
-    protected $activeSessions;
+    public ?int $activeSessions;
     /**
      * @var list<FieldAppRef>|null
      */
-    protected $apps;
+    public ?array $apps;
     /**
      * @var string|null
      */
-    protected $assignedWorkerId;
+    public ?string $assignedWorkerId;
     /**
      * @var string|null
      */
-    protected $attestationLevel;
+    public ?string $attestationLevel;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var \DateTime|null
      */
-    protected $enrolledAt;
+    public ?\DateTime $enrolledAt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * RFC 7638 thumbprint of the device key
      *
      * @var string|null
      */
-    protected $jkt;
+    public ?string $jkt;
     /**
      * @var string|null
      */
-    protected $label;
+    public ?string $label;
     /**
      * @var \DateTime|null
      */
-    protected $lastSeenAt;
+    public ?\DateTime $lastSeenAt;
     /**
      * @var string|null
      */
-    protected $mode;
+    public ?string $mode;
     /**
      * @var string|null
      */
-    protected $model;
+    public ?string $model;
     /**
      * @var string|null
      */
-    protected $platform;
+    public ?string $platform;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var FieldUnlockKeyResponse|null
      */
-    protected $unlockKey;
+    public ?FieldUnlockKeyResponse $unlockKey;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -107,17 +97,15 @@ class FieldDeviceResponse
      */
     public function getActiveSessions(): ?int
     {
-        return $this->activeSessions;
+        return $this->activeSessions ?? null;
     }
     /**
      * @param int|null $activeSessions
-     *
-     * @return self
      */
     public function setActiveSessions(?int $activeSessions): self
     {
-        $this->initialized['activeSessions'] = true;
         $this->activeSessions = $activeSessions;
+
         return $this;
     }
     /**
@@ -125,17 +113,15 @@ class FieldDeviceResponse
      */
     public function getApps(): ?array
     {
-        return $this->apps;
+        return $this->apps ?? null;
     }
     /**
      * @param list<FieldAppRef>|null $apps
-     *
-     * @return self
      */
     public function setApps(?array $apps): self
     {
-        $this->initialized['apps'] = true;
         $this->apps = $apps;
+
         return $this;
     }
     /**
@@ -143,17 +129,15 @@ class FieldDeviceResponse
      */
     public function getAssignedWorkerId(): ?string
     {
-        return $this->assignedWorkerId;
+        return $this->assignedWorkerId ?? null;
     }
     /**
      * @param string|null $assignedWorkerId
-     *
-     * @return self
      */
     public function setAssignedWorkerId(?string $assignedWorkerId): self
     {
-        $this->initialized['assignedWorkerId'] = true;
         $this->assignedWorkerId = $assignedWorkerId;
+
         return $this;
     }
     /**
@@ -161,17 +145,15 @@ class FieldDeviceResponse
      */
     public function getAttestationLevel(): ?string
     {
-        return $this->attestationLevel;
+        return $this->attestationLevel ?? null;
     }
     /**
      * @param string|null $attestationLevel
-     *
-     * @return self
      */
     public function setAttestationLevel(?string $attestationLevel): self
     {
-        $this->initialized['attestationLevel'] = true;
         $this->attestationLevel = $attestationLevel;
+
         return $this;
     }
     /**
@@ -179,17 +161,15 @@ class FieldDeviceResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -197,17 +177,15 @@ class FieldDeviceResponse
      */
     public function getEnrolledAt(): ?\DateTime
     {
-        return $this->enrolledAt;
+        return $this->enrolledAt ?? null;
     }
     /**
      * @param \DateTime|null $enrolledAt
-     *
-     * @return self
      */
     public function setEnrolledAt(?\DateTime $enrolledAt): self
     {
-        $this->initialized['enrolledAt'] = true;
         $this->enrolledAt = $enrolledAt;
+
         return $this;
     }
     /**
@@ -215,39 +193,31 @@ class FieldDeviceResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
-     * RFC 7638 thumbprint of the device key
-     *
      * @return string|null
      */
     public function getJkt(): ?string
     {
-        return $this->jkt;
+        return $this->jkt ?? null;
     }
     /**
-     * RFC 7638 thumbprint of the device key
-     *
      * @param string|null $jkt
-     *
-     * @return self
      */
     public function setJkt(?string $jkt): self
     {
-        $this->initialized['jkt'] = true;
         $this->jkt = $jkt;
+
         return $this;
     }
     /**
@@ -255,17 +225,15 @@ class FieldDeviceResponse
      */
     public function getLabel(): ?string
     {
-        return $this->label;
+        return $this->label ?? null;
     }
     /**
      * @param string|null $label
-     *
-     * @return self
      */
     public function setLabel(?string $label): self
     {
-        $this->initialized['label'] = true;
         $this->label = $label;
+
         return $this;
     }
     /**
@@ -273,17 +241,15 @@ class FieldDeviceResponse
      */
     public function getLastSeenAt(): ?\DateTime
     {
-        return $this->lastSeenAt;
+        return $this->lastSeenAt ?? null;
     }
     /**
      * @param \DateTime|null $lastSeenAt
-     *
-     * @return self
      */
     public function setLastSeenAt(?\DateTime $lastSeenAt): self
     {
-        $this->initialized['lastSeenAt'] = true;
         $this->lastSeenAt = $lastSeenAt;
+
         return $this;
     }
     /**
@@ -291,17 +257,15 @@ class FieldDeviceResponse
      */
     public function getMode(): ?string
     {
-        return $this->mode;
+        return $this->mode ?? null;
     }
     /**
      * @param string|null $mode
-     *
-     * @return self
      */
     public function setMode(?string $mode): self
     {
-        $this->initialized['mode'] = true;
         $this->mode = $mode;
+
         return $this;
     }
     /**
@@ -309,17 +273,15 @@ class FieldDeviceResponse
      */
     public function getModel(): ?string
     {
-        return $this->model;
+        return $this->model ?? null;
     }
     /**
      * @param string|null $model
-     *
-     * @return self
      */
     public function setModel(?string $model): self
     {
-        $this->initialized['model'] = true;
         $this->model = $model;
+
         return $this;
     }
     /**
@@ -327,17 +289,15 @@ class FieldDeviceResponse
      */
     public function getPlatform(): ?string
     {
-        return $this->platform;
+        return $this->platform ?? null;
     }
     /**
      * @param string|null $platform
-     *
-     * @return self
      */
     public function setPlatform(?string $platform): self
     {
-        $this->initialized['platform'] = true;
         $this->platform = $platform;
+
         return $this;
     }
     /**
@@ -345,35 +305,31 @@ class FieldDeviceResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
      * @return FieldUnlockKeyResponse|null
      */
-    public function getUnlockKey(): ?FieldUnlockKeyResponse
+    public function getUnlockKey(): ?\Logres\Generated\Model\FieldUnlockKeyResponse
     {
-        return $this->unlockKey;
+        return $this->unlockKey ?? null;
     }
     /**
      * @param FieldUnlockKeyResponse|null $unlockKey
-     *
-     * @return self
      */
-    public function setUnlockKey(?FieldUnlockKeyResponse $unlockKey): self
+    public function setUnlockKey(?\Logres\Generated\Model\FieldUnlockKeyResponse $unlockKey): self
     {
-        $this->initialized['unlockKey'] = true;
         $this->unlockKey = $unlockKey;
+
         return $this;
     }
 }

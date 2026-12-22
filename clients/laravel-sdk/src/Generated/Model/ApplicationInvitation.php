@@ -5,61 +5,55 @@ namespace Logres\Generated\Model;
 class ApplicationInvitation
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $email;
+    public ?string $email;
     /**
      * @var \DateTime|null
      */
-    protected $expiresAt;
+    public ?\DateTime $expiresAt;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var list<string>|null
      */
-    protected $roles;
+    public ?array $roles;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var string|null
      */
-    protected $userId;
+    public ?string $userId;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -67,17 +61,15 @@ class ApplicationInvitation
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -85,17 +77,15 @@ class ApplicationInvitation
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
@@ -103,17 +93,15 @@ class ApplicationInvitation
      */
     public function getExpiresAt(): ?\DateTime
     {
-        return $this->expiresAt;
+        return $this->expiresAt ?? null;
     }
     /**
      * @param \DateTime|null $expiresAt
-     *
-     * @return self
      */
     public function setExpiresAt(?\DateTime $expiresAt): self
     {
-        $this->initialized['expiresAt'] = true;
         $this->expiresAt = $expiresAt;
+
         return $this;
     }
     /**
@@ -121,17 +109,15 @@ class ApplicationInvitation
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -139,17 +125,15 @@ class ApplicationInvitation
      */
     public function getRoles(): ?array
     {
-        return $this->roles;
+        return $this->roles ?? null;
     }
     /**
      * @param list<string>|null $roles
-     *
-     * @return self
      */
     public function setRoles(?array $roles): self
     {
-        $this->initialized['roles'] = true;
         $this->roles = $roles;
+
         return $this;
     }
     /**
@@ -157,17 +141,15 @@ class ApplicationInvitation
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -175,17 +157,15 @@ class ApplicationInvitation
      */
     public function getUserId(): ?string
     {
-        return $this->userId;
+        return $this->userId ?? null;
     }
     /**
      * @param string|null $userId
-     *
-     * @return self
      */
     public function setUserId(?string $userId): self
     {
-        $this->initialized['userId'] = true;
         $this->userId = $userId;
+
         return $this;
     }
 }

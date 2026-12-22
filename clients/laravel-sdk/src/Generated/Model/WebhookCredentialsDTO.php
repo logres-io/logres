@@ -5,61 +5,55 @@ namespace Logres\Generated\Model;
 class WebhookCredentialsDTO
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $authType;
+    /**
+     * @var string|null
+     */
+    public ?string $headerName;
+    /**
+     * @var string|null
+     */
+    public ?string $password;
+    /**
+     * @var string|null
+     */
+    public ?string $signatureHeader;
+    /**
+     * @var string|null
+     */
+    public ?string $signingAlgorithm;
+    /**
+     * @var string|null
+     */
+    public ?string $signingSecret;
+    /**
+     * @var string|null
+     */
+    public ?string $token;
+    /**
+     * @var string|null
+     */
+    public ?string $username;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $authType;
-    /**
-     * @var string|null
-     */
-    protected $headerName;
-    /**
-     * @var string|null
-     */
-    protected $password;
-    /**
-     * @var string|null
-     */
-    protected $signatureHeader;
-    /**
-     * @var string|null
-     */
-    protected $signingAlgorithm;
-    /**
-     * @var string|null
-     */
-    protected $signingSecret;
-    /**
-     * @var string|null
-     */
-    protected $token;
-    /**
-     * @var string|null
-     */
-    protected $username;
     /**
      * @return string|null
      */
     public function getAuthType(): ?string
     {
-        return $this->authType;
+        return $this->authType ?? null;
     }
     /**
      * @param string|null $authType
-     *
-     * @return self
      */
     public function setAuthType(?string $authType): self
     {
-        $this->initialized['authType'] = true;
         $this->authType = $authType;
+
         return $this;
     }
     /**
@@ -67,17 +61,15 @@ class WebhookCredentialsDTO
      */
     public function getHeaderName(): ?string
     {
-        return $this->headerName;
+        return $this->headerName ?? null;
     }
     /**
      * @param string|null $headerName
-     *
-     * @return self
      */
     public function setHeaderName(?string $headerName): self
     {
-        $this->initialized['headerName'] = true;
         $this->headerName = $headerName;
+
         return $this;
     }
     /**
@@ -85,17 +77,15 @@ class WebhookCredentialsDTO
      */
     public function getPassword(): ?string
     {
-        return $this->password;
+        return $this->password ?? null;
     }
     /**
      * @param string|null $password
-     *
-     * @return self
      */
     public function setPassword(?string $password): self
     {
-        $this->initialized['password'] = true;
         $this->password = $password;
+
         return $this;
     }
     /**
@@ -103,17 +93,15 @@ class WebhookCredentialsDTO
      */
     public function getSignatureHeader(): ?string
     {
-        return $this->signatureHeader;
+        return $this->signatureHeader ?? null;
     }
     /**
      * @param string|null $signatureHeader
-     *
-     * @return self
      */
     public function setSignatureHeader(?string $signatureHeader): self
     {
-        $this->initialized['signatureHeader'] = true;
         $this->signatureHeader = $signatureHeader;
+
         return $this;
     }
     /**
@@ -121,17 +109,15 @@ class WebhookCredentialsDTO
      */
     public function getSigningAlgorithm(): ?string
     {
-        return $this->signingAlgorithm;
+        return $this->signingAlgorithm ?? null;
     }
     /**
      * @param string|null $signingAlgorithm
-     *
-     * @return self
      */
     public function setSigningAlgorithm(?string $signingAlgorithm): self
     {
-        $this->initialized['signingAlgorithm'] = true;
         $this->signingAlgorithm = $signingAlgorithm;
+
         return $this;
     }
     /**
@@ -139,17 +125,15 @@ class WebhookCredentialsDTO
      */
     public function getSigningSecret(): ?string
     {
-        return $this->signingSecret;
+        return $this->signingSecret ?? null;
     }
     /**
      * @param string|null $signingSecret
-     *
-     * @return self
      */
     public function setSigningSecret(?string $signingSecret): self
     {
-        $this->initialized['signingSecret'] = true;
         $this->signingSecret = $signingSecret;
+
         return $this;
     }
     /**
@@ -157,17 +141,15 @@ class WebhookCredentialsDTO
      */
     public function getToken(): ?string
     {
-        return $this->token;
+        return $this->token ?? null;
     }
     /**
      * @param string|null $token
-     *
-     * @return self
      */
     public function setToken(?string $token): self
     {
-        $this->initialized['token'] = true;
         $this->token = $token;
+
         return $this;
     }
     /**
@@ -175,17 +157,15 @@ class WebhookCredentialsDTO
      */
     public function getUsername(): ?string
     {
-        return $this->username;
+        return $this->username ?? null;
     }
     /**
      * @param string|null $username
-     *
-     * @return self
      */
     public function setUsername(?string $username): self
     {
-        $this->initialized['username'] = true;
         $this->username = $username;
+
         return $this;
     }
 }

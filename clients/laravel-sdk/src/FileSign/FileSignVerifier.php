@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Logres\FileSign;
 
 use Closure;
+use Logres\Auth\Support\JwtSignature;
 use SplFileInfo;
 use ZipArchive;
 
@@ -519,12 +520,15 @@ final class FileSignVerifier
             }
             $spki = hex2bin(self::ML_DSA_65_SPKI_PREFIX) . $raw;
             $pem = "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($spki), 64, "\n") . "-----END PUBLIC KEY-----\n";
-            $key = self::$mlDsaKeyLoader !== null
-                ? (self::$mlDsaKeyLoader)($pem)
-                : @openssl_pkey_get_public($pem);
+            // A key that loads is not enough: PHP 8.3 loads one and cannot verify with it.
+            $key = match (true) {
+                self::$mlDsaKeyLoader !== null => (self::$mlDsaKeyLoader)($pem),
+                JwtSignature::mlDsaSupported() => @openssl_pkey_get_public($pem),
+                default => false,
+            };
             if ($key === false) {
-                // OpenSSL < 3.5 does not support ML-DSA-65. Clear error queue and skip this PQ key
-                // so classical policy still works against a hybrid JWKS while hybrid/pq fail closed.
+                // This PHP or its OpenSSL (< 3.5) cannot verify ML-DSA-65. Clear error queue and skip
+                // this PQ key so classical policy still works against a hybrid JWKS while hybrid/pq fail closed.
                 while (openssl_error_string() !== false) {
                     // drain OpenSSL error stack
                 }

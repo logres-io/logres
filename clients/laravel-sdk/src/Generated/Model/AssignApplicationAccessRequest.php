@@ -8,51 +8,45 @@ class AssignApplicationAccessRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var bool|null
      */
-    protected $allApplications;
+    public ?bool $allApplications;
     /**
      * @var list<string>|null
      */
-    protected $applicationIds;
+    public ?array $applicationIds;
     /**
      * @var bool|null
      */
-    protected $confirmSelfRestriction;
+    public ?bool $confirmSelfRestriction;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'allApplications' => 'allApplications', 'applicationIds' => 'applicationIds', 'confirmSelfRestriction' => 'confirmSelfRestriction'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -60,17 +54,15 @@ class AssignApplicationAccessRequest implements AdditionalPropertiesInterface
      */
     public function getAllApplications(): ?bool
     {
-        return $this->allApplications;
+        return $this->allApplications ?? null;
     }
     /**
      * @param bool|null $allApplications
-     *
-     * @return self
      */
     public function setAllApplications(?bool $allApplications): self
     {
-        $this->initialized['allApplications'] = true;
         $this->allApplications = $allApplications;
+
         return $this;
     }
     /**
@@ -78,17 +70,15 @@ class AssignApplicationAccessRequest implements AdditionalPropertiesInterface
      */
     public function getApplicationIds(): ?array
     {
-        return $this->applicationIds;
+        return $this->applicationIds ?? null;
     }
     /**
      * @param list<string>|null $applicationIds
-     *
-     * @return self
      */
     public function setApplicationIds(?array $applicationIds): self
     {
-        $this->initialized['applicationIds'] = true;
         $this->applicationIds = $applicationIds;
+
         return $this;
     }
     /**
@@ -96,21 +86,15 @@ class AssignApplicationAccessRequest implements AdditionalPropertiesInterface
      */
     public function getConfirmSelfRestriction(): ?bool
     {
-        return $this->confirmSelfRestriction;
+        return $this->confirmSelfRestriction ?? null;
     }
     /**
      * @param bool|null $confirmSelfRestriction
-     *
-     * @return self
      */
     public function setConfirmSelfRestriction(?bool $confirmSelfRestriction): self
     {
-        $this->initialized['confirmSelfRestriction'] = true;
         $this->confirmSelfRestriction = $confirmSelfRestriction;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'allApplications' => ['allApplications', 'getAllApplications', 'setAllApplications'], 'applicationIds' => ['applicationIds', 'getApplicationIds', 'setApplicationIds'], 'confirmSelfRestriction' => ['confirmSelfRestriction', 'getConfirmSelfRestriction', 'setConfirmSelfRestriction']];
     }
 }

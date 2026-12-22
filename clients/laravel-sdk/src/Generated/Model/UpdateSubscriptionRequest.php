@@ -8,101 +8,95 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $connectionId;
+    public ?string $connectionId;
     /**
      * @var list<ConfigEntryDTO>|null
      */
-    protected $customConfig;
+    public ?array $customConfig;
     /**
      * @var bool|null
      */
-    protected $dataOnly;
+    public ?bool $dataOnly;
     /**
      * @var int|null
      */
-    protected $delaySeconds;
+    public ?int $delaySeconds;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $dispatchPoolId;
+    public ?string $dispatchPoolId;
     /**
      * @var string|null
      */
-    protected $endpoint;
+    public ?string $endpoint;
     /**
      * @var list<EventTypeBindingDTO>|null
      */
-    protected $eventTypes;
+    public ?array $eventTypes;
     /**
      * @var int|null
      */
-    protected $maxAgeSeconds;
+    public ?int $maxAgeSeconds;
     /**
      * @var int|null
      */
-    protected $maxRetries;
+    public ?int $maxRetries;
     /**
      * @var string|null
      */
-    protected $mode;
+    public ?string $mode;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * Dispatch priority: DEFAULT or HIGH_PRIORITY (matched ignoring case). Omitted leaves the stored value alone; an explicit blank clears it, which publishes as DEFAULT.
      *
      * @var string|null
      */
-    protected $queue;
+    public ?string $queue;
     /**
      * @var string|null
      */
-    protected $serviceAccountId;
+    public ?string $serviceAccountId;
     /**
      * @var int|null
      */
-    protected $timeoutSeconds;
+    public ?int $timeoutSeconds;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'connectionId' => 'connectionId', 'customConfig' => 'customConfig', 'dataOnly' => 'dataOnly', 'delaySeconds' => 'delaySeconds', 'description' => 'description', 'dispatchPoolId' => 'dispatchPoolId', 'endpoint' => 'endpoint', 'eventTypes' => 'eventTypes', 'maxAgeSeconds' => 'maxAgeSeconds', 'maxRetries' => 'maxRetries', 'mode' => 'mode', 'name' => 'name', 'queue' => 'queue', 'serviceAccountId' => 'serviceAccountId', 'timeoutSeconds' => 'timeoutSeconds'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -110,17 +104,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getConnectionId(): ?string
     {
-        return $this->connectionId;
+        return $this->connectionId ?? null;
     }
     /**
      * @param string|null $connectionId
-     *
-     * @return self
      */
     public function setConnectionId(?string $connectionId): self
     {
-        $this->initialized['connectionId'] = true;
         $this->connectionId = $connectionId;
+
         return $this;
     }
     /**
@@ -128,17 +120,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getCustomConfig(): ?array
     {
-        return $this->customConfig;
+        return $this->customConfig ?? null;
     }
     /**
      * @param list<ConfigEntryDTO>|null $customConfig
-     *
-     * @return self
      */
     public function setCustomConfig(?array $customConfig): self
     {
-        $this->initialized['customConfig'] = true;
         $this->customConfig = $customConfig;
+
         return $this;
     }
     /**
@@ -146,17 +136,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getDataOnly(): ?bool
     {
-        return $this->dataOnly;
+        return $this->dataOnly ?? null;
     }
     /**
      * @param bool|null $dataOnly
-     *
-     * @return self
      */
     public function setDataOnly(?bool $dataOnly): self
     {
-        $this->initialized['dataOnly'] = true;
         $this->dataOnly = $dataOnly;
+
         return $this;
     }
     /**
@@ -164,17 +152,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getDelaySeconds(): ?int
     {
-        return $this->delaySeconds;
+        return $this->delaySeconds ?? null;
     }
     /**
      * @param int|null $delaySeconds
-     *
-     * @return self
      */
     public function setDelaySeconds(?int $delaySeconds): self
     {
-        $this->initialized['delaySeconds'] = true;
         $this->delaySeconds = $delaySeconds;
+
         return $this;
     }
     /**
@@ -182,17 +168,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -200,17 +184,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getDispatchPoolId(): ?string
     {
-        return $this->dispatchPoolId;
+        return $this->dispatchPoolId ?? null;
     }
     /**
      * @param string|null $dispatchPoolId
-     *
-     * @return self
      */
     public function setDispatchPoolId(?string $dispatchPoolId): self
     {
-        $this->initialized['dispatchPoolId'] = true;
         $this->dispatchPoolId = $dispatchPoolId;
+
         return $this;
     }
     /**
@@ -218,17 +200,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getEndpoint(): ?string
     {
-        return $this->endpoint;
+        return $this->endpoint ?? null;
     }
     /**
      * @param string|null $endpoint
-     *
-     * @return self
      */
     public function setEndpoint(?string $endpoint): self
     {
-        $this->initialized['endpoint'] = true;
         $this->endpoint = $endpoint;
+
         return $this;
     }
     /**
@@ -236,17 +216,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getEventTypes(): ?array
     {
-        return $this->eventTypes;
+        return $this->eventTypes ?? null;
     }
     /**
      * @param list<EventTypeBindingDTO>|null $eventTypes
-     *
-     * @return self
      */
     public function setEventTypes(?array $eventTypes): self
     {
-        $this->initialized['eventTypes'] = true;
         $this->eventTypes = $eventTypes;
+
         return $this;
     }
     /**
@@ -254,17 +232,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getMaxAgeSeconds(): ?int
     {
-        return $this->maxAgeSeconds;
+        return $this->maxAgeSeconds ?? null;
     }
     /**
      * @param int|null $maxAgeSeconds
-     *
-     * @return self
      */
     public function setMaxAgeSeconds(?int $maxAgeSeconds): self
     {
-        $this->initialized['maxAgeSeconds'] = true;
         $this->maxAgeSeconds = $maxAgeSeconds;
+
         return $this;
     }
     /**
@@ -272,17 +248,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getMaxRetries(): ?int
     {
-        return $this->maxRetries;
+        return $this->maxRetries ?? null;
     }
     /**
      * @param int|null $maxRetries
-     *
-     * @return self
      */
     public function setMaxRetries(?int $maxRetries): self
     {
-        $this->initialized['maxRetries'] = true;
         $this->maxRetries = $maxRetries;
+
         return $this;
     }
     /**
@@ -290,17 +264,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getMode(): ?string
     {
-        return $this->mode;
+        return $this->mode ?? null;
     }
     /**
      * @param string|null $mode
-     *
-     * @return self
      */
     public function setMode(?string $mode): self
     {
-        $this->initialized['mode'] = true;
         $this->mode = $mode;
+
         return $this;
     }
     /**
@@ -308,39 +280,31 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Dispatch priority: DEFAULT or HIGH_PRIORITY (matched ignoring case). Omitted leaves the stored value alone; an explicit blank clears it, which publishes as DEFAULT.
-     *
      * @return string|null
      */
     public function getQueue(): ?string
     {
-        return $this->queue;
+        return $this->queue ?? null;
     }
     /**
-     * Dispatch priority: DEFAULT or HIGH_PRIORITY (matched ignoring case). Omitted leaves the stored value alone; an explicit blank clears it, which publishes as DEFAULT.
-     *
      * @param string|null $queue
-     *
-     * @return self
      */
     public function setQueue(?string $queue): self
     {
-        $this->initialized['queue'] = true;
         $this->queue = $queue;
+
         return $this;
     }
     /**
@@ -348,17 +312,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getServiceAccountId(): ?string
     {
-        return $this->serviceAccountId;
+        return $this->serviceAccountId ?? null;
     }
     /**
      * @param string|null $serviceAccountId
-     *
-     * @return self
      */
     public function setServiceAccountId(?string $serviceAccountId): self
     {
-        $this->initialized['serviceAccountId'] = true;
         $this->serviceAccountId = $serviceAccountId;
+
         return $this;
     }
     /**
@@ -366,21 +328,15 @@ class UpdateSubscriptionRequest implements AdditionalPropertiesInterface
      */
     public function getTimeoutSeconds(): ?int
     {
-        return $this->timeoutSeconds;
+        return $this->timeoutSeconds ?? null;
     }
     /**
      * @param int|null $timeoutSeconds
-     *
-     * @return self
      */
     public function setTimeoutSeconds(?int $timeoutSeconds): self
     {
-        $this->initialized['timeoutSeconds'] = true;
         $this->timeoutSeconds = $timeoutSeconds;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'connectionId' => ['connectionId', 'getConnectionId', 'setConnectionId'], 'customConfig' => ['customConfig', 'getCustomConfig', 'setCustomConfig'], 'dataOnly' => ['dataOnly', 'getDataOnly', 'setDataOnly'], 'delaySeconds' => ['delaySeconds', 'getDelaySeconds', 'setDelaySeconds'], 'description' => ['description', 'getDescription', 'setDescription'], 'dispatchPoolId' => ['dispatchPoolId', 'getDispatchPoolId', 'setDispatchPoolId'], 'endpoint' => ['endpoint', 'getEndpoint', 'setEndpoint'], 'eventTypes' => ['eventTypes', 'getEventTypes', 'setEventTypes'], 'maxAgeSeconds' => ['maxAgeSeconds', 'getMaxAgeSeconds', 'setMaxAgeSeconds'], 'maxRetries' => ['maxRetries', 'getMaxRetries', 'setMaxRetries'], 'mode' => ['mode', 'getMode', 'setMode'], 'name' => ['name', 'getName', 'setName'], 'queue' => ['queue', 'getQueue', 'setQueue'], 'serviceAccountId' => ['serviceAccountId', 'getServiceAccountId', 'setServiceAccountId'], 'timeoutSeconds' => ['timeoutSeconds', 'getTimeoutSeconds', 'setTimeoutSeconds']];
     }
 }

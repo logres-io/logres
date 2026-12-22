@@ -5,93 +5,83 @@ namespace Logres\Generated\Model;
 class IngestionFailureResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var int|null
      */
-    protected $afterRecords;
+    public ?int $afterRecords;
     /**
      * payload: a record or payload the runtime could not take. rejected: a notice, the platform refused the runtime's jobs permanently
      *
      * @var string|null
      */
-    protected $category;
+    public ?string $category;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var \DateTime|null
      */
-    protected $dismissedAt;
+    public ?\DateTime $dismissedAt;
     /**
      * The principal who dismissed it
      *
      * @var string|null
      */
-    protected $dismissedBy;
+    public ?string $dismissedBy;
     /**
      * The start of the payload, only for an ingestion that keeps failed payloads
      *
      * @var string|null
      */
-    protected $excerpt;
+    public ?string $excerpt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $kind;
+    public ?string $kind;
     /**
      * @var string|null
      */
-    protected $message;
+    public ?string $message;
     /**
      * @var \DateTime|null
      */
-    protected $occurredAt;
+    public ?\DateTime $occurredAt;
     /**
      * @var string|null
      */
-    protected $runtimeId;
+    public ?string $runtimeId;
     /**
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -99,39 +89,31 @@ class IngestionFailureResponse
      */
     public function getAfterRecords(): ?int
     {
-        return $this->afterRecords;
+        return $this->afterRecords ?? null;
     }
     /**
      * @param int|null $afterRecords
-     *
-     * @return self
      */
     public function setAfterRecords(?int $afterRecords): self
     {
-        $this->initialized['afterRecords'] = true;
         $this->afterRecords = $afterRecords;
+
         return $this;
     }
     /**
-     * payload: a record or payload the runtime could not take. rejected: a notice, the platform refused the runtime's jobs permanently
-     *
      * @return string|null
      */
     public function getCategory(): ?string
     {
-        return $this->category;
+        return $this->category ?? null;
     }
     /**
-     * payload: a record or payload the runtime could not take. rejected: a notice, the platform refused the runtime's jobs permanently
-     *
      * @param string|null $category
-     *
-     * @return self
      */
     public function setCategory(?string $category): self
     {
-        $this->initialized['category'] = true;
         $this->category = $category;
+
         return $this;
     }
     /**
@@ -139,17 +121,15 @@ class IngestionFailureResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -157,61 +137,47 @@ class IngestionFailureResponse
      */
     public function getDismissedAt(): ?\DateTime
     {
-        return $this->dismissedAt;
+        return $this->dismissedAt ?? null;
     }
     /**
      * @param \DateTime|null $dismissedAt
-     *
-     * @return self
      */
     public function setDismissedAt(?\DateTime $dismissedAt): self
     {
-        $this->initialized['dismissedAt'] = true;
         $this->dismissedAt = $dismissedAt;
+
         return $this;
     }
     /**
-     * The principal who dismissed it
-     *
      * @return string|null
      */
     public function getDismissedBy(): ?string
     {
-        return $this->dismissedBy;
+        return $this->dismissedBy ?? null;
     }
     /**
-     * The principal who dismissed it
-     *
      * @param string|null $dismissedBy
-     *
-     * @return self
      */
     public function setDismissedBy(?string $dismissedBy): self
     {
-        $this->initialized['dismissedBy'] = true;
         $this->dismissedBy = $dismissedBy;
+
         return $this;
     }
     /**
-     * The start of the payload, only for an ingestion that keeps failed payloads
-     *
      * @return string|null
      */
     public function getExcerpt(): ?string
     {
-        return $this->excerpt;
+        return $this->excerpt ?? null;
     }
     /**
-     * The start of the payload, only for an ingestion that keeps failed payloads
-     *
      * @param string|null $excerpt
-     *
-     * @return self
      */
     public function setExcerpt(?string $excerpt): self
     {
-        $this->initialized['excerpt'] = true;
         $this->excerpt = $excerpt;
+
         return $this;
     }
     /**
@@ -219,17 +185,15 @@ class IngestionFailureResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -237,17 +201,15 @@ class IngestionFailureResponse
      */
     public function getKind(): ?string
     {
-        return $this->kind;
+        return $this->kind ?? null;
     }
     /**
      * @param string|null $kind
-     *
-     * @return self
      */
     public function setKind(?string $kind): self
     {
-        $this->initialized['kind'] = true;
         $this->kind = $kind;
+
         return $this;
     }
     /**
@@ -255,17 +217,15 @@ class IngestionFailureResponse
      */
     public function getMessage(): ?string
     {
-        return $this->message;
+        return $this->message ?? null;
     }
     /**
      * @param string|null $message
-     *
-     * @return self
      */
     public function setMessage(?string $message): self
     {
-        $this->initialized['message'] = true;
         $this->message = $message;
+
         return $this;
     }
     /**
@@ -273,17 +233,15 @@ class IngestionFailureResponse
      */
     public function getOccurredAt(): ?\DateTime
     {
-        return $this->occurredAt;
+        return $this->occurredAt ?? null;
     }
     /**
      * @param \DateTime|null $occurredAt
-     *
-     * @return self
      */
     public function setOccurredAt(?\DateTime $occurredAt): self
     {
-        $this->initialized['occurredAt'] = true;
         $this->occurredAt = $occurredAt;
+
         return $this;
     }
     /**
@@ -291,17 +249,15 @@ class IngestionFailureResponse
      */
     public function getRuntimeId(): ?string
     {
-        return $this->runtimeId;
+        return $this->runtimeId ?? null;
     }
     /**
      * @param string|null $runtimeId
-     *
-     * @return self
      */
     public function setRuntimeId(?string $runtimeId): self
     {
-        $this->initialized['runtimeId'] = true;
         $this->runtimeId = $runtimeId;
+
         return $this;
     }
     /**
@@ -309,17 +265,15 @@ class IngestionFailureResponse
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

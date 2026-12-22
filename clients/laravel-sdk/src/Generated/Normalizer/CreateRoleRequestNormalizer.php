@@ -29,55 +29,58 @@ class CreateRoleRequestNormalizer implements DenormalizerInterface, NormalizerIn
     {
         $object = new \Logres\Generated\Model\CreateRoleRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\CreateRoleRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('clientManaged', $data) && \is_int($data['clientManaged'])) {
             $data['clientManaged'] = (bool) $data['clientManaged'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('applicationCode', $data) && $data['applicationCode'] !== null) {
-            $object->setApplicationCode($data['applicationCode']);
+            $object->applicationCode = $data['applicationCode'];
             unset($data['applicationCode']);
         }
-        elseif (\array_key_exists('applicationCode', $data) && $data['applicationCode'] === null) {
-            $object->setApplicationCode(null);
+        elseif (\array_key_exists('applicationCode', $data)) {
+            $object->applicationCode = null;
             unset($data['applicationCode']);
         }
         if (\array_key_exists('clientManaged', $data) && $data['clientManaged'] !== null) {
-            $object->setClientManaged($data['clientManaged']);
+            $object->clientManaged = $data['clientManaged'];
             unset($data['clientManaged']);
         }
-        elseif (\array_key_exists('clientManaged', $data) && $data['clientManaged'] === null) {
-            $object->setClientManaged(null);
+        elseif (\array_key_exists('clientManaged', $data)) {
+            $object->clientManaged = null;
             unset($data['clientManaged']);
         }
         if (\array_key_exists('description', $data) && $data['description'] !== null) {
-            $object->setDescription($data['description']);
+            $object->description = $data['description'];
             unset($data['description']);
         }
-        elseif (\array_key_exists('description', $data) && $data['description'] === null) {
-            $object->setDescription(null);
+        elseif (\array_key_exists('description', $data)) {
+            $object->description = null;
             unset($data['description']);
         }
         if (\array_key_exists('displayName', $data) && $data['displayName'] !== null) {
-            $object->setDisplayName($data['displayName']);
+            $object->displayName = $data['displayName'];
             unset($data['displayName']);
         }
-        elseif (\array_key_exists('displayName', $data) && $data['displayName'] === null) {
-            $object->setDisplayName(null);
+        elseif (\array_key_exists('displayName', $data)) {
+            $object->displayName = null;
             unset($data['displayName']);
         }
         if (\array_key_exists('permissions', $data) && $data['permissions'] !== null) {
@@ -85,19 +88,19 @@ class CreateRoleRequestNormalizer implements DenormalizerInterface, NormalizerIn
             foreach ($data['permissions'] as $value) {
                 $values[] = $value;
             }
-            $object->setPermissions($values);
+            $object->permissions = $values;
             unset($data['permissions']);
         }
-        elseif (\array_key_exists('permissions', $data) && $data['permissions'] === null) {
-            $object->setPermissions(null);
+        elseif (\array_key_exists('permissions', $data)) {
+            $object->permissions = null;
             unset($data['permissions']);
         }
         if (\array_key_exists('roleName', $data) && $data['roleName'] !== null) {
-            $object->setRoleName($data['roleName']);
+            $object->roleName = $data['roleName'];
             unset($data['roleName']);
         }
-        elseif (\array_key_exists('roleName', $data) && $data['roleName'] === null) {
-            $object->setRoleName(null);
+        elseif (\array_key_exists('roleName', $data)) {
+            $object->roleName = null;
             unset($data['roleName']);
         }
         foreach ($data as $key => $value_1) {
@@ -110,20 +113,28 @@ class CreateRoleRequestNormalizer implements DenormalizerInterface, NormalizerIn
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['applicationCode'] = $data->getApplicationCode();
-        $dataArray['clientManaged'] = $data->getClientManaged();
-        if ($data->isInitialized('description') && null !== $data->getDescription()) {
-            $dataArray['description'] = $data->getDescription();
+        if (null !== ($data->applicationCode ?? null)) {
+            $dataArray['applicationCode'] = $data->applicationCode;
         }
-        $dataArray['displayName'] = $data->getDisplayName();
-        if ($data->isInitialized('permissions') && null !== $data->getPermissions()) {
+        if (null !== ($data->clientManaged ?? null)) {
+            $dataArray['clientManaged'] = $data->clientManaged;
+        }
+        if (array_key_exists('description', get_object_vars($data)) && null !== ($data->description ?? null)) {
+            $dataArray['description'] = $data->description;
+        }
+        if (null !== ($data->displayName ?? null)) {
+            $dataArray['displayName'] = $data->displayName;
+        }
+        if (array_key_exists('permissions', get_object_vars($data)) && null !== ($data->permissions ?? null)) {
             $values = [];
-            foreach ($data->getPermissions() as $value) {
+            foreach ($data->permissions as $value) {
                 $values[] = $value;
             }
             $dataArray['permissions'] = $values;
         }
-        $dataArray['roleName'] = $data->getRoleName();
+        if (null !== ($data->roleName ?? null)) {
+            $dataArray['roleName'] = $data->roleName;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_1;

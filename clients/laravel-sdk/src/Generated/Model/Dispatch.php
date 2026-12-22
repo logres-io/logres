@@ -5,85 +5,79 @@ namespace Logres\Generated\Model;
 class Dispatch
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $causationId;
     /**
      * @var string|null
      */
-    protected $causationId;
+    public ?string $code;
     /**
      * @var string|null
      */
-    protected $code;
+    public ?string $contentType;
     /**
      * @var string|null
      */
-    protected $contentType;
-    /**
-     * @var string|null
-     */
-    protected $correlationId;
+    public ?string $correlationId;
     /**
      * @var bool|null
      */
-    protected $dataOnly;
+    public ?bool $dataOnly;
     /**
      * @var string|null
      */
-    protected $descriptor;
+    public ?string $descriptor;
     /**
      * @var int|null
      */
-    protected $maxRetries;
+    public ?int $maxRetries;
     /**
      * @var string|null
      */
-    protected $messageGroup;
+    public ?string $messageGroup;
     /**
      * @var list<KV>|null
      */
-    protected $metadata;
+    public ?array $metadata;
     /**
      * @var string|null
      */
-    protected $mode;
+    public ?string $mode;
     /**
      * @var string|null
      */
-    protected $path;
+    public ?string $path;
     /**
      * @var string|null
      */
-    protected $subject;
+    public ?string $subject;
     /**
      * @var string|null
      */
-    protected $target;
+    public ?string $target;
     /**
      * @var int|null
      */
-    protected $timeoutSeconds;
+    public ?int $timeoutSeconds;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getCausationId(): ?string
     {
-        return $this->causationId;
+        return $this->causationId ?? null;
     }
     /**
      * @param string|null $causationId
-     *
-     * @return self
      */
     public function setCausationId(?string $causationId): self
     {
-        $this->initialized['causationId'] = true;
         $this->causationId = $causationId;
+
         return $this;
     }
     /**
@@ -91,17 +85,15 @@ class Dispatch
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -109,17 +101,15 @@ class Dispatch
      */
     public function getContentType(): ?string
     {
-        return $this->contentType;
+        return $this->contentType ?? null;
     }
     /**
      * @param string|null $contentType
-     *
-     * @return self
      */
     public function setContentType(?string $contentType): self
     {
-        $this->initialized['contentType'] = true;
         $this->contentType = $contentType;
+
         return $this;
     }
     /**
@@ -127,17 +117,15 @@ class Dispatch
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
@@ -145,17 +133,15 @@ class Dispatch
      */
     public function getDataOnly(): ?bool
     {
-        return $this->dataOnly;
+        return $this->dataOnly ?? null;
     }
     /**
      * @param bool|null $dataOnly
-     *
-     * @return self
      */
     public function setDataOnly(?bool $dataOnly): self
     {
-        $this->initialized['dataOnly'] = true;
         $this->dataOnly = $dataOnly;
+
         return $this;
     }
     /**
@@ -163,17 +149,15 @@ class Dispatch
      */
     public function getDescriptor(): ?string
     {
-        return $this->descriptor;
+        return $this->descriptor ?? null;
     }
     /**
      * @param string|null $descriptor
-     *
-     * @return self
      */
     public function setDescriptor(?string $descriptor): self
     {
-        $this->initialized['descriptor'] = true;
         $this->descriptor = $descriptor;
+
         return $this;
     }
     /**
@@ -181,17 +165,15 @@ class Dispatch
      */
     public function getMaxRetries(): ?int
     {
-        return $this->maxRetries;
+        return $this->maxRetries ?? null;
     }
     /**
      * @param int|null $maxRetries
-     *
-     * @return self
      */
     public function setMaxRetries(?int $maxRetries): self
     {
-        $this->initialized['maxRetries'] = true;
         $this->maxRetries = $maxRetries;
+
         return $this;
     }
     /**
@@ -199,17 +181,15 @@ class Dispatch
      */
     public function getMessageGroup(): ?string
     {
-        return $this->messageGroup;
+        return $this->messageGroup ?? null;
     }
     /**
      * @param string|null $messageGroup
-     *
-     * @return self
      */
     public function setMessageGroup(?string $messageGroup): self
     {
-        $this->initialized['messageGroup'] = true;
         $this->messageGroup = $messageGroup;
+
         return $this;
     }
     /**
@@ -217,17 +197,15 @@ class Dispatch
      */
     public function getMetadata(): ?array
     {
-        return $this->metadata;
+        return $this->metadata ?? null;
     }
     /**
      * @param list<KV>|null $metadata
-     *
-     * @return self
      */
     public function setMetadata(?array $metadata): self
     {
-        $this->initialized['metadata'] = true;
         $this->metadata = $metadata;
+
         return $this;
     }
     /**
@@ -235,17 +213,15 @@ class Dispatch
      */
     public function getMode(): ?string
     {
-        return $this->mode;
+        return $this->mode ?? null;
     }
     /**
      * @param string|null $mode
-     *
-     * @return self
      */
     public function setMode(?string $mode): self
     {
-        $this->initialized['mode'] = true;
         $this->mode = $mode;
+
         return $this;
     }
     /**
@@ -253,17 +229,15 @@ class Dispatch
      */
     public function getPath(): ?string
     {
-        return $this->path;
+        return $this->path ?? null;
     }
     /**
      * @param string|null $path
-     *
-     * @return self
      */
     public function setPath(?string $path): self
     {
-        $this->initialized['path'] = true;
         $this->path = $path;
+
         return $this;
     }
     /**
@@ -271,17 +245,15 @@ class Dispatch
      */
     public function getSubject(): ?string
     {
-        return $this->subject;
+        return $this->subject ?? null;
     }
     /**
      * @param string|null $subject
-     *
-     * @return self
      */
     public function setSubject(?string $subject): self
     {
-        $this->initialized['subject'] = true;
         $this->subject = $subject;
+
         return $this;
     }
     /**
@@ -289,17 +261,15 @@ class Dispatch
      */
     public function getTarget(): ?string
     {
-        return $this->target;
+        return $this->target ?? null;
     }
     /**
      * @param string|null $target
-     *
-     * @return self
      */
     public function setTarget(?string $target): self
     {
-        $this->initialized['target'] = true;
         $this->target = $target;
+
         return $this;
     }
     /**
@@ -307,17 +277,15 @@ class Dispatch
      */
     public function getTimeoutSeconds(): ?int
     {
-        return $this->timeoutSeconds;
+        return $this->timeoutSeconds ?? null;
     }
     /**
      * @param int|null $timeoutSeconds
-     *
-     * @return self
      */
     public function setTimeoutSeconds(?int $timeoutSeconds): self
     {
-        $this->initialized['timeoutSeconds'] = true;
         $this->timeoutSeconds = $timeoutSeconds;
+
         return $this;
     }
 }

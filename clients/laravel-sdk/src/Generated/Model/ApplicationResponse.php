@@ -5,99 +5,89 @@ namespace Logres\Generated\Model;
 class ApplicationResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var bool|null
+     */
+    public ?bool $active;
+    /**
+     * @var string|null
+     */
+    public ?string $code;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $createdAt;
+    /**
+     * @var string|null
+     */
+    public ?string $defaultBaseUrl;
+    /**
+     * @var string|null
+     */
+    public ?string $description;
+    /**
+     * @var bool|null
+     */
+    public ?bool $hasLoginClient;
+    /**
+     * @var string|null
+     */
+    public ?string $iconUrl;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var string|null
+     */
+    public ?string $logo;
+    /**
+     * @var string|null
+     */
+    public ?string $logoMimeType;
+    /**
+     * @var string|null
+     */
+    public ?string $name;
+    /**
+     * @var string|null
+     */
+    public ?string $serviceAccountId;
+    /**
+     * @var string|null
+     */
+    public ?string $type;
+    /**
+     * @var \DateTime|null
+     */
+    public ?\DateTime $updatedAt;
+    /**
+     * @var string|null
+     */
+    public ?string $website;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var bool|null
-     */
-    protected $active;
-    /**
-     * @var string|null
-     */
-    protected $code;
-    /**
-     * @var \DateTime|null
-     */
-    protected $createdAt;
-    /**
-     * @var string|null
-     */
-    protected $defaultBaseUrl;
-    /**
-     * @var string|null
-     */
-    protected $description;
-    /**
-     * @var bool|null
-     */
-    protected $hasLoginClient;
-    /**
-     * @var string|null
-     */
-    protected $iconUrl;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var string|null
-     */
-    protected $logo;
-    /**
-     * @var string|null
-     */
-    protected $logoMimeType;
-    /**
-     * @var string|null
-     */
-    protected $name;
-    /**
-     * @var string|null
-     */
-    protected $serviceAccountId;
-    /**
-     * @var string|null
-     */
-    protected $type;
-    /**
-     * @var \DateTime|null
-     */
-    protected $updatedAt;
-    /**
-     * @var string|null
-     */
-    protected $website;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -105,17 +95,15 @@ class ApplicationResponse
      */
     public function getActive(): ?bool
     {
-        return $this->active;
+        return $this->active ?? null;
     }
     /**
      * @param bool|null $active
-     *
-     * @return self
      */
     public function setActive(?bool $active): self
     {
-        $this->initialized['active'] = true;
         $this->active = $active;
+
         return $this;
     }
     /**
@@ -123,17 +111,15 @@ class ApplicationResponse
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -141,17 +127,15 @@ class ApplicationResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -159,17 +143,15 @@ class ApplicationResponse
      */
     public function getDefaultBaseUrl(): ?string
     {
-        return $this->defaultBaseUrl;
+        return $this->defaultBaseUrl ?? null;
     }
     /**
      * @param string|null $defaultBaseUrl
-     *
-     * @return self
      */
     public function setDefaultBaseUrl(?string $defaultBaseUrl): self
     {
-        $this->initialized['defaultBaseUrl'] = true;
         $this->defaultBaseUrl = $defaultBaseUrl;
+
         return $this;
     }
     /**
@@ -177,17 +159,15 @@ class ApplicationResponse
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -195,17 +175,15 @@ class ApplicationResponse
      */
     public function getHasLoginClient(): ?bool
     {
-        return $this->hasLoginClient;
+        return $this->hasLoginClient ?? null;
     }
     /**
      * @param bool|null $hasLoginClient
-     *
-     * @return self
      */
     public function setHasLoginClient(?bool $hasLoginClient): self
     {
-        $this->initialized['hasLoginClient'] = true;
         $this->hasLoginClient = $hasLoginClient;
+
         return $this;
     }
     /**
@@ -213,17 +191,15 @@ class ApplicationResponse
      */
     public function getIconUrl(): ?string
     {
-        return $this->iconUrl;
+        return $this->iconUrl ?? null;
     }
     /**
      * @param string|null $iconUrl
-     *
-     * @return self
      */
     public function setIconUrl(?string $iconUrl): self
     {
-        $this->initialized['iconUrl'] = true;
         $this->iconUrl = $iconUrl;
+
         return $this;
     }
     /**
@@ -231,17 +207,15 @@ class ApplicationResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -249,17 +223,15 @@ class ApplicationResponse
      */
     public function getLogo(): ?string
     {
-        return $this->logo;
+        return $this->logo ?? null;
     }
     /**
      * @param string|null $logo
-     *
-     * @return self
      */
     public function setLogo(?string $logo): self
     {
-        $this->initialized['logo'] = true;
         $this->logo = $logo;
+
         return $this;
     }
     /**
@@ -267,17 +239,15 @@ class ApplicationResponse
      */
     public function getLogoMimeType(): ?string
     {
-        return $this->logoMimeType;
+        return $this->logoMimeType ?? null;
     }
     /**
      * @param string|null $logoMimeType
-     *
-     * @return self
      */
     public function setLogoMimeType(?string $logoMimeType): self
     {
-        $this->initialized['logoMimeType'] = true;
         $this->logoMimeType = $logoMimeType;
+
         return $this;
     }
     /**
@@ -285,17 +255,15 @@ class ApplicationResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
@@ -303,17 +271,15 @@ class ApplicationResponse
      */
     public function getServiceAccountId(): ?string
     {
-        return $this->serviceAccountId;
+        return $this->serviceAccountId ?? null;
     }
     /**
      * @param string|null $serviceAccountId
-     *
-     * @return self
      */
     public function setServiceAccountId(?string $serviceAccountId): self
     {
-        $this->initialized['serviceAccountId'] = true;
         $this->serviceAccountId = $serviceAccountId;
+
         return $this;
     }
     /**
@@ -321,17 +287,15 @@ class ApplicationResponse
      */
     public function getType(): ?string
     {
-        return $this->type;
+        return $this->type ?? null;
     }
     /**
      * @param string|null $type
-     *
-     * @return self
      */
     public function setType(?string $type): self
     {
-        $this->initialized['type'] = true;
         $this->type = $type;
+
         return $this;
     }
     /**
@@ -339,17 +303,15 @@ class ApplicationResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -357,17 +319,15 @@ class ApplicationResponse
      */
     public function getWebsite(): ?string
     {
-        return $this->website;
+        return $this->website ?? null;
     }
     /**
      * @param string|null $website
-     *
-     * @return self
      */
     public function setWebsite(?string $website): self
     {
-        $this->initialized['website'] = true;
         $this->website = $website;
+
         return $this;
     }
 }

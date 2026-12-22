@@ -29,26 +29,31 @@ class PublishLaunchAssetRequestNormalizer implements DenormalizerInterface, Norm
     {
         $object = new \Logres\Generated\Model\PublishLaunchAssetRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\PublishLaunchAssetRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('sha256', $data) && $data['sha256'] !== null) {
-            $object->setSha256($data['sha256']);
+            $object->sha256 = $data['sha256'];
         }
-        elseif (\array_key_exists('sha256', $data) && $data['sha256'] === null) {
-            $object->setSha256(null);
+        elseif (\array_key_exists('sha256', $data)) {
+            $object->sha256 = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['sha256'] = $data->getSha256();
+        if (null !== ($data->sha256 ?? null)) {
+            $dataArray['sha256'] = $data->sha256;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

@@ -29,12 +29,15 @@ class IdentityProviderResponseNormalizer implements DenormalizerInterface, Norma
     {
         $object = new \Logres\Generated\Model\IdentityProviderResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\IdentityProviderResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('hasClientSecret', $data) && \is_int($data['hasClientSecret'])) {
@@ -47,41 +50,41 @@ class IdentityProviderResponseNormalizer implements DenormalizerInterface, Norma
             $data['syncRolesFromIdp'] = (bool) $data['syncRolesFromIdp'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('allowedEmailDomains', $data) && $data['allowedEmailDomains'] !== null) {
             $values = [];
             foreach ($data['allowedEmailDomains'] as $value) {
                 $values[] = $value;
             }
-            $object->setAllowedEmailDomains($values);
+            $object->allowedEmailDomains = $values;
         }
-        elseif (\array_key_exists('allowedEmailDomains', $data) && $data['allowedEmailDomains'] === null) {
-            $object->setAllowedEmailDomains(null);
+        elseif (\array_key_exists('allowedEmailDomains', $data)) {
+            $object->allowedEmailDomains = null;
         }
         if (\array_key_exists('allowedRoleIds', $data) && $data['allowedRoleIds'] !== null) {
             $values_1 = [];
             foreach ($data['allowedRoleIds'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setAllowedRoleIds($values_1);
+            $object->allowedRoleIds = $values_1;
         }
-        elseif (\array_key_exists('allowedRoleIds', $data) && $data['allowedRoleIds'] === null) {
-            $object->setAllowedRoleIds(null);
+        elseif (\array_key_exists('allowedRoleIds', $data)) {
+            $object->allowedRoleIds = null;
         }
         if (\array_key_exists('code', $data) && $data['code'] !== null) {
-            $object->setCode($data['code']);
+            $object->code = $data['code'];
         }
-        elseif (\array_key_exists('code', $data) && $data['code'] === null) {
-            $object->setCode(null);
+        elseif (\array_key_exists('code', $data)) {
+            $object->code = null;
         }
         if (\array_key_exists('createdAt', $data) && $data['createdAt'] !== null) {
             $date = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['createdAt']);
             if (false === $date) {
-                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
+                if (is_string($data['createdAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['createdAt'])) {
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
@@ -91,75 +94,75 @@ class IdentityProviderResponseNormalizer implements DenormalizerInterface, Norma
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setCreatedAt($date);
+            $object->createdAt = $date;
         }
-        elseif (\array_key_exists('createdAt', $data) && $data['createdAt'] === null) {
-            $object->setCreatedAt(null);
+        elseif (\array_key_exists('createdAt', $data)) {
+            $object->createdAt = null;
         }
         if (\array_key_exists('hasClientSecret', $data) && $data['hasClientSecret'] !== null) {
-            $object->setHasClientSecret($data['hasClientSecret']);
+            $object->hasClientSecret = $data['hasClientSecret'];
         }
-        elseif (\array_key_exists('hasClientSecret', $data) && $data['hasClientSecret'] === null) {
-            $object->setHasClientSecret(null);
+        elseif (\array_key_exists('hasClientSecret', $data)) {
+            $object->hasClientSecret = null;
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
-            $object->setId($data['id']);
+            $object->id = $data['id'];
         }
-        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
-            $object->setId(null);
+        elseif (\array_key_exists('id', $data)) {
+            $object->id = null;
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('oidcClientAuthMethod', $data) && $data['oidcClientAuthMethod'] !== null) {
-            $object->setOidcClientAuthMethod($data['oidcClientAuthMethod']);
+            $object->oidcClientAuthMethod = $data['oidcClientAuthMethod'];
         }
-        elseif (\array_key_exists('oidcClientAuthMethod', $data) && $data['oidcClientAuthMethod'] === null) {
-            $object->setOidcClientAuthMethod(null);
+        elseif (\array_key_exists('oidcClientAuthMethod', $data)) {
+            $object->oidcClientAuthMethod = null;
         }
         if (\array_key_exists('oidcClientId', $data) && $data['oidcClientId'] !== null) {
-            $object->setOidcClientId($data['oidcClientId']);
+            $object->oidcClientId = $data['oidcClientId'];
         }
-        elseif (\array_key_exists('oidcClientId', $data) && $data['oidcClientId'] === null) {
-            $object->setOidcClientId(null);
+        elseif (\array_key_exists('oidcClientId', $data)) {
+            $object->oidcClientId = null;
         }
         if (\array_key_exists('oidcIssuerPattern', $data) && $data['oidcIssuerPattern'] !== null) {
-            $object->setOidcIssuerPattern($data['oidcIssuerPattern']);
+            $object->oidcIssuerPattern = $data['oidcIssuerPattern'];
         }
-        elseif (\array_key_exists('oidcIssuerPattern', $data) && $data['oidcIssuerPattern'] === null) {
-            $object->setOidcIssuerPattern(null);
+        elseif (\array_key_exists('oidcIssuerPattern', $data)) {
+            $object->oidcIssuerPattern = null;
         }
         if (\array_key_exists('oidcIssuerUrl', $data) && $data['oidcIssuerUrl'] !== null) {
-            $object->setOidcIssuerUrl($data['oidcIssuerUrl']);
+            $object->oidcIssuerUrl = $data['oidcIssuerUrl'];
         }
-        elseif (\array_key_exists('oidcIssuerUrl', $data) && $data['oidcIssuerUrl'] === null) {
-            $object->setOidcIssuerUrl(null);
+        elseif (\array_key_exists('oidcIssuerUrl', $data)) {
+            $object->oidcIssuerUrl = null;
         }
         if (\array_key_exists('oidcMultiTenant', $data) && $data['oidcMultiTenant'] !== null) {
-            $object->setOidcMultiTenant($data['oidcMultiTenant']);
+            $object->oidcMultiTenant = $data['oidcMultiTenant'];
         }
-        elseif (\array_key_exists('oidcMultiTenant', $data) && $data['oidcMultiTenant'] === null) {
-            $object->setOidcMultiTenant(null);
+        elseif (\array_key_exists('oidcMultiTenant', $data)) {
+            $object->oidcMultiTenant = null;
         }
         if (\array_key_exists('syncRolesFromIdp', $data) && $data['syncRolesFromIdp'] !== null) {
-            $object->setSyncRolesFromIdp($data['syncRolesFromIdp']);
+            $object->syncRolesFromIdp = $data['syncRolesFromIdp'];
         }
-        elseif (\array_key_exists('syncRolesFromIdp', $data) && $data['syncRolesFromIdp'] === null) {
-            $object->setSyncRolesFromIdp(null);
+        elseif (\array_key_exists('syncRolesFromIdp', $data)) {
+            $object->syncRolesFromIdp = null;
         }
         if (\array_key_exists('type', $data) && $data['type'] !== null) {
-            $object->setType($data['type']);
+            $object->type = $data['type'];
         }
-        elseif (\array_key_exists('type', $data) && $data['type'] === null) {
-            $object->setType(null);
+        elseif (\array_key_exists('type', $data)) {
+            $object->type = null;
         }
         if (\array_key_exists('updatedAt', $data) && $data['updatedAt'] !== null) {
             $date_1 = \DateTime::createFromFormat('Y-m-d\TH:i:sP', $data['updatedAt']);
             if (false === $date_1) {
-                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
+                if (is_string($data['updatedAt']) and 1 === preg_match('/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/', $data['updatedAt'])) {
                     try {
                         $date_1 = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
@@ -169,45 +172,69 @@ class IdentityProviderResponseNormalizer implements DenormalizerInterface, Norma
                     throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
-            $object->setUpdatedAt($date_1);
+            $object->updatedAt = $date_1;
         }
-        elseif (\array_key_exists('updatedAt', $data) && $data['updatedAt'] === null) {
-            $object->setUpdatedAt(null);
+        elseif (\array_key_exists('updatedAt', $data)) {
+            $object->updatedAt = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $values = [];
-        foreach ($data->getAllowedEmailDomains() as $value) {
-            $values[] = $value;
+        if (null !== ($data->allowedEmailDomains ?? null)) {
+            $values = [];
+            foreach ($data->allowedEmailDomains as $value) {
+                $values[] = $value;
+            }
+            $dataArray['allowedEmailDomains'] = $values;
         }
-        $dataArray['allowedEmailDomains'] = $values;
-        $values_1 = [];
-        foreach ($data->getAllowedRoleIds() as $value_1) {
-            $values_1[] = $value_1;
+        if (null !== ($data->allowedRoleIds ?? null)) {
+            $values_1 = [];
+            foreach ($data->allowedRoleIds as $value_1) {
+                $values_1[] = $value_1;
+            }
+            $dataArray['allowedRoleIds'] = $values_1;
         }
-        $dataArray['allowedRoleIds'] = $values_1;
-        $dataArray['code'] = $data->getCode();
-        $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['hasClientSecret'] = $data->getHasClientSecret();
-        $dataArray['id'] = $data->getId();
-        $dataArray['name'] = $data->getName();
-        $dataArray['oidcClientAuthMethod'] = $data->getOidcClientAuthMethod();
-        if ($data->isInitialized('oidcClientId') && null !== $data->getOidcClientId()) {
-            $dataArray['oidcClientId'] = $data->getOidcClientId();
+        if (null !== ($data->code ?? null)) {
+            $dataArray['code'] = $data->code;
         }
-        if ($data->isInitialized('oidcIssuerPattern') && null !== $data->getOidcIssuerPattern()) {
-            $dataArray['oidcIssuerPattern'] = $data->getOidcIssuerPattern();
+        if (null !== ($data->createdAt ?? null)) {
+            $dataArray['createdAt'] = $data->createdAt->format('000000' === $data->createdAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
         }
-        if ($data->isInitialized('oidcIssuerUrl') && null !== $data->getOidcIssuerUrl()) {
-            $dataArray['oidcIssuerUrl'] = $data->getOidcIssuerUrl();
+        if (null !== ($data->hasClientSecret ?? null)) {
+            $dataArray['hasClientSecret'] = $data->hasClientSecret;
         }
-        $dataArray['oidcMultiTenant'] = $data->getOidcMultiTenant();
-        $dataArray['syncRolesFromIdp'] = $data->getSyncRolesFromIdp();
-        $dataArray['type'] = $data->getType();
-        $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
+        if (null !== ($data->id ?? null)) {
+            $dataArray['id'] = $data->id;
+        }
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (null !== ($data->oidcClientAuthMethod ?? null)) {
+            $dataArray['oidcClientAuthMethod'] = $data->oidcClientAuthMethod;
+        }
+        if (array_key_exists('oidcClientId', get_object_vars($data)) && null !== ($data->oidcClientId ?? null)) {
+            $dataArray['oidcClientId'] = $data->oidcClientId;
+        }
+        if (array_key_exists('oidcIssuerPattern', get_object_vars($data)) && null !== ($data->oidcIssuerPattern ?? null)) {
+            $dataArray['oidcIssuerPattern'] = $data->oidcIssuerPattern;
+        }
+        if (array_key_exists('oidcIssuerUrl', get_object_vars($data)) && null !== ($data->oidcIssuerUrl ?? null)) {
+            $dataArray['oidcIssuerUrl'] = $data->oidcIssuerUrl;
+        }
+        if (null !== ($data->oidcMultiTenant ?? null)) {
+            $dataArray['oidcMultiTenant'] = $data->oidcMultiTenant;
+        }
+        if (null !== ($data->syncRolesFromIdp ?? null)) {
+            $dataArray['syncRolesFromIdp'] = $data->syncRolesFromIdp;
+        }
+        if (null !== ($data->type ?? null)) {
+            $dataArray['type'] = $data->type;
+        }
+        if (null !== ($data->updatedAt ?? null)) {
+            $dataArray['updatedAt'] = $data->updatedAt->format('000000' === $data->updatedAt->format('u') ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

@@ -5,61 +5,55 @@ namespace Logres\Generated\Model;
 class Event
 {
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $causationId;
+    /**
+     * @var string|null
+     */
+    public ?string $contentType;
+    /**
+     * @var string|null
+     */
+    public ?string $correlationId;
+    /**
+     * @var string|null
+     */
+    public ?string $dedupId;
+    /**
+     * @var string|null
+     */
+    public ?string $messageGroup;
+    /**
+     * @var string|null
+     */
+    public ?string $source;
+    /**
+     * @var string|null
+     */
+    public ?string $subject;
+    /**
+     * @var string|null
+     */
+    public ?string $type;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
-    /**
-     * @var string|null
-     */
-    protected $causationId;
-    /**
-     * @var string|null
-     */
-    protected $contentType;
-    /**
-     * @var string|null
-     */
-    protected $correlationId;
-    /**
-     * @var string|null
-     */
-    protected $dedupId;
-    /**
-     * @var string|null
-     */
-    protected $messageGroup;
-    /**
-     * @var string|null
-     */
-    protected $source;
-    /**
-     * @var string|null
-     */
-    protected $subject;
-    /**
-     * @var string|null
-     */
-    protected $type;
     /**
      * @return string|null
      */
     public function getCausationId(): ?string
     {
-        return $this->causationId;
+        return $this->causationId ?? null;
     }
     /**
      * @param string|null $causationId
-     *
-     * @return self
      */
     public function setCausationId(?string $causationId): self
     {
-        $this->initialized['causationId'] = true;
         $this->causationId = $causationId;
+
         return $this;
     }
     /**
@@ -67,17 +61,15 @@ class Event
      */
     public function getContentType(): ?string
     {
-        return $this->contentType;
+        return $this->contentType ?? null;
     }
     /**
      * @param string|null $contentType
-     *
-     * @return self
      */
     public function setContentType(?string $contentType): self
     {
-        $this->initialized['contentType'] = true;
         $this->contentType = $contentType;
+
         return $this;
     }
     /**
@@ -85,17 +77,15 @@ class Event
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
@@ -103,17 +93,15 @@ class Event
      */
     public function getDedupId(): ?string
     {
-        return $this->dedupId;
+        return $this->dedupId ?? null;
     }
     /**
      * @param string|null $dedupId
-     *
-     * @return self
      */
     public function setDedupId(?string $dedupId): self
     {
-        $this->initialized['dedupId'] = true;
         $this->dedupId = $dedupId;
+
         return $this;
     }
     /**
@@ -121,17 +109,15 @@ class Event
      */
     public function getMessageGroup(): ?string
     {
-        return $this->messageGroup;
+        return $this->messageGroup ?? null;
     }
     /**
      * @param string|null $messageGroup
-     *
-     * @return self
      */
     public function setMessageGroup(?string $messageGroup): self
     {
-        $this->initialized['messageGroup'] = true;
         $this->messageGroup = $messageGroup;
+
         return $this;
     }
     /**
@@ -139,17 +125,15 @@ class Event
      */
     public function getSource(): ?string
     {
-        return $this->source;
+        return $this->source ?? null;
     }
     /**
      * @param string|null $source
-     *
-     * @return self
      */
     public function setSource(?string $source): self
     {
-        $this->initialized['source'] = true;
         $this->source = $source;
+
         return $this;
     }
     /**
@@ -157,17 +141,15 @@ class Event
      */
     public function getSubject(): ?string
     {
-        return $this->subject;
+        return $this->subject ?? null;
     }
     /**
      * @param string|null $subject
-     *
-     * @return self
      */
     public function setSubject(?string $subject): self
     {
-        $this->initialized['subject'] = true;
         $this->subject = $subject;
+
         return $this;
     }
     /**
@@ -175,17 +157,15 @@ class Event
      */
     public function getType(): ?string
     {
-        return $this->type;
+        return $this->type ?? null;
     }
     /**
      * @param string|null $type
-     *
-     * @return self
      */
     public function setType(?string $type): self
     {
-        $this->initialized['type'] = true;
         $this->type = $type;
+
         return $this;
     }
 }

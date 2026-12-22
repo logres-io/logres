@@ -5,133 +5,123 @@ namespace Logres\Generated\Model;
 class ScheduledJobResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * Passed to the receiver in the firing envelope but NOT enforced by the platform: the platform fires every tick on schedule regardless of earlier runs, and the receiving service is responsible for enforcing concurrency (false = it should skip or serialise an overlapping run).
      *
      * @var bool|null
      */
-    protected $concurrent;
+    public ?bool $concurrent;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var string|null
      */
-    protected $createdBy;
+    public ?string $createdBy;
     /**
      * 6-field, seconds-first cron expressions (sec min hour day-of-month month day-of-week); 5- and 7-field forms are rejected. A schedule faster than every 30 seconds is honoured.
      *
      * @var list<string>|null
      */
-    protected $crons;
+    public ?array $crons;
     /**
      * @var int|null
      */
-    protected $deliveryMaxAttempts;
+    public ?int $deliveryMaxAttempts;
     /**
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var bool|null
      */
-    protected $hasActiveInstance;
+    public ?bool $hasActiveInstance;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var \DateTime|null
      */
-    protected $lastFiredAt;
+    public ?\DateTime $lastFiredAt;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * @var mixed|null
      */
-    protected $payload;
+    public $payload;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var string|null
      */
-    protected $targetUrl;
+    public ?string $targetUrl;
     /**
      * Passed to the receiver in the firing envelope and used as the HTTP timeout of the platform call (default 10s, bounded at 300s). Run-time limits beyond the call are the receiver's to enforce.
      *
      * @var int|null
      */
-    protected $timeoutSeconds;
+    public ?int $timeoutSeconds;
     /**
      * @var string|null
      */
-    protected $timezone;
+    public ?string $timezone;
     /**
      * @var bool|null
      */
-    protected $tracksCompletion;
+    public ?bool $tracksCompletion;
     /**
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var string|null
      */
-    protected $updatedBy;
+    public ?string $updatedBy;
     /**
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -139,17 +129,15 @@ class ScheduledJobResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -157,17 +145,15 @@ class ScheduledJobResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -175,39 +161,31 @@ class ScheduledJobResponse
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
-     * Passed to the receiver in the firing envelope but NOT enforced by the platform: the platform fires every tick on schedule regardless of earlier runs, and the receiving service is responsible for enforcing concurrency (false = it should skip or serialise an overlapping run).
-     *
      * @return bool|null
      */
     public function getConcurrent(): ?bool
     {
-        return $this->concurrent;
+        return $this->concurrent ?? null;
     }
     /**
-     * Passed to the receiver in the firing envelope but NOT enforced by the platform: the platform fires every tick on schedule regardless of earlier runs, and the receiving service is responsible for enforcing concurrency (false = it should skip or serialise an overlapping run).
-     *
      * @param bool|null $concurrent
-     *
-     * @return self
      */
     public function setConcurrent(?bool $concurrent): self
     {
-        $this->initialized['concurrent'] = true;
         $this->concurrent = $concurrent;
+
         return $this;
     }
     /**
@@ -215,17 +193,15 @@ class ScheduledJobResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -233,39 +209,31 @@ class ScheduledJobResponse
      */
     public function getCreatedBy(): ?string
     {
-        return $this->createdBy;
+        return $this->createdBy ?? null;
     }
     /**
      * @param string|null $createdBy
-     *
-     * @return self
      */
     public function setCreatedBy(?string $createdBy): self
     {
-        $this->initialized['createdBy'] = true;
         $this->createdBy = $createdBy;
+
         return $this;
     }
     /**
-     * 6-field, seconds-first cron expressions (sec min hour day-of-month month day-of-week); 5- and 7-field forms are rejected. A schedule faster than every 30 seconds is honoured.
-     *
      * @return list<string>|null
      */
     public function getCrons(): ?array
     {
-        return $this->crons;
+        return $this->crons ?? null;
     }
     /**
-     * 6-field, seconds-first cron expressions (sec min hour day-of-month month day-of-week); 5- and 7-field forms are rejected. A schedule faster than every 30 seconds is honoured.
-     *
      * @param list<string>|null $crons
-     *
-     * @return self
      */
     public function setCrons(?array $crons): self
     {
-        $this->initialized['crons'] = true;
         $this->crons = $crons;
+
         return $this;
     }
     /**
@@ -273,17 +241,15 @@ class ScheduledJobResponse
      */
     public function getDeliveryMaxAttempts(): ?int
     {
-        return $this->deliveryMaxAttempts;
+        return $this->deliveryMaxAttempts ?? null;
     }
     /**
      * @param int|null $deliveryMaxAttempts
-     *
-     * @return self
      */
     public function setDeliveryMaxAttempts(?int $deliveryMaxAttempts): self
     {
-        $this->initialized['deliveryMaxAttempts'] = true;
         $this->deliveryMaxAttempts = $deliveryMaxAttempts;
+
         return $this;
     }
     /**
@@ -291,17 +257,15 @@ class ScheduledJobResponse
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -309,17 +273,15 @@ class ScheduledJobResponse
      */
     public function getHasActiveInstance(): ?bool
     {
-        return $this->hasActiveInstance;
+        return $this->hasActiveInstance ?? null;
     }
     /**
      * @param bool|null $hasActiveInstance
-     *
-     * @return self
      */
     public function setHasActiveInstance(?bool $hasActiveInstance): self
     {
-        $this->initialized['hasActiveInstance'] = true;
         $this->hasActiveInstance = $hasActiveInstance;
+
         return $this;
     }
     /**
@@ -327,17 +289,15 @@ class ScheduledJobResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -345,17 +305,15 @@ class ScheduledJobResponse
      */
     public function getLastFiredAt(): ?\DateTime
     {
-        return $this->lastFiredAt;
+        return $this->lastFiredAt ?? null;
     }
     /**
      * @param \DateTime|null $lastFiredAt
-     *
-     * @return self
      */
     public function setLastFiredAt(?\DateTime $lastFiredAt): self
     {
-        $this->initialized['lastFiredAt'] = true;
         $this->lastFiredAt = $lastFiredAt;
+
         return $this;
     }
     /**
@@ -363,35 +321,31 @@ class ScheduledJobResponse
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getPayload()
     {
-        return $this->payload;
+        return $this->payload ?? null;
     }
     /**
-     * @param mixed $payload
-     *
-     * @return self
+     * @param mixed|null $payload
      */
     public function setPayload($payload): self
     {
-        $this->initialized['payload'] = true;
         $this->payload = $payload;
+
         return $this;
     }
     /**
@@ -399,17 +353,15 @@ class ScheduledJobResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -417,39 +369,31 @@ class ScheduledJobResponse
      */
     public function getTargetUrl(): ?string
     {
-        return $this->targetUrl;
+        return $this->targetUrl ?? null;
     }
     /**
      * @param string|null $targetUrl
-     *
-     * @return self
      */
     public function setTargetUrl(?string $targetUrl): self
     {
-        $this->initialized['targetUrl'] = true;
         $this->targetUrl = $targetUrl;
+
         return $this;
     }
     /**
-     * Passed to the receiver in the firing envelope and used as the HTTP timeout of the platform call (default 10s, bounded at 300s). Run-time limits beyond the call are the receiver's to enforce.
-     *
      * @return int|null
      */
     public function getTimeoutSeconds(): ?int
     {
-        return $this->timeoutSeconds;
+        return $this->timeoutSeconds ?? null;
     }
     /**
-     * Passed to the receiver in the firing envelope and used as the HTTP timeout of the platform call (default 10s, bounded at 300s). Run-time limits beyond the call are the receiver's to enforce.
-     *
      * @param int|null $timeoutSeconds
-     *
-     * @return self
      */
     public function setTimeoutSeconds(?int $timeoutSeconds): self
     {
-        $this->initialized['timeoutSeconds'] = true;
         $this->timeoutSeconds = $timeoutSeconds;
+
         return $this;
     }
     /**
@@ -457,17 +401,15 @@ class ScheduledJobResponse
      */
     public function getTimezone(): ?string
     {
-        return $this->timezone;
+        return $this->timezone ?? null;
     }
     /**
      * @param string|null $timezone
-     *
-     * @return self
      */
     public function setTimezone(?string $timezone): self
     {
-        $this->initialized['timezone'] = true;
         $this->timezone = $timezone;
+
         return $this;
     }
     /**
@@ -475,17 +417,15 @@ class ScheduledJobResponse
      */
     public function getTracksCompletion(): ?bool
     {
-        return $this->tracksCompletion;
+        return $this->tracksCompletion ?? null;
     }
     /**
      * @param bool|null $tracksCompletion
-     *
-     * @return self
      */
     public function setTracksCompletion(?bool $tracksCompletion): self
     {
-        $this->initialized['tracksCompletion'] = true;
         $this->tracksCompletion = $tracksCompletion;
+
         return $this;
     }
     /**
@@ -493,17 +433,15 @@ class ScheduledJobResponse
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -511,17 +449,15 @@ class ScheduledJobResponse
      */
     public function getUpdatedBy(): ?string
     {
-        return $this->updatedBy;
+        return $this->updatedBy ?? null;
     }
     /**
      * @param string|null $updatedBy
-     *
-     * @return self
      */
     public function setUpdatedBy(?string $updatedBy): self
     {
-        $this->initialized['updatedBy'] = true;
         $this->updatedBy = $updatedBy;
+
         return $this;
     }
     /**
@@ -529,17 +465,15 @@ class ScheduledJobResponse
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
     }
 }

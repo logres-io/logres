@@ -29,88 +29,93 @@ class WebhookCredentialsDTONormalizer implements DenormalizerInterface, Normaliz
     {
         $object = new \Logres\Generated\Model\WebhookCredentialsDTO();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\WebhookCredentialsDTO::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('authType', $data) && $data['authType'] !== null) {
-            $object->setAuthType($data['authType']);
+            $object->authType = $data['authType'];
         }
-        elseif (\array_key_exists('authType', $data) && $data['authType'] === null) {
-            $object->setAuthType(null);
+        elseif (\array_key_exists('authType', $data)) {
+            $object->authType = null;
         }
         if (\array_key_exists('headerName', $data) && $data['headerName'] !== null) {
-            $object->setHeaderName($data['headerName']);
+            $object->headerName = $data['headerName'];
         }
-        elseif (\array_key_exists('headerName', $data) && $data['headerName'] === null) {
-            $object->setHeaderName(null);
+        elseif (\array_key_exists('headerName', $data)) {
+            $object->headerName = null;
         }
         if (\array_key_exists('password', $data) && $data['password'] !== null) {
-            $object->setPassword($data['password']);
+            $object->password = $data['password'];
         }
-        elseif (\array_key_exists('password', $data) && $data['password'] === null) {
-            $object->setPassword(null);
+        elseif (\array_key_exists('password', $data)) {
+            $object->password = null;
         }
         if (\array_key_exists('signatureHeader', $data) && $data['signatureHeader'] !== null) {
-            $object->setSignatureHeader($data['signatureHeader']);
+            $object->signatureHeader = $data['signatureHeader'];
         }
-        elseif (\array_key_exists('signatureHeader', $data) && $data['signatureHeader'] === null) {
-            $object->setSignatureHeader(null);
+        elseif (\array_key_exists('signatureHeader', $data)) {
+            $object->signatureHeader = null;
         }
         if (\array_key_exists('signingAlgorithm', $data) && $data['signingAlgorithm'] !== null) {
-            $object->setSigningAlgorithm($data['signingAlgorithm']);
+            $object->signingAlgorithm = $data['signingAlgorithm'];
         }
-        elseif (\array_key_exists('signingAlgorithm', $data) && $data['signingAlgorithm'] === null) {
-            $object->setSigningAlgorithm(null);
+        elseif (\array_key_exists('signingAlgorithm', $data)) {
+            $object->signingAlgorithm = null;
         }
         if (\array_key_exists('signingSecret', $data) && $data['signingSecret'] !== null) {
-            $object->setSigningSecret($data['signingSecret']);
+            $object->signingSecret = $data['signingSecret'];
         }
-        elseif (\array_key_exists('signingSecret', $data) && $data['signingSecret'] === null) {
-            $object->setSigningSecret(null);
+        elseif (\array_key_exists('signingSecret', $data)) {
+            $object->signingSecret = null;
         }
         if (\array_key_exists('token', $data) && $data['token'] !== null) {
-            $object->setToken($data['token']);
+            $object->token = $data['token'];
         }
-        elseif (\array_key_exists('token', $data) && $data['token'] === null) {
-            $object->setToken(null);
+        elseif (\array_key_exists('token', $data)) {
+            $object->token = null;
         }
         if (\array_key_exists('username', $data) && $data['username'] !== null) {
-            $object->setUsername($data['username']);
+            $object->username = $data['username'];
         }
-        elseif (\array_key_exists('username', $data) && $data['username'] === null) {
-            $object->setUsername(null);
+        elseif (\array_key_exists('username', $data)) {
+            $object->username = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['authType'] = $data->getAuthType();
-        if ($data->isInitialized('headerName') && null !== $data->getHeaderName()) {
-            $dataArray['headerName'] = $data->getHeaderName();
+        if (null !== ($data->authType ?? null)) {
+            $dataArray['authType'] = $data->authType;
         }
-        if ($data->isInitialized('password') && null !== $data->getPassword()) {
-            $dataArray['password'] = $data->getPassword();
+        if (array_key_exists('headerName', get_object_vars($data)) && null !== ($data->headerName ?? null)) {
+            $dataArray['headerName'] = $data->headerName;
         }
-        if ($data->isInitialized('signatureHeader') && null !== $data->getSignatureHeader()) {
-            $dataArray['signatureHeader'] = $data->getSignatureHeader();
+        if (array_key_exists('password', get_object_vars($data)) && null !== ($data->password ?? null)) {
+            $dataArray['password'] = $data->password;
         }
-        if ($data->isInitialized('signingAlgorithm') && null !== $data->getSigningAlgorithm()) {
-            $dataArray['signingAlgorithm'] = $data->getSigningAlgorithm();
+        if (array_key_exists('signatureHeader', get_object_vars($data)) && null !== ($data->signatureHeader ?? null)) {
+            $dataArray['signatureHeader'] = $data->signatureHeader;
         }
-        if ($data->isInitialized('signingSecret') && null !== $data->getSigningSecret()) {
-            $dataArray['signingSecret'] = $data->getSigningSecret();
+        if (array_key_exists('signingAlgorithm', get_object_vars($data)) && null !== ($data->signingAlgorithm ?? null)) {
+            $dataArray['signingAlgorithm'] = $data->signingAlgorithm;
         }
-        if ($data->isInitialized('token') && null !== $data->getToken()) {
-            $dataArray['token'] = $data->getToken();
+        if (array_key_exists('signingSecret', get_object_vars($data)) && null !== ($data->signingSecret ?? null)) {
+            $dataArray['signingSecret'] = $data->signingSecret;
         }
-        if ($data->isInitialized('username') && null !== $data->getUsername()) {
-            $dataArray['username'] = $data->getUsername();
+        if (array_key_exists('token', get_object_vars($data)) && null !== ($data->token ?? null)) {
+            $dataArray['token'] = $data->token;
+        }
+        if (array_key_exists('username', get_object_vars($data)) && null !== ($data->username ?? null)) {
+            $dataArray['username'] = $data->username;
         }
         return $dataArray;
     }

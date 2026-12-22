@@ -5,51 +5,41 @@ namespace Logres\Generated\Model;
 class FireNowResponse
 {
     /**
-     * @var array
+     * A URL to the JSON Schema for this object.
+     *
+     * @var string|null
      */
-    protected $initialized = [];
+    public ?string $dollarSchema;
+    /**
+     * @var string|null
+     */
+    public ?string $id;
+    /**
+     * @var string|null
+     */
+    public ?string $instanceId;
+    /**
+     * @var string|null
+     */
+    public ?string $scheduledJobId;
     public function isInitialized($property): bool
     {
-        return array_key_exists($property, $this->initialized);
+        return array_key_exists($property, get_object_vars($this));
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
-     * @var string|null
-     */
-    protected $dollarSchema;
-    /**
-     * @var string|null
-     */
-    protected $id;
-    /**
-     * @var string|null
-     */
-    protected $instanceId;
-    /**
-     * @var string|null
-     */
-    protected $scheduledJobId;
-    /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -57,17 +47,15 @@ class FireNowResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -75,17 +63,15 @@ class FireNowResponse
      */
     public function getInstanceId(): ?string
     {
-        return $this->instanceId;
+        return $this->instanceId ?? null;
     }
     /**
      * @param string|null $instanceId
-     *
-     * @return self
      */
     public function setInstanceId(?string $instanceId): self
     {
-        $this->initialized['instanceId'] = true;
         $this->instanceId = $instanceId;
+
         return $this;
     }
     /**
@@ -93,17 +79,15 @@ class FireNowResponse
      */
     public function getScheduledJobId(): ?string
     {
-        return $this->scheduledJobId;
+        return $this->scheduledJobId ?? null;
     }
     /**
      * @param string|null $scheduledJobId
-     *
-     * @return self
      */
     public function setScheduledJobId(?string $scheduledJobId): self
     {
-        $this->initialized['scheduledJobId'] = true;
         $this->scheduledJobId = $scheduledJobId;
+
         return $this;
     }
 }

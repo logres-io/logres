@@ -5,103 +5,93 @@ namespace Logres\Generated\Model;
 class ScheduledJobInstanceResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var \DateTime|null
      */
-    protected $completedAt;
+    public ?\DateTime $completedAt;
     /**
      * @var mixed|null
      */
-    protected $completionResult;
+    public $completionResult;
     /**
      * @var string|null
      */
-    protected $completionStatus;
+    public ?string $completionStatus;
     /**
      * @var string|null
      */
-    protected $correlationId;
+    public ?string $correlationId;
     /**
      * @var \DateTime|null
      */
-    protected $createdAt;
+    public ?\DateTime $createdAt;
     /**
      * @var \DateTime|null
      */
-    protected $deliveredAt;
+    public ?\DateTime $deliveredAt;
     /**
      * @var int|null
      */
-    protected $deliveryAttempts;
+    public ?int $deliveryAttempts;
     /**
      * @var string|null
      */
-    protected $deliveryError;
+    public ?string $deliveryError;
     /**
      * @var \DateTime|null
      */
-    protected $firedAt;
+    public ?\DateTime $firedAt;
     /**
      * @var string|null
      */
-    protected $id;
+    public ?string $id;
     /**
      * @var string|null
      */
-    protected $jobCode;
+    public ?string $jobCode;
     /**
      * @var \DateTime|null
      */
-    protected $scheduledFor;
+    public ?\DateTime $scheduledFor;
     /**
      * @var string|null
      */
-    protected $scheduledJobId;
+    public ?string $scheduledJobId;
     /**
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var string|null
      */
-    protected $triggerKind;
+    public ?string $triggerKind;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -109,17 +99,15 @@ class ScheduledJobInstanceResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -127,35 +115,31 @@ class ScheduledJobInstanceResponse
      */
     public function getCompletedAt(): ?\DateTime
     {
-        return $this->completedAt;
+        return $this->completedAt ?? null;
     }
     /**
      * @param \DateTime|null $completedAt
-     *
-     * @return self
      */
     public function setCompletedAt(?\DateTime $completedAt): self
     {
-        $this->initialized['completedAt'] = true;
         $this->completedAt = $completedAt;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getCompletionResult()
     {
-        return $this->completionResult;
+        return $this->completionResult ?? null;
     }
     /**
-     * @param mixed $completionResult
-     *
-     * @return self
+     * @param mixed|null $completionResult
      */
     public function setCompletionResult($completionResult): self
     {
-        $this->initialized['completionResult'] = true;
         $this->completionResult = $completionResult;
+
         return $this;
     }
     /**
@@ -163,17 +147,15 @@ class ScheduledJobInstanceResponse
      */
     public function getCompletionStatus(): ?string
     {
-        return $this->completionStatus;
+        return $this->completionStatus ?? null;
     }
     /**
      * @param string|null $completionStatus
-     *
-     * @return self
      */
     public function setCompletionStatus(?string $completionStatus): self
     {
-        $this->initialized['completionStatus'] = true;
         $this->completionStatus = $completionStatus;
+
         return $this;
     }
     /**
@@ -181,17 +163,15 @@ class ScheduledJobInstanceResponse
      */
     public function getCorrelationId(): ?string
     {
-        return $this->correlationId;
+        return $this->correlationId ?? null;
     }
     /**
      * @param string|null $correlationId
-     *
-     * @return self
      */
     public function setCorrelationId(?string $correlationId): self
     {
-        $this->initialized['correlationId'] = true;
         $this->correlationId = $correlationId;
+
         return $this;
     }
     /**
@@ -199,17 +179,15 @@ class ScheduledJobInstanceResponse
      */
     public function getCreatedAt(): ?\DateTime
     {
-        return $this->createdAt;
+        return $this->createdAt ?? null;
     }
     /**
      * @param \DateTime|null $createdAt
-     *
-     * @return self
      */
     public function setCreatedAt(?\DateTime $createdAt): self
     {
-        $this->initialized['createdAt'] = true;
         $this->createdAt = $createdAt;
+
         return $this;
     }
     /**
@@ -217,17 +195,15 @@ class ScheduledJobInstanceResponse
      */
     public function getDeliveredAt(): ?\DateTime
     {
-        return $this->deliveredAt;
+        return $this->deliveredAt ?? null;
     }
     /**
      * @param \DateTime|null $deliveredAt
-     *
-     * @return self
      */
     public function setDeliveredAt(?\DateTime $deliveredAt): self
     {
-        $this->initialized['deliveredAt'] = true;
         $this->deliveredAt = $deliveredAt;
+
         return $this;
     }
     /**
@@ -235,17 +211,15 @@ class ScheduledJobInstanceResponse
      */
     public function getDeliveryAttempts(): ?int
     {
-        return $this->deliveryAttempts;
+        return $this->deliveryAttempts ?? null;
     }
     /**
      * @param int|null $deliveryAttempts
-     *
-     * @return self
      */
     public function setDeliveryAttempts(?int $deliveryAttempts): self
     {
-        $this->initialized['deliveryAttempts'] = true;
         $this->deliveryAttempts = $deliveryAttempts;
+
         return $this;
     }
     /**
@@ -253,17 +227,15 @@ class ScheduledJobInstanceResponse
      */
     public function getDeliveryError(): ?string
     {
-        return $this->deliveryError;
+        return $this->deliveryError ?? null;
     }
     /**
      * @param string|null $deliveryError
-     *
-     * @return self
      */
     public function setDeliveryError(?string $deliveryError): self
     {
-        $this->initialized['deliveryError'] = true;
         $this->deliveryError = $deliveryError;
+
         return $this;
     }
     /**
@@ -271,17 +243,15 @@ class ScheduledJobInstanceResponse
      */
     public function getFiredAt(): ?\DateTime
     {
-        return $this->firedAt;
+        return $this->firedAt ?? null;
     }
     /**
      * @param \DateTime|null $firedAt
-     *
-     * @return self
      */
     public function setFiredAt(?\DateTime $firedAt): self
     {
-        $this->initialized['firedAt'] = true;
         $this->firedAt = $firedAt;
+
         return $this;
     }
     /**
@@ -289,17 +259,15 @@ class ScheduledJobInstanceResponse
      */
     public function getId(): ?string
     {
-        return $this->id;
+        return $this->id ?? null;
     }
     /**
      * @param string|null $id
-     *
-     * @return self
      */
     public function setId(?string $id): self
     {
-        $this->initialized['id'] = true;
         $this->id = $id;
+
         return $this;
     }
     /**
@@ -307,17 +275,15 @@ class ScheduledJobInstanceResponse
      */
     public function getJobCode(): ?string
     {
-        return $this->jobCode;
+        return $this->jobCode ?? null;
     }
     /**
      * @param string|null $jobCode
-     *
-     * @return self
      */
     public function setJobCode(?string $jobCode): self
     {
-        $this->initialized['jobCode'] = true;
         $this->jobCode = $jobCode;
+
         return $this;
     }
     /**
@@ -325,17 +291,15 @@ class ScheduledJobInstanceResponse
      */
     public function getScheduledFor(): ?\DateTime
     {
-        return $this->scheduledFor;
+        return $this->scheduledFor ?? null;
     }
     /**
      * @param \DateTime|null $scheduledFor
-     *
-     * @return self
      */
     public function setScheduledFor(?\DateTime $scheduledFor): self
     {
-        $this->initialized['scheduledFor'] = true;
         $this->scheduledFor = $scheduledFor;
+
         return $this;
     }
     /**
@@ -343,17 +307,15 @@ class ScheduledJobInstanceResponse
      */
     public function getScheduledJobId(): ?string
     {
-        return $this->scheduledJobId;
+        return $this->scheduledJobId ?? null;
     }
     /**
      * @param string|null $scheduledJobId
-     *
-     * @return self
      */
     public function setScheduledJobId(?string $scheduledJobId): self
     {
-        $this->initialized['scheduledJobId'] = true;
         $this->scheduledJobId = $scheduledJobId;
+
         return $this;
     }
     /**
@@ -361,17 +323,15 @@ class ScheduledJobInstanceResponse
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -379,17 +339,15 @@ class ScheduledJobInstanceResponse
      */
     public function getTriggerKind(): ?string
     {
-        return $this->triggerKind;
+        return $this->triggerKind ?? null;
     }
     /**
      * @param string|null $triggerKind
-     *
-     * @return self
      */
     public function setTriggerKind(?string $triggerKind): self
     {
-        $this->initialized['triggerKind'] = true;
         $this->triggerKind = $triggerKind;
+
         return $this;
     }
 }

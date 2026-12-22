@@ -5,69 +5,59 @@ namespace Logres\Generated\Model;
 class FieldPolicyApplicationResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $appCode;
+    public ?string $appCode;
     /**
      * @var string|null
      */
-    protected $applicationId;
+    public ?string $applicationId;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var FieldPolicyResponse|null
      */
-    protected $effective;
+    public ?FieldPolicyResponse $effective;
     /**
      * @var FieldPolicyMembers|null
      */
-    protected $members;
+    public ?FieldPolicyMembers $members;
     /**
      * When the override last changed; absent when the application has none
      *
      * @var \DateTime|null
      */
-    protected $updatedAt;
+    public ?\DateTime $updatedAt;
     /**
      * @var string|null
      */
-    protected $updatedBy;
+    public ?string $updatedBy;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -75,17 +65,15 @@ class FieldPolicyApplicationResponse
      */
     public function getAppCode(): ?string
     {
-        return $this->appCode;
+        return $this->appCode ?? null;
     }
     /**
      * @param string|null $appCode
-     *
-     * @return self
      */
     public function setAppCode(?string $appCode): self
     {
-        $this->initialized['appCode'] = true;
         $this->appCode = $appCode;
+
         return $this;
     }
     /**
@@ -93,17 +81,15 @@ class FieldPolicyApplicationResponse
      */
     public function getApplicationId(): ?string
     {
-        return $this->applicationId;
+        return $this->applicationId ?? null;
     }
     /**
      * @param string|null $applicationId
-     *
-     * @return self
      */
     public function setApplicationId(?string $applicationId): self
     {
-        $this->initialized['applicationId'] = true;
         $this->applicationId = $applicationId;
+
         return $this;
     }
     /**
@@ -111,75 +97,63 @@ class FieldPolicyApplicationResponse
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
      * @return FieldPolicyResponse|null
      */
-    public function getEffective(): ?FieldPolicyResponse
+    public function getEffective(): ?\Logres\Generated\Model\FieldPolicyResponse
     {
-        return $this->effective;
+        return $this->effective ?? null;
     }
     /**
      * @param FieldPolicyResponse|null $effective
-     *
-     * @return self
      */
-    public function setEffective(?FieldPolicyResponse $effective): self
+    public function setEffective(?\Logres\Generated\Model\FieldPolicyResponse $effective): self
     {
-        $this->initialized['effective'] = true;
         $this->effective = $effective;
+
         return $this;
     }
     /**
      * @return FieldPolicyMembers|null
      */
-    public function getMembers(): ?FieldPolicyMembers
+    public function getMembers(): ?\Logres\Generated\Model\FieldPolicyMembers
     {
-        return $this->members;
+        return $this->members ?? null;
     }
     /**
      * @param FieldPolicyMembers|null $members
-     *
-     * @return self
      */
-    public function setMembers(?FieldPolicyMembers $members): self
+    public function setMembers(?\Logres\Generated\Model\FieldPolicyMembers $members): self
     {
-        $this->initialized['members'] = true;
         $this->members = $members;
+
         return $this;
     }
     /**
-     * When the override last changed; absent when the application has none
-     *
      * @return \DateTime|null
      */
     public function getUpdatedAt(): ?\DateTime
     {
-        return $this->updatedAt;
+        return $this->updatedAt ?? null;
     }
     /**
-     * When the override last changed; absent when the application has none
-     *
      * @param \DateTime|null $updatedAt
-     *
-     * @return self
      */
     public function setUpdatedAt(?\DateTime $updatedAt): self
     {
-        $this->initialized['updatedAt'] = true;
         $this->updatedAt = $updatedAt;
+
         return $this;
     }
     /**
@@ -187,17 +161,15 @@ class FieldPolicyApplicationResponse
      */
     public function getUpdatedBy(): ?string
     {
-        return $this->updatedBy;
+        return $this->updatedBy ?? null;
     }
     /**
      * @param string|null $updatedBy
-     *
-     * @return self
      */
     public function setUpdatedBy(?string $updatedBy): self
     {
-        $this->initialized['updatedBy'] = true;
         $this->updatedBy = $updatedBy;
+
         return $this;
     }
 }

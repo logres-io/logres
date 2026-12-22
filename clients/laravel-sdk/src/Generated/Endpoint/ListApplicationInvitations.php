@@ -6,6 +6,7 @@ class ListApplicationInvitations extends \Logres\Generated\Runtime\Client\BaseEn
 {
     protected $appCode;
     /**
+     * List an application's outstanding invitations (users who have not set a password)
      * @param string $appCode Application code
      * @param array{
      *    "status"?: string, //PENDING | EXPIRED; absent = both
@@ -27,7 +28,7 @@ class ListApplicationInvitations extends \Logres\Generated\Runtime\Client\BaseEn
     {
         return str_replace(['{appCode}'], [rawurlencode($this->appCode)], '/api/applications/{appCode}/invitations');
     }
-    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
+    public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer): array
     {
         return [[], null];
     }
@@ -53,22 +54,39 @@ class ListApplicationInvitations extends \Logres\Generated\Runtime\Client\BaseEn
     /**
      * {@inheritdoc}
      *
+     * @throws \Logres\Generated\Exception\ListApplicationInvitationsDefaultException
      *
      * @return null|\Logres\Generated\Model\ApplicationInvitationList|\Logres\Generated\Model\ErrorModel
      */
-    protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
+    protected function transformResponseBody(\Symfony\Contracts\HttpClient\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
-        $body = (string) $response->getBody();
-        if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\ApplicationInvitationList', 'json');
+        $body = $response->getContent(false);
+        if ($contentType !== null && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
+            return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ApplicationInvitationList', 'json');
         }
-        if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
+        if ($status >= 200 && $status < 300) {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                return $this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json');
+            }
+        } else {
+            if (stripos(strtolower((string) $contentType), 'application/json') !== false) {
+                throw new \Logres\Generated\Exception\ListApplicationInvitationsDefaultException($this->deserializeResponse($serializer, $body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
+            }
+            throw new \Logres\Generated\Exception\ListApplicationInvitationsDefaultException(null, $response);
         }
+        return null;
     }
     public function getAuthenticationScopes(): array
     {
         return [];
+    }
+    public function getFetchMode(): string
+    {
+        return \Jane\Component\OpenApiRuntime\Client\FetchMode::Eager->value;
+    }
+    public function getTargetClass(): ?string
+    {
+        return null;
     }
 }

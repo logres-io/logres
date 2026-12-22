@@ -5,45 +5,39 @@ namespace Logres\Generated\Model;
 class NoteResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var \DateTime|null
      */
-    protected $addedAt;
+    public ?\DateTime $addedAt;
     /**
      * @var string|null
      */
-    protected $addedBy;
+    public ?string $addedBy;
     /**
      * @var string|null
      */
-    protected $category;
+    public ?string $category;
     /**
      * @var string|null
      */
-    protected $text;
+    public ?string $text;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return \DateTime|null
      */
     public function getAddedAt(): ?\DateTime
     {
-        return $this->addedAt;
+        return $this->addedAt ?? null;
     }
     /**
      * @param \DateTime|null $addedAt
-     *
-     * @return self
      */
     public function setAddedAt(?\DateTime $addedAt): self
     {
-        $this->initialized['addedAt'] = true;
         $this->addedAt = $addedAt;
+
         return $this;
     }
     /**
@@ -51,17 +45,15 @@ class NoteResponse
      */
     public function getAddedBy(): ?string
     {
-        return $this->addedBy;
+        return $this->addedBy ?? null;
     }
     /**
      * @param string|null $addedBy
-     *
-     * @return self
      */
     public function setAddedBy(?string $addedBy): self
     {
-        $this->initialized['addedBy'] = true;
         $this->addedBy = $addedBy;
+
         return $this;
     }
     /**
@@ -69,17 +61,15 @@ class NoteResponse
      */
     public function getCategory(): ?string
     {
-        return $this->category;
+        return $this->category ?? null;
     }
     /**
      * @param string|null $category
-     *
-     * @return self
      */
     public function setCategory(?string $category): self
     {
-        $this->initialized['category'] = true;
         $this->category = $category;
+
         return $this;
     }
     /**
@@ -87,17 +77,15 @@ class NoteResponse
      */
     public function getText(): ?string
     {
-        return $this->text;
+        return $this->text ?? null;
     }
     /**
      * @param string|null $text
-     *
-     * @return self
      */
     public function setText(?string $text): self
     {
-        $this->initialized['text'] = true;
         $this->text = $text;
+
         return $this;
     }
 }

@@ -8,59 +8,53 @@ class UpdateDispatchPoolRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var int|null
      */
-    protected $concurrency;
+    public ?int $concurrency;
     /**
      * Omitted leaves it; blank clears it.
      *
      * @var string|null
      */
-    protected $description;
+    public ?string $description;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * Messages per minute. Omitted leaves it; 0 clears it (no limit).
      *
      * @var int|null
      */
-    protected $rateLimit;
+    public ?int $rateLimit;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'concurrency' => 'concurrency', 'description' => 'description', 'name' => 'name', 'rateLimit' => 'rateLimit'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -68,39 +62,31 @@ class UpdateDispatchPoolRequest implements AdditionalPropertiesInterface
      */
     public function getConcurrency(): ?int
     {
-        return $this->concurrency;
+        return $this->concurrency ?? null;
     }
     /**
      * @param int|null $concurrency
-     *
-     * @return self
      */
     public function setConcurrency(?int $concurrency): self
     {
-        $this->initialized['concurrency'] = true;
         $this->concurrency = $concurrency;
+
         return $this;
     }
     /**
-     * Omitted leaves it; blank clears it.
-     *
      * @return string|null
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description ?? null;
     }
     /**
-     * Omitted leaves it; blank clears it.
-     *
      * @param string|null $description
-     *
-     * @return self
      */
     public function setDescription(?string $description): self
     {
-        $this->initialized['description'] = true;
         $this->description = $description;
+
         return $this;
     }
     /**
@@ -108,43 +94,31 @@ class UpdateDispatchPoolRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Messages per minute. Omitted leaves it; 0 clears it (no limit).
-     *
      * @return int|null
      */
     public function getRateLimit(): ?int
     {
-        return $this->rateLimit;
+        return $this->rateLimit ?? null;
     }
     /**
-     * Messages per minute. Omitted leaves it; 0 clears it (no limit).
-     *
      * @param int|null $rateLimit
-     *
-     * @return self
      */
     public function setRateLimit(?int $rateLimit): self
     {
-        $this->initialized['rateLimit'] = true;
         $this->rateLimit = $rateLimit;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'concurrency' => ['concurrency', 'getConcurrency', 'setConcurrency'], 'description' => ['description', 'getDescription', 'setDescription'], 'name' => ['name', 'getName', 'setName'], 'rateLimit' => ['rateLimit', 'getRateLimit', 'setRateLimit']];
     }
 }

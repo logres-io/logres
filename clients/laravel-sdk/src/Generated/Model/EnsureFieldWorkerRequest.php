@@ -8,165 +8,141 @@ class EnsureFieldWorkerRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * Applications the worker may sign in to; granted additively
      *
      * @var list<string>|null
      */
-    protected $appCodes;
+    public ?array $appCodes;
     /**
      * New worker only; needs the impersonate permission
      *
      * @var bool|null
      */
-    protected $canImpersonate;
+    public ?bool $canImpersonate;
     /**
      * A clt_ id or the client's identifier
      *
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var string|null
      */
-    protected $email;
+    public ?string $email;
     /**
      * Only without workerCode: the caller's key for this creation, unique within the client (at most 100 characters). Repeating the request with the same key answers the worker the first one made (200, created false) instead of making another. Without a key a creation without a code is not safe to repeat
      *
      * @var string|null
      */
-    protected $idempotencyKey;
+    public ?string $idempotencyKey;
     /**
      * New worker only: a shared (non-individual) device account; requires shared accounts enabled for every listed application
      *
      * @var bool|null
      */
-    protected $isShared;
+    public ?bool $isShared;
     /**
      * New worker only: a test identity
      *
      * @var bool|null
      */
-    protected $isTest;
+    public ?bool $isTest;
     /**
      * @var string|null
      */
-    protected $name;
+    public ?string $name;
     /**
      * Optional contact number, stored as entered; new worker only
      *
      * @var string|null
      */
-    protected $phone;
+    public ?string $phone;
     /**
      * @var string|null
      */
-    protected $pin;
+    public ?string $pin;
     /**
      * The code the worker types to sign in, unique within the client and stored in upper case (at most 64 characters); an existing code only gains the applications. Omit it and the platform generates one: three letters then the client's policy's workerCodeDigits digits (e.g. KTM482), returned as workerCode
      *
      * @var string|null
      */
-    protected $workerCode;
+    public ?string $workerCode;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'appCodes' => 'appCodes', 'canImpersonate' => 'canImpersonate', 'clientId' => 'clientId', 'email' => 'email', 'idempotencyKey' => 'idempotencyKey', 'isShared' => 'isShared', 'isTest' => 'isTest', 'name' => 'name', 'phone' => 'phone', 'pin' => 'pin', 'workerCode' => 'workerCode'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * Applications the worker may sign in to; granted additively
-     *
      * @return list<string>|null
      */
     public function getAppCodes(): ?array
     {
-        return $this->appCodes;
+        return $this->appCodes ?? null;
     }
     /**
-     * Applications the worker may sign in to; granted additively
-     *
      * @param list<string>|null $appCodes
-     *
-     * @return self
      */
     public function setAppCodes(?array $appCodes): self
     {
-        $this->initialized['appCodes'] = true;
         $this->appCodes = $appCodes;
+
         return $this;
     }
     /**
-     * New worker only; needs the impersonate permission
-     *
      * @return bool|null
      */
     public function getCanImpersonate(): ?bool
     {
-        return $this->canImpersonate;
+        return $this->canImpersonate ?? null;
     }
     /**
-     * New worker only; needs the impersonate permission
-     *
      * @param bool|null $canImpersonate
-     *
-     * @return self
      */
     public function setCanImpersonate(?bool $canImpersonate): self
     {
-        $this->initialized['canImpersonate'] = true;
         $this->canImpersonate = $canImpersonate;
+
         return $this;
     }
     /**
-     * A clt_ id or the client's identifier
-     *
      * @return string|null
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
-     * A clt_ id or the client's identifier
-     *
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -174,83 +150,63 @@ class EnsureFieldWorkerRequest implements AdditionalPropertiesInterface
      */
     public function getEmail(): ?string
     {
-        return $this->email;
+        return $this->email ?? null;
     }
     /**
      * @param string|null $email
-     *
-     * @return self
      */
     public function setEmail(?string $email): self
     {
-        $this->initialized['email'] = true;
         $this->email = $email;
+
         return $this;
     }
     /**
-     * Only without workerCode: the caller's key for this creation, unique within the client (at most 100 characters). Repeating the request with the same key answers the worker the first one made (200, created false) instead of making another. Without a key a creation without a code is not safe to repeat
-     *
      * @return string|null
      */
     public function getIdempotencyKey(): ?string
     {
-        return $this->idempotencyKey;
+        return $this->idempotencyKey ?? null;
     }
     /**
-     * Only without workerCode: the caller's key for this creation, unique within the client (at most 100 characters). Repeating the request with the same key answers the worker the first one made (200, created false) instead of making another. Without a key a creation without a code is not safe to repeat
-     *
      * @param string|null $idempotencyKey
-     *
-     * @return self
      */
     public function setIdempotencyKey(?string $idempotencyKey): self
     {
-        $this->initialized['idempotencyKey'] = true;
         $this->idempotencyKey = $idempotencyKey;
+
         return $this;
     }
     /**
-     * New worker only: a shared (non-individual) device account; requires shared accounts enabled for every listed application
-     *
      * @return bool|null
      */
     public function getIsShared(): ?bool
     {
-        return $this->isShared;
+        return $this->isShared ?? null;
     }
     /**
-     * New worker only: a shared (non-individual) device account; requires shared accounts enabled for every listed application
-     *
      * @param bool|null $isShared
-     *
-     * @return self
      */
     public function setIsShared(?bool $isShared): self
     {
-        $this->initialized['isShared'] = true;
         $this->isShared = $isShared;
+
         return $this;
     }
     /**
-     * New worker only: a test identity
-     *
      * @return bool|null
      */
     public function getIsTest(): ?bool
     {
-        return $this->isTest;
+        return $this->isTest ?? null;
     }
     /**
-     * New worker only: a test identity
-     *
      * @param bool|null $isTest
-     *
-     * @return self
      */
     public function setIsTest(?bool $isTest): self
     {
-        $this->initialized['isTest'] = true;
         $this->isTest = $isTest;
+
         return $this;
     }
     /**
@@ -258,39 +214,31 @@ class EnsureFieldWorkerRequest implements AdditionalPropertiesInterface
      */
     public function getName(): ?string
     {
-        return $this->name;
+        return $this->name ?? null;
     }
     /**
      * @param string|null $name
-     *
-     * @return self
      */
     public function setName(?string $name): self
     {
-        $this->initialized['name'] = true;
         $this->name = $name;
+
         return $this;
     }
     /**
-     * Optional contact number, stored as entered; new worker only
-     *
      * @return string|null
      */
     public function getPhone(): ?string
     {
-        return $this->phone;
+        return $this->phone ?? null;
     }
     /**
-     * Optional contact number, stored as entered; new worker only
-     *
      * @param string|null $phone
-     *
-     * @return self
      */
     public function setPhone(?string $phone): self
     {
-        $this->initialized['phone'] = true;
         $this->phone = $phone;
+
         return $this;
     }
     /**
@@ -298,43 +246,31 @@ class EnsureFieldWorkerRequest implements AdditionalPropertiesInterface
      */
     public function getPin(): ?string
     {
-        return $this->pin;
+        return $this->pin ?? null;
     }
     /**
      * @param string|null $pin
-     *
-     * @return self
      */
     public function setPin(?string $pin): self
     {
-        $this->initialized['pin'] = true;
         $this->pin = $pin;
+
         return $this;
     }
     /**
-     * The code the worker types to sign in, unique within the client and stored in upper case (at most 64 characters); an existing code only gains the applications. Omit it and the platform generates one: three letters then the client's policy's workerCodeDigits digits (e.g. KTM482), returned as workerCode
-     *
      * @return string|null
      */
     public function getWorkerCode(): ?string
     {
-        return $this->workerCode;
+        return $this->workerCode ?? null;
     }
     /**
-     * The code the worker types to sign in, unique within the client and stored in upper case (at most 64 characters); an existing code only gains the applications. Omit it and the platform generates one: three letters then the client's policy's workerCodeDigits digits (e.g. KTM482), returned as workerCode
-     *
      * @param string|null $workerCode
-     *
-     * @return self
      */
     public function setWorkerCode(?string $workerCode): self
     {
-        $this->initialized['workerCode'] = true;
         $this->workerCode = $workerCode;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'appCodes' => ['appCodes', 'getAppCodes', 'setAppCodes'], 'canImpersonate' => ['canImpersonate', 'getCanImpersonate', 'setCanImpersonate'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'email' => ['email', 'getEmail', 'setEmail'], 'idempotencyKey' => ['idempotencyKey', 'getIdempotencyKey', 'setIdempotencyKey'], 'isShared' => ['isShared', 'getIsShared', 'setIsShared'], 'isTest' => ['isTest', 'getIsTest', 'setIsTest'], 'name' => ['name', 'getName', 'setName'], 'phone' => ['phone', 'getPhone', 'setPhone'], 'pin' => ['pin', 'getPin', 'setPin'], 'workerCode' => ['workerCode', 'getWorkerCode', 'setWorkerCode']];
     }
 }

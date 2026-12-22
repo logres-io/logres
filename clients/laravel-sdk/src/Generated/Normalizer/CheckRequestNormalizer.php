@@ -29,44 +29,47 @@ class CheckRequestNormalizer implements DenormalizerInterface, NormalizerInterfa
     {
         $object = new \Logres\Generated\Model\CheckRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\CheckRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('clientCode', $data) && $data['clientCode'] !== null) {
-            $object->setClientCode($data['clientCode']);
+            $object->clientCode = $data['clientCode'];
             unset($data['clientCode']);
         }
-        elseif (\array_key_exists('clientCode', $data) && $data['clientCode'] === null) {
-            $object->setClientCode(null);
+        elseif (\array_key_exists('clientCode', $data)) {
+            $object->clientCode = null;
             unset($data['clientCode']);
         }
         if (\array_key_exists('meter', $data) && $data['meter'] !== null) {
-            $object->setMeter($data['meter']);
+            $object->meter = $data['meter'];
             unset($data['meter']);
         }
-        elseif (\array_key_exists('meter', $data) && $data['meter'] === null) {
-            $object->setMeter(null);
+        elseif (\array_key_exists('meter', $data)) {
+            $object->meter = null;
             unset($data['meter']);
         }
         if (\array_key_exists('quantity', $data) && $data['quantity'] !== null) {
-            $object->setQuantity($data['quantity']);
+            $object->quantity = $data['quantity'];
             unset($data['quantity']);
         }
-        elseif (\array_key_exists('quantity', $data) && $data['quantity'] === null) {
-            $object->setQuantity(null);
+        elseif (\array_key_exists('quantity', $data)) {
+            $object->quantity = null;
             unset($data['quantity']);
         }
         foreach ($data as $key => $value) {
@@ -79,9 +82,15 @@ class CheckRequestNormalizer implements DenormalizerInterface, NormalizerInterfa
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['clientCode'] = $data->getClientCode();
-        $dataArray['meter'] = $data->getMeter();
-        $dataArray['quantity'] = $data->getQuantity();
+        if (null !== ($data->clientCode ?? null)) {
+            $dataArray['clientCode'] = $data->clientCode;
+        }
+        if (null !== ($data->meter ?? null)) {
+            $dataArray['meter'] = $data->meter;
+        }
+        if (null !== ($data->quantity ?? null)) {
+            $dataArray['quantity'] = $data->quantity;
+        }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value;

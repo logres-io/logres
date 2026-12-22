@@ -5,51 +5,41 @@ namespace Logres\Generated\Model;
 class ServiceAccountRolesAssignedResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<string>|null
      */
-    protected $addedRoles;
+    public ?array $addedRoles;
     /**
      * @var list<string>|null
      */
-    protected $removedRoles;
+    public ?array $removedRoles;
     /**
      * @var list<RoleAssignmentDTO>|null
      */
-    protected $roles;
+    public ?array $roles;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -57,17 +47,15 @@ class ServiceAccountRolesAssignedResponse
      */
     public function getAddedRoles(): ?array
     {
-        return $this->addedRoles;
+        return $this->addedRoles ?? null;
     }
     /**
      * @param list<string>|null $addedRoles
-     *
-     * @return self
      */
     public function setAddedRoles(?array $addedRoles): self
     {
-        $this->initialized['addedRoles'] = true;
         $this->addedRoles = $addedRoles;
+
         return $this;
     }
     /**
@@ -75,17 +63,15 @@ class ServiceAccountRolesAssignedResponse
      */
     public function getRemovedRoles(): ?array
     {
-        return $this->removedRoles;
+        return $this->removedRoles ?? null;
     }
     /**
      * @param list<string>|null $removedRoles
-     *
-     * @return self
      */
     public function setRemovedRoles(?array $removedRoles): self
     {
-        $this->initialized['removedRoles'] = true;
         $this->removedRoles = $removedRoles;
+
         return $this;
     }
     /**
@@ -93,17 +79,15 @@ class ServiceAccountRolesAssignedResponse
      */
     public function getRoles(): ?array
     {
-        return $this->roles;
+        return $this->roles ?? null;
     }
     /**
      * @param list<RoleAssignmentDTO>|null $roles
-     *
-     * @return self
      */
     public function setRoles(?array $roles): self
     {
-        $this->initialized['roles'] = true;
         $this->roles = $roles;
+
         return $this;
     }
 }

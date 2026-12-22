@@ -5,59 +5,49 @@ namespace Logres\Generated\Model;
 class CreatePortalAppResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var string|null
      */
-    protected $clientSecret;
+    public ?string $clientSecret;
     /**
      * @var string|null
      */
-    protected $clientType;
+    public ?string $clientType;
     /**
      * @var string|null
      */
-    protected $oauthClientId;
+    public ?string $oauthClientId;
     /**
      * @var string|null
      */
-    protected $oauthClientRowId;
+    public ?string $oauthClientRowId;
     /**
      * @var PortalAppResponse|null
      */
-    protected $portalApp;
+    public ?PortalAppResponse $portalApp;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -65,17 +55,15 @@ class CreatePortalAppResponse
      */
     public function getClientSecret(): ?string
     {
-        return $this->clientSecret;
+        return $this->clientSecret ?? null;
     }
     /**
      * @param string|null $clientSecret
-     *
-     * @return self
      */
     public function setClientSecret(?string $clientSecret): self
     {
-        $this->initialized['clientSecret'] = true;
         $this->clientSecret = $clientSecret;
+
         return $this;
     }
     /**
@@ -83,17 +71,15 @@ class CreatePortalAppResponse
      */
     public function getClientType(): ?string
     {
-        return $this->clientType;
+        return $this->clientType ?? null;
     }
     /**
      * @param string|null $clientType
-     *
-     * @return self
      */
     public function setClientType(?string $clientType): self
     {
-        $this->initialized['clientType'] = true;
         $this->clientType = $clientType;
+
         return $this;
     }
     /**
@@ -101,17 +87,15 @@ class CreatePortalAppResponse
      */
     public function getOauthClientId(): ?string
     {
-        return $this->oauthClientId;
+        return $this->oauthClientId ?? null;
     }
     /**
      * @param string|null $oauthClientId
-     *
-     * @return self
      */
     public function setOauthClientId(?string $oauthClientId): self
     {
-        $this->initialized['oauthClientId'] = true;
         $this->oauthClientId = $oauthClientId;
+
         return $this;
     }
     /**
@@ -119,35 +103,31 @@ class CreatePortalAppResponse
      */
     public function getOauthClientRowId(): ?string
     {
-        return $this->oauthClientRowId;
+        return $this->oauthClientRowId ?? null;
     }
     /**
      * @param string|null $oauthClientRowId
-     *
-     * @return self
      */
     public function setOauthClientRowId(?string $oauthClientRowId): self
     {
-        $this->initialized['oauthClientRowId'] = true;
         $this->oauthClientRowId = $oauthClientRowId;
+
         return $this;
     }
     /**
      * @return PortalAppResponse|null
      */
-    public function getPortalApp(): ?PortalAppResponse
+    public function getPortalApp(): ?\Logres\Generated\Model\PortalAppResponse
     {
-        return $this->portalApp;
+        return $this->portalApp ?? null;
     }
     /**
      * @param PortalAppResponse|null $portalApp
-     *
-     * @return self
      */
-    public function setPortalApp(?PortalAppResponse $portalApp): self
+    public function setPortalApp(?\Logres\Generated\Model\PortalAppResponse $portalApp): self
     {
-        $this->initialized['portalApp'] = true;
         $this->portalApp = $portalApp;
+
         return $this;
     }
 }

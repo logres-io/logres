@@ -8,77 +8,69 @@ class CompleteInstanceRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var mixed|null
      */
-    protected $completionResult;
+    public $completionResult;
     /**
      * @var string|null
      */
-    protected $completionStatus;
+    public ?string $completionStatus;
     /**
      * SDK alias for completionResult
      *
      * @var mixed|null
      */
-    protected $result;
+    public $result;
     /**
      * COMPLETED|FAILED|… (instance status) or SUCCESS|FAILURE (completion outcome)
      *
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'completionResult' => 'completionResult', 'completionStatus' => 'completionStatus', 'result' => 'result', 'status' => 'status'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
-     * @return mixed
+     * @return mixed|null
      */
     public function getCompletionResult()
     {
-        return $this->completionResult;
+        return $this->completionResult ?? null;
     }
     /**
-     * @param mixed $completionResult
-     *
-     * @return self
+     * @param mixed|null $completionResult
      */
     public function setCompletionResult($completionResult): self
     {
-        $this->initialized['completionResult'] = true;
         $this->completionResult = $completionResult;
+
         return $this;
     }
     /**
@@ -86,65 +78,47 @@ class CompleteInstanceRequest implements AdditionalPropertiesInterface
      */
     public function getCompletionStatus(): ?string
     {
-        return $this->completionStatus;
+        return $this->completionStatus ?? null;
     }
     /**
      * @param string|null $completionStatus
-     *
-     * @return self
      */
     public function setCompletionStatus(?string $completionStatus): self
     {
-        $this->initialized['completionStatus'] = true;
         $this->completionStatus = $completionStatus;
+
         return $this;
     }
     /**
-     * SDK alias for completionResult
-     *
-     * @return mixed
+     * @return mixed|null
      */
     public function getResult()
     {
-        return $this->result;
+        return $this->result ?? null;
     }
     /**
-     * SDK alias for completionResult
-     *
-     * @param mixed $result
-     *
-     * @return self
+     * @param mixed|null $result
      */
     public function setResult($result): self
     {
-        $this->initialized['result'] = true;
         $this->result = $result;
+
         return $this;
     }
     /**
-     * COMPLETED|FAILED|… (instance status) or SUCCESS|FAILURE (completion outcome)
-     *
      * @return string|null
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
-     * COMPLETED|FAILED|… (instance status) or SUCCESS|FAILURE (completion outcome)
-     *
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'completionResult' => ['completionResult', 'getCompletionResult', 'setCompletionResult'], 'completionStatus' => ['completionStatus', 'getCompletionStatus', 'setCompletionStatus'], 'result' => ['result', 'getResult', 'setResult'], 'status' => ['status', 'getStatus', 'setStatus']];
     }
 }

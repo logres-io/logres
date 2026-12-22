@@ -29,54 +29,67 @@ class DNSRecordNormalizer implements DenormalizerInterface, NormalizerInterface,
     {
         $object = new \Logres\Generated\Model\DNSRecord();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\DNSRecord::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('name', $data) && $data['name'] !== null) {
-            $object->setName($data['name']);
+            $object->name = $data['name'];
         }
-        elseif (\array_key_exists('name', $data) && $data['name'] === null) {
-            $object->setName(null);
+        elseif (\array_key_exists('name', $data)) {
+            $object->name = null;
         }
         if (\array_key_exists('provider', $data) && $data['provider'] !== null) {
-            $object->setProvider($data['provider']);
+            $object->provider = $data['provider'];
         }
-        elseif (\array_key_exists('provider', $data) && $data['provider'] === null) {
-            $object->setProvider(null);
+        elseif (\array_key_exists('provider', $data)) {
+            $object->provider = null;
         }
         if (\array_key_exists('purpose', $data) && $data['purpose'] !== null) {
-            $object->setPurpose($data['purpose']);
+            $object->purpose = $data['purpose'];
         }
-        elseif (\array_key_exists('purpose', $data) && $data['purpose'] === null) {
-            $object->setPurpose(null);
+        elseif (\array_key_exists('purpose', $data)) {
+            $object->purpose = null;
         }
         if (\array_key_exists('type', $data) && $data['type'] !== null) {
-            $object->setType($data['type']);
+            $object->type = $data['type'];
         }
-        elseif (\array_key_exists('type', $data) && $data['type'] === null) {
-            $object->setType(null);
+        elseif (\array_key_exists('type', $data)) {
+            $object->type = null;
         }
         if (\array_key_exists('value', $data) && $data['value'] !== null) {
-            $object->setValue($data['value']);
+            $object->value = $data['value'];
         }
-        elseif (\array_key_exists('value', $data) && $data['value'] === null) {
-            $object->setValue(null);
+        elseif (\array_key_exists('value', $data)) {
+            $object->value = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['name'] = $data->getName();
-        $dataArray['provider'] = $data->getProvider();
-        $dataArray['purpose'] = $data->getPurpose();
-        $dataArray['type'] = $data->getType();
-        $dataArray['value'] = $data->getValue();
+        if (null !== ($data->name ?? null)) {
+            $dataArray['name'] = $data->name;
+        }
+        if (null !== ($data->provider ?? null)) {
+            $dataArray['provider'] = $data->provider;
+        }
+        if (null !== ($data->purpose ?? null)) {
+            $dataArray['purpose'] = $data->purpose;
+        }
+        if (null !== ($data->type ?? null)) {
+            $dataArray['type'] = $data->type;
+        }
+        if (null !== ($data->value ?? null)) {
+            $dataArray['value'] = $data->value;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

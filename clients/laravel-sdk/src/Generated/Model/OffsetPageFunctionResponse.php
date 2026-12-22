@@ -5,59 +5,49 @@ namespace Logres\Generated\Model;
 class OffsetPageFunctionResponse
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var list<FunctionResponse>|null
      */
-    protected $data;
+    public ?array $data;
     /**
      * @var int|null
      */
-    protected $page;
+    public ?int $page;
     /**
      * @var int|null
      */
-    protected $size;
+    public ?int $size;
     /**
      * @var int|null
      */
-    protected $total;
+    public ?int $total;
     /**
      * @var int|null
      */
-    protected $totalPages;
+    public ?int $totalPages;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -65,17 +55,15 @@ class OffsetPageFunctionResponse
      */
     public function getData(): ?array
     {
-        return $this->data;
+        return $this->data ?? null;
     }
     /**
      * @param list<FunctionResponse>|null $data
-     *
-     * @return self
      */
     public function setData(?array $data): self
     {
-        $this->initialized['data'] = true;
         $this->data = $data;
+
         return $this;
     }
     /**
@@ -83,17 +71,15 @@ class OffsetPageFunctionResponse
      */
     public function getPage(): ?int
     {
-        return $this->page;
+        return $this->page ?? null;
     }
     /**
      * @param int|null $page
-     *
-     * @return self
      */
     public function setPage(?int $page): self
     {
-        $this->initialized['page'] = true;
         $this->page = $page;
+
         return $this;
     }
     /**
@@ -101,17 +87,15 @@ class OffsetPageFunctionResponse
      */
     public function getSize(): ?int
     {
-        return $this->size;
+        return $this->size ?? null;
     }
     /**
      * @param int|null $size
-     *
-     * @return self
      */
     public function setSize(?int $size): self
     {
-        $this->initialized['size'] = true;
         $this->size = $size;
+
         return $this;
     }
     /**
@@ -119,17 +103,15 @@ class OffsetPageFunctionResponse
      */
     public function getTotal(): ?int
     {
-        return $this->total;
+        return $this->total ?? null;
     }
     /**
      * @param int|null $total
-     *
-     * @return self
      */
     public function setTotal(?int $total): self
     {
-        $this->initialized['total'] = true;
         $this->total = $total;
+
         return $this;
     }
     /**
@@ -137,17 +119,15 @@ class OffsetPageFunctionResponse
      */
     public function getTotalPages(): ?int
     {
-        return $this->totalPages;
+        return $this->totalPages ?? null;
     }
     /**
      * @param int|null $totalPages
-     *
-     * @return self
      */
     public function setTotalPages(?int $totalPages): self
     {
-        $this->initialized['totalPages'] = true;
         $this->totalPages = $totalPages;
+
         return $this;
     }
 }

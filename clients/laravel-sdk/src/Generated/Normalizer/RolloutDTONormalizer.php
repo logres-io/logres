@@ -29,35 +29,40 @@ class RolloutDTONormalizer implements DenormalizerInterface, NormalizerInterface
     {
         $object = new \Logres\Generated\Model\RolloutDTO();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RolloutDTO::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('bucketBy', $data) && $data['bucketBy'] !== null) {
-            $object->setBucketBy($data['bucketBy']);
+            $object->bucketBy = $data['bucketBy'];
         }
-        elseif (\array_key_exists('bucketBy', $data) && $data['bucketBy'] === null) {
-            $object->setBucketBy(null);
+        elseif (\array_key_exists('bucketBy', $data)) {
+            $object->bucketBy = null;
         }
         if (\array_key_exists('percent', $data) && $data['percent'] !== null) {
-            $object->setPercent($data['percent']);
+            $object->percent = $data['percent'];
         }
-        elseif (\array_key_exists('percent', $data) && $data['percent'] === null) {
-            $object->setPercent(null);
+        elseif (\array_key_exists('percent', $data)) {
+            $object->percent = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('bucketBy') && null !== $data->getBucketBy()) {
-            $dataArray['bucketBy'] = $data->getBucketBy();
+        if (array_key_exists('bucketBy', get_object_vars($data)) && null !== ($data->bucketBy ?? null)) {
+            $dataArray['bucketBy'] = $data->bucketBy;
         }
-        $dataArray['percent'] = $data->getPercent();
+        if (null !== ($data->percent ?? null)) {
+            $dataArray['percent'] = $data->percent;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array

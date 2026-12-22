@@ -8,47 +8,45 @@ class RouteState implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
+     * @var string|null
      */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
+    public ?string $error;
     /**
      * @var string|null
      */
-    protected $error;
-    /**
-     * @var string|null
-     */
-    protected $ingestionId;
+    public ?string $ingestionId;
     /**
      * STARTED is running, FAILING is running but the source keeps failing, FAILED could not be built or started
      *
      * @var string|null
      */
-    protected $status;
+    public ?string $status;
     /**
      * @var int|null
      */
-    protected $version;
+    public ?int $version;
+    public function definedProperties(): array
+    {
+        return ['error' => 'error', 'ingestionId' => 'ingestionId', 'status' => 'status', 'version' => 'version'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getError(): ?string
     {
-        return $this->error;
+        return $this->error ?? null;
     }
     /**
      * @param string|null $error
-     *
-     * @return self
      */
     public function setError(?string $error): self
     {
-        $this->initialized['error'] = true;
         $this->error = $error;
+
         return $this;
     }
     /**
@@ -56,39 +54,31 @@ class RouteState implements AdditionalPropertiesInterface
      */
     public function getIngestionId(): ?string
     {
-        return $this->ingestionId;
+        return $this->ingestionId ?? null;
     }
     /**
      * @param string|null $ingestionId
-     *
-     * @return self
      */
     public function setIngestionId(?string $ingestionId): self
     {
-        $this->initialized['ingestionId'] = true;
         $this->ingestionId = $ingestionId;
+
         return $this;
     }
     /**
-     * STARTED is running, FAILING is running but the source keeps failing, FAILED could not be built or started
-     *
      * @return string|null
      */
     public function getStatus(): ?string
     {
-        return $this->status;
+        return $this->status ?? null;
     }
     /**
-     * STARTED is running, FAILING is running but the source keeps failing, FAILED could not be built or started
-     *
      * @param string|null $status
-     *
-     * @return self
      */
     public function setStatus(?string $status): self
     {
-        $this->initialized['status'] = true;
         $this->status = $status;
+
         return $this;
     }
     /**
@@ -96,21 +86,15 @@ class RouteState implements AdditionalPropertiesInterface
      */
     public function getVersion(): ?int
     {
-        return $this->version;
+        return $this->version ?? null;
     }
     /**
      * @param int|null $version
-     *
-     * @return self
      */
     public function setVersion(?int $version): self
     {
-        $this->initialized['version'] = true;
         $this->version = $version;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['error' => ['error', 'getError', 'setError'], 'ingestionId' => ['ingestionId', 'getIngestionId', 'setIngestionId'], 'status' => ['status', 'getStatus', 'setStatus'], 'version' => ['version', 'getVersion', 'setVersion']];
     }
 }

@@ -29,20 +29,23 @@ class ProvisionLoginClientRequestNormalizer implements DenormalizerInterface, No
     {
         $object = new \Logres\Generated\Model\ProvisionLoginClientRequest();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\ProvisionLoginClientRequest::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
             unset($data['$schema']);
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
             unset($data['$schema']);
         }
         if (\array_key_exists('allowedOrigins', $data) && $data['allowedOrigins'] !== null) {
@@ -50,19 +53,19 @@ class ProvisionLoginClientRequestNormalizer implements DenormalizerInterface, No
             foreach ($data['allowedOrigins'] as $value) {
                 $values[] = $value;
             }
-            $object->setAllowedOrigins($values);
+            $object->allowedOrigins = $values;
             unset($data['allowedOrigins']);
         }
-        elseif (\array_key_exists('allowedOrigins', $data) && $data['allowedOrigins'] === null) {
-            $object->setAllowedOrigins(null);
+        elseif (\array_key_exists('allowedOrigins', $data)) {
+            $object->allowedOrigins = null;
             unset($data['allowedOrigins']);
         }
         if (\array_key_exists('clientType', $data) && $data['clientType'] !== null) {
-            $object->setClientType($data['clientType']);
+            $object->clientType = $data['clientType'];
             unset($data['clientType']);
         }
-        elseif (\array_key_exists('clientType', $data) && $data['clientType'] === null) {
-            $object->setClientType(null);
+        elseif (\array_key_exists('clientType', $data)) {
+            $object->clientType = null;
             unset($data['clientType']);
         }
         if (\array_key_exists('redirectUris', $data) && $data['redirectUris'] !== null) {
@@ -70,11 +73,11 @@ class ProvisionLoginClientRequestNormalizer implements DenormalizerInterface, No
             foreach ($data['redirectUris'] as $value_1) {
                 $values_1[] = $value_1;
             }
-            $object->setRedirectUris($values_1);
+            $object->redirectUris = $values_1;
             unset($data['redirectUris']);
         }
-        elseif (\array_key_exists('redirectUris', $data) && $data['redirectUris'] === null) {
-            $object->setRedirectUris(null);
+        elseif (\array_key_exists('redirectUris', $data)) {
+            $object->redirectUris = null;
             unset($data['redirectUris']);
         }
         foreach ($data as $key => $value_2) {
@@ -87,21 +90,23 @@ class ProvisionLoginClientRequestNormalizer implements DenormalizerInterface, No
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        if ($data->isInitialized('allowedOrigins') && null !== $data->getAllowedOrigins()) {
+        if (array_key_exists('allowedOrigins', get_object_vars($data)) && null !== ($data->allowedOrigins ?? null)) {
             $values = [];
-            foreach ($data->getAllowedOrigins() as $value) {
+            foreach ($data->allowedOrigins as $value) {
                 $values[] = $value;
             }
             $dataArray['allowedOrigins'] = $values;
         }
-        if ($data->isInitialized('clientType') && null !== $data->getClientType()) {
-            $dataArray['clientType'] = $data->getClientType();
+        if (array_key_exists('clientType', get_object_vars($data)) && null !== ($data->clientType ?? null)) {
+            $dataArray['clientType'] = $data->clientType;
         }
-        $values_1 = [];
-        foreach ($data->getRedirectUris() as $value_1) {
-            $values_1[] = $value_1;
+        if (null !== ($data->redirectUris ?? null)) {
+            $values_1 = [];
+            foreach ($data->redirectUris as $value_1) {
+                $values_1[] = $value_1;
+            }
+            $dataArray['redirectUris'] = $values_1;
         }
-        $dataArray['redirectUris'] = $values_1;
         foreach ($data->additionalPropertyEntries() as $key => $value_2) {
             if (preg_match('/.*/', (string) $key)) {
                 $dataArray[$key] = $value_2;

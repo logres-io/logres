@@ -5,41 +5,35 @@ namespace Logres\Generated\Model;
 class PoolConfig
 {
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * @var string|null
      */
-    protected $code;
+    public ?string $code;
     /**
      * @var int|null
      */
-    protected $concurrency;
+    public ?int $concurrency;
     /**
      * @var int|null
      */
-    protected $rateLimitPerMinute;
+    public ?int $rateLimitPerMinute;
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
      * @return string|null
      */
     public function getCode(): ?string
     {
-        return $this->code;
+        return $this->code ?? null;
     }
     /**
      * @param string|null $code
-     *
-     * @return self
      */
     public function setCode(?string $code): self
     {
-        $this->initialized['code'] = true;
         $this->code = $code;
+
         return $this;
     }
     /**
@@ -47,17 +41,15 @@ class PoolConfig
      */
     public function getConcurrency(): ?int
     {
-        return $this->concurrency;
+        return $this->concurrency ?? null;
     }
     /**
      * @param int|null $concurrency
-     *
-     * @return self
      */
     public function setConcurrency(?int $concurrency): self
     {
-        $this->initialized['concurrency'] = true;
         $this->concurrency = $concurrency;
+
         return $this;
     }
     /**
@@ -65,17 +57,15 @@ class PoolConfig
      */
     public function getRateLimitPerMinute(): ?int
     {
-        return $this->rateLimitPerMinute;
+        return $this->rateLimitPerMinute ?? null;
     }
     /**
      * @param int|null $rateLimitPerMinute
-     *
-     * @return self
      */
     public function setRateLimitPerMinute(?int $rateLimitPerMinute): self
     {
-        $this->initialized['rateLimitPerMinute'] = true;
         $this->rateLimitPerMinute = $rateLimitPerMinute;
+
         return $this;
     }
 }

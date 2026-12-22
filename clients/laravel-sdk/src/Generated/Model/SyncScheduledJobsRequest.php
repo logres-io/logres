@@ -8,51 +8,45 @@ class SyncScheduledJobsRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;
     /**
-     * @var array
-     */
-    protected $initialized = [];
-    public function isInitialized($property): bool
-    {
-        return array_key_exists($property, $this->initialized);
-    }
-    /**
      * A URL to the JSON Schema for this object.
      *
      * @var string|null
      */
-    protected $dollarSchema;
+    public ?string $dollarSchema;
     /**
      * @var bool|null
      */
-    protected $archiveUnlisted;
+    public ?bool $archiveUnlisted;
     /**
      * @var string|null
      */
-    protected $clientId;
+    public ?string $clientId;
     /**
      * @var list<SyncScheduledJobInputRequest>|null
      */
-    protected $jobs;
+    public ?array $jobs;
+    public function definedProperties(): array
+    {
+        return ['dollarSchema' => '$schema', 'archiveUnlisted' => 'archiveUnlisted', 'clientId' => 'clientId', 'jobs' => 'jobs'];
+    }
+    public function isInitialized($property): bool
+    {
+        return array_key_exists($property, get_object_vars($this));
+    }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @return string|null
      */
     public function getDollarSchema(): ?string
     {
-        return $this->dollarSchema;
+        return $this->dollarSchema ?? null;
     }
     /**
-     * A URL to the JSON Schema for this object.
-     *
      * @param string|null $dollarSchema
-     *
-     * @return self
      */
     public function setDollarSchema(?string $dollarSchema): self
     {
-        $this->initialized['dollarSchema'] = true;
         $this->dollarSchema = $dollarSchema;
+
         return $this;
     }
     /**
@@ -60,17 +54,15 @@ class SyncScheduledJobsRequest implements AdditionalPropertiesInterface
      */
     public function getArchiveUnlisted(): ?bool
     {
-        return $this->archiveUnlisted;
+        return $this->archiveUnlisted ?? null;
     }
     /**
      * @param bool|null $archiveUnlisted
-     *
-     * @return self
      */
     public function setArchiveUnlisted(?bool $archiveUnlisted): self
     {
-        $this->initialized['archiveUnlisted'] = true;
         $this->archiveUnlisted = $archiveUnlisted;
+
         return $this;
     }
     /**
@@ -78,17 +70,15 @@ class SyncScheduledJobsRequest implements AdditionalPropertiesInterface
      */
     public function getClientId(): ?string
     {
-        return $this->clientId;
+        return $this->clientId ?? null;
     }
     /**
      * @param string|null $clientId
-     *
-     * @return self
      */
     public function setClientId(?string $clientId): self
     {
-        $this->initialized['clientId'] = true;
         $this->clientId = $clientId;
+
         return $this;
     }
     /**
@@ -96,21 +86,15 @@ class SyncScheduledJobsRequest implements AdditionalPropertiesInterface
      */
     public function getJobs(): ?array
     {
-        return $this->jobs;
+        return $this->jobs ?? null;
     }
     /**
      * @param list<SyncScheduledJobInputRequest>|null $jobs
-     *
-     * @return self
      */
     public function setJobs(?array $jobs): self
     {
-        $this->initialized['jobs'] = true;
         $this->jobs = $jobs;
+
         return $this;
-    }
-    public function definedProperties(): array
-    {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'archiveUnlisted' => ['archiveUnlisted', 'getArchiveUnlisted', 'setArchiveUnlisted'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'jobs' => ['jobs', 'getJobs', 'setJobs']];
     }
 }

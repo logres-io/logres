@@ -29,77 +29,95 @@ class RequeueByFilterResponseNormalizer implements DenormalizerInterface, Normal
     {
         $object = new \Logres\Generated\Model\RequeueByFilterResponse();
         if (null === $data || false === \is_array($data)) {
-            return $object;
+            if (null === $data) {
+                return $object;
+            }
+            throw \Symfony\Component\Serializer\Exception\NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The data should be an object to be denormalized into "%s", "%s" given.', \Logres\Generated\Model\RequeueByFilterResponse::class, \get_debug_type($data)), $data, ['array'], $context['deserialization_path'] ?? null);
         }
-        if (isset($data['$ref']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
+        if (isset($data['$ref']) && \is_string($data['$ref']) && isset($context['document-origin']) && !isset($data['type']) && !isset($data['properties']) && !isset($data['allOf'])) {
             return new Reference($data['$ref'], $context['document-origin']);
         }
-        if (isset($data['$recursiveRef'])) {
+        if (isset($data['$recursiveRef']) && \is_string($data['$recursiveRef']) && isset($context['document-origin'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('truncated', $data) && \is_int($data['truncated'])) {
             $data['truncated'] = (bool) $data['truncated'];
         }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
-            $object->setDollarSchema($data['$schema']);
+            $object->dollarSchema = $data['$schema'];
         }
-        elseif (\array_key_exists('$schema', $data) && $data['$schema'] === null) {
-            $object->setDollarSchema(null);
+        elseif (\array_key_exists('$schema', $data)) {
+            $object->dollarSchema = null;
         }
         if (\array_key_exists('redriven', $data) && $data['redriven'] !== null) {
-            $object->setRedriven($data['redriven']);
+            $object->redriven = $data['redriven'];
         }
-        elseif (\array_key_exists('redriven', $data) && $data['redriven'] === null) {
-            $object->setRedriven(null);
+        elseif (\array_key_exists('redriven', $data)) {
+            $object->redriven = null;
         }
         if (\array_key_exists('remaining', $data) && $data['remaining'] !== null) {
-            $object->setRemaining($data['remaining']);
+            $object->remaining = $data['remaining'];
         }
-        elseif (\array_key_exists('remaining', $data) && $data['remaining'] === null) {
-            $object->setRemaining(null);
+        elseif (\array_key_exists('remaining', $data)) {
+            $object->remaining = null;
         }
         if (\array_key_exists('requeued', $data) && $data['requeued'] !== null) {
-            $object->setRequeued($data['requeued']);
+            $object->requeued = $data['requeued'];
         }
-        elseif (\array_key_exists('requeued', $data) && $data['requeued'] === null) {
-            $object->setRequeued(null);
+        elseif (\array_key_exists('requeued', $data)) {
+            $object->requeued = null;
         }
         if (\array_key_exists('skippedCompleted', $data) && $data['skippedCompleted'] !== null) {
-            $object->setSkippedCompleted($data['skippedCompleted']);
+            $object->skippedCompleted = $data['skippedCompleted'];
         }
-        elseif (\array_key_exists('skippedCompleted', $data) && $data['skippedCompleted'] === null) {
-            $object->setSkippedCompleted(null);
+        elseif (\array_key_exists('skippedCompleted', $data)) {
+            $object->skippedCompleted = null;
         }
         if (\array_key_exists('skippedInFlight', $data) && $data['skippedInFlight'] !== null) {
-            $object->setSkippedInFlight($data['skippedInFlight']);
+            $object->skippedInFlight = $data['skippedInFlight'];
         }
-        elseif (\array_key_exists('skippedInFlight', $data) && $data['skippedInFlight'] === null) {
-            $object->setSkippedInFlight(null);
+        elseif (\array_key_exists('skippedInFlight', $data)) {
+            $object->skippedInFlight = null;
         }
         if (\array_key_exists('truncated', $data) && $data['truncated'] !== null) {
-            $object->setTruncated($data['truncated']);
+            $object->truncated = $data['truncated'];
         }
-        elseif (\array_key_exists('truncated', $data) && $data['truncated'] === null) {
-            $object->setTruncated(null);
+        elseif (\array_key_exists('truncated', $data)) {
+            $object->truncated = null;
         }
         if (\array_key_exists('window', $data) && $data['window'] !== null) {
-            $object->setWindow($this->denormalizer->denormalize($data['window'], \Logres\Generated\Model\WindowResponse::class, 'json', $context));
+            $object->window = $this->denormalizer->denormalize($data['window'], \Logres\Generated\Model\WindowResponse::class, 'json', $context);
         }
-        elseif (\array_key_exists('window', $data) && $data['window'] === null) {
-            $object->setWindow(null);
+        elseif (\array_key_exists('window', $data)) {
+            $object->window = null;
         }
         return $object;
     }
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['redriven'] = $data->getRedriven();
-        $dataArray['remaining'] = $data->getRemaining();
-        $dataArray['requeued'] = $data->getRequeued();
-        $dataArray['skippedCompleted'] = $data->getSkippedCompleted();
-        $dataArray['skippedInFlight'] = $data->getSkippedInFlight();
-        $dataArray['truncated'] = $data->getTruncated();
-        $dataArray['window'] = $data->getWindow() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWindow(), 'json', $context));
+        if (null !== ($data->redriven ?? null)) {
+            $dataArray['redriven'] = $data->redriven;
+        }
+        if (null !== ($data->remaining ?? null)) {
+            $dataArray['remaining'] = $data->remaining;
+        }
+        if (null !== ($data->requeued ?? null)) {
+            $dataArray['requeued'] = $data->requeued;
+        }
+        if (null !== ($data->skippedCompleted ?? null)) {
+            $dataArray['skippedCompleted'] = $data->skippedCompleted;
+        }
+        if (null !== ($data->skippedInFlight ?? null)) {
+            $dataArray['skippedInFlight'] = $data->skippedInFlight;
+        }
+        if (null !== ($data->truncated ?? null)) {
+            $dataArray['truncated'] = $data->truncated;
+        }
+        if (null !== ($data->window ?? null)) {
+            $normalized = $this->normalizer->normalize($data->window, 'json', $context);
+            $dataArray['window'] = \is_iterable($normalized) ? new \Logres\Generated\Runtime\JsonObject($normalized) : $normalized;
+        }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
