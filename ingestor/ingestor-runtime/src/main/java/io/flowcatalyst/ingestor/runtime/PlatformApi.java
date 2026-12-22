@@ -304,11 +304,22 @@ final class PlatformApi implements RuntimeApi, StateStore, JobSink, SecretSource
     if (answer.results().size() != records.size()) {
       throw new IOException("the platform answered for a different number of records than were sent");
     }
+    List<JobResult> refused = new ArrayList<>();
     for (JobResult result : answer.results()) {
-      if (result.error() != null) {
-        // A record the platform finds invalid is refused the same way however often it is sent.
-        throw new RejectedException("the platform refused record " + result.index() + ": " + result.error(), response.status());
+      String error = result.error();
+      if (error == null) {
+        continue;
       }
+      if (error.startsWith(PayloadStoreUnavailableException.CODE)) {
+        // Temporary: the source keeps the payload, also when another record is refused for good.
+        throw new PayloadStoreUnavailableException("the platform could not store record " + result.index() + " for now: " + error);
+      }
+      refused.add(result);
+    }
+    if (!refused.isEmpty()) {
+      // A record the platform finds invalid is refused the same way however often it is sent.
+      JobResult first = refused.getFirst();
+      throw new RejectedException("the platform refused record " + first.index() + ": " + first.error(), response.status(), refused);
     }
     return answer;
   }

@@ -30,6 +30,10 @@ import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import org.apache.camel.component.file.FileOperations;
+import org.apache.camel.component.file.FileEndpoint;
+import java.util.function.Supplier;
+import io.flowcatalyst.ingestor.extension.Backoff;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -78,6 +82,8 @@ class SignatureVerificationTest {
   }
 
   @TempDir Path tempDir;
+
+  final TestClock clock = new TestClock(java.time.Instant.parse("2026-01-01T00:00:00Z"));
 
   final List<List<JobRecord>> batches = new ArrayList<>();
   final List<VerifyCall> verifyCalls = new ArrayList<>();
@@ -138,7 +144,10 @@ class SignatureVerificationTest {
     reconciler =
         new Reconciler(
             camel,
-            i -> new IngestionRoute(i, endpoints, sink, counters, delegating));
+            i ->
+                new IngestionRoute(
+                    i, endpoints, sink, counters, new SourceHealth(), TraceWindows.disabled(),
+                    new Pacing(clock, Backoff.FAILURES, Pacing.system().failures()), delegating));
 
     Secrets secrets = SourceHarness.secrets(Map.of("token", "s3cret"));
     Routes routes = new Routes();
@@ -436,7 +445,7 @@ class SignatureVerificationTest {
   }
 
   @Test
-  void detachedSidecarFileIsLoadedFromSiblingPathAndMissingSidecarIsRejected() throws Exception {
+  void detachedSidecarFileIsLoadedFromSiblingPathAndOneStillMissingAfterTheWaitIsRejected() throws Exception {
     Path dataFile = tempDir.resolve("orders.csv");
     Path sidecarFile = tempDir.resolve("orders.csv.fcsig.json");
     Files.writeString(dataFile, "id,sku\n1,WIDGET\n");
@@ -465,18 +474,35 @@ class SignatureVerificationTest {
     });
     assertThat(batches).singleElement().satisfies(b -> assertThat(b).extracting(JobRecord::payload).containsExactly("1,WIDGET"));
 
-    // Delete sidecar -> rejected to .rejected, zero additional jobs
+    // Delete the sidecar: the payload is left where it is until the wait is over, then rejected.
     Files.delete(sidecarFile);
-    Exchange missing =
-        producer.send(
-            "direct:route-ing_route_detached",
+    counters.drain(InstantSource.system().instant());
+    Supplier<Exchange> again =
+        () ->
+            producer.send(
+                "direct:route-ing_route_detached",
+                e -> {
+                  GenericFile<File> gf = new GenericFile<>();
+                  gf.setFile(dataFile.toFile());
+                  e.setProperty(Exchange.FILE_EXCHANGE_FILE, gf);
+                  e.getMessage().setHeader(FileConstants.FILE_NAME_ONLY, "orders.csv");
+                  e.getMessage().setBody(dataFile.toFile());
+                });
+
+    Exchange early = again.get();
+    clock.advance(IngestionRoute.DEFAULT_SIGNATURE_WAIT.minusSeconds(1));
+    Exchange later = again.get();
+
+    assertThat(List.of(early, later))
+        .allSatisfy(
             e -> {
-              GenericFile<File> gf = new GenericFile<>();
-              gf.setFile(dataFile.toFile());
-              e.setProperty(Exchange.FILE_EXCHANGE_FILE, gf);
-              e.getMessage().setHeader(FileConstants.FILE_NAME_ONLY, "orders.csv");
-              e.getMessage().setBody(dataFile.toFile());
+              assertThat(e.isFailed()).isTrue();
+              assertThat(e.getProperty(IngestionRoute.REJECTED)).isNull();
             });
+    assertThat(counters.drain(InstantSource.system().instant()).failures()).isEmpty();
+
+    clock.advance(Duration.ofSeconds(1));
+    Exchange missing = again.get();
 
     assertThat(missing.isFailed()).isFalse();
     assertThat(missing.getProperty(IngestionRoute.FOLDER)).isEqualTo(".rejected");
@@ -499,6 +525,34 @@ class SignatureVerificationTest {
     assertThat(ex.isFailed()).isTrue();
     assertThat(ex.getProperty(IngestionRoute.REJECTED)).isNull();
     assertThat(batches).isEmpty();
+  }
+
+  @Test
+  void theSignatureWaitIsReadAsAnIsoDurationAndAnythingElseIsTheDefault() {
+    assertThat(IngestionRoute.signatureWait("PT2M")).isEqualTo(Duration.ofMinutes(2));
+    assertThat(IngestionRoute.signatureWait("PT0S")).isZero();
+    assertThat(IngestionRoute.signatureWait(null)).isEqualTo(IngestionRoute.DEFAULT_SIGNATURE_WAIT);
+    assertThat(IngestionRoute.signatureWait("15")).isEqualTo(IngestionRoute.DEFAULT_SIGNATURE_WAIT);
+    assertThat(IngestionRoute.signatureWait("-PT1M")).isEqualTo(IngestionRoute.DEFAULT_SIGNATURE_WAIT);
+  }
+
+  /** The signature file is moved by the runtime once the source has moved its payload. */
+  @Test
+  void aSignatureFileFollowsItsPayloadOnlyOnceThePayloadHasMoved() throws Exception {
+    Path data = tempDir.resolve("in/orders.csv");
+    Files.createDirectories(data.getParent());
+    Files.writeString(data, "data");
+    Path signature = tempDir.resolve("in/orders.csv.p7s");
+    Files.writeString(signature, "signed");
+    FileOperations files = new FileOperations(camel.getEndpoint("file:" + tempDir, FileEndpoint.class));
+
+    IngestionRoute.moveSidecar(files, data.toString(), ".done", ".p7s");
+    assertThat(signature).exists();
+
+    Files.delete(data);
+    IngestionRoute.moveSidecar(files, data.toString(), ".done", ".p7s");
+    assertThat(signature).doesNotExist();
+    assertThat(tempDir.resolve("in/.done/orders.csv.p7s")).hasContent("signed");
   }
 
   @Test

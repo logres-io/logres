@@ -66,6 +66,33 @@ class OutboundGuardTest {
   }
 
   @Test
+  void aJdbcUrlThatMovesTheConnectionOrLoadsCodeIsRefused() {
+    for (String refused :
+        List.of(
+            "jdbc:postgresql://db.invalid/x?PGHOST=10.0.0.9",
+            "jdbc:postgresql://db.invalid/x?ssl=true&pgport=5432",
+            "jdbc:postgresql://db.invalid/x?Service=other",
+            "jdbc:postgresql://db.invalid/x?%50GHOST=10.0.0.9",
+            "jdbc:postgresql://db.invalid/x?socketFactory=evil.Factory",
+            "jdbc:postgresql://db.invalid/x?sslfactory=evil.Factory",
+            "jdbc:postgresql://db.invalid/x?loggerFile=/tmp/x",
+            "jdbc:postgresql://db.invalid/x?host=127.0.0.1",
+            "jdbc:postgresql://db.invalid/x?host=db2.invalid,127%2E0%2E0%2E1",
+            "jdbc:postgresql://db.invalid;x,127.0.0.1/x",
+            "jdbc:postgresql://127.0.0.1,x@db.invalid/x",
+            "jdbc:postgresql://db.invalid,:5432/x")) {
+      assertThatThrownBy(() -> strict.checkJdbc(refused)).as(refused).isInstanceOf(UnsupportedIngestionException.class);
+    }
+    for (String allowed :
+        List.of(
+            "jdbc:postgresql://db.invalid:5432/x?ssl=true&sslmode=verify-full&sslrootcert=/etc/ca.pem",
+            "jdbc:postgresql://10.0.0.5,10.0.0.6:5433/x?targetServerType=primary",
+            "jdbc:sqlserver://sql.invalid:1433;databaseName=x")) {
+      assertThatCode(() -> strict.checkJdbc(allowed)).as(allowed).doesNotThrowAnyException();
+    }
+  }
+
+  @Test
   void aSourceWhoseHostIsRefusedIsReportedFailedWithWhy() {
     CamelContext camel = new DefaultCamelContext();
     camel.start();
