@@ -273,7 +273,7 @@ Since 2026-12-10 a subscription and a connection each have three states:
 | | Subscription | Connection |
 |---|---|---|
 | **Active** | Its events make dispatch jobs, which are delivered. | Its jobs are delivered. |
-| **Paused** | Its events still make jobs; they wait (`PENDING`) until it is **resumed**. | Its subscriptions' jobs, and jobs that name it, are made and wait until it is **activated**. |
+| **Paused** | Its events still make jobs; they wait (`PENDING`, shown as **HELD** in the console) until it is **resumed**. | Its subscriptions' jobs, and jobs that name it, are made and wait until it is **activated**. |
 | **Disabled** | Its events make no jobs until it is **enabled**. | Its subscriptions make no jobs, and a new job that names it is refused (`409 CONNECTION_DISABLED`), until it is **enabled**. |
 
 Pause when a receiving system is down for a while and should get everything when it is

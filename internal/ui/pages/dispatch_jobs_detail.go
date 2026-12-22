@@ -50,6 +50,7 @@ type djDetail struct {
 	ID, Title                  string
 	Status                     string
 	StatusSeverity             kit.TagSeverity
+	StatusTitle                string
 	Descriptor, Code, ClientID string
 	Group, Mode, Target        string
 	Subscription, Event        string
@@ -269,6 +270,9 @@ func (h *DispatchJobs) detailOf(ctx context.Context, ac *auth.AuthContext, j *di
 		CanCancel:      slices.Contains(dispatchjob.CancellableStatuses, j.Status) && auth.CanWritePermission(ac, djCancelPerm) == nil,
 		CanComplete:    j.Status == common.DispatchFailed && auth.CanWritePermission(ac, djCompletePerm) == nil,
 	}
+	held := []djRow{{ID: j.ID, Status: d.Status, Severity: d.StatusSeverity}}
+	h.markHeld(ctx, []dispatchjob.DispatchJob{*j}, held)
+	d.Status, d.StatusSeverity, d.StatusTitle = held[0].Status, held[0].Severity, held[0].StatusTitle
 	if j.Payload != nil {
 		d.EditText = *j.Payload
 		if pretty, ok := schemacodegen.PrettyJSON(*j.Payload); ok && strings.Contains(strings.ToLower(j.PayloadContentType), "json") {

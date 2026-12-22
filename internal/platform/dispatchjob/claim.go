@@ -43,16 +43,32 @@ type ClaimedJob struct {
 // the partitions) and stops at the limit: no sort, whatever the statistics say. The
 // status is a literal; under force_custom_plan a bind gives the same plan. No array
 // may be NULL (`<> ALL(NULL)` is NULL).
+//
+// Parked jobs (park.go) are a range of the index of their own, which the walk never
+// enters. The last condition keeps a group in order while they are released: a job
+// waits for an earlier parked one of its group that nothing holds any more, which
+// would have been claimed first had it not been parked. Its first half is evaluated
+// once for the statement, so it costs nothing while no job is parked.
 const ClaimPendingSQL = `SELECT id, created_at, message_group, sequence, scheduled_for, subscription_id,
        dispatch_pool_id, client_id, mode, queue, updated_at
-  FROM msg_dispatch_jobs
+  FROM msg_dispatch_jobs j
  WHERE status = 'PENDING'
+   AND parked = FALSE
    AND (scheduled_for IS NULL OR scheduled_for <= NOW())
    AND (subscription_id IS NULL OR subscription_id <> ALL($2::text[]))
    AND (message_group IS NULL OR message_group <> ALL($3::text[]))
    AND id <> ALL($4::text[])
    AND (connection_id IS NULL OR connection_id <> ALL($5::text[]))
    AND (dispatch_pool_id IS NULL OR dispatch_pool_id <> ALL($6::text[]))
+   AND (NOT EXISTS (SELECT 1 FROM msg_parked_targets)
+        OR message_group IS NULL
+        OR NOT EXISTS (
+            SELECT 1 FROM msg_dispatch_jobs p
+             WHERE p.status = 'PENDING' AND p.parked = TRUE AND p.message_group = j.message_group
+               AND (p.sequence, p.created_at, p.id) < (j.sequence, j.created_at, j.id)
+               AND (p.subscription_id IS NULL OR p.subscription_id <> ALL($2::text[]))
+               AND (p.connection_id IS NULL OR p.connection_id <> ALL($5::text[]))
+               AND (p.dispatch_pool_id IS NULL OR p.dispatch_pool_id <> ALL($6::text[]))))
  ORDER BY message_group NULLS LAST, sequence, created_at, id
  LIMIT $1`
 
@@ -124,12 +140,12 @@ const PendingBacklogCap = 100_000
 // scanned in full (an index range of at most cap+1 entries of the status prefix).
 const PendingBacklogSQL = `SELECT count(*) FROM (SELECT 1 FROM msg_dispatch_jobs WHERE status = 'PENDING' LIMIT 100001) s`
 
-// OldestWaitingSQL is the first DUE PENDING job in claim order: its created_at is the
+// OldestWaitingSQL is the first DUE PENDING job in claim order, parked ones left out: its created_at is the
 // "oldest waiting" the gauge reports. A job sent with a TSID id has its id's time as
 // created_at (StampCreatedAt), so the age counts the time it spent in the producer's
 // outbox too, not only on the platform.
 const OldestWaitingSQL = `SELECT created_at FROM msg_dispatch_jobs
- WHERE status = 'PENDING' AND (scheduled_for IS NULL OR scheduled_for <= NOW())
+ WHERE status = 'PENDING' AND parked = FALSE AND (scheduled_for IS NULL OR scheduled_for <= NOW())
  ORDER BY message_group NULLS LAST, sequence, created_at, id
  LIMIT 1`
 

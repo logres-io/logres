@@ -612,7 +612,7 @@ func (r *Repository) FindByEventID(ctx context.Context, eventID string) ([]Dispa
 // grid shows both. Columns map to readRow by db tag (order cosmetic).
 const readSelect = `SELECT id, external_id, source, kind, code, subject,
 	event_id, correlation_id, target_url, protocol, service_account_id,
-	client_id, subscription_id, mode, dispatch_pool_id, message_group,
+	client_id, subscription_id, connection_id, mode, dispatch_pool_id, message_group,
 	sequence, timeout_seconds, status, max_retries, retry_strategy,
 	scheduled_for, expires_at, attempt_count, last_attempt_at, completed_at,
 	duration_millis, last_error, idempotency_key, descriptor, metadata,
@@ -1441,6 +1441,7 @@ type readRow struct {
 	ServiceAccountID *string         `db:"service_account_id"`
 	ClientID         *string         `db:"client_id"`
 	SubscriptionID   *string         `db:"subscription_id"`
+	ConnectionID     *string         `db:"connection_id"`
 	Mode             string          `db:"mode"`
 	DispatchPoolID   *string         `db:"dispatch_pool_id"`
 	MessageGroup     *string         `db:"message_group"`
@@ -1471,7 +1472,7 @@ func readRowToJob(r readRow) (*DispatchJob, error) {
 		CorrelationID: r.CorrelationID,
 		TargetUrl:     r.TargetUrl, Protocol: r.Protocol,
 		ServiceAccountID: r.ServiceAccountID, ClientID: r.ClientID,
-		SubscriptionID: r.SubscriptionID, Mode: r.Mode,
+		SubscriptionID: r.SubscriptionID, ConnectionID: r.ConnectionID, Mode: r.Mode,
 		DispatchPoolID: r.DispatchPoolID, MessageGroup: r.MessageGroup,
 		Sequence: r.Sequence, TimeoutSeconds: r.TimeoutSeconds,
 		Status: r.Status, MaxRetries: r.MaxRetries,

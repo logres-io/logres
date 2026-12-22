@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -90,14 +91,15 @@ type Result struct {
 	// be persisted through the DURABLE path (e.g. compressed payload > 190 KiB
 	// or a matched BLOCK_ON_ERROR subscription).
 	DurableFallback []int
-	// Failed maps input event indices to errors when publishing or
-	// materializing one or more matched deliveries failed. Callers should
+	// Failed maps input event indices to errors when a matched delivery could
+	// neither be published nor be kept as a dispatch job. Callers should
 	// report INTERNAL_ERROR for those slots so the producer/outbox retries.
 	Failed map[int]error
 	// DispatchedCount is the number of deliveries accepted by the queue.
 	DispatchedCount int
 	// MaterializedCount is the number of deliveries persisted as PENDING
-	// dispatch jobs due to held subscriptions or held dispatch pools.
+	// dispatch jobs: the subscription or its pool is held, or the queue did not
+	// take the delivery.
 	MaterializedCount int
 }
 
@@ -171,6 +173,7 @@ func (d *Dispatcher) IsStreamEvent(ctx context.Context, eventTypeCode string) (b
 //     materialized directly into PENDING msg_dispatch_jobs (zero data loss).
 //   - All other matched deliveries are published to the queue with a
 //     self-contained StreamPayload targeting /api/dispatch/stream-process.
+//     One the queue does not take is materialized as well, under the same id.
 func (d *Dispatcher) Dispatch(ctx context.Context, events []event.Event) (Result, error) {
 	var res Result
 	if len(events) == 0 {
@@ -190,6 +193,9 @@ func (d *Dispatcher) Dispatch(ctx context.Context, events []event.Event) (Result
 	type publishEntry struct {
 		eventIdx int
 		item     scheduler.PublishItem
+		// job is the same delivery as a dispatch job, for when the queue does
+		// not take it.
+		job dispatchjob.DispatchJob
 	}
 	type materializeEntry struct {
 		eventIdx int
@@ -310,47 +316,47 @@ func (d *Dispatcher) Dispatch(ctx context.Context, events []event.Event) (Result
 				continue
 			}
 
+			source := ev.Source
+			eventID := ev.ID
+			subID := s.ID
+			payloadCopy := rawStr
+			job := dispatchjob.DispatchJob{
+				ID:                 jobID,
+				Source:             &source,
+				Kind:               dispatchjob.KindEvent,
+				Code:               ev.Type,
+				Subject:            subjectPtr,
+				EventID:            &eventID,
+				CorrelationID:      ev.CorrelationID,
+				Metadata:           jobMeta,
+				TargetURL:          s.Target,
+				Protocol:           dispatchjob.ProtocolHTTPWebhook,
+				Payload:            &payloadCopy,
+				PayloadContentType: "application/json",
+				DataOnly:           s.DataOnly,
+				ServiceAccountID:   s.ServiceAccountID,
+				ClientID:           ev.ClientID,
+				SubscriptionID:     &subID,
+				ConnectionID:       s.ConnectionID,
+				Mode:               s.Mode,
+				DispatchPoolID:     s.DispatchPoolID,
+				MessageGroup:       msgGroup,
+				Sequence:           s.Sequence,
+				TimeoutSeconds:     clampUint32(s.TimeoutSeconds),
+				Status:             common.DispatchPending,
+				MaxRetries:         clampUint32(s.MaxRetries),
+				RetryStrategy:      dispatchjob.RetryExponentialBackoff,
+				ScheduledFor:       notBefore,
+				NotBefore:          notBefore,
+				ExpiresAt:          expiresAt,
+				IdempotencyKey:     &idempKey,
+				Queue:              s.Queue,
+				CreatedAt:          createdAt,
+				UpdatedAt:          createdAt,
+			}
 			if subHeld || poolHeld {
 				// Held subscription or suspended/archived pool: materialize
 				// directly into PENDING msg_dispatch_jobs so nothing is lost.
-				source := ev.Source
-				eventID := ev.ID
-				subID := s.ID
-				payloadCopy := rawStr
-				job := dispatchjob.DispatchJob{
-					ID:                 jobID,
-					Source:             &source,
-					Kind:               dispatchjob.KindEvent,
-					Code:               ev.Type,
-					Subject:            subjectPtr,
-					EventID:            &eventID,
-					CorrelationID:      ev.CorrelationID,
-					Metadata:           jobMeta,
-					TargetURL:          s.Target,
-					Protocol:           dispatchjob.ProtocolHTTPWebhook,
-					Payload:            &payloadCopy,
-					PayloadContentType: "application/json",
-					DataOnly:           s.DataOnly,
-					ServiceAccountID:   s.ServiceAccountID,
-					ClientID:           ev.ClientID,
-					SubscriptionID:     &subID,
-					ConnectionID:       s.ConnectionID,
-					Mode:               s.Mode,
-					DispatchPoolID:     s.DispatchPoolID,
-					MessageGroup:       msgGroup,
-					Sequence:           s.Sequence,
-					TimeoutSeconds:     clampUint32(s.TimeoutSeconds),
-					Status:             common.DispatchPending,
-					MaxRetries:         clampUint32(s.MaxRetries),
-					RetryStrategy:      dispatchjob.RetryExponentialBackoff,
-					ScheduledFor:       notBefore,
-					NotBefore:          notBefore,
-					ExpiresAt:          expiresAt,
-					IdempotencyKey:     &idempKey,
-					Queue:              s.Queue,
-					CreatedAt:          createdAt,
-					UpdatedAt:          createdAt,
-				}
 				toMaterialize = append(toMaterialize, materializeEntry{eventIdx: idx, job: job})
 				continue
 			}
@@ -426,6 +432,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, events []event.Event) (Result
 					Queue:          deref(s.Queue),
 					Message:        msg,
 				},
+				job: job,
 			})
 		}
 	}
@@ -435,12 +442,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, events []event.Event) (Result
 		for i, e := range toMaterialize {
 			jobs[i] = e.job
 		}
-		if d.materializer == nil {
-			err := errors.New("streamdispatch: materializer not configured")
-			for _, e := range toMaterialize {
-				res.fail(e.eventIdx, err)
-			}
-		} else if err := d.materializer.Materialize(ctx, jobs); err != nil {
+		if err := d.materialize(ctx, jobs); err != nil {
 			for _, e := range toMaterialize {
 				res.fail(e.eventIdx, fmt.Errorf("materialize held stream job: %w", err))
 			}
@@ -450,12 +452,16 @@ func (d *Dispatcher) Dispatch(ctx context.Context, events []event.Event) (Result
 		}
 	}
 
+	// An event that has failed already is sent again by its producer, with new
+	// job ids: publishing its other deliveries now would deliver them twice.
+	toPublish = slices.DeleteFunc(toPublish, func(e publishEntry) bool { return res.Failed[e.eventIdx] != nil })
+
 	if len(toPublish) > 0 {
 		items := make([]scheduler.PublishItem, len(toPublish))
-		eventByJobID := make(map[string]int, len(toPublish))
+		entryByJobID := make(map[string]publishEntry, len(toPublish))
 		for i, e := range toPublish {
 			items[i] = e.item
-			eventByJobID[e.item.JobID] = e.eventIdx
+			entryByJobID[e.item.JobID] = e
 		}
 		if d.publisher == nil {
 			err := errors.New("streamdispatch: publisher not configured")
@@ -468,10 +474,27 @@ func (d *Dispatcher) Dispatch(ctx context.Context, events []event.Event) (Result
 				if pubErr == nil {
 					pubErr = errors.New("streamdispatch: queue publish failed")
 				}
+				// Kept as dispatch jobs, under the same ids. Failing the event
+				// instead would have its producer send it again, and the
+				// subscribers the queue did take would get it twice, under new
+				// job ids they cannot recognise.
+				entries := make([]publishEntry, 0, len(unpublished))
+				jobs := make([]dispatchjob.DispatchJob, 0, len(unpublished))
 				for _, id := range unpublished {
-					if idx, ok := eventByJobID[id]; ok {
-						res.fail(idx, pubErr)
+					if e, ok := entryByJobID[id]; ok {
+						entries = append(entries, e)
+						jobs = append(jobs, e.job)
 					}
+				}
+				if err := d.materialize(ctx, jobs); err != nil {
+					for _, e := range entries {
+						res.fail(e.eventIdx, errors.Join(pubErr, err))
+					}
+				} else {
+					slog.WarnContext(ctx, "streamdispatch: the queue did not take deliveries; kept as dispatch jobs",
+						"count", len(jobs), "err", pubErr)
+					res.MaterializedCount += len(jobs)
+					streamMaterializedUnpublished.Add(float64(len(jobs)))
 				}
 			}
 			published := len(items) - len(unpublished)
@@ -483,6 +506,13 @@ func (d *Dispatcher) Dispatch(ctx context.Context, events []event.Event) (Result
 	}
 
 	return res, nil
+}
+
+func (d *Dispatcher) materialize(ctx context.Context, jobs []dispatchjob.DispatchJob) error {
+	if d.materializer == nil {
+		return errors.New("streamdispatch: materializer not configured")
+	}
+	return d.materializer.Materialize(ctx, jobs)
 }
 
 func (r *Result) fail(idx int, err error) {

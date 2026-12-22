@@ -395,7 +395,7 @@ func NewPendingJobPoller(cfg Config, pool *pgxpool.Pool, dispatcher *MessageGrou
 	p.lc = dispatchjob.NewLifecycle(pool)
 	p.dispatcher = dispatcher
 	p.holdCache = holdCache
-	p.poolCodes = NewPoolCodeResolver(pool, cfg.HoldCacheTTL)
+	p.poolCodes = NewPoolCodeResolver(pool, poolCodeCacheTTL)
 	p.claimRows = func(ctx context.Context, limit int, heldSubs, heldGroups, inFlight, heldConns, heldPools []string) ([]dispatchClaim, error) {
 		return queryClaim(ctx, p.lc, limit, heldSubs, heldGroups, inFlight, heldConns, heldPools)
 	}

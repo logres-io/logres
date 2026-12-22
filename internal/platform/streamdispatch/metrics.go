@@ -19,6 +19,10 @@ var (
 		// The name is kept for dashboards; the deliveries are those held.
 		Help: "Total number of STREAM deliveries materialized into PENDING msg_dispatch_jobs because the subscription or its connection was held (paused or disabled) or the dispatch pool was held.",
 	})
+	streamMaterializedUnpublished = promauto.NewCounter(prometheus.CounterOpts{
+		Name: "fc_stream_materialized_unpublished_total",
+		Help: "Total number of STREAM deliveries kept as PENDING msg_dispatch_jobs because the queue did not take them.",
+	})
 	streamFallbackDurable = promauto.NewCounter(prometheus.CounterOpts{
 		Name: "fc_stream_fallback_durable_total",
 		Help: "Total number of STREAM events routed back to the DURABLE path (e.g. compressed payload exceeds queue limit).",

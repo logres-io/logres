@@ -426,7 +426,7 @@ templ djRowC(row djRow, showClient, showError bool) {
 			}
 		}
 		@kit.TD(kit.TDProps{}) {
-			@kit.Tag(kit.TagProps{Severity: row.Severity, Label: row.Status})
+			@djStatusTag(row.Status, row.Severity, row.StatusTitle)
 		}
 		@kit.TD(kit.TDProps{Class: "text-sm whitespace-nowrap"}) {
 			@kit.LocalTime(kit.LocalTimeProps{At: row.Created})
@@ -467,12 +467,22 @@ templ djDrawerContent(d djDetail) {
 	}
 }
 
+templ djStatusTag(status string, severity kit.TagSeverity, title string) {
+	if title == "" {
+		@kit.Tag(kit.TagProps{Severity: severity, Label: status})
+	} else {
+		<span title={ title }>
+			@kit.Tag(kit.TagProps{Severity: severity, Label: status})
+		</span>
+	}
+}
+
 // djDrawerBody mirrors the SPA's DispatchJobDetailDrawer: the job and its
 // payload beside every attempt, what was sent and what came back.
 templ djDrawerBody(d djDetail) {
 	<div id={ djDrawerID + "-body" } class="flex flex-col gap-4">
 		<div class="flex flex-wrap items-center gap-2">
-			@kit.Tag(kit.TagProps{Severity: d.StatusSeverity, Label: d.Status})
+			@djStatusTag(d.Status, d.StatusSeverity, d.StatusTitle)
 			<span class="flex-1"></span>
 			if d.CanSign {
 				<form method="post" action={ d.ActionBase + "/sign" } data-on:submit={ kit.SubmitForm }>

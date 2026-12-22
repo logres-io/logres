@@ -248,28 +248,81 @@ func TestDispatcherNoMatchingSubscriptionsWritesNothing(t *testing.T) {
 	assert.Empty(t, mat.jobs)
 }
 
-func TestDispatcherReportsPublishFailurePerEvent(t *testing.T) {
-	prov := &fakeProvider{
-		streamTypes: map[string]struct{}{"fleet:gps:ping:recorded": {}},
-		subs: []streamdispatch.Subscription{{
-			ID:                "sub_1",
-			Target:            "https://subscriber.example/gps",
-			Mode:              common.DispatchImmediate,
+// twoSubscribers is one STREAM event type with two subscriptions, sub_1 and sub_2.
+func twoSubscribers(held ...string) (*fakeProvider, event.Event) {
+	prov := &fakeProvider{streamTypes: map[string]struct{}{"fleet:gps:ping:recorded": {}}, heldSubs: map[string]struct{}{}}
+	for _, id := range []string{"sub_1", "sub_2"} {
+		prov.subs = append(prov.subs, streamdispatch.Subscription{
+			ID: id, Target: "https://subscriber.example/" + id, Mode: common.DispatchImmediate,
 			EventTypePatterns: []string{"fleet:gps:ping:recorded"},
-		}},
+		})
 	}
-	pub := &fakePublisher{err: errors.New("sqs throttled")}
-	// Capture the generated job ID dynamically by failing all published items.
-	failAllPub := &failingAllPublisher{err: errors.New("sqs throttled")}
-	mat := &fakeMaterializer{}
-	_ = pub
-	d := streamdispatch.New(prov, failAllPub, mat, fakeSigner{}, "http://platform:8080/api/dispatch/stream-process")
+	for _, id := range held {
+		prov.heldSubs[id] = struct{}{}
+	}
+	return prov, *event.New("fleet:gps:ping:recorded", "fleet:gps", "", json.RawMessage(`{"ok":true}`))
+}
 
-	ev := event.New("fleet:gps:ping:recorded", "fleet:gps", "", json.RawMessage(append([]byte(" "), []byte(`{"ok":true}`)...)))
-	res, err := d.Dispatch(context.Background(), []event.Event{*ev})
+// partPublisher does not take the deliveries of one subscription.
+type partPublisher struct {
+	refuse string
+	items  []scheduler.PublishItem
+}
+
+func (p *partPublisher) Publish(_ context.Context, items []scheduler.PublishItem) (refused []string, err error) {
+	p.items = append(p.items, items...)
+	for _, it := range items {
+		if it.SubscriptionID == p.refuse {
+			refused, err = append(refused, it.JobID), errors.New("batch too long")
+		}
+	}
+	return refused, err
+}
+
+// A delivery the queue does not take is kept as a dispatch job under the id it
+// was published with, and the event succeeds: were it to fail, its producer
+// would send it again and the other subscriber would get it twice.
+func TestDispatcherKeepsAnUnpublishedDeliveryAsAJob(t *testing.T) {
+	prov, ev := twoSubscribers()
+	pub, mat := &partPublisher{refuse: "sub_2"}, &fakeMaterializer{}
+	res, err := streamdispatch.New(prov, pub, mat, fakeSigner{}, "http://p/stream-process").Dispatch(context.Background(), []event.Event{ev})
+	require.NoError(t, err)
+	assert.Empty(t, res.Failed)
+	assert.Equal(t, 1, res.DispatchedCount)
+	assert.Equal(t, 1, res.MaterializedCount)
+
+	require.Len(t, mat.jobs, 1)
+	job := mat.jobs[0]
+	require.Len(t, pub.items, 2)
+	assert.Equal(t, pub.items[1].JobID, job.ID, "the queue may have taken it after all: one id, one delivery")
+	assert.Equal(t, "sub_2", *job.SubscriptionID)
+	assert.Equal(t, "https://subscriber.example/sub_2", job.TargetURL)
+	assert.Equal(t, common.DispatchPending, job.Status)
+	assert.JSONEq(t, `{"ok":true}`, *job.Payload)
+	assert.Equal(t, ev.ID, *job.EventID)
+}
+
+func TestDispatcherFailsAnEventItCanNeitherPublishNorKeep(t *testing.T) {
+	prov, ev := twoSubscribers()
+	queueErr, dbErr := errors.New("sqs throttled"), errors.New("db down")
+	res, err := streamdispatch.New(prov, &failingAllPublisher{err: queueErr}, &fakeMaterializer{err: dbErr}, fakeSigner{}, "http://p/stream-process").
+		Dispatch(context.Background(), []event.Event{ev})
+	require.NoError(t, err)
+	require.ErrorIs(t, res.Failed[0], queueErr)
+	require.ErrorIs(t, res.Failed[0], dbErr)
+	assert.Zero(t, res.DispatchedCount)
+	assert.Zero(t, res.MaterializedCount)
+}
+
+// The producer sends a failed event again, so none of it may go out now.
+func TestDispatcherPublishesNothingOfAnEventThatFailed(t *testing.T) {
+	prov, ev := twoSubscribers("sub_1")
+	pub := &partPublisher{}
+	res, err := streamdispatch.New(prov, pub, &fakeMaterializer{err: errors.New("db down")}, fakeSigner{}, "http://p/stream-process").
+		Dispatch(context.Background(), []event.Event{ev})
 	require.NoError(t, err)
 	require.Contains(t, res.Failed, 0)
-	assert.Equal(t, 0, res.DispatchedCount)
+	assert.Empty(t, pub.items)
 }
 
 type failingAllPublisher struct{ err error }

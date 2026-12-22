@@ -34,6 +34,8 @@ import (
 //	fc_scheduler_pending_backlog_jobs                  PENDING jobs, saturating at 100,001 (leader, every 30s)
 //	fc_scheduler_pending_oldest_age_seconds            created_at age of the first due PENDING job in claim order (0 when none)
 //
+//	fc_scheduler_parked_jobs                           PENDING jobs parked behind a pause, saturating at 100,001 (leader)
+//
 // There is no "skipped held" counter: held subscriptions are excluded by
 // the claim query itself, so a held row is never seen, only the size of the
 // excluded set (the gauge above).
@@ -49,7 +51,7 @@ type schedulerMetrics struct {
 	lastSuccess, heldSubscriptions, heldConnections, bufferInUse, inflight prometheus.Gauge
 	alreadyInFlight                                                        prometheus.Counter
 	staleJobsRecovered                                                     *prometheus.CounterVec
-	queueBacklogRows, queueOldestAge, heldGroups                           prometheus.Gauge
+	queueBacklogRows, queueOldestAge, heldGroups, parkedJobs               prometheus.Gauge
 }
 
 func newSchedulerMetrics(reg prometheus.Registerer) *schedulerMetrics {
@@ -114,6 +116,9 @@ func newSchedulerMetrics(reg prometheus.Registerer) *schedulerMetrics {
 			Name: "fc_scheduler_pending_backlog_jobs",
 			Help: "PENDING jobs in msg_dispatch_jobs (jobs waiting for the scheduler), counted up to a cap of 100,001 and sampled by the leader every 30s.",
 		}),
+		parkedJobs: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "fc_scheduler_parked_jobs", Help: "PENDING dispatch jobs parked behind a pause, saturating at 100,001 (leader only).",
+		}),
 		queueOldestAge: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "fc_scheduler_pending_oldest_age_seconds",
 			Help: "Age (by created_at) of the first due PENDING job in claim order; 0 when there is none. For a job sent with a TSID id created_at is the id's time, so the age includes time spent in the producer's outbox.",
@@ -125,7 +130,7 @@ func newSchedulerMetrics(reg prometheus.Registerer) *schedulerMetrics {
 	reg.MustRegister(m.claimed, m.published, m.unpublished, m.skippedHeld, m.fullBatches,
 		m.pollErrors, m.pollDuration, m.lastSuccess, m.heldSubscriptions, m.heldConnections,
 		m.claimDuration, m.lanePublish, m.droppedPoisoned, m.markNotUpdated, m.withheldDoomed, m.bufferInUse, m.inflight,
-		m.alreadyInFlight, m.staleJobsRecovered, m.heldGroups, m.queueBacklogRows, m.queueOldestAge)
+		m.alreadyInFlight, m.staleJobsRecovered, m.heldGroups, m.queueBacklogRows, m.queueOldestAge, m.parkedJobs)
 	return m
 }
 

@@ -11,6 +11,7 @@
 //	dispatcher.go      — MessageGroupDispatcher: renders and publishes a claimed batch
 //	stale_recovery.go  — StaleQueuedJobPoller recovers stuck QUEUED / PROCESSING jobs
 //	backlog.go         — PENDING backlog gauges (leader only)
+//	parker.go          — moves a large held backlog out of the claim's way (leader only)
 //	auth.go            — DispatchAuthService (HMAC tokens for dispatch callbacks)
 //
 // All long-running goroutines respect ctx.Done() for graceful shutdown.
@@ -45,8 +46,8 @@ type Config struct {
 	// LaneBatch is the most jobs a lane publishes (and marks QUEUED) in one go.
 	LaneBatch int
 
-	// HoldCacheTTL is how often to refresh the held subscriptions and
-	// connections (HoldCache).
+	// HoldCacheTTL is how often to refresh the held subscriptions, connections
+	// and pools: how long a pause or a resume takes to apply to the claim.
 	HoldCacheTTL time.Duration
 
 	// ReplayHoldCacheTTL is how often to refresh live subscription replay holds
@@ -67,6 +68,10 @@ type Config struct {
 	// StaleScanInterval is how often the stale-recovery loop runs.
 	StaleScanInterval time.Duration
 
+	// ParkAbove is how many jobs must wait behind a pause before they are parked
+	// (dispatchjob.Parker). Below it they stay where the claim filters them out.
+	ParkAbove int
+
 	// ProcessingEndpoint is the URL stamped into every dispatch message's
 	// mediation_target. The router POSTs {messageId} there; that platform
 	// endpoint (POST /api/dispatch/process) performs the real webhook
@@ -82,6 +87,7 @@ const (
 	DefaultBatchSize          = 500
 	DefaultLaneBatch          = 100
 	DefaultReplayHoldCacheTTL = 5 * time.Second
+	DefaultParkAbove          = 10_000
 )
 
 // normalized fills the zero values the engine cannot run with.
@@ -101,6 +107,9 @@ func (c Config) normalized() Config {
 	if c.LaneBatch <= 0 {
 		c.LaneBatch = DefaultLaneBatch
 	}
+	if c.ParkAbove <= 0 {
+		c.ParkAbove = DefaultParkAbove
+	}
 	return c
 }
 
@@ -117,7 +126,7 @@ func DefaultConfig() Config {
 		BufferCapacity:     DefaultBufferCapacity,
 		Dispatchers:        DefaultDispatchers,
 		LaneBatch:          DefaultLaneBatch,
-		HoldCacheTTL:       60 * time.Second,
+		HoldCacheTTL:       5 * time.Second,
 		ReplayHoldCacheTTL: DefaultReplayHoldCacheTTL,
 		// A QUEUED job whose message the router has parked for capacity can sit
 		// QUEUED well past 15 minutes; reverting it republishes it, and the copy is
@@ -144,6 +153,7 @@ type Scheduler struct {
 	dispatcher  *MessageGroupDispatcher
 	stale       *StaleQueuedJobPoller
 	backlog     *backlogSampler
+	parker      *parker // nil with a DispatchStore: its claim is not over the job table
 	holdCache   *HoldCache
 	authService *DispatchAuthService
 
@@ -176,6 +186,7 @@ func New(cfg Config, pool *pgxpool.Pool, publisher DispatchPublisher, hmacSecret
 		dispatcher:  dispatcher,
 		stale:       stale,
 		backlog:     backlog,
+		parker:      newParker(pool, cfg.normalized().ParkAbove),
 		holdCache:   holdCache,
 		authService: authSvc,
 	}
@@ -209,5 +220,9 @@ func (s *Scheduler) Run(ctx context.Context) {
 	go func() { defer wg.Done(); s.poller.Run(ctx) }()
 	go func() { defer wg.Done(); s.stale.Run(ctx) }()
 	go func() { defer wg.Done(); s.backlog.Run(ctx) }()
+	if s.parker != nil {
+		s.parker.IsLeader = s.IsLeader
+		wg.Go(func() { s.parker.Run(ctx) })
+	}
 	wg.Wait()
 }

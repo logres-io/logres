@@ -12,6 +12,9 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/dispatchqueue"
 )
 
+// poolCodeCacheTTL is how long PoolCodeResolver keeps its maps.
+const poolCodeCacheTTL = time.Minute
+
 // DefaultPoolCode and DefaultPoolSuffix live with the rest of the dispatch
 // naming rules, shared with the router-config document builder so a stamped
 // code and the document can never disagree.
@@ -43,7 +46,7 @@ type poolCodeSnapshot struct {
 // FOR UPDATE OF msg_dispatch_jobs, putting a join in the hot claim path for
 // data that changes almost never.
 //
-// Both maps refresh on the same cadence as the paused-connection cache. Pools
+// Both maps refresh every poolCodeCacheTTL. Pools
 // and clients are few and change rarely, so a stale read costs at most one TTL
 // of routing to the previous code.
 type PoolCodeResolver struct {

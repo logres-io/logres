@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -186,4 +187,41 @@ func TestPollLeavesHealthyQueueUntouched(t *testing.T) {
 	require.NoError(t, q.pool.QueryRow(ctx,
 		`SELECT COUNT(*) FROM queue_messages_failed WHERE queue_name = $1`, q.cfg.Name).Scan(&quarantined))
 	require.Zero(t, quarantined)
+}
+
+// A group leaves in the order it was published, not in id order: a job with a
+// lower sequence can have the higher id, and both can be published in the same
+// second, in one call or two. A row written before created_at was in
+// microseconds (whole seconds) still goes first.
+func TestPollKeepsPublishOrderWithinASecond(t *testing.T) {
+	ctx := context.Background()
+	q := newTestQueue(t, "order-q")
+	group := "g1"
+	msg := func(id string) common.Message {
+		return common.Message{ID: id, MessageGroupID: &group, MediationType: common.MediationTypeHTTP, MediationTarget: "http://t/1"}
+	}
+	require.NoError(t, InsertBatch(ctx, q.pool, []Row{{q.cfg.Name, msg("z")}, {q.cfg.Name, msg("m")}}))
+	require.NoError(t, InsertBatch(ctx, q.pool, []Row{{q.cfg.Name, msg("a")}}))
+	require.NoError(t, InsertBatch(ctx, q.pool, []Row{{q.cfg.Name, msg("zz-old")}}))
+	_, err := q.pool.Exec(ctx, `UPDATE queue_messages SET created_at = created_at / 1000000 WHERE queue_name = $1 AND id = 'zz-old'`, q.cfg.Name)
+	require.NoError(t, err)
+
+	var got []string
+	for range 4 {
+		msgs, err := q.Poll(ctx, 10)
+		require.NoError(t, err)
+		require.Len(t, msgs, 1, "one message of a group at a time")
+		got = append(got, msgs[0].Message.ID)
+		require.NoError(t, q.Ack(ctx, msgs[0].ReceiptHandle, msgs[0].Message.ID))
+	}
+	require.Equal(t, []string{"zz-old", "z", "m", "a"}, got)
+}
+
+func TestPublishOrderAlwaysIncreases(t *testing.T) {
+	var o publishOrder
+	now := time.Now()
+	first := o.next(now, 3)
+	require.Equal(t, []int64{now.UnixMicro(), now.UnixMicro() + 1, now.UnixMicro() + 2}, first)
+	require.Equal(t, []int64{now.UnixMicro() + 3}, o.next(now, 1), "the same instant")
+	require.Equal(t, []int64{now.UnixMicro() + 4}, o.next(now.Add(-time.Hour), 1), "the clock went back")
 }

@@ -6,6 +6,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -156,4 +158,44 @@ func TestDispatchJobsPageAgainstPostgres(t *testing.T) {
 	flash := do(req{method: http.MethodPost, target: "/ui/dispatch-jobs/djbuipg000040/requeue", datastar: true, form: url.Values{"inflight": {"1"}}})
 	assert.Equal(t, common.DispatchPending, status("djbuipg000040"))
 	assert.Contains(t, flash, "1 of them was in flight.")
+}
+
+// A PENDING job behind a pause shows as held in the grid and in its drawer, whatever
+// holds it; the status filter and an ordinary PENDING job are unchanged.
+func TestDispatchJobsPageShowsHeldJobs(t *testing.T) {
+	ctx := context.Background()
+	pool := testpg.Pool(t)
+	repo := dispatchjob.NewRepository(pool)
+	page := &DispatchJobs{Jobs: repo, Clients: client.NewRepository(pool), Shell: shellForTest()}
+	_, err := pool.Exec(ctx, `
+		INSERT INTO msg_connections (id, code, name, status, service_account_id) VALUES ('con_heldui', 'heldui', 'Held', 'PAUSED', 'sac_heldui');
+		INSERT INTO msg_dispatch_pools (id, code, name, status) VALUES ('dpl_heldui', 'heldui', 'Held', 'SUSPENDED');
+		INSERT INTO msg_subscriptions (id, code, name, target, status, connection_id) VALUES
+			('sub_heldui1', 'heldui:1', 'x', 'http://x', 'PAUSED', NULL), ('sub_heldui2', 'heldui:2', 'x', 'http://x', 'ACTIVE', 'con_heldui'),
+			('sub_heldui3', 'heldui:3', 'x', 'http://x', 'ACTIVE', NULL)`)
+	require.NoError(t, err)
+	for id, target := range map[string][3]string{
+		"DJHE0DV000001": {"sub_heldui1", "", ""}, "DJHE0DV000002": {"sub_heldui2", "", ""}, "DJHE0DV000003": {"", "con_heldui", ""},
+		"DJHE0DV000004": {"sub_heldui3", "", "dpl_heldui"}, "DJHE0DV000005": {"sub_heldui3", "", ""},
+	} {
+		for _, table := range []string{"msg_dispatch_jobs", "msg_dispatch_jobs_read"} {
+			_, err := pool.Exec(ctx, `INSERT INTO `+table+` (id, code, target_url, status, kind, protocol, mode, subscription_id, connection_id, dispatch_pool_id, max_retries, attempt_count, created_at, updated_at)
+				VALUES ($1, 'heldui:a:b:c', 'http://x', 'PENDING', 'EVENT', 'HTTP_WEBHOOK', 'IMMEDIATE', NULLIF($2, ''), NULLIF($3, ''), NULLIF($4, ''), 3, 0, NOW(), NOW())`,
+				id, target[0], target[1], target[2])
+			require.NoError(t, err)
+		}
+	}
+	get := func(target string, drawer bool) string {
+		t.Helper()
+		rec := serveMounted(t, anchorAdmin(), req{target: target, datastar: drawer}, page)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		return rec.Body.String()
+	}
+	list := get("/ui/dispatch-jobs?statuses=PENDING", false)
+	assert.Equal(t, 4, strings.Count(list, djHeldTitle))
+	for n := 1; n <= 5; n++ {
+		id := "DJHE0DV00000" + strconv.Itoa(n)
+		assert.Contains(t, list, id)
+		assert.Equal(t, n < 5, strings.Contains(get("/ui/dispatch-jobs/"+id, true), djHeldTitle), id)
+	}
 }

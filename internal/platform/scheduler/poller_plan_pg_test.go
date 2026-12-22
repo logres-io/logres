@@ -196,7 +196,7 @@ func assertBacklog(t *testing.T, s planSet) {
 }
 
 func usesStatusIndex(n planNode) bool {
-	return strings.Contains(n.Index, "status_message_group_sequence")
+	return strings.Contains(n.Index, "status_parked_message_group")
 }
 
 func isPK(n planNode) bool {
@@ -250,6 +250,7 @@ func TestPlans(t *testing.T) {
 	t.Run("every statement in every statistics state", func(t *testing.T) { plansEveryState(t, env) })
 	t.Run("large in-flight array", func(t *testing.T) { plansInFlight(t, env) })
 	t.Run("cached plan after a burst", func(t *testing.T) { plansCached(t, env) })
+	t.Run("parked backlog", func(t *testing.T) { plansParked(t, env) })
 	t.Run("negative control", func(t *testing.T) { plansNegative(t, env) })
 }
 
@@ -325,6 +326,35 @@ func plansInFlight(t *testing.T, env planEnv) {
 				assertShapes(t, s)
 			})
 		}
+	}
+}
+
+// plansParked: 200,000 jobs parked in groups that sort before every other. The claim
+// must pass over them by the index, not read and drop them, while they are held and
+// while they are being released (its rule for a group's earlier parked jobs is on then).
+func plansParked(t *testing.T, env planEnv) {
+	for si, st := range []planStateName{stFresh, stNever, stZeroThen} {
+		t.Run(string(st), func(t *testing.T) {
+			p := prepareState(t, env, st, fmt.Sprintf("plan_parked_%d", si), PoolRuntimeParams, 5_000)
+			_, err := p.Exec(t.Context(), `
+			INSERT INTO msg_dispatch_jobs (id, code, target_url, status, parked, message_group, subscription_id, sequence, created_at, updated_at, mode)
+			SELECT 'h' || lpad(n::text, 12, '0'), 'c', 'http://x', 'PENDING', TRUE, 'a' || (n % 500), 'sub_parked', 0,
+			       $1::timestamptz + (n * interval '1 second'), NOW(), 'BLOCK_ON_ERROR'
+			  FROM generate_series(1, 200000) n`, monthStart(time.Now().UTC(), 0))
+			require.NoError(t, err)
+			_, err = p.Exec(t.Context(), `INSERT INTO msg_parked_targets (subscription_id, connection_id, dispatch_pool_id) VALUES ('sub_parked', '', '')`)
+			require.NoError(t, err)
+			if st == stFresh {
+				_, err = p.Exec(t.Context(), `ANALYZE msg_dispatch_jobs`)
+				require.NoError(t, err)
+			}
+			s := plansFor(t, p, nil)
+			t.Log(s.timing("200k parked, 5k pending, " + string(st)))
+			assertShapes(t, s)
+			var dropped float64
+			s.claim.walk(func(n planNode) { dropped += n.RemovedByFlt * n.Loops })
+			assert.Less(t, dropped, 1_000.0, "the claim reads none of the parked jobs")
+		})
 	}
 }
 

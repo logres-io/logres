@@ -12,7 +12,7 @@
 //	    receipt_handle   TEXT,
 //	    visible_at       BIGINT NOT NULL,   -- unix epoch seconds
 //	    payload          TEXT NOT NULL,     -- JSON-encoded common.Message
-//	    created_at       BIGINT NOT NULL,   -- unix epoch seconds
+//	    created_at       BIGINT NOT NULL,   -- publish order: unix epoch microseconds, unique per publisher (publishOrder)
 //	    receive_count    INTEGER DEFAULT 0,
 //	    PRIMARY KEY (queue_name, id)
 //	);
@@ -36,6 +36,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -330,7 +331,8 @@ WITH moved AS (
 )
 INSERT INTO queue_messages_failed
     (id, queue_name, message_group_id, payload, error_message, receive_count, created_at, failed_at)
-SELECT id, queue_name, message_group_id, payload, $3, receive_count, created_at, $4
+SELECT id, queue_name, message_group_id, payload, $3, receive_count,
+       CASE WHEN created_at > 100000000000 THEN created_at / 1000000 ELSE created_at END, $4 -- in seconds, as failed_at
   FROM moved
 ON CONFLICT (queue_name, id) DO UPDATE SET
     payload       = EXCLUDED.payload,
@@ -465,17 +467,42 @@ func InsertBatch(ctx context.Context, pool *pgxpool.Pool, rows []Row) error {
 		groups[i] = r.Message.MessageGroupID
 		payloads[i] = string(payload)
 	}
-	// UNNEST zips the four arrays positionally; visible_at and created_at are
-	// the same instant for every row in the batch.
+	// UNNEST zips the arrays positionally.
+	now := time.Now()
 	_, err := pool.Exec(ctx,
 		`INSERT INTO queue_messages
 		     (id, queue_name, message_group_id, visible_at, payload, created_at)
-		 SELECT u.id, u.queue_name, u.message_group_id, $5::bigint, u.payload, $5::bigint
-		   FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[])
-		     AS u(id, queue_name, message_group_id, payload)
+		 SELECT u.id, u.queue_name, u.message_group_id, $5::bigint, u.payload, u.created_at
+		   FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $6::bigint[])
+		     AS u(id, queue_name, message_group_id, payload, created_at)
 		 ON CONFLICT (queue_name, id) DO NOTHING`,
-		ids, names, groups, payloads, time.Now().Unix())
+		ids, names, groups, payloads, now.Unix(), order.next(now, len(rows)))
 	return err
+}
+
+// publishOrder hands out created_at, the order a group is polled in: one value
+// per message, always increasing in this process, so messages leave in the
+// order they were published. Whole seconds (what created_at held before) tie,
+// and a tie falls back to the id, which is not the order the scheduler claimed
+// in when a job has a sequence. A row written in seconds is the smaller number,
+// so it still goes first after an upgrade.
+type publishOrder struct {
+	mu   sync.Mutex
+	last int64
+}
+
+var order publishOrder
+
+func (o *publishOrder) next(now time.Time, n int) []int64 {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	first := max(now.UnixMicro(), o.last+1)
+	out := make([]int64, n)
+	for i := range out {
+		out[i] = first + int64(i)
+	}
+	o.last = first + int64(n) - 1
+	return out
 }
 
 // Healthy reports whether we can talk to Postgres.

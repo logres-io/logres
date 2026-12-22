@@ -99,4 +99,5 @@ func (s *Scheduler) UseDispatchStore(st DispatchStore) {
 	}
 	s.stale.store = st
 	s.backlog.store = st
+	s.parker = nil
 }

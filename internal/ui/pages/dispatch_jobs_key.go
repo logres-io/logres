@@ -69,6 +69,7 @@ func (h *DispatchJobs) keyView(ctx context.Context, ac *auth.AuthContext, v djVi
 		row.CanRedrive = v.CanRedrive && res.Jobs[i].Status == common.DispatchCompleted
 		v.Rows = append(v.Rows, row)
 	}
+	h.markHeld(ctx, res.Jobs, v.Rows)
 	if res.CapReached {
 		v.KeyNotice = keyCapText
 	}

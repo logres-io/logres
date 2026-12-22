@@ -389,7 +389,8 @@ func buildTransition(t Transition, sel selector, ch *changes, returning string) 
 	}
 	// Every transition stamps updated_at: the database clock unless the caller
 	// supplied the value it already uses for the same instant.
-	sets := append([]string{"status = '" + string(t.To) + "'"}, ch.sets...)
+	// None leaves a job parked: a parked job is one still waiting (park.go).
+	sets := append([]string{"status = '" + string(t.To) + "'", "parked = FALSE"}, ch.sets...)
 	if !ch.has("updated_at") {
 		sets = append(sets, "updated_at = NOW()")
 	}

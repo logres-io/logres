@@ -80,6 +80,7 @@ Served by the platform metrics listener, when the dispatch scheduler runs in the
 | `fc_scheduler_lane_publish_duration_seconds` | histogram | `lane` | Duration of one lane batch's publish. |
 | `fc_scheduler_last_successful_poll_timestamp_seconds` | gauge |  | Unix time of the last poll that finished without error. |
 | `fc_scheduler_mark_queued_not_updated_total` | counter |  | Published dispatch jobs the QUEUED update skipped because the job had already moved past PENDING. |
+| `fc_scheduler_parked_jobs` | gauge |  | PENDING dispatch jobs parked behind a pause, saturating at 100,001 (leader only). |
 | `fc_scheduler_paused_connections` | gauge |  | PAUSED or DISABLED connections whose own jobs (a function's fn.dispatch, an SDK job naming one) are held from the claim. |
 | `fc_scheduler_paused_subscriptions` | gauge |  | Subscriptions held from the claim: not ACTIVE, on a connection not ACTIVE, or with a live replay. |
 | `fc_scheduler_pending_backlog_jobs` | gauge |  | PENDING jobs in msg_dispatch_jobs (jobs waiting for the scheduler), counted up to a cap of 100,001 and sampled by the leader every 30s. |

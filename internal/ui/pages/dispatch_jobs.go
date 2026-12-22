@@ -30,6 +30,8 @@ type DispatchJobStore interface {
 	// the COMPLETED ones).
 	FindByIDs(ctx context.Context, ids []string) ([]dispatchjob.DispatchJob, error)
 	AttemptsByJob(ctx context.Context, jobID string) ([]dispatchjob.Attempt, error)
+	// HeldAmong names the PENDING jobs that wait behind a pause.
+	HeldAmong(ctx context.Context, jobs []dispatchjob.DispatchJob) (map[string]bool, error)
 	DistinctValues(ctx context.Context, column string, limit int, accessibleClientIDs *[]string, since, until *time.Time) ([]string, error)
 	// ResolveRefs resolves the by-name subscription and connection filters to
 	// ids (the API does the same before its list query; an unresolved name

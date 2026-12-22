@@ -166,6 +166,7 @@ func TestJobKeyOrdering(t *testing.T) {
 
 func TestHoldCache_ReplayHoldTTLCapped(t *testing.T) {
 	cfg := DefaultConfig()
+	assert.LessOrEqual(t, cfg.HoldCacheTTL, 5*time.Second, "a pause applies within seconds: an operator pauses for maintenance")
 	assert.Equal(t, DefaultReplayHoldCacheTTL, cfg.ReplayHoldCacheTTL)
 	assert.Less(t, cfg.ReplayHoldCacheTTL, 10*time.Second, "replay hold cache TTL must stay below stream.ReplayWorker's 10s settle window")
 

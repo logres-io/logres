@@ -163,6 +163,7 @@ var effectProbes = map[int64]string{
 	192: both(tblExists("field_shared_worker_apps"), colExists("field_identities", "is_shared")),
 	199: both(idxExists("idx_aud_logs_entity_id_performed"), idxExists("idx_aud_logs_principal_performed")),
 	203: colExists("msg_platform_event_outbox", "audience_application_code"),
+	206: both(colExists("msg_dispatch_jobs", "parked"), tblExists("msg_parked_targets")),
 	204: both(partitioned("aud_logs"), both(partitioned("fng_trace_log"), partitioned("ing_trace_log"))),
 }
 
@@ -175,7 +176,7 @@ var impliedBy = map[int64]int64{
 }
 
 // 043 drops a column an earlier migration added and 063, 069, 070, 072-077,
-// 079, 080, 085, 107, 113, 118, 121, 124, 126, 141, 152, 171 are data migrations; none has a schema effect to probe, so
+// 079, 080, 085, 107, 113, 118, 121, 124, 126, 141, 152, 171, 207 are data migrations; none has a schema effect to probe, so
 // foreign-database bootstrap never seeds them (goose runs them, and they are
 // idempotent). 055 likewise. 114 only drops foreign keys (IF EXISTS), so it
 // has no effect a probe could see and is re-run for real, harmlessly.

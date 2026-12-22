@@ -87,6 +87,10 @@ func (f *fakeDJStore) FindByIDs(_ context.Context, ids []string) ([]dispatchjob.
 	return out, nil
 }
 
+func (f *fakeDJStore) HeldAmong(context.Context, []dispatchjob.DispatchJob) (map[string]bool, error) {
+	return nil, nil
+}
+
 func (f *fakeDJStore) AttemptsByJob(_ context.Context, id string) ([]dispatchjob.Attempt, error) {
 	return f.attempts[id], nil
 }

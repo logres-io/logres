@@ -20,9 +20,12 @@ package dispatchjob
 // would reduce every ordered group to one job per poll cycle.
 //
 // Both kinds are read from msg_dispatch_jobs through the plain index
-// idx_dispatch_jobs_status_group (status, message_group, sequence, created_at, id),
-// migration 067: FAILED/ERROR holders by (status, message_group), PENDING-with-
+// idx_dispatch_jobs_status_group (status, parked, message_group, sequence, created_at,
+// id), migration 206: FAILED/ERROR holders by (status, message_group), PENDING-with-
 // future-scheduled_for holders by (status = 'PENDING', message_group, position).
+// Every read names parked, or the index stops at the status: a parked job (park.go) is
+// PENDING and still holds its group at delivery, while the claim has a rule of its own
+// for the parked jobs ahead of a candidate (ClaimPendingSQL).
 // A NULL message_group never matches `= ANY` / `=`, so a
 // failed ungrouped job holds nothing.
 //
@@ -51,14 +54,14 @@ var GroupHoldingStatuses = []string{"FAILED", "ERROR"}
 const GroupHoldersSQL = `SELECT DISTINCT ON (message_group) message_group, sequence, created_at, id FROM (
     SELECT message_group, sequence, created_at, id
       FROM msg_dispatch_jobs
-     WHERE status = ANY($1::text[]) AND message_group = ANY($2::text[])
+     WHERE status = ANY($1::text[]) AND parked = ANY('{f,t}') AND message_group = ANY($2::text[])
     UNION ALL
     SELECT h.message_group, h.sequence, h.created_at, h.id
       FROM unnest($2::text[], $3::int[], $4::timestamptz[], $5::text[]) AS g(grp, seq, ca, jid)
      CROSS JOIN LATERAL (
           SELECT message_group, sequence, created_at, id
             FROM msg_dispatch_jobs
-           WHERE status = 'PENDING' AND message_group = g.grp AND scheduled_for > NOW()
+           WHERE status = 'PENDING' AND parked = FALSE AND message_group = g.grp AND scheduled_for > NOW()
              AND (sequence, created_at, id) < (g.seq, g.ca, g.jid)
            ORDER BY sequence, created_at, id
            LIMIT 1) h
@@ -73,9 +76,9 @@ ORDER BY message_group, sequence, created_at, id`
 // never move.
 const GroupHeldBeforeSQL = `SELECT EXISTS (
     SELECT 1 FROM msg_dispatch_jobs
-     WHERE status = ANY($1::text[]) AND message_group = $2
+     WHERE status = ANY($1::text[]) AND parked = ANY('{f,t}') AND message_group = $2
        AND (sequence, created_at, id) < ($3::int, $4::timestamptz, $5::text))
  OR EXISTS (
     SELECT 1 FROM msg_dispatch_jobs
-     WHERE status = 'PENDING' AND message_group = $2 AND scheduled_for > NOW()
+     WHERE status = 'PENDING' AND parked = ANY('{f,t}') AND message_group = $2 AND scheduled_for > NOW()
        AND (sequence, created_at, id) < ($3::int, $4::timestamptz, $5::text))`

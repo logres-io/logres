@@ -42,6 +42,7 @@ type djRow struct {
 	Group, GroupHref       string
 	Status                 string
 	Severity               kit.TagSeverity
+	StatusTitle            string
 	LastError              string
 	Created                time.Time
 	RequeueAction          string
@@ -219,6 +220,7 @@ func (h *DispatchJobs) listView(ctx context.Context, ac *auth.AuthContext, q djQ
 		row.CanRedrive = v.CanRedrive && jobs[i].Status == common.DispatchCompleted
 		v.Rows = append(v.Rows, row)
 	}
+	h.markHeld(ctx, jobs, v.Rows)
 	// A full page may have an older one; a short page is the last.
 	if len(jobs) == q.Size && !v.ByID {
 		last := jobs[len(jobs)-1]
@@ -391,6 +393,28 @@ func (h *DispatchJobs) toRow(ctx context.Context, q djQuery, j *dispatchjob.Disp
 		row.GroupHref = q.withGroup(row.Group).URL()
 	}
 	return row
+}
+
+// A PENDING job behind a pause shows as held: it waits for someone to resume what
+// holds it, not for its turn. The API and the status filter keep PENDING.
+const (
+	djHeldLabel = "HELD"
+	djHeldTitle = "PENDING: its subscription, connection or dispatch pool is paused or disabled. It is delivered once that is active again."
+)
+
+// markHeld labels the rows of the jobs that are held. Best effort: without it
+// they show their status.
+func (h *DispatchJobs) markHeld(ctx context.Context, jobs []dispatchjob.DispatchJob, rows []djRow) {
+	held, err := h.Jobs.HeldAmong(ctx, jobs)
+	if err != nil {
+		slog.WarnContext(ctx, "dispatch jobs page: held jobs not looked up", "err", err)
+		return
+	}
+	for i := range rows {
+		if held[rows[i].ID] {
+			rows[i].Status, rows[i].Severity, rows[i].StatusTitle = djHeldLabel, kit.TagWarn, djHeldTitle
+		}
+	}
 }
 
 // windowBarProps is the window bar of this view.

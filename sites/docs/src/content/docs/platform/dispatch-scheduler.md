@@ -92,7 +92,7 @@ A claim is **one plain `SELECT`** of `msg_dispatch_jobs`, with no lock, no trans
 SELECT id, created_at, message_group, sequence, scheduled_for, subscription_id,
        dispatch_pool_id, client_id, mode, queue, updated_at
   FROM msg_dispatch_jobs
- WHERE status = 'PENDING'
+ WHERE status = 'PENDING' AND parked = FALSE
    AND (scheduled_for IS NULL OR scheduled_for <= NOW())
    AND (subscription_id IS NULL OR subscription_id <> ALL($2))   -- paused connections, via subscriptions
    AND (message_group IS NULL OR message_group <> ALL($3))       -- groups just found held
@@ -104,7 +104,7 @@ SELECT id, created_at, message_group, sequence, scheduled_for, subscription_id,
 ```
 
 The order `(message_group, sequence, created_at, id)` is delivery order. It is served by one index,
-`idx_dispatch_jobs_status_group (status, message_group, sequence, created_at, id)`, as a merge of
+`idx_dispatch_jobs_status_group (status, parked, message_group, sequence, created_at, id)`, as a merge of
 ordered index scans across the monthly partitions, so the claim never sorts. The scheduler's own
 connection pool sets `plan_cache_mode = force_custom_plan` (`scheduler.PoolRuntimeParams`) so a
 cached generic plan can never replace that ordered scan.
@@ -119,11 +119,26 @@ What the claim excludes, and why each exclusion is in SQL rather than in Go:
 | Excluded | Source | Why in the query |
 |---|---|---|
 | Not yet due (`scheduled_for` in the future) | Retry backoff, deferral, hold | The row is not deliverable yet |
-| Subscription whose connection is `PAUSED` | `PausedConnectionCache`, refreshed every 60 s | Paused rows must not fill the `LIMIT` window and starve the rows behind them |
+| Subscription whose connection is `PAUSED` | `HoldCache`, refreshed every 5 s | Paused rows must not fill the `LIMIT` window and starve the rows behind them |
 | Job naming its own `PAUSED` connection | The same cache (`fn.dispatch` jobs carry `connection_id` and no subscription) | As above |
-| Dispatch pool `SUSPENDED` or `ARCHIVED` | `dispatchpool.NewHeldPoolCache`, 60 s | As above |
+| Dispatch pool `SUSPENDED` or `ARCHIVED` | `dispatchpool.NewHeldPoolCache`, 5 s | As above |
 | Groups remembered as held | `heldGroups`: 5 s memory, at most 10,000 groups | Stops a batch-full of held rows at the head of the order being claimed again and again |
 | Jobs already in flight in this process | The in-flight set | The claim is a read; this exclusion is what makes it a claim |
+
+**Parked jobs.** An excluded row is still read, so a large backlog behind a pause would slow every
+claim. Once 10,000 jobs wait behind paused subscriptions, connections or pools, the leader marks
+them `parked`, in batches. The index keeps parked and unparked jobs apart, so the claim never reads
+them, however many there are. (Parking leaves old index entries behind, so claims reach full speed
+after the next autovacuum of the partition.) When the pause ends the leader releases them in delivery order,
+starting within about 5 seconds, and they are claimed while the rest are still being released. A job
+waits for an earlier parked one of its group to be released, so a group stays in order.
+
+Parking affects speed only. A parked job is `PENDING` everywhere (the API, filters, cancel, requeue),
+the exclusions above decide what is delivered with or without it, and any change of status clears
+the mark. `fc_scheduler_parked_jobs` counts them, up to 100,001. A pause or a resume of fewer jobs
+writes nothing.
+
+The console shows a `PENDING` job that waits behind a pause as **HELD**, parked or not.
 
 The poller asks for at most `min(FC_SCHEDULER_BATCH_SIZE, FC_SCHEDULER_BUFFER_CAPACITY)` rows, and
 only as many as it holds **permits** for. Permits bound the jobs between a claim and a lane finishing
@@ -340,7 +355,7 @@ most 2 minutes per batch) and marks it; whatever is still buffered stays `PENDIN
 | `FC_DISPATCH_QUEUE_URL`, `FC_DISPATCH_QUEUE_REGION` | none | Where the SQS account and region come from |
 | `FLOWCATALYST_APP_KEY` | none | Required: the callback-token key is derived from it |
 
-Fixed in code: poll interval 1 s, lane batch 100, pause and pool caches 60 s, stale thresholds 15 and
+Fixed in code: poll interval 1 s, lane batch 100, pause caches 5 s, pool-code cache 60 s, stale thresholds 15 and
 75 minutes, stale scan every 60 s. Every variable is in the
 [environment reference](/reference/environment/).
 
@@ -368,6 +383,7 @@ All on the metrics port; see the [metrics reference](/reference/metrics/).
 | `fc_scheduler_pending_oldest_age_seconds` | The age of the first due job in claim order: the clearest "dispatch is behind" signal |
 | `fc_scheduler_last_successful_poll_timestamp_seconds` | Stops moving when no leader is claiming |
 | `fc_scheduler_held_groups`, `fc_scheduler_paused_subscriptions`, `fc_scheduler_paused_connections` | Jobs that are waiting on purpose |
+| `fc_scheduler_parked_jobs` | The size of a large backlog behind a pause; it should fall to 0 after a resume |
 | `fc_scheduler_jobs_skipped_held_total`, `fc_scheduler_jobs_dropped_poisoned_total` | Ordering doing its job; a sustained rate points at a failed group head or a failing broker |
 | `fc_scheduler_jobs_unpublished_total` | Broker rejections |
 | `fc_scheduler_stale_jobs_recovered_total{status}` | Lost messages or dead attempts; a steady rate deserves a look |
