@@ -109,9 +109,13 @@ class CanonicalSpellingTest {
     }
 
     private static String token(String sub) {
+        return token(sub, "fc-field+jwt");
+    }
+
+    private static String token(String sub, String typ) {
         long now = NOW.getEpochSecond();
         return sign("SHA256withRSA", rsa.getPrivate(),
-                b64("{\"alg\":\"RS256\",\"typ\":\"fc-field+jwt\",\"kid\":\"k1\"}") + "."
+                b64("{\"alg\":\"RS256\",\"typ\":\"" + typ + "\",\"kid\":\"k1\"}") + "."
                         + b64("{\"iss\":\"" + ISSUER + "\",\"sub\":\"" + sub + "\",\"aud\":\"" + APP + "\",\"exp\":"
                                 + (now + 600) + ",\"iat\":" + (now - 60) + ",\"jti\":\"j1\",\"token_use\":\"field\","
                                 + "\"device_mode\":\"PERSONAL\",\"amr\":[\"pin\"],\"cnf\":{\"jkt\":\"" + jkt + "\"}}"));
@@ -229,6 +233,19 @@ class CanonicalSpellingTest {
             assertThat(v.verify("DPoP " + bad, proof(bad, "p1"), "POST", URL)).as(name).isInstanceOf(FieldVerification.Invalid.class);
         });
         assertThat(v.verify("DPoP " + tok, proof(tok, "p1"), "POST", URL)).isInstanceOf(FieldVerification.Valid.class);
+    }
+
+    @Test
+    void bothFieldTokenTypesAreAcceptedAndNoOther() {
+        FieldTokenVerifier v = verifier(jwks, NOW);
+        for (String typ : new String[] {"fc-field+jwt", "logres-field+jwt"}) {
+            String tok = token("fwu_canonical", typ);
+            assertThat(v.verify("DPoP " + tok, proof(tok, "p-" + typ), "POST", URL))
+                    .as(typ).isInstanceOf(FieldVerification.Valid.class);
+        }
+        String other = token("fwu_canonical", "other-field+jwt");
+        assertThat(reason(v.verify("DPoP " + other, proof(other, "p-other"), "POST", URL)))
+                .isEqualTo(FieldReason.WRONG_TYP);
     }
 
     @Test

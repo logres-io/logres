@@ -29,7 +29,8 @@ import tools.jackson.databind.ObjectMapper;
  * Verifies field-worker access tokens and their DPoP proofs, per request.
  *
  * <p>A field worker signs in from an enrolled device with a PIN at the platform's {@code
- * /field/*}; the platform issues a short RS256 access token (JOSE {@code typ: fc-field+jwt},
+ * /field/*}; the platform issues a short RS256 access token (JOSE {@code typ: fc-field+jwt}
+ * or {@code logres-field+jwt},
  * {@code token_use: "field"}, {@code aud} = your application code) bound to the device key
  * ({@code cnf.jkt}). The device presents it to your backend as {@code Authorization: DPoP
  * <token>} plus {@code DPoP: <proof>} (an ES256 JWS signed by the same key). PINs never reach
@@ -252,7 +253,7 @@ public final class FieldTokenVerifier {
             return invalid(FieldReason.MALFORMED, "not a compact JWS");
         }
         String typ = text(header, "typ");
-        if (!"fc-field+jwt".equals(typ)) {
+        if (!"fc-field+jwt".equals(typ) && !"logres-field+jwt".equals(typ)) {
             return invalid(FieldReason.WRONG_TYP, "typ is " + typ);
         }
         // The platform signs field access tokens RS256 only; refuse any other alg (HS256,
