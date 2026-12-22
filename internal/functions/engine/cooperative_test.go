@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"runtime"
+	"runtime/debug"
 	"runtime/metrics"
 	"slices"
 	"sync"
@@ -315,6 +316,12 @@ func TestCooperativeWatchdogAbandonsAGuestThatIgnoresItsDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A garbage collection stops every goroutine, and waits for this guest, which
+	// never gives way: one that starts before the test releases the guest hangs
+	// the test for good. So none runs until then.
+	gc := debug.SetGCPercent(-1)
+	defer debug.SetGCPercent(gc)
+	runtime.GC() // ends one already under way
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 	start := time.Now()

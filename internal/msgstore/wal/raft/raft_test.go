@@ -68,9 +68,9 @@ func startMemCluster(t *testing.T) (*raft.MemNetwork, []*raft.WAL) {
 			Peers:    peers,
 			SyncMode: local.SyncFsync,
 			// Every append is fsynced, so a loaded machine can stall a node for
-			// tens of milliseconds: a shorter timeout deposes a healthy leader.
-			ElectionTimeoutMin: 200 * time.Millisecond,
-			ElectionTimeoutMax: 400 * time.Millisecond,
+			// hundreds of milliseconds: a shorter timeout deposes a healthy leader.
+			ElectionTimeoutMin: 500 * time.Millisecond,
+			ElectionTimeoutMax: 1000 * time.Millisecond,
 			HeartbeatInterval:  30 * time.Millisecond,
 			Transport:          net.NodeTransport(p.ID),
 		})
@@ -87,7 +87,7 @@ func startMemCluster(t *testing.T) (*raft.MemNetwork, []*raft.WAL) {
 
 func waitForLeader(t *testing.T, nodes []*raft.WAL, excludeIdx int) (int, *raft.WAL) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		for i, n := range nodes {
 			if i == excludeIdx {
@@ -260,14 +260,15 @@ func TestRaftRealHTTPTransport3NodeCluster(t *testing.T) {
 	nodes := make([]*raft.WAL, 3)
 	for i, p := range peers {
 		w, err := raft.Open(ctx, raft.Config{
-			NodeID:             p.ID,
-			BindAddr:           p.Addr,
-			Dir:                t.TempDir(),
-			Peers:              peers,
-			SyncMode:           local.SyncFsync,
-			ElectionTimeoutMin: 80 * time.Millisecond,
-			ElectionTimeoutMax: 160 * time.Millisecond,
-			HeartbeatInterval:  25 * time.Millisecond,
+			NodeID:   p.ID,
+			BindAddr: p.Addr,
+			Dir:      t.TempDir(),
+			Peers:    peers,
+			SyncMode: local.SyncFsync,
+			// As in startMemCluster: the callers below load the machine themselves.
+			ElectionTimeoutMin: 500 * time.Millisecond,
+			ElectionTimeoutMax: 1000 * time.Millisecond,
+			HeartbeatInterval:  30 * time.Millisecond,
 		})
 		require.NoError(t, err)
 		nodes[i] = w

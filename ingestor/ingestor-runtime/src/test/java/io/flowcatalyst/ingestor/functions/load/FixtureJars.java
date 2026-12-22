@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 import java.util.stream.Stream;
@@ -160,24 +162,36 @@ public final class FixtureJars {
         Manifest manifest = new Manifest();
         manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
         manifestAttributes.forEach(manifest.getMainAttributes()::putValue);
-        try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(targetJar), manifest)) {
+        try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(targetJar))) {
+            jar.putNextEntry(entry(JarFile.MANIFEST_NAME));
+            manifest.write(jar);
+            jar.closeEntry();
             if (Files.isDirectory(classesDir)) {
                 try (Stream<Path> walk = Files.walk(classesDir)) {
                     List<Path> classFiles = walk.filter(Files::isRegularFile).sorted().toList();
                     for (Path classFile : classFiles) {
                         String entryName = classesDir.relativize(classFile).toString().replace('\\', '/');
-                        jar.putNextEntry(new JarEntry(entryName));
+                        jar.putNextEntry(entry(entryName));
                         Files.copy(classFile, jar);
                         jar.closeEntry();
                     }
                 }
             }
             for (Map.Entry<String, byte[]> raw : rawEntries.entrySet()) {
-                jar.putNextEntry(new JarEntry(raw.getKey()));
+                jar.putNextEntry(entry(raw.getKey()));
                 jar.write(raw.getValue());
                 jar.closeEntry();
             }
         }
+    }
+
+    /// An entry with a fixed time: the same sources always give the same bytes, so the same digest. (An entry is
+    /// stamped with the current time otherwise, and a test that builds a jar twice gets two digests when the clock
+    /// ticks in between.)
+    private static JarEntry entry(String name) {
+        JarEntry entry = new JarEntry(name);
+        entry.setTimeLocal(LocalDateTime.of(2026, 1, 1, 0, 0));
+        return entry;
     }
 
     private static final class StringSource extends SimpleJavaFileObject {
