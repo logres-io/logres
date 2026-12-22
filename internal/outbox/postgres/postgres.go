@@ -209,10 +209,60 @@ func (r *Repository) ClaimPending(ctx context.Context, batchSize int, skip outbo
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	rows.Close()
+	if out, err = putBackOutOfOrder(ctx, tx, out); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("commit: %w", err)
 	}
 	return out, nil
+}
+
+// outOfOrderSQL puts back the claimed rows ($1) that have an earlier row of their group still
+// waiting or in progress outside this claim, and returns their ids.
+const outOfOrderSQL = `
+UPDATE outbox_messages m
+   SET status = 0
+ WHERE m.id = ANY($1)
+   AND COALESCE(m.message_group, '') <> ''
+   AND (EXISTS (SELECT 1 FROM outbox_messages e
+                 WHERE e.status = 0 AND e.message_group = m.message_group
+                   AND (e.created_at, e.id) < (m.created_at, m.id) AND e.id <> ALL($1))
+     OR EXISTS (SELECT 1 FROM outbox_messages e
+                 WHERE e.status = 9 AND e.message_group = m.message_group
+                   AND (e.created_at, e.id) < (m.created_at, m.id) AND e.id <> ALL($1)))
+ RETURNING m.id
+`
+
+// putBackOutOfOrder drops from a claim the rows that would go out ahead of an earlier row of their
+// group. SKIP LOCKED passes over a row another claim holds but has not marked yet, and its group
+// does not look in progress until that claim commits, so two claims at once (a poller that lost the
+// leadership as its claim ran, beside the new leader) could split a group. This runs as a statement
+// of its own, after the claim's locks are taken: it sees that row either still pending or in
+// progress. The rows are claimed again, in order, once the earlier one is settled.
+func putBackOutOfOrder(ctx context.Context, tx pgx.Tx, claimed []outbox.Item) ([]outbox.Item, error) {
+	ids := make([]string, len(claimed))
+	grouped := false
+	for i, it := range claimed {
+		ids[i] = it.ID
+		grouped = grouped || (it.MessageGroup != nil && *it.MessageGroup != "")
+	}
+	if !grouped {
+		return claimed, nil
+	}
+	rows, err := tx.Query(ctx, outOfOrderSQL, ids)
+	if err != nil {
+		return nil, fmt.Errorf("claim order check: %w", err)
+	}
+	back, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("claim order check: %w", err)
+	}
+	if len(back) == 0 {
+		return claimed, nil
+	}
+	return slices.DeleteFunc(claimed, func(it outbox.Item) bool { return slices.Contains(back, it.ID) }), nil
 }
 
 // claimSQL is the claim, its ORDER BY left to fill in: $1 batch size, $2 groups, $3 types and $4

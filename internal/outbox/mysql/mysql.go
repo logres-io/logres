@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -355,6 +356,9 @@ func (r *Repository) ClaimPending(ctx context.Context, batchSize int, skip outbo
 		return nil, err
 	}
 	_ = rows.Close()
+	if out, err = dropOutOfOrder(ctx, tx, out); err != nil {
+		return nil, err
+	}
 	if len(out) == 0 {
 		return nil, tx.Commit()
 	}
@@ -377,6 +381,52 @@ func (r *Repository) ClaimPending(ctx context.Context, batchSize int, skip outbo
 		out[i].UpdatedAt = now
 	}
 	return out, nil
+}
+
+// dropOutOfOrder drops from the rows a claim has locked those that would go out ahead of an earlier
+// row of their group. SKIP LOCKED passes over a row another claim holds but has not marked yet, and
+// its group does not look in progress until that claim commits, so two claims at once (a poller that
+// lost the leadership as its claim ran, beside the new leader) could split a group. This runs as a
+// statement of its own, after the locks are taken: at READ COMMITTED it sees that row either still
+// pending or in progress. A dropped row stays pending and is claimed, in order, once the earlier one
+// is settled.
+func dropOutOfOrder(ctx context.Context, tx *sql.Tx, locked []outbox.Item) ([]outbox.Item, error) {
+	var ids []any
+	grouped := false
+	for _, it := range locked {
+		ids = append(ids, it.ID)
+		grouped = grouped || (it.MessageGroup != nil && *it.MessageGroup != "")
+	}
+	if !grouped {
+		return locked, nil
+	}
+	in := placeholders(len(ids))
+	//nolint:gosec // G202: in is only "?" marks, the ids are arguments
+	rows, err := tx.QueryContext(ctx, `
+SELECT m.id
+  FROM outbox_messages m
+ WHERE m.id IN (`+in+`)
+   AND COALESCE(m.message_group, '') <> ''
+   AND EXISTS (SELECT 1 FROM outbox_messages e
+                WHERE e.status IN (0, 9) AND e.message_group = m.message_group
+                  AND (e.created_at < m.created_at OR (e.created_at = m.created_at AND e.id < m.id))
+                  AND e.id NOT IN (`+in+`))`, append(slices.Clone(ids), ids...)...)
+	if err != nil {
+		return nil, fmt.Errorf("claim order check: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	drop := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("claim order check: %w", err)
+		}
+		drop[id] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("claim order check: %w", err)
+	}
+	return slices.DeleteFunc(locked, func(it outbox.Item) bool { return drop[it.ID] }), nil
 }
 
 func claimSelect(batchSize int, skip outbox.ClaimFilter) (string, []any) {

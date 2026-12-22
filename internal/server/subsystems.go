@@ -554,6 +554,7 @@ func StartOutboxProcessor(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg) {
 	}
 
 	pcfg := outbox.DefaultConfig()
+	pcfg.DBTimeout = 10 * time.Second // a call that hangs must not stop the loop for good
 	pcfg.PlatformURL = cfg.OutboxPlatformURL
 	pcfg.AuthToken = cfg.OutboxPlatformAuthToken
 	if cfg.OutboxBatchSize > 0 {

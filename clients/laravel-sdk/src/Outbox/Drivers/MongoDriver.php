@@ -27,7 +27,7 @@ class MongoDriver implements OutboxDriver
         $this->ensureMongoDbAvailable();
 
         try {
-            $this->getCollection()->insert($this->prepareMessage($message));
+            $this->getCollection()->insertOne(self::document($message));
         } catch (\Exception $e) {
             throw OutboxException::insertFailed($e->getMessage());
         }
@@ -46,40 +46,51 @@ class MongoDriver implements OutboxDriver
 
         try {
             $prepared = array_map(
-                fn(array $message) => $this->prepareMessage($message),
-                $messages
+                self::document(...),
+                array_values($messages)
             );
 
-            $this->getCollection()->insert($prepared);
+            $this->getCollection()->insertMany($prepared);
         } catch (\Exception $e) {
             throw OutboxException::insertFailed($e->getMessage());
         }
     }
 
     /**
-     * Prepare a message for MongoDB insertion.
-     * Field names use camelCase — the wire contract the outbox poller expects.
+     * The document the outbox poller reads: snake_case names, the times as UTC
+     * ISO-8601 strings with milliseconds (the poller compares them as text), and
+     * `id` beside `_id`, which keeps it unique.
+     *
+     * @param array<string, mixed> $message
+     * @return array<string, mixed>
      */
-    private function prepareMessage(array $message): array
+    public static function document(array $message): array
     {
-        $now = new \MongoDB\BSON\UTCDateTime(self::epochMilliseconds($message['created_at']));
+        $at = self::isoMilliseconds($message['created_at']);
 
         return [
-            // Processor-required fields (camelCase for MongoDB)
             '_id' => $message['id'],
+            'id' => $message['id'],
             'type' => $message['type'],
-            'messageGroup' => $message['message_group'] ?? null,
+            'message_group' => $message['message_group'] ?? null,
             'payload' => $message['payload'],
-            'status' => $message['status'],
-            'retryCount' => 0,
-            'createdAt' => $now,
-            'updatedAt' => $now,
-            'errorMessage' => null,
-            // SDK-specific fields
-            'clientId' => $message['client_id'],
-            'payloadSize' => $message['payload_size'],
+            'status' => (int) $message['status'],
+            'retry_count' => 0,
+            'error_message' => null,
+            'created_at' => $at,
+            'updated_at' => $at,
+            'client_id' => $message['client_id'],
+            'payload_size' => $message['payload_size'],
             'headers' => $message['headers'] ?? null,
         ];
+    }
+
+    /** `2026-12-01T10:15:02.481Z` for a row timestamp; see {@see epochMilliseconds()}. */
+    private static function isoMilliseconds(string $timestamp): string
+    {
+        $ms = self::epochMilliseconds($timestamp);
+
+        return gmdate('Y-m-d\TH:i:s', intdiv($ms, 1000)) . sprintf('.%03dZ', $ms % 1000);
     }
 
     /**

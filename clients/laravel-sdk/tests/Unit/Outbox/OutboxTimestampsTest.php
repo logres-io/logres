@@ -155,6 +155,33 @@ final class OutboxTimestampsTest extends TestCase
         $this->assertSame($expected, MongoDriver::epochMilliseconds('2026-12-01 12:15:02.481+02:00'));
     }
 
+    /**
+     * The document's names and types are what the outbox poller reads (`doc` in
+     * internal/outbox/mongo/mongo.go, whose TestLaravelDocument has this document).
+     */
+    public function test_the_mongo_document_is_the_one_the_poller_reads(): void
+    {
+        $this->assertSame([
+            '_id' => '0HZX1',
+            'id' => '0HZX1',
+            'type' => 'EVENT',
+            'message_group' => 'orders:1',
+            'payload' => '{"a":1}',
+            'status' => 0,
+            'retry_count' => 0,
+            'error_message' => null,
+            'created_at' => '2026-12-01T10:15:02.081Z',
+            'updated_at' => '2026-12-01T10:15:02.081Z',
+            'client_id' => 'cli_1',
+            'payload_size' => 7,
+            'headers' => null,
+        ], MongoDriver::document([
+            'id' => '0HZX1', 'type' => 'EVENT', 'message_group' => 'orders:1', 'payload' => '{"a":1}', 'status' => 0,
+            'created_at' => '2026-12-01 10:15:02.081', 'updated_at' => '2026-12-01 10:15:02.081',
+            'client_id' => 'cli_1', 'payload_size' => 7, 'headers' => null,
+        ]));
+    }
+
     /** The published migration on SQLite: columns exist and default to the current time. */
     public function test_the_published_migration_runs_and_defaults_the_timestamps(): void
     {

@@ -16,9 +16,9 @@
 // retry_count + records error_message (retryable -> back to PENDING, always;
 // non-retryable -> keeps its status code).
 //
-// Unlike the SQL backends there is no FOR UPDATE SKIP LOCKED; the claim is a
-// find-then-update. Run a single active instance (the
-// fc-server outbox subsystem is leader-gated) to avoid double-claims.
+// Unlike the SQL backends there is no FOR UPDATE SKIP LOCKED: a claim marks the
+// PENDING docs it found with a claim_id of its own and takes only those that
+// carry it, so pollers that overlap never share a doc or split a group.
 package mongo
 
 import (
@@ -147,8 +147,8 @@ func (r *Repository) ClaimOrder() outbox.ClaimOrder { return outbox.ClaimOrderAg
 
 // ClaimPending finds up to batchSize PENDING docs outside skip, the oldest
 // first ((created_at, id), like the SQL backends, on idx_pending_age) and flips
-// them to IN_PROGRESS. Mongo has no atomic batch claim, so this is a find-then-update;
-// the fc-server outbox subsystem is leader-gated to keep it single-active.
+// them to IN_PROGRESS. Another claim may run at the same time: a doc goes to
+// the one that marks it, and a group's docs are given up while an earlier one is elsewhere.
 func (r *Repository) ClaimPending(ctx context.Context, batchSize int, skip outbox.ClaimFilter) ([]outbox.Item, error) {
 	// A group with a doc IN_PROGRESS is passed over whole: after a relay dies mid-send those docs
 	// wait for RecoverStuck, and sending the group's later docs meanwhile would break its order.
@@ -197,12 +197,117 @@ func (r *Repository) ClaimPending(ctx context.Context, batchSize int, skip outbo
 		return nil, nil
 	}
 
-	if _, err := r.coll.UpdateMany(ctx,
-		bson.M{"id": bson.M{"$in": ids}},
-		bson.M{"$set": bson.M{"status": int(common.OutboxInProgress), "updated_at": nowISO()}}); err != nil {
+	claimID := bson.NewObjectID().Hex()
+	res, err := r.coll.UpdateMany(ctx,
+		bson.M{"id": bson.M{"$in": ids}, "status": int(common.OutboxPending)},
+		bson.M{"$set": bson.M{"status": int(common.OutboxInProgress), "claim_id": claimID, "updated_at": nowISO()}})
+	if err != nil {
 		return nil, fmt.Errorf("mongo mark in_progress: %w", err)
 	}
+	if res.ModifiedCount != int64(len(ids)) {
+		if items, err = r.keepClaimed(ctx, items, ids, claimID); err != nil {
+			return nil, err
+		}
+	}
+	return r.putBackOutOfOrder(ctx, items, claimID)
+}
+
+// keepClaimed drops from items those another claim marked first.
+func (r *Repository) keepClaimed(ctx context.Context, items []outbox.Item, ids []string, claimID string) ([]outbox.Item, error) {
+	cur, err := r.coll.Find(ctx,
+		bson.M{"id": bson.M{"$in": ids}, "status": int(common.OutboxInProgress), "claim_id": claimID},
+		options.Find().SetProjection(bson.M{"id": 1}))
+	if err != nil {
+		return nil, fmt.Errorf("mongo read claimed: %w", err)
+	}
+	var won []doc
+	if err := cur.All(ctx, &won); err != nil {
+		return nil, fmt.Errorf("mongo read claimed: %w", err)
+	}
+	mine := make(map[string]bool, len(won))
+	for _, d := range won {
+		mine[d.ID] = true
+	}
+	return slices.DeleteFunc(items, func(it outbox.Item) bool { return !mine[it.ID] }), nil
+}
+
+// putBackOutOfOrder drops from a claim, and returns to PENDING, the docs that would go out ahead of
+// an earlier doc of their group: one another claim took between this claim's look at the groups in
+// progress and its own marks. The look is made after this claim's marks, so of two claims that
+// split a group at least the one with the later docs sees the other. The docs are claimed again, in
+// order, once the earlier one is settled.
+func (r *Repository) putBackOutOfOrder(ctx context.Context, items []outbox.Item, claimID string) ([]outbox.Item, error) {
+	var ids, groups []string
+	var last time.Time
+	for _, it := range items {
+		ids = append(ids, it.ID)
+		if g := groupOf(it); g != "" {
+			if !slices.Contains(groups, g) {
+				groups = append(groups, g)
+			}
+			last = it.CreatedAt // the oldest first
+		}
+	}
+	if len(groups) == 0 {
+		return items, nil
+	}
+	cur, err := r.coll.Find(ctx,
+		bson.M{
+			"status":        bson.M{"$in": bson.A{int(common.OutboxPending), int(common.OutboxInProgress)}},
+			"message_group": bson.M{"$in": groups},
+			// A millisecond on, for a created_at written with more digits than formatISOMillis keeps.
+			"created_at": bson.M{"$lte": formatISOMillis(last.Add(time.Millisecond))},
+			"id":         bson.M{"$nin": ids},
+		},
+		options.Find().SetProjection(bson.M{"id": 1, "message_group": 1, "created_at": 1}))
+	if err != nil {
+		return nil, fmt.Errorf("mongo claim order check: %w", err)
+	}
+	var others []doc
+	if err := cur.All(ctx, &others); err != nil {
+		return nil, fmt.Errorf("mongo claim order check: %w", err)
+	}
+	earliest := map[string]outbox.Item{}
+	for _, d := range others {
+		it := d.toItem()
+		if e, ok := earliest[groupOf(it)]; !ok || before(it, e) {
+			earliest[groupOf(it)] = it
+		}
+	}
+	var back []string
+	items = slices.DeleteFunc(items, func(it outbox.Item) bool {
+		e, ok := earliest[groupOf(it)]
+		if !ok || !before(e, it) {
+			return false
+		}
+		back = append(back, it.ID)
+		return true
+	})
+	if len(back) == 0 {
+		return items, nil
+	}
+	if _, err := r.coll.UpdateMany(ctx,
+		bson.M{"id": bson.M{"$in": back}, "status": int(common.OutboxInProgress), "claim_id": claimID},
+		bson.M{"$set": bson.M{"status": int(common.OutboxPending), "updated_at": nowISO()}}); err != nil {
+		return nil, fmt.Errorf("mongo put back out of order: %w", err)
+	}
 	return items, nil
+}
+
+// groupOf is an item's message group, "" for none.
+func groupOf(it outbox.Item) string {
+	if it.MessageGroup == nil {
+		return ""
+	}
+	return *it.MessageGroup
+}
+
+// before is the claim's order: (created_at, id).
+func before(a, b outbox.Item) bool {
+	if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+		return c < 0
+	}
+	return a.ID < b.ID
 }
 
 // claimFilter selects the PENDING docs a claim may take: not in a skipped

@@ -874,3 +874,42 @@ func TestLaravelShapedTable(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, n)
 }
+
+// A second claim runs while the first holds a group's head but has not marked it (a poller that lost
+// the leadership as its claim ran). SKIP LOCKED passes over the head; the rows behind it must not go
+// out ahead of it, whether the first claim then marks it or gives it up.
+func TestClaimLeavesAGroupWhoseHeadAnotherClaimHolds(t *testing.T) {
+	repo, dsn := db(t)
+	d := raw(t, dsn)
+	at := time.Now().UTC().Add(-time.Hour)
+	insert(t, d, "a-01", "aaa", at, 0, 0, "")
+	insert(t, d, "a-02", "aaa", at.Add(time.Second), 0, 0, "")
+	insert(t, d, "a-03", "aaa", at.Add(2*time.Second), 0, 0, "")
+	insert(t, d, "b-01", "bbb", at, 0, 0, "")
+	insert(t, d, "u-01", "", at, 0, 0, "")
+	claim := func() []string {
+		got, err := repo.ClaimPending(t.Context(), 10, outbox.ClaimFilter{})
+		require.NoError(t, err)
+		ids := []string{}
+		for _, it := range got {
+			ids = append(ids, it.ID)
+		}
+		slices.Sort(ids)
+		return ids
+	}
+
+	other, err := d.BeginTx(t.Context(), nil)
+	require.NoError(t, err)
+	_, err = other.ExecContext(t.Context(), `SELECT id FROM outbox_messages WHERE id = 'a-01' FOR UPDATE`)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"b-01", "u-01"}, claim(), "the other claim holds the head of aaa")
+	for _, id := range []string{"a-01", "a-02", "a-03"} {
+		s, ok := row(t, d, id)
+		require.True(t, ok)
+		assert.Zero(t, s.status, "%s is still pending", id)
+	}
+
+	require.NoError(t, other.Rollback())
+	assert.Equal(t, []string{"a-01", "a-02", "a-03"}, claim(), "given up: the whole group, from its head")
+}

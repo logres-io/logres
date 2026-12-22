@@ -592,3 +592,42 @@ func TestClaimPassesOverAGroupWithRowsInProgress(t *testing.T) {
 	}
 	assert.Equal(t, []string{"a-01", "a-02", "a-03"}, order, "after recovery the group is sent in order")
 }
+
+// A second claim runs while the first holds a group's head but has not marked it (a poller that lost
+// the leadership as its claim ran). SKIP LOCKED passes over the head; the rows behind it must not go
+// out ahead of it, whether the first claim then marks it or gives it up.
+func TestClaimLeavesAGroupWhoseHeadAnotherClaimHolds(t *testing.T) {
+	pool := table(t)
+	repo := outboxpg.New(pool)
+	at := time.Now().UTC().Add(-time.Hour)
+	insert(t, pool, "a-01", "aaa", at, 0, 0, "")
+	insert(t, pool, "a-02", "aaa", at.Add(time.Second), 0, 0, "")
+	insert(t, pool, "a-03", "aaa", at.Add(2*time.Second), 0, 0, "")
+	insert(t, pool, "b-01", "bbb", at, 0, 0, "")
+	insert(t, pool, "u-01", "", at, 0, 0, "")
+	claim := func() []string {
+		got, err := repo.ClaimPending(t.Context(), 10, outbox.ClaimFilter{})
+		require.NoError(t, err)
+		ids := []string{}
+		for _, it := range got {
+			ids = append(ids, it.ID)
+		}
+		slices.Sort(ids)
+		return ids
+	}
+
+	other, err := pool.Begin(t.Context())
+	require.NoError(t, err)
+	_, err = other.Exec(t.Context(), `SELECT id FROM outbox_messages WHERE id = 'a-01' FOR UPDATE`)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"b-01", "u-01"}, claim(), "the other claim holds the head of aaa")
+	for _, id := range []string{"a-01", "a-02", "a-03"} {
+		s, ok := row(t, pool, id)
+		require.True(t, ok)
+		assert.Zero(t, s.status, "%s is still pending", id)
+	}
+
+	require.NoError(t, other.Rollback(t.Context()))
+	assert.Equal(t, []string{"a-01", "a-02", "a-03"}, claim(), "given up: the whole group, from its head")
+}
