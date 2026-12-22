@@ -534,6 +534,9 @@ endpoints, compiled extension jars).
 under `src/main` of `ingestor-contract`, `ingestor-extension` or `function-api` differs from the newest
 `ingestor-api/v*` tag and `ingestor/API_VERSION` still names that tag: release the API first. Until the first
 `ingestor-api/v*` tag exists the API counts as unreleased and the runtime's release says so and goes on.
+It is refused in the same way while `<seroni.version>` in `ingestor/pom.xml` differs from the one at that tag:
+consumers build against the Seroni version the API's tag names, so a Seroni upgrade is an API release too
+(patch, or major where the upgrade breaks what was built for the old one).
 
 `make release-ingestor-api BUMP=patch|minor|major|X.Y.Z` bumps `ingestor/API_VERSION` and `<ingestor-api.version>`
 in `ingestor/pom.xml`, and tags `ingestor-api/vX.Y.Z`; no workflow runs, a consumer builds the API from the tag. It

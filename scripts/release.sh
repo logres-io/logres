@@ -61,7 +61,8 @@ usage() {
 # ingestor-extension, function-api), is its <ingestor-api.version> property.
 # Releasing one never moves the other. A runtime release is refused while the
 # API's sources (api_dirs) differ from the newest ingestor-api/v* tag and
-# ingestor/API_VERSION still names that tag: release the API first. Before any
+# ingestor/API_VERSION still names that tag: release the API first. The same
+# holds when ingestor/pom.xml's <seroni.version> differs from the tag's. Before any
 # ingestor-api/v* tag exists the API is unreleased and the check is skipped.
 # An ingestor-api release is refused while the new major is not the one
 # FunctionApi.MAJOR and ExtensionApi.MAJOR say (api_majors).
@@ -223,6 +224,18 @@ if [ -n "$api_dirs" ]; then
 	else
 		# shellcheck disable=SC2086 # api_dirs is a list of paths
 		api_changed="$(git diff --name-only "refs/tags/ingestor-api/v$api_tag" HEAD -- $api_dirs)"
+		# A consumer builds the API from its tag and must use the Seroni version that tag names, so a
+		# Seroni upgrade the API's tag does not carry leaves every consumer on the old one.
+		seroni_of() { sed -n 's:.*<seroni.version>\(.*\)</seroni.version>.*:\1:p' | head -1; }
+		seroni_tag="$(git show "refs/tags/ingestor-api/v$api_tag:ingestor/pom.xml" | seroni_of)"
+		seroni_head="$(git show HEAD:ingestor/pom.xml | seroni_of)"
+		if [ "$seroni_tag" != "$seroni_head" ] && [ "$api_file" = "$api_tag" ]; then
+			echo "✗ The ingestor is on Seroni $seroni_head, and ingestor-api/v$api_tag still names Seroni ${seroni_tag:-nothing}." >&2
+			echo "  Release the API first, then the runtime:" >&2
+			echo "    make release-ingestor-api BUMP=patch   (major if the new Seroni breaks what was built for $api_tag)" >&2
+			echo "  See ingestor/README.md, \"The API's version\"." >&2
+			exit 1
+		fi
 		if [ -n "$api_changed" ] && [ "$api_file" = "$api_tag" ]; then
 			echo "✗ The ingestor API's sources changed since ingestor-api/v$api_tag, and ingestor/API_VERSION still says $api_tag:" >&2
 			echo "$api_changed" | sed -n '1,20s/^/    /p' >&2
