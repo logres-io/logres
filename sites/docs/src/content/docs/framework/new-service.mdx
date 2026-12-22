@@ -125,10 +125,10 @@ version the template was tested with:
 
 ```go title="go.mod"
 require (
-	seroni.logres.io/go v0.21.0
-	seroni.logres.io/go/logres v0.17.0
-	seroni.logres.io/go/ui v0.14.0
-	seroni.logres.io/go/ui/fwui v0.12.0
+	seroni.logres.io/go v0.22.0
+	seroni.logres.io/go/logres v0.18.0
+	seroni.logres.io/go/ui v0.14.1
+	seroni.logres.io/go/ui/fwui v0.12.1
 )
 ```
 
@@ -165,7 +165,7 @@ Also: `templ` + Datastar pages, `i18n/en.json`, embedded-PG tests, a GitHub Acti
 <parent>
   <groupId>io.logres</groupId>
   <artifactId>seroni-app-parent</artifactId>
-  <version>0.17.0</version>
+  <version>0.21.0</version>
 </parent>
 ```
 
@@ -227,7 +227,7 @@ release, on no registry:
 }
 ```
 
-`<release>` is `https://github.com/logres-io/seroni/releases/download/ts-v0.4.0` in full. To
+`<release>` is `https://github.com/logres-io/seroni/releases/download/ts-v0.5.0` in full. To
 upgrade, change the version in every URL at once.
 
 | Path | Holds |
@@ -246,7 +246,7 @@ upgrade, change the version in every URL at once.
 
 ```toml title="Cargo.toml"
 seroni-core = { git = "https://github.com/logres-io/seroni",
-  tag = "rust-v0.11.0", features = ["sqlx"] }
+  tag = "rust-v0.12.0", features = ["sqlx"] }
 ```
 
 A Rust 1.98 (edition 2024) Tokio, Axum and `sqlx` service with **Open** and **Close** use cases.
@@ -273,7 +273,7 @@ events.
 
 | Path | Holds |
 |---|---|
-| `Cargo.toml` | Pins every `seroni-*` crate to git tag `rust-v0.11.0` |
+| `Cargo.toml` | Pins every `seroni-*` crate to git tag `rust-v0.12.0` |
 | `.cargo/config.toml` | Sets `SQLX_OFFLINE`: ordinary builds need no database |
 | `fw-sql.toml` | The migration sets `cargo seroni sql prepare` and `check` apply |
 | `.sqlx/` | The committed offline cache for `sqlx::query!` and `query_as!` |
@@ -443,7 +443,7 @@ Both need `sqlx-cli` 0.8.6 and `cargo-seroni`:
 
 ```sh
 cargo install --locked --git https://github.com/logres-io/seroni \
-  --tag rust-v0.11.0 cargo-seroni
+  --tag rust-v0.12.0 cargo-seroni
 make sql-prepare
 make sql-check
 ```

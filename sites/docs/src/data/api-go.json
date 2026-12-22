@@ -3715,6 +3715,10 @@
 					"line": "const KeyCauseType = \"error_cause_type\""
 				},
 				{
+					"id": "KeyStack",
+					"line": "const KeyStack = \"stack\""
+				},
+				{
 					"id": "Args",
 					"line": "func Args(err error) []any"
 				},
@@ -3760,6 +3764,25 @@
 				{
 					"id": "Origin.String",
 					"line": "func (o Origin) String() string",
+					"depth": 1
+				},
+				{
+					"id": "PanicError",
+					"line": "type PanicError struct"
+				},
+				{
+					"id": "Recovered",
+					"line": "func Recovered(p any) *PanicError",
+					"depth": 1
+				},
+				{
+					"id": "PanicError.Error",
+					"line": "func (e *PanicError) Error() string",
+					"depth": 1
+				},
+				{
+					"id": "PanicError.LogFields",
+					"line": "func (e *PanicError) LogFields() []slog.Attr",
 					"depth": 1
 				}
 			]
@@ -6471,6 +6494,11 @@
 					"depth": 1
 				},
 				{
+					"id": "PanicError.LogFields",
+					"line": "func (e *PanicError) LogFields() []slog.Attr",
+					"depth": 1
+				},
+				{
 					"id": "Permission",
 					"line": "type Permission struct"
 				},
@@ -6873,6 +6901,11 @@
 				{
 					"id": "Response.Body",
 					"line": "func (r *Response) Body() []byte",
+					"depth": 1
+				},
+				{
+					"id": "Response.CutOff",
+					"line": "func (r *Response) CutOff() bool",
 					"depth": 1
 				},
 				{

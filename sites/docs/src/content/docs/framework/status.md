@@ -12,7 +12,7 @@ sources:
   - "fw:docs/contracts/rust-build.md"
   - "fw:scripts/release-ts.sh"
   - "fw:ts/packages"
-  - "fw: git tags v0.1.0 to v0.20.0, ts-v0.1.0 to ts-v0.4.0, rust-v0.9.0 to rust-v0.11.0, go/v0.18.0 to go/v0.21.0, go/logres/v0.17.0, go/ui/fwui/v0.12.0, go/fwcli/v0.14.0, go/fwcli/v0.15.0 to go/fwcli/v0.15.3, go/fwcli/v0.16.0, go/v0.1.0 to go/v0.8.1, go/logres/v0.1.0 to go/logres/v0.6.0, go/ui/v0.1.0 to go/ui/v0.10.0, go/ui/fwui/v0.1.0 to go/ui/fwui/v0.4.0, go/fwcli/v0.1.0 to go/fwcli/v0.5.0, rust-v0.1.0"
+  - "fw: git tags v0.1.0 to v0.21.0, ts-v0.1.0 to ts-v0.5.0, rust-v0.9.0 to rust-v0.12.0, go/v0.18.0 to go/v0.22.0, go/logres/v0.17.0, go/logres/v0.18.0, go/ui/v0.14.1, go/ui/fwui/v0.12.0, go/ui/fwui/v0.12.1, go/fwcli/v0.14.0, go/fwcli/v0.15.0 to go/fwcli/v0.15.3, go/fwcli/v0.16.0, go/fwcli/v0.17.0, go/v0.1.0 to go/v0.8.1, go/logres/v0.1.0 to go/logres/v0.6.0, go/ui/v0.1.0 to go/ui/v0.10.0, go/ui/fwui/v0.1.0 to go/ui/fwui/v0.4.0, go/fwcli/v0.1.0 to go/fwcli/v0.5.0, rust-v0.1.0"
   - "fw:rust/Cargo.toml"
 ---
 
@@ -23,14 +23,14 @@ capabilities are built in each peer implementation, and the current known limits
 
 | Artifact | Latest release | Where it is published |
 |---|---|---|
-| Java framework (12 consolidated Maven modules, `seroni-bom`, optional `seroni-app-parent`, `seroni-testing`, `seroni-errorprone`, checked-SQL Maven plugin) | **v0.20.0** | Maven Central (group `io.logres`; with `io.logres:logres-sdk` 0.9.1), and GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`) |
-| Go core module (`seroni.logres.io/go`) | **go/v0.21.0** | Go module proxy |
-| Go server-rendered UI (`seroni.logres.io/go/ui`) | **go/ui/v0.14.0** | Go module proxy |
-| Go platform integration (`seroni.logres.io/go/logres`) | **go/logres/v0.17.0** | Go module proxy |
-| Go server-rendered UI wiring (`seroni.logres.io/go/ui/fwui`) | **go/ui/fwui/v0.12.0** | Go module proxy |
-| `seroni`, the application template and skills CLI (`seroni.logres.io/go/fwcli`) | **go/fwcli/v0.16.0** | Go module proxy (`go run seroni.logres.io/go/fwcli/cmd/seroni@latest new [--lang go\|java\|rust\|ts]`) |
-| Rust framework crates (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **rust-v0.11.0** | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io) |
-| TypeScript framework (43 `@seroni/*` packages, one version for all) | **ts-v0.4.0** | One tarball per package on the GitHub release of the tag `ts-vX.Y.Z` (on no npm registry) |
+| Java framework (12 consolidated Maven modules, `seroni-bom`, optional `seroni-app-parent`, `seroni-testing`, `seroni-errorprone`, checked-SQL Maven plugin) | **v0.21.0** | Maven Central (group `io.logres`; with `io.logres:logres-sdk` 0.9.1), and GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`) |
+| Go core module (`seroni.logres.io/go`) | **go/v0.22.0** | Go module proxy |
+| Go server-rendered UI (`seroni.logres.io/go/ui`) | **go/ui/v0.14.1** | Go module proxy |
+| Go platform integration (`seroni.logres.io/go/logres`) | **go/logres/v0.18.0** | Go module proxy |
+| Go server-rendered UI wiring (`seroni.logres.io/go/ui/fwui`) | **go/ui/fwui/v0.12.1** | Go module proxy |
+| `seroni`, the application template and skills CLI (`seroni.logres.io/go/fwcli`) | **go/fwcli/v0.17.0** | Go module proxy (`go run seroni.logres.io/go/fwcli/cmd/seroni@latest new [--lang go\|java\|rust\|ts]`) |
+| Rust framework crates (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **rust-v0.12.0** | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io) |
+| TypeScript framework (43 `@seroni/*` packages, one version for all) | **ts-v0.5.0** | One tarball per package on the GitHub release of the tag `ts-vX.Y.Z` (on no npm registry) |
 
 Use Java `v0.1.1` or later (**do not use `v0.1.0`**: its upload is incomplete). From `v0.4.0`, Java
 uses 12 consolidated Maven modules, Vert.x 5 on virtual threads (Jetty removed), the linear
@@ -43,9 +43,9 @@ only and need a token with `read:packages`); see [Getting started](/framework/ge
 
 - The Nuxt UI packages (`@seroni/ui`, `@seroni/api-runtime`, `@seroni/push`): link
   by path from a checkout of the framework repository.
-- Rust framework crates (`rust/crates/seroni-*`): released by git tag (**`rust-v0.11.0`**) on
+- Rust framework crates (`rust/crates/seroni-*`): released by git tag (**`rust-v0.12.0`**) on
   `https://github.com/logres-io/seroni` rather than crates.io (`publish = false` stays on
-  every crate by design; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0"`,
+  every crate by design; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0"`,
   or use `[patch."https://github.com/logres-io/seroni"]` for a local checkout). See
   [the Rust build contract](/framework/specs/rust-build/).
 - TypeScript (`@seroni/*`): released by git tag (**`ts-v0.1.0`**) as one tarball per package on the
@@ -66,7 +66,7 @@ and the server-rendered `examples/orders-demo-ui`) and runs on both Bun (`Bun.se
 `runCluster`), isolated background workers (`runIsolatedWorker` / `BackgroundWorker`) and a bounded
 `CpuWorkerPool` (`createCpuPool`) for CPU-bound offload.
 
-| Area | Go (`go/v0.21.0`) | Java (`v0.20.0`) | TypeScript (`ts-v0.4.0`) | Rust (`rust-v0.11.0`, 32 crates) |
+| Area | Go (`go/v0.22.0`) | Java (`v0.21.0`) | TypeScript (`ts-v0.5.0`) | Rust (`rust-v0.12.0`, 32 crates) |
 |---|---|---|---|---|
 | Linear Declare -> Build lifecycle, configuration, secrets, `Context`, health, background loops, metrics | Built (`go/fw`, `go/config`, `go/secrets`) | Built (`seroni-core`) | Built (`@seroni/core`, `@seroni/secrets`, `@seroni/runtime` workers/clustering) | Built (`seroni-core`, `seroni-secrets`) |
 | Compile-time guardrails | Built (`seronivet`: 9 `go vet` analyzers incl. `auditdata` & `versioncheck` + NilAway) | Built (`seroni-errorprone`: 6 Error Prone checkers incl. `AuditDataCheck` + `@CheckReturnValue` + NullAway via `seroni-app-parent`) | Strict erasable ESM TS (`strict`, `exactOptionalPropertyTypes`, branded types, sealed `Valid`/`Authorized`/`Committed`/`AuditSpec` tokens) | Built (`deny(unsafe_code)` + strict Clippy lints + typestate `Valid`/`Authorized`/`Committed`) |
@@ -115,12 +115,12 @@ See [Framework UI](/framework/ui/overview/).
   the gateway. Long-running operations and workflows publish their progress pushes the same way in every
   language. See [Push](/framework/web/push/).
 - **Rust distribution and remaining parity items.** All 32 Rust crates (`rust/crates/seroni-*`) and
-  `cargo-seroni` are released by git tag (`rust-v0.11.0`, consumed via
-  `git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0"`, not crates.io).
+  `cargo-seroni` are released by git tag (`rust-v0.12.0`, consumed via
+  `git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0"`, not crates.io).
   Remaining Rust differences: pre-built server-rendered admin page builders (`adminui`) and the
   `PlatformFlags` driver remains Go/Java-only for now.
 - **TypeScript distribution.** The `@seroni/*` packages are tested in CI on both Bun and Node 24 against
-  PostgreSQL 18, Redis and the shared conformance vectors. `ts-v0.4.0` has 43 packages, the server-rendered
+  PostgreSQL 18, Redis and the shared conformance vectors. `ts-v0.5.0` has 43 packages, the server-rendered
   UI packages among them. The one TypeScript difference left
   is the `platform-config` admin page (the operations are built).
 - **Per-client secrets from the platform** have not been run against a real platform. The admin section for them is Java only.
