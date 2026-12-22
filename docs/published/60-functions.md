@@ -648,8 +648,8 @@ public Result handle(Request in, FunctionContext ctx) {
 
 ### What a JVM function cannot do yet
 
-Public routes and domains, per-function metrics and a readiness check are not built for JVM
-functions. A PEM `sslkey` in a database DSN is passed to the driver as
+Per-function metrics and a readiness check are not built for JVM functions. (Public routes are:
+the ingestor serves them on its own public entry, `INGEST_FUNCTIONS_PUBLIC_PORT`.) A PEM `sslkey` in a database DSN is passed to the driver as
 it is, not converted.
 
 ## Stability
@@ -713,5 +713,7 @@ Adding a route is two steps:
 For DNS to actually deliver traffic, point `api.acme.example.com` at the
 runner pool's public entry — the same port `fcdev`'s `8096` stands in for
 (a load balancer or ingress in front of the runner deployment in
-production). The route only decides which function answers once a request
+production). A JVM function's routes are served by the ingestor's public
+entry instead (`INGEST_FUNCTIONS_PUBLIC_PORT`; `8097` in `fcdev`), so point
+a hostname whose routes name JVM functions at the ingestor fleet. The route only decides which function answers once a request
 reaches that port; it is not itself a DNS record.

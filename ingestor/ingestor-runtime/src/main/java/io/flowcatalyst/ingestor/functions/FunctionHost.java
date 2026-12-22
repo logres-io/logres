@@ -11,6 +11,7 @@ import io.flowcatalyst.ingestor.functions.context.LogBudgets;
 import io.flowcatalyst.ingestor.functions.context.OutboundClients;
 import io.flowcatalyst.ingestor.functions.control.ControlPlane;
 import io.flowcatalyst.ingestor.functions.http.FunctionListener;
+import io.flowcatalyst.ingestor.functions.http.TrustedProxies;
 import io.flowcatalyst.ingestor.functions.load.FunctionRegistry;
 import io.flowcatalyst.ingestor.functions.load.JvmFunctionLoader;
 import io.flowcatalyst.ingestor.functions.load.MetaspaceGuard;
@@ -128,6 +129,26 @@ public final class FunctionHost implements AutoCloseable {
             LogBudget.Limits logLimits,
             FunctionTraceOptions traceOptions,
             Metrics metrics) {
+        return start(pool, runnerId, version, controlPlane, clients, tokens, routes, clock, dbLimits, logLimits, traceOptions,
+                metrics, TrustedProxies.NONE);
+    }
+
+    /// As above, with the proxies whose `X-Forwarded-For` the public entry believes (`ingest.functions-trusted-proxies`).
+    /// The public entry itself is a server of its own: give it [FunctionListener#installPublic].
+    public static FunctionHost start(
+            String pool,
+            String runnerId,
+            String version,
+            ControlPlane controlPlane,
+            HttpClients clients,
+            PlatformTokens tokens,
+            Routes routes,
+            Clock clock,
+            DbPools.Limits dbLimits,
+            LogBudget.Limits logLimits,
+            FunctionTraceOptions traceOptions,
+            Metrics metrics,
+            TrustedProxies trustedProxies) {
         Objects.requireNonNull(pool, "pool");
         FunctionTraceShipper traceShipper = new FunctionTraceShipper(controlPlane, runnerId, pool, traceOptions, metrics);
         traceShipper.start();
@@ -141,7 +162,7 @@ public final class FunctionHost implements AutoCloseable {
         Reconciler reconciler = new Reconciler(
                 pool, runnerId, version, controlPlane, artifacts, new JvmFunctionLoader(), registry, contexts,
                 MetaspaceGuard.system(), clock, Reconciler.Timing.DEFAULTS);
-        FunctionListener listener = new FunctionListener(reconciler, tokens, clock);
+        FunctionListener listener = new FunctionListener(reconciler, tokens, clock, trustedProxies);
         listener.install(routes);
         ReconcileLoop loop = new ReconcileLoop(reconciler);
         loop.start();

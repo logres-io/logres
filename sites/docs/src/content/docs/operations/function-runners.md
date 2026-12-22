@@ -124,6 +124,11 @@ serves them on `FC_FUNCTIONS_PUBLIC_PORT` (off by default), routing by `Host` he
 
 Keep the private port private: it is the platform's delivery path.
 
+Routes of **JVM functions** are served by the ingestor, not the Go runner: each runner fleet receives only
+its own runtime's routes. Set `INGEST_FUNCTIONS_PUBLIC_PORT` and `INGEST_FUNCTIONS_TRUSTED_PROXIES` on the
+ingestor fleet and point those hostnames at it. A hostname whose routes name functions of both kinds needs
+the load balancer to split it by path between the two fleets; one runtime per hostname is simpler.
+
 ## JVM functions in the ingestor
 
 Functions written in Java run in the ingestor runtime's function host, one instance per published

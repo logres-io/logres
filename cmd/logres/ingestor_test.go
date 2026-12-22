@@ -489,6 +489,17 @@ func TestIngestorEnv_FunctionsPool(t *testing.T) {
 	}
 }
 
+func TestIngestorEnvPublicPort(t *testing.T) {
+	on := ingestorEnv([]string{"INGEST_FUNCTIONS_PUBLIC_PORT=1"}, ingestorConfig{Port: 18091, PublicPort: 18097}, jreInfo{})
+	assert.Contains(t, on, "INGEST_FUNCTIONS_PUBLIC_PORT=18097")
+	assert.NotContains(t, on, "INGEST_FUNCTIONS_PUBLIC_PORT=1")
+
+	off := ingestorEnv([]string{"INGEST_FUNCTIONS_PUBLIC_PORT=1"}, ingestorConfig{Port: 18091}, jreInfo{})
+	for _, kv := range off {
+		assert.False(t, strings.HasPrefix(kv, "INGEST_FUNCTIONS_PUBLIC_PORT="), "a public port left in the shell is not passed when fcdev's is off: %s", kv)
+	}
+}
+
 func TestDevFunctionsPool(t *testing.T) {
 	t.Setenv("FC_FUNCTIONS_POOL", "")
 	assert.Equal(t, "default", devFunctionsPool())

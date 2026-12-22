@@ -47,8 +47,17 @@ once more, `408`/`429`/`5xx` backed off) to `POST /control/functions/trace-log`;
 `FC_FN_TRACE_QUEUE_BYTES` (32 MiB) and `FC_FN_TRACE_BODY_BYTES` (64 KiB) tune it, and `fc_fn_trace_records_total{kind}`,
 `fc_fn_trace_dropped_total` and `fc_fn_trace_flush_failures_total` count it.
 
-**Not built yet:** public routes and domains (`isPublic` is always false), per-function metrics, and a readiness check
-for the function role.
+**Public routes** (2026-12-21): built, as the Go runner's public entry (`internal/functions/runner/public.go`). The
+desired document's `routes` are read (they were ignored before) and swapped whole with each applied document
+(`PublicRoutes`: exact host, then the longest whole-segment path prefix, then one level of `p-<host>` alias-prefix
+derivation; the prefix is stripped). `INGEST_FUNCTIONS_PUBLIC_PORT` (default 0, off) starts a second server that serves
+those routes and nothing else (not `/fn/`, `/ingest/` or health); a route reaches the live version or its alias, never
+an explicit `@v{n}`; each endpoint keeps its own auth; no route is `404 ROUTE_NOT_FOUND`. The function sees `isPublic`
+and the caller's address, which follows `X-Forwarded-For` back through `INGEST_FUNCTIONS_TRUSTED_PROXIES` (Go's
+chain rule; an invalid entry fails start-up). fcdev gives its ingestor child a public port (`--ingestor-public-port`,
+`FC_INGESTOR_PUBLIC_PORT`, default 8097; the Go runner's is 8096).
+
+**Not built yet:** per-function metrics, and a readiness check for the function role.
 
 **Known limits:** a PEM `sslkey` in a function's database DSN is handed to the driver as it is (the host does no PEM
 conversion); the request body of every function is also capped by the ingestor server's own body limit
@@ -144,7 +153,7 @@ allowlisting HTTP caller — built on the framework's HTTP client so calls are t
 - Desired document → our `Desired` (`functions[]` with `limits`, `warm`, `webhookSecret`, `config`,
   `secrets`, `db`, `versions[]` with `runtime`, `describe`, `roles`).
 
-**Drop:** `wasm/*`, Sigstore, public routes and domains (later slice), javalin's manifest classes.
+**Drop:** `wasm/*`, Sigstore, public routes and domains (later slice — since built, see Status), javalin's manifest classes.
 
 **Concurrency (R3) — must be tested:** N concurrent slow calls to one function finish in about one
 call's time, not N; permits exhausted → 429 at once (no queueing); a deadline frees its permit

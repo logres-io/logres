@@ -167,6 +167,7 @@ class HttpControlPlaneTest {
         Describe describe = Describe.parse(v.describe());
         assertThat(describe.entrypoint()).isEqualTo("a.B");
         assertThat(describe.endpoints()).extracting(Describe.Endpoint::pattern).containsExactly("GET /x");
+        assertThat(d.routes()).containsExactly(new Control.Route("h", "/", "app.hello", null, List.of()));
     }
 
     @Test

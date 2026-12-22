@@ -46,6 +46,11 @@ import org.slf4j.LoggerFactory;
 /// document does. The framework's router has no catch-all pattern, so the listener is global middleware
 /// ([#install]) that answers `/fn/...` itself and passes every other path on.
 ///
+/// **The public entry** ([#installPublic], on a server of its own) routes by `Host` and path prefix instead
+/// ([PublicRoutes]): a route reaches its function's live version or the route's alias, never an explicit `@v{n}`;
+/// the prefix is stripped and the checks below run as for `/fn/`. The function sees `isPublic` and the caller's
+/// address through the [TrustedProxies]. No route is `404 ROUTE_NOT_FOUND`.
+///
 /// The order of the checks, and the answer to each:
 ///
 /// | step | answer |
@@ -89,6 +94,7 @@ public final class FunctionListener {
     private final PlatformTokens tokens;
     private final Permits permits = new Permits();
     private final Clock clock;
+    private final TrustedProxies trustedProxies;
 
     /// Invocation failures and timeouts (docs/ingestor-failure-pacing.md R3, F6): the first of a streak of one
     /// function version and failure with its stack trace, then a line a minute with a count. No "recovered" call:
@@ -96,17 +102,34 @@ public final class FunctionListener {
     private final FailureLog failures;
 
     public FunctionListener(Reconciler reconciler, PlatformTokens tokens, Clock clock) {
-        this(reconciler, tokens, clock, new FailureLog((message, cause) -> {
+        this(reconciler, tokens, clock, defaultFailures(clock));
+    }
+
+    private static FailureLog defaultFailures(Clock clock) {
+        return new FailureLog((message, cause) -> {
             if (cause == null) {
                 LOG.warn(message);
             } else {
                 LOG.warn(message, cause);
             }
-        }, Duration.ofMinutes(1), clock));
+        }, Duration.ofMinutes(1), clock);
     }
 
     /// @param failures where invocation failures are logged (tests give one with a clock they move)
     public FunctionListener(Reconciler reconciler, PlatformTokens tokens, Clock clock, FailureLog failures) {
+        this(reconciler, tokens, clock, failures, TrustedProxies.NONE);
+    }
+
+    /// @param trustedProxies whose `X-Forwarded-For` the public entry believes for the caller's address
+    public FunctionListener(Reconciler reconciler, PlatformTokens tokens, Clock clock, TrustedProxies trustedProxies) {
+        this(reconciler, tokens, clock, defaultFailures(clock), trustedProxies);
+    }
+
+    /// @param failures       where invocation failures are logged (tests give one with a clock they move)
+    /// @param trustedProxies whose `X-Forwarded-For` the public entry believes for the caller's address
+    public FunctionListener(
+            Reconciler reconciler, PlatformTokens tokens, Clock clock, FailureLog failures, TrustedProxies trustedProxies) {
+        this.trustedProxies = Objects.requireNonNull(trustedProxies, "trustedProxies");
         this.failures = Objects.requireNonNull(failures, "failures");
         this.reconciler = Objects.requireNonNull(reconciler, "reconciler");
         this.tokens = Objects.requireNonNull(tokens, "tokens");
@@ -131,6 +154,12 @@ public final class FunctionListener {
         return next.handle(request);
     }
 
+    /// Registers the public entry on a server of its own: every request on it is routed by `Host` and path prefix
+    /// ([#handlePublic]) and nothing else is served there — not `/fn/`, not `/ingest/`, not health.
+    public void installPublic(Routes routes) {
+        routes.use((request, next) -> handlePublic(request));
+    }
+
     // ── the call ──────────────────────────────────────────────────────────────────────────────────
 
     /// Handles one `/fn/...` request.
@@ -147,6 +176,22 @@ public final class FunctionListener {
             return error(404, "FUNCTION_NOT_FOUND", "no such function", 0);
         }
 
+        return dispatch(request, target, path, false);
+    }
+
+    /// Handles one request on the public entry (the Go runner's `PublicHandler`): the route for its `Host` and path
+    /// prefix, then the function's live version (or the route's alias) with the prefix stripped. Explicit versions are
+    /// never reachable here; each endpoint's own auth applies. No route is `404 ROUTE_NOT_FOUND`.
+    public Response handlePublic(Request request) {
+        @Nullable String path = decode(request.path());
+        PublicRoutes.@Nullable Match route = path == null ? null : reconciler.publicRoutes().match(request.header("Host"), path);
+        if (route == null) {
+            return error(404, "ROUTE_NOT_FOUND", "no function serves this host and path", 0);
+        }
+        return dispatch(request, new Target(route.address(), route.alias(), 0), route.path(), true);
+    }
+
+    private Response dispatch(Request request, Target target, String path, boolean publicEntry) {
         Reconciler.Resolution resolution = reconciler.resolve(target.address(), target.alias(), target.version());
         return switch (resolution) {
             case Reconciler.Resolution.Unknown u -> error(404, "FUNCTION_NOT_FOUND", "no such function", 0);
@@ -154,20 +199,20 @@ public final class FunctionListener {
             case Reconciler.Resolution.VersionNotFound v -> error(404, "VERSION_NOT_FOUND", "no such version on this host", 0);
             case Reconciler.Resolution.Unavailable u -> error(503, u.code(), u.message(), u.retryAfterSeconds());
             case Reconciler.Resolution.Ready ready -> {
-                yield invoke(request, target, path, ready);
+                yield invoke(request, target, path, ready, publicEntry);
             }
         };
     }
 
     /// `ready`'s function is retained; it is released by the invocation's thread once the handler returns, or here on
     /// every path that does not start an invocation.
-    private Response invoke(Request request, Target target, String path, Reconciler.Resolution.Ready ready) {
+    private Response invoke(Request request, Target target, String path, Reconciler.Resolution.Ready ready, boolean publicEntry) {
         Control.FunctionDoc doc = ready.doc();
         Reconciler.Served served = ready.served();
         LoadedFunction function = ready.function();
         Handoff handoff = new Handoff();
         try {
-            return invokeWith(request, target, path, doc, served, function, handoff);
+            return invokeWith(request, target, path, doc, served, function, handoff, publicEntry);
         } finally {
             if (!handoff.started) {
                 function.release();
@@ -182,7 +227,7 @@ public final class FunctionListener {
 
     private Response invokeWith(
             Request request, Target target, String path, Control.FunctionDoc doc, Reconciler.Served served,
-            LoadedFunction function, Handoff handoff) {
+            LoadedFunction function, Handoff handoff, boolean publicEntry) {
         Control.Limits limits = doc.effectiveLimits();
         String method = request.method().name();
 
@@ -228,14 +273,15 @@ public final class FunctionListener {
             }
             corsHeaders = cors.headers();
         }
-        Response response = invokeEndpoint(request, target, path, doc, served, function, handoff, limits, explicit, found, ep, corsHeaders);
+        Response response = invokeEndpoint(request, target, path, doc, served, function, handoff, limits, explicit, found, ep, corsHeaders,
+                publicEntry);
         return corsHeaders.isEmpty() ? response : withHeaders(response, corsHeaders);
     }
 
     private Response invokeEndpoint(
             Request request, Target target, String path, Control.FunctionDoc doc, Reconciler.Served served,
             LoadedFunction function, Handoff handoff, Control.Limits limits, Caller.@Nullable Principal explicit,
-            EndpointRouter.Matched.Found found, Describe.Endpoint ep, Map<String, String> corsHeaders) {
+            EndpointRouter.Matched.Found found, Describe.Endpoint ep, Map<String, String> corsHeaders, boolean publicEntry) {
         String method = request.method().name();
 
         // Deliveries are always POST. A webhook endpoint that declares no method matches every method, so refuse the
@@ -316,7 +362,7 @@ public final class FunctionListener {
         @Nullable InvocationTrace trace = reconciler.traces().begin(doc, served.number(), invocationId, request.header("X-Correlation-Id"));
         Map<String, List<String>> headers = requestHeaders(request, Describe.AUTH_PLATFORM.equals(ep.auth()) || target.version() > 0);
         Admitted admitted = new Admitted(request, doc, served, function, handoff, grant, ep, limits, caller, method, path, body, headers,
-                found.pathParams(), invocationId, trace);
+                found.pathParams(), invocationId, trace, publicEntry);
         Outcome outcome = execute(admitted);
         if (trace != null && trace.httpLive()) {
             try {
@@ -333,7 +379,8 @@ public final class FunctionListener {
     private record Admitted(
             Request request, Control.FunctionDoc doc, Reconciler.Served served, LoadedFunction function, Handoff handoff,
             Permits.Grant grant, Describe.Endpoint ep, Control.Limits limits, Caller caller, String method, String path, byte[] body,
-            Map<String, List<String>> headers, Map<String, String> pathParams, String invocationId, @Nullable InvocationTrace trace) {
+            Map<String, List<String>> headers, Map<String, String> pathParams, String invocationId, @Nullable InvocationTrace trace,
+            boolean publicEntry) {
     }
 
     /// What the call came to: the response, how the trace names the outcome (`ok`, `timeout`, `bad_response`, `error`) and
@@ -379,8 +426,8 @@ public final class FunctionListener {
                     a.caller(),
                     deadline,
                     request.header("Host") == null ? "" : request.header("Host"),
-                    request.remoteAddress() == null ? "" : request.remoteAddress(),
-                    false,
+                    remoteAddress(request, a.publicEntry()),
+                    a.publicEntry(),
                     a.body());
         } catch (RuntimeException e) {
             grant.release();
@@ -564,6 +611,21 @@ public final class FunctionListener {
             return failure(502, "FUNCTION_BAD_RESPONSE", "the function returned an invalid response", 0, Control.TRACE_OUTCOME_BAD_RESPONSE, traced);
         }
         return new Outcome(response.header("X-FlowCatalyst-Invocation", invocationId), Control.TRACE_OUTCOME_OK, traced ? body : NO_BODY);
+    }
+
+    /// The caller's address: the connection's peer, or on the public entry the address the trusted proxies forwarded.
+    private String remoteAddress(Request request, boolean publicEntry) {
+        String peer = request.remoteAddress() == null ? "" : request.remoteAddress();
+        if (!publicEntry || trustedProxies.isEmpty()) {
+            return peer;
+        }
+        List<String> forwarded = new ArrayList<>();
+        for (Map.Entry<String, List<String>> e : request.headers().entrySet()) {
+            if (e.getKey().equalsIgnoreCase("X-Forwarded-For")) {
+                forwarded.addAll(e.getValue());
+            }
+        }
+        return trustedProxies.clientAddress(peer, forwarded);
     }
 
     private static Map<String, String> errorEnvelope(String code, String message) {

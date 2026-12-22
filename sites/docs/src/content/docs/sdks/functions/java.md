@@ -250,5 +250,6 @@ with `Retry-After: 1` and is never queued. A call past its deadline (endpoint `t
 function's, default 30 s) is answered `504 FUNCTION_TIMEOUT`; an exception is `500 FUNCTION_FAILED`
 (the exception goes to the host log, not the answer). Log output per function is rate limited.
 
-Not yet built for JVM functions: public routes and domains, per-function metrics and a readiness
-check.
+Public routes reach a JVM function through the ingestor's public entry (`INGEST_FUNCTIONS_PUBLIC_PORT`), with
+`isPublic()` true and `remoteAddr()` following the trusted proxies. Not yet built for JVM functions: per-function metrics
+and a readiness check.

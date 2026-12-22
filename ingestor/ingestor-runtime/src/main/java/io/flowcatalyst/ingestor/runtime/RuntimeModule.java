@@ -9,6 +9,9 @@ import io.logres.seroni.core.Declarer;
 import io.logres.seroni.core.LoopOptions;
 import io.logres.seroni.flowcatalyst.FlowCatalyst;
 import io.logres.seroni.flowcatalyst.PlatformClient;
+import io.logres.seroni.http.Dispatcher;
+import io.logres.seroni.http.HttpSettings;
+import io.logres.seroni.http.RequestTracing;
 import io.logres.seroni.http.Routes;
 import io.logres.seroni.http.ratelimit.RateLimiter;
 import io.logres.seroni.httpclient.Auth;
@@ -23,6 +26,7 @@ import io.flowcatalyst.ingestor.functions.FunctionHost;
 import io.flowcatalyst.ingestor.functions.context.DbPools;
 import io.flowcatalyst.ingestor.functions.context.LogBudget;
 import io.flowcatalyst.ingestor.functions.control.HttpControlPlane;
+import io.flowcatalyst.ingestor.functions.http.TrustedProxies;
 import io.flowcatalyst.ingestor.functions.trace.FunctionTraceOptions;
 import java.net.InetAddress;
 import java.net.URI;
@@ -31,6 +35,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -142,6 +147,20 @@ public final class RuntimeModule {
       Setting.integer("ingest.functions-log-burst")
           .withDefault(LogBudget.Limits.DEFAULTS.burst())
           .describedAs("The most log lines one function may write in a burst, before the rate applies.");
+
+  /** The port of the functions' public entry; 0 is off. */
+  public static final Setting<Integer> FUNCTIONS_PUBLIC_PORT =
+      Setting.integer("ingest.functions-public-port")
+          .withDefault(0)
+          .describedAs(
+              "The port of the functions' public entry: requests on it are routed by Host and path prefix to the pool's public routes (claimed domains), and nothing else is served there. 0 turns it off. Keep the main port, which serves /fn/, private.");
+
+  /** The proxies whose X-Forwarded-For the public entry believes. */
+  public static final Setting<List<String>> FUNCTIONS_TRUSTED_PROXIES =
+      Setting.stringList("ingest.functions-trusted-proxies")
+          .withDefault(List.of())
+          .describedAs(
+              "CIDR prefixes of the proxies in front of the functions' public entry: a function's caller address follows X-Forwarded-For back through them. Empty: the caller is the connection's peer.");
 
   /** Whether this process runs ingestions. */
   public static final Setting<Boolean> INGESTION_ENABLED =
@@ -257,6 +276,8 @@ public final class RuntimeModule {
     d.declare(FUNCTIONS_DB_IDLE_TTL);
     d.declare(FUNCTIONS_LOG_RATE);
     d.declare(FUNCTIONS_LOG_BURST);
+    d.declare(FUNCTIONS_PUBLIC_PORT);
+    d.declare(FUNCTIONS_TRUSTED_PROXIES);
     d.declare(INGESTION_ENABLED);
     d.declare(SECRETS_CACHE_TTL);
     d.declare(TRACE_QUEUE);
@@ -359,6 +380,17 @@ public final class RuntimeModule {
       Routes routes,
       String runtimeId) {
     Config config = boot.config();
+    int publicPort = config.get(FUNCTIONS_PUBLIC_PORT);
+    if (publicPort < 0 || publicPort > 65_535) {
+      throw new IllegalStateException(
+          "ingest.functions-public-port must be between 0 and 65535, was " + publicPort);
+    }
+    TrustedProxies trustedProxies;
+    try {
+      trustedProxies = TrustedProxies.parse(config.get(FUNCTIONS_TRUSTED_PROXIES));
+    } catch (IllegalArgumentException e) {
+      throw new IllegalStateException("ingest.functions-trusted-proxies: " + e.getMessage(), e);
+    }
     ServiceClient control =
         clients.register(
             ServiceOptions.builder(FUNCTIONS_CLIENT, config.get(FlowCatalyst.BASE_URL))
@@ -375,7 +407,7 @@ public final class RuntimeModule {
                     config.get(ServiceClients.MAX_CONNECTIONS_PER_HOST),
                     boot.monotonicClock()::nanos,
                     boot.clock())));
-    return FunctionHost.start(
+    FunctionHost host = FunctionHost.start(
         config.get(FUNCTIONS_POOL),
         runtimeId,
         RuntimeVersions.runtime(),
@@ -390,7 +422,48 @@ public final class RuntimeModule {
             config.get(FUNCTIONS_DB_IDLE_TTL)),
         new LogBudget.Limits(config.get(FUNCTIONS_LOG_RATE), config.get(FUNCTIONS_LOG_BURST)),
         FunctionTraceOptions.fromEnvironment(System::getenv),
-        boot.metrics());
+        boot.metrics(),
+        trustedProxies);
+    if (publicPort > 0) {
+      startPublicEntry(boot, host, publicPort);
+    }
+    return host;
+  }
+
+  /**
+   * The functions' public entry: a server of its own on {@code publicPort}, with the main server's
+   * limits ({@code http.*}), that serves the pool's public routes and nothing else. It stops
+   * serving with the main server, before the function host closes.
+   */
+  private static void startPublicEntry(Boot boot, FunctionHost host, int publicPort) {
+    Config config = boot.config();
+    Routes routes = new Routes(config.environment());
+    host.listener().installPublic(routes);
+    io.logres.seroni.http.vertx.HttpServer server =
+        new io.logres.seroni.http.vertx.HttpServer(
+            config.get(HttpSettings.HOST),
+            publicPort,
+            config.get(HttpSettings.MAX_BODY_BYTES),
+            config.get(HttpSettings.MAX_CONNECTIONS),
+            config.get(HttpSettings.REQUEST_TIMEOUT),
+            config.find(HttpSettings.SHUTDOWN_GRACE).orElse(null),
+            boot.monotonicClock(),
+            config.get(HttpSettings.EVENT_LOOPS),
+            config.get(HttpSettings.IO_TRANSPORT).trim().toLowerCase(Locale.ROOT));
+    boot.onServe(
+        ID + "-functions-public",
+        () -> {
+          Dispatcher dispatcher =
+              routes.compile(
+                  null,
+                  boot.monotonicClock(),
+                  boot.metrics(),
+                  RequestTracing.of(boot.tracer(), boot.clock(), boot.appName()));
+          server.beforeDrain(dispatcher.drain()::begin);
+          server.start(dispatcher, boot.shutdownDrain());
+          LOG.info("functions' public entry listening on port {}", server.port());
+        });
+    boot.onStopServing(ID + "-functions-public", server::stop);
   }
 
   private static IngestionRole buildIngestion(

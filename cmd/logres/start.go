@@ -47,6 +47,7 @@ type startOpts struct {
 	FunctionsMemoryMB   int
 	IngestorEnabled     bool
 	IngestorPort        int
+	IngestorPublicPort  int
 }
 
 func newStartCmd() *cobra.Command {
@@ -83,6 +84,7 @@ func addStartFlags(cmd *cobra.Command) {
 	cmd.Flags().Int("functions-memory-mb", envIntDefault("FC_FUNCTIONS_MEMORY_LIMIT_MB", 256), "memory the function runner may use (fcdev shares the process with everything else)")
 	cmd.Flags().Bool("ingestor", envBoolDefault("FC_INGESTOR_ENABLED", true), "run the ingestor runtime (its own Java is installed on first use); only when ingestion is enabled")
 	cmd.Flags().Int("ingestor-port", envIntDefault("FC_INGESTOR_PORT", defaultIngestorPort), "ingestor runtime HTTP port (HTTP ingestions, /health/ready)")
+	cmd.Flags().Int("ingestor-public-port", envIntDefault("FC_INGESTOR_PUBLIC_PORT", defaultIngestorPublicPort), "ingestor runtime public entry port for jvm functions' public routes (Host routing); 0 = off")
 	cmd.Flags().String("pid-file", envStrDefault("FC_DEV_PID_FILE", pidFilePath()), "PID file written while running; used by `fcdev stop`")
 }
 
@@ -114,6 +116,7 @@ func optsFromFlags(cmd *cobra.Command) startOpts {
 		FunctionsMemoryMB:   getInt("functions-memory-mb"),
 		IngestorEnabled:     getBool("ingestor"),
 		IngestorPort:        getInt("ingestor-port"),
+		IngestorPublicPort:  getInt("ingestor-public-port"),
 	}
 }
 

@@ -15,6 +15,7 @@ import io.flowcatalyst.ingestor.functions.control.Describe;
 import io.flowcatalyst.ingestor.functions.trace.FunctionTraces;
 import io.flowcatalyst.ingestor.functions.http.EndpointRouter;
 import io.flowcatalyst.ingestor.functions.http.PinnedVersions;
+import io.flowcatalyst.ingestor.functions.http.PublicRoutes;
 import io.flowcatalyst.ingestor.functions.load.FunctionRegistry;
 import io.flowcatalyst.ingestor.functions.load.JvmFunctionLoader;
 import io.flowcatalyst.ingestor.functions.load.Loaded;
@@ -201,6 +202,8 @@ public final class Reconciler implements AutoCloseable {
     private final List<Runnable> postReconcileListeners = new CopyOnWriteArrayList<>();
 
     private volatile Snapshot snapshot = Snapshot.EMPTY;
+    /// The public entry's routes, swapped whole with each applied document.
+    private volatile PublicRoutes publicRoutes = PublicRoutes.EMPTY;
     private volatile @Nullable String etag;
     private volatile long appliedRevision;
     private volatile boolean reconcileAttempted;
@@ -292,6 +295,11 @@ public final class Reconciler implements AutoCloseable {
     /// The addresses of the current document's functions.
     public java.util.Set<String> addresses() {
         return snapshot.functions().keySet();
+    }
+
+    /// The pool's public routes from the last applied document.
+    public PublicRoutes publicRoutes() {
+        return publicRoutes;
     }
 
     /// Whether a desired document has been applied (`/readyz`'s question).
@@ -449,6 +457,8 @@ public final class Reconciler implements AutoCloseable {
         contextFactory.traces().retain(functions.keySet());
         appliedRevision = doc.revision();
         snapshot = new Snapshot(doc.revision(), Map.copyOf(functions));
+        // After the functions: a route never names a function the snapshot does not hold yet.
+        publicRoutes = PublicRoutes.of(doc.routes());
         notifyChange();
     }
 

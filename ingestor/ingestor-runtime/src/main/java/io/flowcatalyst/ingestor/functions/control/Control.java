@@ -43,11 +43,30 @@ public final class Control {
     public static final String STATE_FAILED = "FAILED";
     public static final String STATE_RETRYING = "RETRYING";
 
-    /// Everything a pool's runners should hold.
+    /// Everything a pool's runners should hold. `routes` are the pool's public routes for the functions in this
+    /// document (the platform filters them by the runtimes asked for, so they name `jvm` functions only).
     public record Desired(
-            @Nullable String pool, long revision, @Nullable TokenAuth auth, List<FunctionDoc> functions) {
+            @Nullable String pool, long revision, @Nullable TokenAuth auth, List<FunctionDoc> functions,
+            List<Route> routes) {
         public Desired {
             functions = functions == null ? List.of() : List.copyOf(functions);
+            routes = routes == null ? List.of() : List.copyOf(routes);
+        }
+
+        /// A document with no public routes.
+        public Desired(@Nullable String pool, long revision, @Nullable TokenAuth auth, List<FunctionDoc> functions) {
+            this(pool, revision, auth, functions, List.of());
+        }
+    }
+
+    /// One public route (`control.Route`): requests on the host's public entry whose `Host` is `hostname` and whose
+    /// path is under `pathPrefix` (whole segments) go to `address`'s live version, or to `alias` when it is set. The
+    /// prefix is stripped before the function's own endpoint matching. `aliasPrefixes` opts the route into
+    /// alias-prefixed hostnames: for each prefix `p`, host `p-<hostname>` serves alias `p`.
+    public record Route(
+            String hostname, String pathPrefix, String address, @Nullable String alias, List<String> aliasPrefixes) {
+        public Route {
+            aliasPrefixes = aliasPrefixes == null ? List.of() : List.copyOf(aliasPrefixes);
         }
     }
 

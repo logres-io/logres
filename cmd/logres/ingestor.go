@@ -41,14 +41,16 @@ const (
 )
 
 const (
-	defaultIngestorPort  = 8091
-	ingestorReadyWait    = 90 * time.Second
-	ingestorPlatformWait = 3 * time.Minute
+	defaultIngestorPort       = 8091
+	defaultIngestorPublicPort = 8097 // jvm functions' public routes; the Go runner's public entry is 8096
+	ingestorReadyWait         = 90 * time.Second
+	ingestorPlatformWait      = 3 * time.Minute
 )
 
 // ingestorConfig is everything one ingestor child needs.
 type ingestorConfig struct {
 	Port          int
+	PublicPort    int // the function role's public entry (jvm functions' public routes); 0 = off
 	APIPort       int
 	StateDir      string
 	JarOverride   string
@@ -95,6 +97,7 @@ func ingestorStateDir(apiPort int) string {
 func ingestorConfigFromOpts(opts startOpts, creds routerCredentials) ingestorConfig {
 	return ingestorConfig{
 		Port:          opts.IngestorPort,
+		PublicPort:    opts.IngestorPublicPort,
 		APIPort:       opts.APIPort,
 		StateDir:      ingestorStateDir(opts.APIPort),
 		JarOverride:   os.Getenv("FC_INGESTOR_JAR"),
@@ -271,6 +274,13 @@ func ingestorEnv(parent []string, cfg ingestorConfig, jre jreInfo) []string {
 	// runner serves; fcdev's values win over anything left in the shell.
 	env["INGEST_FUNCTIONS_ENABLED"] = "true"
 	env["INGEST_FUNCTIONS_POOL"] = firstNonEmpty(cfg.FunctionsPool, "default")
+	// The public entry of jvm functions' public routes, as the Go runner's is
+	// on 8096; fcdev's flag wins, and 0 turns it off.
+	if cfg.PublicPort > 0 {
+		env["INGEST_FUNCTIONS_PUBLIC_PORT"] = strconv.Itoa(cfg.PublicPort)
+	} else {
+		delete(env, "INGEST_FUNCTIONS_PUBLIC_PORT")
+	}
 	out := make([]string, 0, len(env))
 	for k, v := range env {
 		out = append(out, k+"="+v)
@@ -500,7 +510,11 @@ func runIngestor(ctx context.Context, cfg ingestorConfig) {
 			}
 			switch {
 			case ready:
-				slog.Info(fmt.Sprintf("ingestor runtime ready on :%d", cfg.Port))
+				if cfg.PublicPort > 0 {
+					slog.Info(fmt.Sprintf("ingestor runtime ready on :%d (jvm functions' public routes on :%d)", cfg.Port, cfg.PublicPort))
+				} else {
+					slog.Info(fmt.Sprintf("ingestor runtime ready on :%d", cfg.Port))
+				}
 			case ctx.Err() == nil:
 				slog.Warn("ingestor runtime not ready yet; see its log", "port", cfg.Port, "log", logPath)
 			}

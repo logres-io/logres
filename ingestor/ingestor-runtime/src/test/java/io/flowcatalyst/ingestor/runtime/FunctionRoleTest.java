@@ -167,6 +167,46 @@ class FunctionRoleTest {
   }
 
   @Test
+  void thePublicEntryServesThePoolsRoutesOnItsOwnPortAndNothingElse() throws Exception {
+    String describe = Fx.describe("fixture.app.Hello", List.of(Fx.endpoint("GET", "/hello/{name}", "none")));
+    Control.FunctionDoc fn = Fx.function("fn_1", "app.hello").version(Fx.version(1, jar, describe, "live")).build();
+    desired = json.writeValueAsString(new Control.Desired("default", 5, null, List.of(fn),
+        List.of(new Control.Route("hello.acme.test", "/api", "app.hello", null, List.of()))));
+    int publicPort;
+    try (java.net.ServerSocket probe = new java.net.ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
+      publicPort = probe.getLocalPort();
+    }
+    Map<String, String> env = env();
+    env.put("INGEST_INGESTION_ENABLED", "false");
+    env.put("INGEST_FUNCTIONS_PUBLIC_PORT", Integer.toString(publicPort));
+    env.put("INGEST_FUNCTIONS_TRUSTED_PROXIES", "10.0.0.0/8,fd00::/8");
+
+    try (Running<IngestRuntime.Services> app = startRuntime(env)) {
+      assertThat(app.config().get(RuntimeModule.FUNCTIONS_TRUSTED_PROXIES)).containsExactly("10.0.0.0/8", "fd00::/8");
+      await(() -> seen.stream().anyMatch(s -> s.path().equals("/control/functions/heartbeat") && s.body().contains("\"LOADED\"")), "the function to be reported loaded");
+
+      String routed = raw(publicPort, "hello.acme.test", "/api/hello/ann");
+      assertThat(routed).startsWith("HTTP/1.1 200").contains("\"name\":\"ann\"");
+      assertThat(raw(publicPort, "other.acme.test", "/api/hello/ann")).startsWith("HTTP/1.1 404").contains("ROUTE_NOT_FOUND");
+      // The public port serves routes only: not /fn/, not health.
+      assertThat(raw(publicPort, "127.0.0.1", "/fn/app.hello/hello/ann")).startsWith("HTTP/1.1 404").contains("ROUTE_NOT_FOUND");
+      assertThat(raw(publicPort, "127.0.0.1", "/health/live")).startsWith("HTTP/1.1 404").contains("ROUTE_NOT_FOUND");
+      // The main port is unchanged.
+      assertThat(get(app, "/fn/app.hello/hello/ann").statusCode()).isEqualTo(200);
+    }
+  }
+
+  /** A GET with the given Host header over a plain socket ({@link HttpClient} refuses to set Host). */
+  private static String raw(int port, String host, String path) throws IOException {
+    try (java.net.Socket socket = new java.net.Socket(InetAddress.getLoopbackAddress(), port)) {
+      socket.setSoTimeout(10_000);
+      socket.getOutputStream().write(("GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\nConnection: close\r\n\r\n")
+          .getBytes(StandardCharsets.US_ASCII));
+      return new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    }
+  }
+
+  @Test
   void theFunctionRoleCanBeSwitchedOff() throws Exception {
     Map<String, String> env = env();
     env.put("INGEST_INGESTION_ENABLED", "false");
