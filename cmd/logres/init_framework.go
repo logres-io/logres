@@ -29,18 +29,58 @@ import (
 )
 
 // `fcdev init --framework`: an application built on the Seroni framework
-// reads its settings from config/*.yaml, the environment and, when APP_ENV is
-// local or test, config/secrets.local.yaml; never from .env. This file holds
-// what init does for it (docs/fcdev-apps-spec.md): the framework's keys in
-// that file, a login client for the application's local origin, and a
-// database and role of the application's own beside the platform's.
+// reads its settings from the environment and, when APP_ENV is local or test,
+// from .env and .env.local in its root (the framework's contract
+// docs/contracts/env-files.md); the earlier, YAML-configured Seroni read
+// config/application.yaml and config/secrets.local.yaml instead. This file
+// holds what init does for it (docs/fcdev-apps-spec.md): the framework's keys
+// in the local secrets file of the layout the application is on, a login
+// client for the application's local origin, and a database and role of the
+// application's own beside the platform's.
 
-// secretsLocalRel is the framework's local secrets file, relative to the
-// application's root.
-const secretsLocalRel = "config/secrets.local.yaml"
+// fwLayout is how the application is configured.
+type fwLayout int
 
-// The framework's keys init writes (framework repository: go/flowcatalyst/
-// settings.go, go/auth/module.go, go/database/database.go).
+const (
+	// layoutEnv: the application is on the Seroni that reads .env files; init
+	// writes <root>/.env.local.
+	layoutEnv fwLayout = iota
+	// layoutYAML: the application still has config/application.yaml; init
+	// writes <root>/config/secrets.local.yaml as it always did.
+	layoutYAML
+)
+
+// secretsLocalRel is the YAML-configured framework's local secrets file, and
+// envLocalRel the .env-configured framework's, relative to the application's
+// root; applicationYAMLRel is what tells the two apart.
+const (
+	secretsLocalRel    = "config/secrets.local.yaml"
+	envLocalRel        = ".env.local"
+	applicationYAMLRel = "config/application.yaml"
+)
+
+// detectFrameworkLayout is layoutYAML when <root>/config/application.yaml
+// exists (the application is on the older, YAML-configured Seroni, which
+// refuses nothing about it and reads nothing else), else layoutEnv.
+func detectFrameworkLayout(root string) fwLayout {
+	if _, err := os.Stat(filepath.Join(root, applicationYAMLRel)); err == nil {
+		return layoutYAML
+	}
+	return layoutEnv
+}
+
+// localFileRel is the secrets file init writes, relative to the root.
+func (l fwLayout) localFileRel() string {
+	if l == layoutYAML {
+		return secretsLocalRel
+	}
+	return envLocalRel
+}
+
+// The framework's keys init writes, as the YAML-configured Seroni spells them
+// (framework repository: go/flowcatalyst/settings.go, go/auth/module.go,
+// go/database/database.go). The .env layout reads the same settings under
+// logres.* (flowcatalyst.* is only a legacy spelling there): frameworkKey.envName.
 const (
 	fwKeyBaseURL       = "flowcatalyst.base-url"
 	fwKeyApplication   = "flowcatalyst.application"
@@ -77,6 +117,7 @@ type frameworkInit struct {
 	regenerate     bool
 	embeddedDBPath string
 	root           string
+	layout         fwLayout
 	apiBaseURL     string
 	appOrigin      string // checked by checkAppOrigin
 	appDB          bool
@@ -86,7 +127,7 @@ type frameworkInit struct {
 // the framework's keys. When a step fails after the service account was made,
 // the keys gathered so far (its once-shown secrets) are still written.
 func initFrameworkApp(ctx context.Context, out io.Writer, pool *pgxpool.Pool, in frameworkInit) error {
-	path := filepath.Join(in.root, secretsLocalRel)
+	path := filepath.Join(in.root, in.layout.localFileRel())
 	app := in.app
 	keys := []frameworkKey{
 		{Path: fwKeyBaseURL, Value: in.apiBaseURL},
@@ -117,7 +158,7 @@ func initFrameworkApp(ctx context.Context, out io.Writer, pool *pgxpool.Pool, in
 	// failed writes what is gathered before returning err, so a secret shown
 	// once is not lost with it.
 	failed := func(err error) error {
-		if werr := writeFrameworkSecrets(out, path, keys); werr != nil {
+		if werr := in.write(out, path, keys); werr != nil {
 			return errors.Join(err, fmt.Errorf("write %s: %w", path, werr))
 		}
 		return err
@@ -147,7 +188,7 @@ func initFrameworkApp(ctx context.Context, out io.Writer, pool *pgxpool.Pool, in
 		if err != nil {
 			return failed(err)
 		}
-		db, err := ensureAppDatabase(ctx, pool, name, readFrameworkSecret(path, fwKeyDBPassword))
+		db, err := ensureAppDatabase(ctx, pool, name, in.read(path, fwKeyDBPassword))
 		if err != nil {
 			return failed(err)
 		}
@@ -173,36 +214,79 @@ func initFrameworkApp(ctx context.Context, out io.Writer, pool *pgxpool.Pool, in
 			frameworkKey{Path: fwKeyDBPassword, Value: db.Password, Secret: true})
 	}
 
-	if err := writeFrameworkSecrets(out, path, keys); err != nil {
+	if err := in.write(out, path, keys); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 
 	_, _ = fmt.Fprintln(out)
 	_, _ = fmt.Fprintf(out, "✓ Application %q is ready for the framework.\n", app.Code)
 	_, _ = fmt.Fprintf(out, "  Its keys are in %s, read only when APP_ENV is local or test.\n", path)
-	_, _ = fmt.Fprintln(out, "  Switch the platform on in the application (flowcatalyst.enabled: true, or FLOWCATALYST_ENABLED=true);")
+	if in.layout == layoutYAML {
+		_, _ = fmt.Fprintln(out, "  Switch the platform on in the application (flowcatalyst.enabled: true, or FLOWCATALYST_ENABLED=true);")
+	} else {
+		_, _ = fmt.Fprintln(out, "  Switch the platform on in the application (LOGRES_ENABLED=true in its .env or the environment);")
+	}
 	_, _ = fmt.Fprintln(out, "  fcdev does not write that key.")
 	var missing []string
 	for _, k := range []string{fwKeyClientSecret, fwKeySigningSecret, fwKeyBearerToken} {
-		if readFrameworkSecret(path, k) == "" {
-			missing = append(missing, k)
+		if in.read(path, k) == "" {
+			missing = append(missing, in.keyName(k))
 		}
 	}
 	if len(missing) > 0 {
 		_, _ = fmt.Fprintf(out, "\n  Still missing: %s.\n", strings.Join(missing, ", "))
 		_, _ = fmt.Fprintln(out, "  The platform shows a service account's secrets only when it creates them:")
 		_, _ = fmt.Fprintf(out, "    - the signing secret: fcdev init --framework --code %s --app-url %s --regenerate-signing-secret\n", app.Code, in.appOrigin)
-		_, _ = fmt.Fprintln(out, "    - the client secret: rotate it on the console's OAuth Clients page and set "+fwKeyClientSecret)
-		_, _ = fmt.Fprintln(out, "    - the bearer token: regenerate the service account's token on the console and set "+fwKeyBearerToken)
+		_, _ = fmt.Fprintln(out, "    - the client secret: rotate it on the console's OAuth Clients page and set "+in.keyName(fwKeyClientSecret))
+		_, _ = fmt.Fprintln(out, "    - the bearer token: regenerate the service account's token on the console and set "+in.keyName(fwKeyBearerToken))
 	}
 	return nil
 }
 
-// frameworkKey is one key written to secrets.local.yaml.
+// frameworkKey is one key written to the local secrets file.
 type frameworkKey struct {
-	Path   string // dotted, as the framework names it
+	Path   string // dotted, as the YAML-configured framework names it (flowcatalyst.*)
 	Value  string
 	Secret bool
+}
+
+// envName is the environment variable of the key's setting in the .env
+// layout: the canonical setting name (logres.* for what the YAML layout
+// spells flowcatalyst.*), upper-cased, '.' and '-' as '_'.
+func (k frameworkKey) envName() string { return fwEnvName(k.Path) }
+
+// fwEnvName is envName for a dotted path.
+func fwEnvName(path string) string {
+	if rest, ok := strings.CutPrefix(path, "flowcatalyst."); ok {
+		path = "logres." + rest
+	}
+	return strings.NewReplacer(".", "_", "-", "_").Replace(strings.ToUpper(path))
+}
+
+// keyName is how the layout names a key for the person reading: the dotted
+// path in YAML, the environment variable in .env.
+func (in frameworkInit) keyName(path string) string {
+	if in.layout == layoutYAML {
+		return path
+	}
+	return fwEnvName(path)
+}
+
+// read is the value of key (a dotted path) in the file at path, "" when
+// missing.
+func (in frameworkInit) read(path, key string) string {
+	if in.layout == layoutYAML {
+		return readFrameworkSecret(path, key)
+	}
+	return readEnvFileValue(path, fwEnvName(key))
+}
+
+// write merges keys into the local secrets file of the layout.
+func (in frameworkInit) write(out io.Writer, path string, keys []frameworkKey) error {
+	if in.layout == layoutYAML {
+		return writeFrameworkSecrets(out, path, keys)
+	}
+	return writeFrameworkEnv(out, path, keys)
 }
 
 // checkFrameworkCode refuses an application code the framework would refuse.
@@ -242,38 +326,38 @@ func appDatabaseName(code string) (string, error) {
 	return name, nil
 }
 
-// checkSecretsIgnored asks git whether root's config/secrets.local.yaml is
-// ignored, before anything is created. Not ignored or tracked: an error that
+// checkSecretsIgnored asks git whether root's secrets file rel (the layout's
+// localFileRel) is ignored, before anything is created. Not ignored or tracked: an error that
 // says what to do. No repository, or no git: a warning (nothing to ask).
-func checkSecretsIgnored(root string) (warning string, err error) {
+func checkSecretsIgnored(root, rel string) (warning string, err error) {
 	st, err := os.Stat(root)
 	if err != nil || !st.IsDir() {
 		return "", fmt.Errorf("--root %q is not a directory (the application's repository root)", root)
 	}
 	gitBin, err := exec.LookPath("git")
 	if err != nil {
-		return fmt.Sprintf("git not found: could not check that %s is git-ignored; make sure it is never committed", secretsLocalRel), nil
+		return fmt.Sprintf("git not found: could not check that %s is git-ignored; make sure it is never committed", rel), nil
 	}
 	run := func(args ...string) error {
 		c := exec.Command(gitBin, append([]string{"-C", root}, args...)...) //nolint:gosec // G204: git from PATH, fixed arguments and the --root directory
 		c.Env = gitEnv()
 		return c.Run()
 	}
-	err = run("check-ignore", "-q", "--", secretsLocalRel)
+	err = run("check-ignore", "-q", "--", rel)
 	if err == nil {
 		return "", nil
 	}
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
-		return fmt.Sprintf("%s is not in a git repository: could not check that %s is git-ignored; make sure it is never committed", root, secretsLocalRel), nil
+		return fmt.Sprintf("%s is not in a git repository: could not check that %s is git-ignored; make sure it is never committed", root, rel), nil
 	}
-	if run("ls-files", "--error-unmatch", "--", secretsLocalRel) == nil {
+	if run("ls-files", "--error-unmatch", "--", rel) == nil {
 		return "", fmt.Errorf("%s is tracked by git in %s; init writes secrets to it and refuses. "+
 			"Remove it from the index (git rm --cached %s), add it to .gitignore, and run init again; nothing was created",
-			secretsLocalRel, root, secretsLocalRel)
+			rel, root, rel)
 	}
 	return "", fmt.Errorf("%s is not git-ignored in %s; init writes secrets to it and refuses. "+
-		"Add the line %q to .gitignore and run init again; nothing was created", secretsLocalRel, root, secretsLocalRel)
+		"Add the line %q to .gitignore and run init again; nothing was created", rel, root, rel)
 }
 
 // gitEnv is the environment without the variables that would point git at
@@ -594,4 +678,50 @@ func ensureYAMLPath(m *yaml.Node, path []string) (key, val *yaml.Node, err error
 	v := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 	m.Content = append(m.Content, k, v)
 	return ensureYAMLPath(v, path[1:])
+}
+
+// ─── .env.local ────────────────────────────────────────────────────────
+
+const envLocalHeader = "# Local secrets and overrides of this application, read by the Seroni framework only when\n" +
+	"# APP_ENV is local or test. Written by `fcdev init --framework`. Never commit this file."
+
+// writeFrameworkEnv merges keys into the .env file at path, each under the
+// environment variable of its setting (frameworkKey.envName), in the strict
+// format of the framework's contract (see mergeEnvFile). Other lines,
+// comments and order stay; a key present is rewritten where it is; a secret
+// whose old, non-empty value differs keeps it in a comment line above the
+// key. A value with a line break is refused and nothing is written. The file
+// is mode 0600. Only names are printed, and a value only when it is no secret.
+func writeFrameworkEnv(out io.Writer, path string, keys []frameworkKey) error {
+	updates := make([][2]string, 0, len(keys))
+	secrets := map[string]bool{}
+	for _, k := range keys {
+		updates = append(updates, [2]string{k.envName(), k.Value})
+		secrets[k.envName()] = k.Secret
+	}
+	res, err := mergeEnvFile(path, updates, envMergeOpts{
+		secret:        func(name string) bool { return secrets[name] },
+		strict:        true,
+		newFileHeader: envLocalHeader,
+		appendHeader:  "# Added by `fcdev init --framework`",
+	})
+	if err != nil {
+		return err
+	}
+	if !res.changed {
+		_, _ = fmt.Fprintf(out, "  → %s already current, no update needed\n", path)
+		return nil
+	}
+	_, _ = fmt.Fprintf(out, "  → %s %s:\n", path, res.action())
+	for _, k := range keys {
+		if k.Secret {
+			_, _ = fmt.Fprintf(out, "      %s (secret, not shown)\n", k.envName())
+		} else {
+			_, _ = fmt.Fprintf(out, "      %s: %s\n", k.envName(), k.Value)
+		}
+	}
+	for _, name := range res.replaced {
+		_, _ = fmt.Fprintf(out, "  → %s replaced; its previous value is kept in the comment line above it\n", name)
+	}
+	return nil
 }

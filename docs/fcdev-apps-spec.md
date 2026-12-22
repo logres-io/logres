@@ -27,37 +27,57 @@ fcdev init --framework --code orders --name Orders --app-url http://localhost:80
 
 | Flag | Meaning |
 |---|---|
-| `--framework` | The application is built on the framework: write its keys to `<root>/config/secrets.local.yaml` instead of `.env`, provision a login client, create its database. |
-| `--app-url` | The application's local origin (scheme, host, port; no path). Required with `--framework` (asked for when interactive). It is `auth.public-base-url`, and `{app-url}/auth/callback` is the login client's redirect URI. |
-| `--no-app-db` | With `--framework`: do not create a database; no `database.*` key is written (a team with its own PostgreSQL sets the URL itself). |
+| `--framework` | The application is built on the framework: write its keys to `<root>/.env.local` (`<root>/config/secrets.local.yaml` for an application that still has `config/application.yaml`, section 1.1) instead of `.env`, provision a login client, create its database. |
+| `--app-url` | The application's local origin (scheme, host, port; no path). Required with `--framework` (asked for when interactive). It is `auth.public-base-url` (`AUTH_PUBLIC_BASE_URL`), and `{app-url}/auth/callback` is the login client's redirect URI. |
+| `--no-app-db` | With `--framework`: do not create a database; no database key is written (a team with its own PostgreSQL sets the URL itself). |
 
 Without `--framework`, `fcdev init` is exactly what it was: the `.env` with the SDKs' names
 (`FLOWCATALYST_APP_CODE`, `FLOWCATALYST_SIGNING_SECRET`, `FLOWCATALYST_WEBHOOK_AUTH_TOKEN`, ...). Those
 names are the platform SDKs' (Go SDK `webhook.SigningSecretEnvVar`, Laravel, Rust, TypeScript) and are
 right for them; only the framework reads other names, in another file.
 
-### 1.1 The keys written
+### 1.1 The keys written, and where
+
+Which file depends on the layout the application is on, found from `<root>/config/application.yaml`:
+
+- **It does not exist** (the framework that reads `.env` files, framework contract
+  `docs/contracts/env-files.md`): the keys go to `<root>/.env.local`, each under the environment variable
+  of its setting (the key upper-cased, `.` and `-` as `_`). The framework reads `.env` and `.env.local`
+  from its root only when `APP_ENV` is `local` or `test`; `.env.local` is git-ignored and holds the
+  secrets (a non-empty secret in the committed `.env` is refused at start-up). Its names are the
+  canonical `logres.*` ones; `flowcatalyst.*` is only a legacy spelling there, so no `FLOWCATALYST_*` is
+  written.
+- **It exists** (the older, YAML-configured framework): the keys go to `<root>/config/secrets.local.yaml`
+  as before, in the nested YAML shape its examples use, under the `flowcatalyst.*` spellings. Init prints
+  one line saying that the application still uses YAML configuration and that `init --framework` should
+  be run again after it moves to `.env` files (`seroni config from-yaml` converts it). A leftover
+  `config/application.yaml` makes the newer framework refuse to start, so the two layouts do not mix.
 
 Every key is the framework's, checked against its code (`go/flowcatalyst/settings.go`,
-`go/auth/module.go`, `go/database/database.go`), in the nested YAML shape its examples use. The file is
-read by the framework only when `APP_ENV` is `local` or `test` (`go/config/load.go`).
+`go/auth/module.go`, `go/database/database.go`).
 
-| Key | Value | Secret |
-|---|---|---|
-| `flowcatalyst.base-url` | `--api-base-url` (default `http://localhost:8080`) | no |
-| `flowcatalyst.application` | the application code | no |
-| `flowcatalyst.client-id` | the service account's OAuth client id | no |
-| `flowcatalyst.client-secret` | its client secret | yes |
-| `flowcatalyst.receivers.signing-secret` | the service account's signing secret (the platform signs every delivery with it) | yes |
-| `flowcatalyst.receivers.bearer-token` | the service account's webhook token (sent as `Authorization: Bearer` on every delivery) | yes |
-| `auth.issuer` | `--api-base-url` (fcdev's token issuer is its own base URL) | no |
-| `auth.client-id` | the login client's id | no |
-| `auth.public-base-url` | `--app-url` | no |
-| `database.instances.main.url` | `jdbc:postgresql://<host>:<port>/<db>`, the server the platform's database is on | no |
-| `database.instances.main.username` | the application's role | no |
-| `database.instances.main.password` | the role's password | yes |
+| `.env.local` variable | YAML key | Value | Secret |
+|---|---|---|---|
+| `LOGRES_BASE_URL` | `flowcatalyst.base-url` | `--api-base-url` (default `http://localhost:8080`) | no |
+| `LOGRES_APPLICATION` | `flowcatalyst.application` | the application code | no |
+| `LOGRES_CLIENT_ID` | `flowcatalyst.client-id` | the service account's OAuth client id | no |
+| `LOGRES_CLIENT_SECRET` | `flowcatalyst.client-secret` | its client secret | yes |
+| `LOGRES_RECEIVERS_SIGNING_SECRET` | `flowcatalyst.receivers.signing-secret` | the service account's signing secret (the platform signs every delivery with it) | yes |
+| `LOGRES_RECEIVERS_BEARER_TOKEN` | `flowcatalyst.receivers.bearer-token` | the service account's webhook token (sent as `Authorization: Bearer` on every delivery) | yes |
+| `AUTH_ISSUER` | `auth.issuer` | `--api-base-url` (fcdev's token issuer is its own base URL) | no |
+| `AUTH_CLIENT_ID` | `auth.client-id` | the login client's id | no |
+| `AUTH_PUBLIC_BASE_URL` | `auth.public-base-url` | `--app-url` | no |
+| `DATABASE_INSTANCES_MAIN_URL` | `database.instances.main.url` | `jdbc:postgresql://<host>:<port>/<db>`, the server the platform's database is on | no |
+| `DATABASE_INSTANCES_MAIN_USERNAME` | `database.instances.main.username` | the application's role | no |
+| `DATABASE_INSTANCES_MAIN_PASSWORD` | `database.instances.main.password` | the role's password | yes |
 
-Not written: `flowcatalyst.enabled` (the application's `application.yaml` decides, and the same file is
+The `.env.local` lines follow the framework's strict format (contract section 4): a value that is empty
+or made only of letters, digits and `_ - . / : @ % + = ,` is written bare, any other is double-quoted
+with only `\\` and `\"` escaped, and a value with a line break is refused with an error and nothing
+written. Other lines, comments and order stay; a key already in the file is rewritten where it is (a name
+given twice is kept once).
+
+Not written: `flowcatalyst.enabled` / `LOGRES_ENABLED` (the application's own configuration decides, and the same file is
 read under `APP_ENV=test`, where switching the platform on would be a surprise), `auth.client-secret`
 (the login client is PUBLIC, see 1.3), `auth.cookie-keys` (only for the cookie session store),
 `flowcatalyst.subscription-target-base-url` (not a secret; it belongs in `application.yaml`).
@@ -68,16 +88,16 @@ framework read it; the password is its own key so the URL can be printed.
 ### 1.2 Secrets
 
 - Generated at random (the platform's own generators; the role's password 32 random bytes, base64url).
-- Written only to `config/secrets.local.yaml`, mode `0600`, never printed: the output names the keys
+- Written only to that file (`.env.local` or `config/secrets.local.yaml`), mode `0600`, never printed: the output names the keys
   written, not their values.
-- **Before anything is created**, fcdev asks git whether `config/secrets.local.yaml` is ignored in
+- **Before anything is created**, fcdev asks git whether that file is ignored in
   `--root` (`git check-ignore`). Not ignored, or tracked: init refuses and creates nothing, naming the
   line to add to `.gitignore`. `--root` not in a git repository, or no git: a warning, and init goes on.
-- The file is merged, not replaced: other keys, comments and order stay. A secret that had another,
+- The file is merged, not replaced (in either layout): other keys, comments and order stay. A secret that had another,
   non-empty value keeps it in a comment above the key (`# replaced by fcdev init: <old>`), as the
   `.env` writer does, so a value the developer set is never lost.
-- A key written as one dotted key (`flowcatalyst.client-secret: ...` at the top level) is found and
-  rewritten where it is, so the file never holds a key twice.
+- In the YAML layout a key written as one dotted key (`flowcatalyst.client-secret: ...` at the top level)
+  is found and rewritten where it is, so the file never holds a key twice.
 
 ### 1.3 The login client
 
@@ -100,7 +120,7 @@ post-logout redirect URI is registered (decision D3).
 - The role: `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`, owner of the database (so it
   owns the `public` schema's rights to create there; nothing else on the server).
 - Idempotent: the role and the database are created when missing. A role that exists keeps its
-  password when the file's `database.instances.main.password` still logs in as it; otherwise a new
+  password when the file's `DATABASE_INSTANCES_MAIN_PASSWORD` (`database.instances.main.password` in the YAML layout) still logs in as it; otherwise a new
   password is set and written.
 - The service's tests are unchanged: they use the framework's own embedded PostgreSQL (`fwtest`).
 
@@ -111,7 +131,7 @@ refuse: it does the idempotent parts (the login client, the database, the non-se
 the service account's client id, found through its principal) and leaves the three service-account
 secrets in the file as they are, because the platform shows them only when it creates them. With
 `--regenerate-signing-secret` it also regenerates the signing secret and writes it to
-`flowcatalyst.receivers.signing-secret`. The client secret is rotated on the console's OAuth client
+`LOGRES_RECEIVERS_SIGNING_SECRET` (`flowcatalyst.receivers.signing-secret` in the YAML layout). The client secret is rotated on the console's OAuth client
 page, as today. Init says which of the three keys the file still lacks.
 
 ### 1.6 Validation
@@ -166,11 +186,13 @@ migrations and seed, every other database only in the backup (or gone, with `--n
 
 ## 3. Tests
 
-- Unit (`go test -race ./cmd/logres`): the YAML merge (new file, nested and dotted keys, comments kept,
-  replaced secret kept in a comment, mode `0600`), the database name rules, the origin check, the git
-  ignore check against a real temporary repository (ignored, not ignored, tracked, not a repository),
+- Unit (`go test -race ./cmd/logres`): the layout detection and the `.env.local` merge (exact text of a new
+  file, lines kept and keys replaced in place, replaced secret kept in a comment, quoting, a line break
+  refused, every line parsed by a strict reader of the format, mode `0600`), the YAML merge (new file,
+  nested and dotted keys, comments kept, replaced secret kept in a comment, mode `0600`), the database name rules, the origin check, the git
+  ignore check (`.env.local` and the YAML file) against a real temporary repository (ignored, not ignored, tracked, not a repository),
   the tool version parse.
-- Integration (`-tags=integration`): `--framework` against the test server end to end (application,
+- Integration (`-tags=integration`): `--framework` against the test server end to end, in both layouts (application,
   service account, login client, role and database created; the role logs in with the written
   password; a second run reuses the client and keeps the password; nothing printed holds a secret);
   `db upgrade` from a real PostgreSQL 17 cluster to 18 carrying a role, its database and a row, and a
@@ -181,7 +203,9 @@ migrations and seed, every other database only in the backup (or gone, with `--n
 
 **Confirmed by the owner, 2026-12-04: D1 to D8 as written below.**
 
-- **D1. `.env` or the YAML file.** `--framework` writes `config/secrets.local.yaml` **instead of**
+- **D1. `.env` or the YAML file.** (Amended 2026-12-22: the framework now reads `.env` files, so the file is
+  `.env.local`; `config/secrets.local.yaml` stays for an application that still has
+  `config/application.yaml`, section 1.1.) `--framework` writes `config/secrets.local.yaml` **instead of**
   `.env`: one copy of each secret, in the file the framework reads. Without the flag nothing changes
   for the SDKs' users. Alternative: both files.
 - **D2. `flowcatalyst.enabled` is not written** (section 1.1): the developer switches the platform on

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -11,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -60,9 +62,10 @@ import (
 //
 // With --framework (an application on the Seroni framework,
 // docs/fcdev-apps-spec.md) step 6 writes the framework's keys to
-// <root>/config/secrets.local.yaml instead, after provisioning a login client
-// and the application's database (init_framework.go); an existing application
-// is then brought up to date rather than refused.
+// <root>/.env.local instead (<root>/config/secrets.local.yaml for an
+// application that still has config/application.yaml), after provisioning a
+// login client and the application's database (init_framework.go); an
+// existing application is then brought up to date rather than refused.
 //
 // An application that already exists is refused, as before; with
 // --regenerate-signing-secret its service account's signing secret is
@@ -102,29 +105,36 @@ secret and writes the new one: any running copy of the application that
 verifies with the old secret refuses every delivery until it is restarted
 with the new one.
 
---framework is for an application built on the Seroni framework, which
-reads no .env. Run from (or --root at) the application's repository; init
-refuses, before creating anything, unless git ignores
-config/secrets.local.yaml. It writes, instead of .env, into that file (merged,
-secrets never printed): flowcatalyst.base-url, flowcatalyst.application,
-flowcatalyst.client-id, flowcatalyst.client-secret,
-flowcatalyst.receivers.signing-secret, flowcatalyst.receivers.bearer-token,
-auth.issuer, auth.client-id, auth.public-base-url and, unless --no-app-db,
-database.instances.main.url, .username and .password. It provisions a PUBLIC
+--framework is for an application built on the Seroni framework. Run from (or
+--root at) the application's repository; init refuses, before creating
+anything, unless git ignores the file it writes. That file is .env.local in the
+application's root, where the framework reads it when APP_ENV is local or test
+(its .env format is strict: a value with a blank, #, quote or backslash is
+double-quoted, and one with a line break is refused). It holds, merged with
+what is there (secrets never printed), LOGRES_BASE_URL, LOGRES_APPLICATION,
+LOGRES_CLIENT_ID, LOGRES_CLIENT_SECRET, LOGRES_RECEIVERS_SIGNING_SECRET,
+LOGRES_RECEIVERS_BEARER_TOKEN, AUTH_ISSUER, AUTH_CLIENT_ID,
+AUTH_PUBLIC_BASE_URL and, unless --no-app-db, DATABASE_INSTANCES_MAIN_URL,
+DATABASE_INSTANCES_MAIN_USERNAME and DATABASE_INSTANCES_MAIN_PASSWORD. An
+application that still has config/application.yaml is on the older,
+YAML-configured framework: init then writes config/secrets.local.yaml as
+before (flowcatalyst.base-url, flowcatalyst.application, ..., database.instances.main.*),
+says so, and should be run again after the application moves to .env files
+(seroni config from-yaml converts it). It provisions a PUBLIC
 login client with the redirect URI {--app-url}/auth/callback and creates a
 role and database named after the code ('-' as '_') on the server the
 platform's database is on (never in the platform's own database). For an
 application that exists it reuses the login client and the database, keeps a
 password that still logs in, and names the service-account secrets the file
 lacks; --regenerate-signing-secret writes a new signing secret.
-flowcatalyst.enabled is not written.`,
+LOGRES_ENABLED (flowcatalyst.enabled in the YAML layout) is not written.`,
 		RunE: runInit,
 	}
 	cmd.Flags().String("database-url", envStrDefault("FC_DATABASE_URL", ""), "Postgres URL (defaults to local embedded)")
 	cmd.Flags().String("embedded-db-path", envStrDefault("FC_EMBEDDED_DB_PATH", defaultEmbeddedPath()), "embedded Postgres data directory (the app key is read from / persisted beside it, as `fcdev start` does)")
 	addEmbeddedDBPasswordFlag(cmd)
 	cmd.Flags().Bool("yes", false, "non-interactive — fail if any required value is missing from flags")
-	cmd.Flags().String("root", ".", "project root for the .env write (with --framework: the application's repository, holding config/secrets.local.yaml)")
+	cmd.Flags().String("root", ".", "project root for the .env write (with --framework: the application's repository, holding .env.local, or config/secrets.local.yaml when it has config/application.yaml)")
 
 	// admin
 	cmd.Flags().String("admin-email", envStrDefault("FC_BOOTSTRAP_ADMIN_EMAIL", ""), "anchor admin email")
@@ -136,19 +146,19 @@ flowcatalyst.enabled is not written.`,
 	cmd.Flags().String("app-type", "APPLICATION", "application type: APPLICATION or INTEGRATION")
 	cmd.Flags().String("description", "", "application description (optional)")
 	cmd.Flags().String("default-base-url", "", "application's deployed base URL (optional)")
-	cmd.Flags().Bool("regenerate-signing-secret", false, "for an application --code that already exists: replace its service account's signing secret and write the new one to .env (with --framework: to flowcatalyst.receivers.signing-secret) (a running copy of the application verifying with the old secret refuses deliveries until restarted with the new one)")
+	cmd.Flags().Bool("regenerate-signing-secret", false, "for an application --code that already exists: replace its service account's signing secret and write the new one to .env (with --framework: to LOGRES_RECEIVERS_SIGNING_SECRET, or flowcatalyst.receivers.signing-secret in the YAML layout) (a running copy of the application verifying with the old secret refuses deliveries until restarted with the new one)")
 
 	// default client
 	cmd.Flags().String("client-identifier", "default", "default client identifier")
 	cmd.Flags().String("client-name", "Default Client", "default client display name")
 
 	// .env target
-	cmd.Flags().String("api-base-url", "http://localhost:8080", "API base URL written to FLOWCATALYST_BASE_URL (with --framework: flowcatalyst.base-url and auth.issuer)")
+	cmd.Flags().String("api-base-url", "http://localhost:8080", "API base URL written to FLOWCATALYST_BASE_URL (with --framework: LOGRES_BASE_URL and AUTH_ISSUER, or flowcatalyst.base-url and auth.issuer in the YAML layout)")
 
 	// an application on the Seroni framework (docs/fcdev-apps-spec.md)
-	cmd.Flags().Bool("framework", false, "the application is built on the Seroni framework: write the framework's keys to <root>/"+secretsLocalRel+" instead of .env, provision a login client for --app-url and create the application's database (refused unless git ignores the file)")
-	cmd.Flags().String("app-url", "", "with --framework: the application's local origin, e.g. http://localhost:8091 (auth.public-base-url; the login client's redirect URI is {app-url}"+frameworkLoginCallbackPath+")")
-	cmd.Flags().Bool("no-app-db", false, "with --framework: do not create the application's database and role on Logres's PostgreSQL, and write no database.* key")
+	cmd.Flags().Bool("framework", false, "the application is built on the Seroni framework: write the framework's keys to <root>/"+envLocalRel+" (<root>/"+secretsLocalRel+" for an application with config/application.yaml) instead of .env, provision a login client for --app-url and create the application's database (refused unless git ignores the file)")
+	cmd.Flags().String("app-url", "", "with --framework: the application's local origin, e.g. http://localhost:8091 (AUTH_PUBLIC_BASE_URL; the login client's redirect URI is {app-url}"+frameworkLoginCallbackPath+")")
+	cmd.Flags().Bool("no-app-db", false, "with --framework: do not create the application's database and role on Logres's PostgreSQL, and write no database key")
 	return cmd
 }
 
@@ -163,8 +173,13 @@ func runInit(cmd *cobra.Command, _ []string) error {
 	if !framework && (get("app-url") != "" || getBool("no-app-db")) {
 		return errors.New("--app-url and --no-app-db apply only with --framework")
 	}
+	layout := detectFrameworkLayout(get("root"))
 	if framework {
-		warning, err := checkSecretsIgnored(get("root"))
+		if layout == layoutYAML {
+			_, _ = fmt.Fprintf(out, "%s exists: the application still uses YAML configuration, so its keys go to %s. Run `fcdev init --framework` again after it moves to .env files (`seroni config from-yaml` converts it).\n",
+				applicationYAMLRel, secretsLocalRel)
+		}
+		warning, err := checkSecretsIgnored(get("root"), layout.localFileRel())
 		if err != nil {
 			return err
 		}
@@ -279,7 +294,7 @@ func runInit(cmd *cobra.Command, _ []string) error {
 		}
 		fwIn = frameworkInit{
 			regenerate: getBool("regenerate-signing-secret"), embeddedDBPath: get("embedded-db-path"),
-			root: get("root"), apiBaseURL: get("api-base-url"), appOrigin: origin, appDB: appDB,
+			root: get("root"), layout: layout, apiBaseURL: get("api-base-url"), appOrigin: origin, appDB: appDB,
 		}
 	}
 	appRepo := application.NewRepository(pool)
@@ -746,26 +761,114 @@ func promptSecret(in *bufio.Reader, flagValue, question string, yes bool) (strin
 // comment for the key, so a secret the developer set is never lost: the
 // platform cannot show it again.
 func writeEnvUpdates(out io.Writer, path string, updates [][2]string) error {
+	res, err := mergeEnvFile(path, updates, envMergeOpts{
+		secret:       func(key string) bool { return envSecretKeys[key] },
+		sorted:       true,
+		appendHeader: "# FlowCatalyst (added by `fcdev init`)",
+	})
+	if err != nil {
+		return err
+	}
+	if !res.changed {
+		_, _ = fmt.Fprintf(out, "  → %s already current, no update needed\n", path)
+		return nil
+	}
+	_, _ = fmt.Fprintf(out, "  → %s %s\n", path, res.action())
+	for _, kv := range updates {
+		if slices.Contains(res.replaced, kv[0]) {
+			_, _ = fmt.Fprintf(out, "  → %s replaced; its previous value is kept in the comment line above it\n", kv[0])
+		}
+	}
+	return nil
+}
+
+// envMergeOpts says how mergeEnvFile writes.
+type envMergeOpts struct {
+	// secret says which keys keep a replaced, non-empty value in a comment.
+	secret func(key string) bool
+	// sorted appends new keys alphabetically (else in the order given).
+	sorted bool
+	// strict writes the format of the Seroni framework's .env files
+	// (docs/contracts/env-files.md section 4 in the framework repository):
+	// names [A-Z_][A-Z0-9_]*, a value unquoted only when made of safe
+	// characters and double-quoted (only \\ and \" escapes) otherwise, a value
+	// with a line break refused, `export NAME=...` lines recognised, a name
+	// given twice kept once, the file mode 0600. Off, the writer is the
+	// platform's own .env writer: single quotes, no checks.
+	strict bool
+	// newFileHeader starts a file that did not exist or was empty (strict
+	// callers); appendHeader heads the keys appended to any other file.
+	newFileHeader string
+	appendHeader  string
+}
+
+// envMergeResult is what mergeEnvFile did.
+type envMergeResult struct {
+	changed bool
+	created bool
+	// replaced are the secret keys whose old value is kept in a comment.
+	replaced []string
+}
+
+func (r envMergeResult) action() string {
+	if r.created {
+		return "created"
+	}
+	return "updated"
+}
+
+// strictEnvNamePattern is the name rule of the Seroni .env format.
+var strictEnvNamePattern = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
+
+// mergeEnvFile merges updates into the file at path (see writeEnvUpdates and
+// envMergeOpts) and writes it when the content changed. Nothing is written
+// when an update cannot be written in the chosen format.
+func mergeEnvFile(path string, updates [][2]string, opts envMergeOpts) (envMergeResult, error) {
+	var res envMergeResult
+	quote := quoteEnvValue
+	if opts.strict {
+		quote = quoteStrictEnvValue
+		for _, kv := range updates {
+			if !strictEnvNamePattern.MatchString(kv[0]) {
+				return res, fmt.Errorf("%q is not a name an .env file can hold ([A-Z_][A-Z0-9_]*); nothing was written", kv[0])
+			}
+			if strings.ContainsAny(kv[1], "\r\n") {
+				return res, fmt.Errorf("the value of %s has a line break, which an .env file cannot hold; nothing was written to %s", kv[0], path)
+			}
+		}
+	}
 	original, _ := os.ReadFile(path) // missing → empty
 	var lines []string
 	if len(original) > 0 {
 		lines = strings.Split(string(original), "\n")
 	}
 	want := map[string]string{}
+	newValue := map[string]string{}
 	for _, kv := range updates {
-		want[kv[0]] = fmt.Sprintf("%s=%s", kv[0], quoteEnvValue(kv[1]))
+		want[kv[0]] = fmt.Sprintf("%s=%s", kv[0], quote(kv[1]))
+		newValue[kv[0]] = kv[1]
 	}
 	envKey := func(line string) (key, value string, ok bool) {
+		if opts.strict {
+			return parseEnvLine(line)
+		}
 		before, value, ok := strings.Cut(line, "=")
 		key = strings.TrimSpace(before)
-		return key, value, ok && !strings.HasPrefix(key, "#")
+		return key, unquoteEnvValue(value), ok && !strings.HasPrefix(key, "#")
+	}
+	// differs: the line holds a value other than the one to write.
+	differs := func(line, key, old string) bool {
+		if opts.strict {
+			return old != newValue[key]
+		}
+		return line != want[key]
 	}
 
 	// Pass 1: which secrets lose a value that is set and different.
 	replacing := map[string]bool{}
 	for _, line := range lines {
-		if key, value, ok := envKey(line); ok && envSecretKeys[key] && want[key] != "" &&
-			line != want[key] && unquoteEnvValue(value) != "" {
+		if key, value, ok := envKey(line); ok && opts.secret(key) && want[key] != "" &&
+			differs(line, key, value) && value != "" {
 			replacing[key] = true
 		}
 	}
@@ -782,8 +885,16 @@ func writeEnvUpdates(out io.Writer, path string, updates [][2]string) error {
 			next = append(next, line)
 			continue
 		}
+		if opts.strict && seen[key] {
+			continue // a name given twice is kept once
+		}
 		if replacing[key] {
-			next = append(next, envReplacedPrefix+line)
+			kept := line
+			if opts.strict {
+				kept = strings.TrimRight(line, "\r")
+			}
+			next = append(next, envReplacedPrefix+kept)
+			res.replaced = append(res.replaced, key)
 		}
 		next = append(next, want[key])
 		seen[key] = true
@@ -796,40 +907,122 @@ func writeEnvUpdates(out io.Writer, path string, updates [][2]string) error {
 			toAppend = append(toAppend, kv)
 		}
 	}
-	slices.SortStableFunc(toAppend, func(a, b [2]string) int { return strings.Compare(a[0], b[0]) })
+	if opts.sorted {
+		slices.SortStableFunc(toAppend, func(a, b [2]string) int { return strings.Compare(a[0], b[0]) })
+	}
 	if len(toAppend) > 0 {
+		header := opts.appendHeader
+		if len(bytes.TrimSpace(original)) == 0 && opts.newFileHeader != "" {
+			header, lines = opts.newFileHeader, nil
+		}
 		if len(lines) > 0 && lines[len(lines)-1] != "" {
 			lines = append(lines, "")
 		}
-		lines = append(lines, "# FlowCatalyst (added by `fcdev init`)")
+		lines = append(lines, header)
 		for _, kv := range toAppend {
 			lines = append(lines, want[kv[0]])
 		}
 	}
 	content := strings.TrimRight(strings.Join(lines, "\n"), "\n") + "\n"
 	if content == string(original) {
-		_, _ = fmt.Fprintf(out, "  → %s already current, no update needed\n", path)
-		return nil
+		return res, nil
 	}
 	if parent := filepath.Dir(path); parent != "." && parent != "" {
-		if err := os.MkdirAll(parent, 0o755); err != nil {
-			return err
+		if err := os.MkdirAll(parent, 0o755); err != nil { //nolint:gosec // G301: the application's directory, as git checks it out
+			return res, err
 		}
 	}
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil { //nolint:gosec // G703: path is the fcdev-resolved config file path, not external input
-		return err
+		return res, err
 	}
-	action := "updated"
-	if len(original) == 0 {
-		action = "created"
-	}
-	_, _ = fmt.Fprintf(out, "  → %s %s\n", path, action)
-	for _, kv := range updates {
-		if replacing[kv[0]] {
-			_, _ = fmt.Fprintf(out, "  → %s replaced; its previous value is kept in the comment line above it\n", kv[0])
+	if opts.strict {
+		// WriteFile keeps an existing file's mode: a secrets file is the owner's only.
+		if err := os.Chmod(path, 0o600); err != nil {
+			return res, err
 		}
 	}
-	return nil
+	res.changed, res.created = true, len(original) == 0
+	return res, nil
+}
+
+// parseEnvLine reads one line of a strict .env file: its name and value. A
+// comment, a blank line or a line that is not NAME=value is not ok.
+func parseEnvLine(line string) (name, value string, ok bool) {
+	t := strings.TrimLeft(strings.TrimRight(line, "\r"), " \t")
+	if t == "" || t[0] == '#' {
+		return "", "", false
+	}
+	if rest, found := strings.CutPrefix(t, "export"); found && rest != "" && (rest[0] == ' ' || rest[0] == '\t') {
+		t = strings.TrimLeft(rest, " \t")
+	}
+	before, rest, found := strings.Cut(t, "=")
+	name = strings.TrimSpace(before)
+	if !found || !strictEnvNamePattern.MatchString(name) {
+		return "", "", false
+	}
+	rest = strings.TrimLeft(rest, " \t")
+	switch {
+	case strings.HasPrefix(rest, "'"):
+		if end := strings.IndexByte(rest[1:], '\''); end >= 0 {
+			return name, rest[1 : 1+end], true
+		}
+		return name, "", true
+	case strings.HasPrefix(rest, `"`):
+		var b strings.Builder
+		for i := 1; i < len(rest); i++ {
+			switch c := rest[i]; {
+			case c == '"':
+				return name, b.String(), true
+			case c == '\\' && i+1 < len(rest):
+				i++
+				if rest[i] == 'n' {
+					b.WriteByte('\n')
+				} else {
+					b.WriteByte(rest[i])
+				}
+			default:
+				b.WriteByte(c)
+			}
+		}
+		return name, b.String(), true
+	}
+	return name, strings.TrimRight(rest, " \t"), true
+}
+
+// readEnvFileValue is the value of name in the strict .env file at path ("" when the
+// file or the name is missing).
+func readEnvFileValue(path, name string) string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	value := ""
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if n, v, ok := parseEnvLine(line); ok && n == name {
+			value = v
+		}
+	}
+	return value
+}
+
+// strictEnvSafe is the characters a value may be made of unquoted in a strict
+// .env file: no blank, quote, backslash, `#` or shell-special character.
+func strictEnvSafe(r rune) bool {
+	switch {
+	case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		return true
+	}
+	return strings.ContainsRune("_-./:@%+=,", r)
+}
+
+// quoteStrictEnvValue is v as a strict .env value: bare when empty or made of
+// safe characters, else double-quoted with only \\ and \" escaped. A value
+// with a line break is refused before this is called.
+func quoteStrictEnvValue(v string) string {
+	if v == "" || !strings.ContainsFunc(v, func(r rune) bool { return !strictEnvSafe(r) }) {
+		return v
+	}
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v) + `"`
 }
 
 // envReplacedPrefix starts the comment line that keeps a replaced secret.
@@ -842,7 +1035,8 @@ func replacedCommentKey(line string) (string, bool) {
 		return "", false
 	}
 	before, _, ok := strings.Cut(rest, "=")
-	return strings.TrimSpace(before), ok
+	// An `export NAME=...` line (a strict .env file) is kept as it was.
+	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(before), "export ")), ok
 }
 
 func quoteEnvValue(v string) string {
