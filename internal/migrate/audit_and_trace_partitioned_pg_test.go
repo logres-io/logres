@@ -105,3 +105,32 @@ func TestMigration204_AuditAndTraceLogsPartitioned(t *testing.T) {
 	require.NoError(t, p.QueryRow(ctx, `SELECT count(*) FROM aud_logs`).Scan(&audCount))
 	assert.Equal(t, 2, audCount)
 }
+
+// Another running instance may be writing when 204 copies a table. Its row
+// must be in the new table, not dropped with the old one.
+func TestMigration204_KeepsAWriteInProgress(t *testing.T) {
+	ctx := context.Background()
+	p := emptyDB(t, "mig204_inflight")
+	require.NoError(t, migrate.UpTo(ctx, p, 203))
+
+	tx, err := p.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx, `INSERT INTO aud_logs (id, entity_type, entity_id, operation, performed_at) VALUES ('aud_inflight', 'T', '1', 'op', NOW())`)
+	require.NoError(t, err)
+
+	done := make(chan error, 1)
+	go func() { done <- migrate.UpTo(ctx, p, 204) }()
+	require.Eventually(t, func() bool {
+		var waiting bool
+		err := p.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_locks l JOIN pg_class c ON c.oid = l.relation
+			WHERE NOT l.granted AND c.relname = 'aud_logs')`).Scan(&waiting)
+		return err == nil && waiting
+	}, 4*time.Second, 10*time.Millisecond, "the migration waits for the open transaction")
+	require.NoError(t, tx.Commit(ctx))
+	require.NoError(t, <-done)
+
+	var n int
+	require.NoError(t, p.QueryRow(ctx, `SELECT count(*) FROM aud_logs WHERE id = 'aud_inflight'`).Scan(&n))
+	assert.Equal(t, 1, n)
+}

@@ -1,51 +1,23 @@
-package migrate
+//go:build integration
 
-// Drop-in migration safety — proves that booting the Go schema runner against
-// an already-migrated database does NOT re-run the destructive partition
-// migrations (019/022, which DROP and recreate the messaging tables). Uses a
-// real embedded Postgres, so it is gated behind FC_MIGRATE_PG_TEST=1 to stay
-// out of the DB-free unit suite (and out of CI unless explicitly enabled). The
-// embedded Postgres binary downloads once per machine on first run.
-//
-//	FC_MIGRATE_PG_TEST=1 go test ./internal/migrate/ -run TestDropInSafety -v
+package migrate_test
 
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
-	"time"
 
-	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
+
+	"github.com/logres-io/logres/internal/migrate"
 )
 
+// Booting the schema runner against an already-migrated database must NOT re-run
+// the destructive partition migrations (019/022, which DROP and recreate the
+// messaging tables).
 func TestDropInSafety(t *testing.T) {
-	if os.Getenv("FC_MIGRATE_PG_TEST") == "" {
-		t.Skip("set FC_MIGRATE_PG_TEST=1 to run the embedded-Postgres drop-in safety test")
-	}
 	ctx := context.Background()
-
-	const port = 15433
-	pg := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().
-		Port(port).
-		DataPath(filepath.Join(t.TempDir(), "data")).
-		RuntimePath(filepath.Join(t.TempDir(), "runtime")).
-		Username("postgres").Password("postgres").Database("flowcatalyst").
-		StartTimeout(90 * time.Second))
-	if err := pg.Start(); err != nil {
-		t.Fatalf("start embedded pg: %v", err)
-	}
-	defer func() { _ = pg.Stop() }()
-
-	pool, err := pgxpool.New(ctx, fmt.Sprintf(
-		"postgresql://postgres:postgres@localhost:%d/flowcatalyst?sslmode=disable", port))
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer pool.Close()
+	pool := emptyDB(t, "dropin_safety")
 
 	mustExec := func(sql string, args ...any) {
 		t.Helper()
@@ -64,7 +36,7 @@ func TestDropInSafety(t *testing.T) {
 
 	// Fresh migrate → full schema + goose ledger. Then drop a sentinel into a
 	// table migration 019 would DROP CASCADE if it ever re-ran.
-	if err := Run(ctx, pool); err != nil {
+	if err := migrate.Run(ctx, pool); err != nil {
 		t.Fatalf("initial migrate: %v", err)
 	}
 	mustExec(`INSERT INTO msg_events (id, type, source, time) VALUES ('SENTINEL','test','test',NOW())`)
@@ -81,7 +53,7 @@ func TestDropInSafety(t *testing.T) {
 		duration_ms INTEGER, checksum TEXT)`)
 	// The previous platform had applied everything this binary ships (the
 	// database is fully migrated), so its tracker lists every shipped version.
-	shipped, err := shippedVersions()
+	shipped, err := migrate.ShippedVersions()
 	if err != nil {
 		t.Fatalf("shipped versions: %v", err)
 	}
@@ -90,7 +62,7 @@ func TestDropInSafety(t *testing.T) {
 			fmt.Sprintf("%03d_rust_migration", v))
 	}
 
-	if err := Run(ctx, pool); err != nil {
+	if err := migrate.Run(ctx, pool); err != nil {
 		t.Fatalf("scenario A re-migrate: %v", err)
 	}
 	if got := sentinelCount(); got != 1 {
@@ -115,7 +87,7 @@ func TestDropInSafety(t *testing.T) {
 	//    tnt_clients fallback must baseline so nothing re-runs. ─────────────
 	mustExec(`DROP TABLE _schema_migrations`)
 	mustExec(`DROP TABLE goose_db_version`)
-	if err := Run(ctx, pool); err != nil {
+	if err := migrate.Run(ctx, pool); err != nil {
 		t.Fatalf("scenario B re-migrate: %v", err)
 	}
 	if got := sentinelCount(); got != 1 {
@@ -126,7 +98,7 @@ func TestDropInSafety(t *testing.T) {
 	// ── Scenario C: goose already tracks the database, and another
 	//    implementation's tracker has advanced past goose's ledger. The legacy
 	//    tracker must not add rows: goose's ledger is the only truth. ───────
-	if err := Run(ctx, pool); err != nil {
+	if err := migrate.Run(ctx, pool); err != nil {
 		t.Fatalf("scenario C re-migrate: %v", err)
 	}
 	mustExec(`DELETE FROM goose_db_version WHERE version_id > 30`)
@@ -140,7 +112,7 @@ func TestDropInSafety(t *testing.T) {
 	}
 	db := stdlib.OpenDBFromPool(pool)
 	defer db.Close()
-	if err := bootstrap(ctx, db); err != nil {
+	if err := migrate.Bootstrap(ctx, db); err != nil {
 		t.Fatalf("scenario C bootstrap: %v", err)
 	}
 	var late int

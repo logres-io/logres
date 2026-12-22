@@ -3,16 +3,23 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/processmanager"
+	"github.com/logres-io/logres/internal/platform/processmanager/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/platform/shared/sdk"
 )
 
 // State bundles dependencies for the Process Manager HTTP routes.
@@ -20,6 +27,9 @@ type State struct {
 	Repo        *processmanager.Repository
 	Coordinator *processmanager.Coordinator
 	Apps        *application.Repository
+	// Guard decides whose service accounts a manager's jobs may be signed by.
+	Guard operations.Guard
+	UoW   *usecasepgx.UnitOfWork
 }
 
 // RegisterRoutes mounts the Process Manager, Scenario, Binding, and Instance endpoints.
@@ -54,20 +64,6 @@ func decodeProcessJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	return json.NewDecoder(r.Body).Decode(dst)
 }
 
-func (s *State) requireApplicationAccess(r *http.Request, ac *auth.AuthContext, appID, appCode string) (string, string, bool) {
-	if appID == "" && s.Apps != nil && appCode != "" {
-		if app, err := s.Apps.FindByCode(r.Context(), appCode); err == nil && app != nil {
-			appID = string(app.ID)
-		}
-	}
-	if ac.IsApplicationScoped() {
-		if appID == "" || !ac.CanAccessApplication(appID) {
-			return "", "", false
-		}
-	}
-	return appID, appCode, true
-}
-
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -76,6 +72,19 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeErr(w http.ResponseWriter, status int, code, msg string) {
 	writeJSON(w, status, map[string]string{"code": code, "message": msg})
+}
+
+// writeUseCaseErr writes an operation's error in this API's envelope. A 500's
+// cause is logged, not answered.
+func writeUseCaseErr(w http.ResponseWriter, err error) {
+	status := httperror.Status(err)
+	uc, ok := httperror.As(err)
+	if status >= http.StatusInternalServerError || !ok {
+		slog.Error("process manager request failed", "err", err)
+		writeErr(w, status, "INTERNAL", "Internal server error")
+		return
+	}
+	writeErr(w, status, uc.Code, uc.Message)
 }
 
 func (s *State) listScenarios(w http.ResponseWriter, r *http.Request) {
@@ -95,54 +104,28 @@ func (s *State) listScenarios(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-type upsertScenarioReq struct {
-	Code                 string   `json:"code"`
-	ApplicationID        string   `json:"applicationId,omitempty"`
-	ApplicationCode      string   `json:"applicationCode,omitempty"`
-	Name                 string   `json:"name"`
-	Description          *string  `json:"description,omitempty"`
-	InputEventTypes      []string `json:"inputEventTypes"`
-	AllowedDispatchCodes []string `json:"allowedDispatchCodes"`
-	DefaultManagerCode   *string  `json:"defaultManagerCode,omitempty"`
-}
-
 func (s *State) upsertScenario(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
 	if err := auth.CanWriteProcesses(ac); err != nil {
 		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
 		return
 	}
-	var req upsertScenarioReq
+	var req operations.ScenarioInput
 	if err := decodeProcessJSON(w, r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
 		return
 	}
-	appID := req.ApplicationID
-	appCode := req.ApplicationCode
-	if appCode == "" {
-		appCode = strings.SplitN(req.Code, ":", 2)[0]
-	}
-	var allowed bool
-	appID, appCode, allowed = s.requireApplicationAccess(r, ac, appID, appCode)
-	if !allowed {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to application "+appCode)
-		return
-	}
-	sc, err := processmanager.NewScenario(req.Code, appID, appCode, req.Name)
+	saved, err := s.saveScenarios(r, processmanager.SourceAPI, []operations.ScenarioInput{req})
 	if err != nil {
-		writeErr(w, http.StatusBadRequest, "INVALID_SCENARIO", err.Error())
+		writeUseCaseErr(w, err)
 		return
 	}
-	sc.Description = req.Description
-	sc.InputEventTypes = req.InputEventTypes
-	sc.AllowedDispatchCodes = req.AllowedDispatchCodes
-	sc.DefaultManagerCode = req.DefaultManagerCode
-	sc.Source = processmanager.SourceAPI
-	if err := s.Repo.UpsertScenario(r.Context(), sc); err != nil {
-		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, sc)
+	writeJSON(w, http.StatusOK, saved[0])
+}
+
+func (s *State) saveScenarios(r *http.Request, source processmanager.Source, in []operations.ScenarioInput) ([]processmanager.Scenario, error) {
+	return usecaseop.RunTx(r.Context(), s.UoW, operations.SaveScenarios(s.Repo, s.Guard),
+		operations.SaveScenariosCommand{Source: source, Scenarios: in}, auth.NewExecutionContext(r.Context()))
 }
 
 func (s *State) syncAppScenarios(w http.ResponseWriter, r *http.Request) {
@@ -153,34 +136,31 @@ func (s *State) syncAppScenarios(w http.ResponseWriter, r *http.Request) {
 	}
 	appCode := chi.URLParam(r, "appCode")
 	var body struct {
-		Scenarios []upsertScenarioReq `json:"scenarios"`
+		Scenarios []operations.ScenarioInput `json:"scenarios"`
 	}
 	if err := decodeProcessJSON(w, r, &body); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
 		return
 	}
-	appID, _, allowed := s.requireApplicationAccess(r, ac, "", appCode)
-	if !allowed {
+	// Checked here too, for a sync of no scenarios.
+	if ok, err := sdk.NewAppScope(s.Apps).CanAccessCode(r.Context(), ac, appCode); err != nil {
+		writeUseCaseErr(w, err)
+		return
+	} else if !ok {
 		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to application "+appCode)
 		return
 	}
-	synced := make([]processmanager.Scenario, 0, len(body.Scenarios))
-	for _, item := range body.Scenarios {
-		sc, err := processmanager.NewScenario(item.Code, appID, appCode, item.Name)
-		if err != nil {
-			writeErr(w, http.StatusBadRequest, "INVALID_SCENARIO", err.Error())
+	for i := range body.Scenarios {
+		if processmanager.CodeApplication(body.Scenarios[i].Code) != appCode {
+			writeErr(w, http.StatusBadRequest, "INVALID_SCENARIO", "scenario code prefix must match owning application code")
 			return
 		}
-		sc.Description = item.Description
-		sc.InputEventTypes = item.InputEventTypes
-		sc.AllowedDispatchCodes = item.AllowedDispatchCodes
-		sc.DefaultManagerCode = item.DefaultManagerCode
-		sc.Source = processmanager.SourceCode
-		if err := s.Repo.UpsertScenario(r.Context(), sc); err != nil {
-			writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
-			return
-		}
-		synced = append(synced, *sc)
+		body.Scenarios[i].ApplicationID, body.Scenarios[i].ApplicationCode = "", appCode
+	}
+	synced, err := s.saveScenarios(r, processmanager.SourceCode, body.Scenarios)
+	if err != nil {
+		writeUseCaseErr(w, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"synced": len(synced), "items": synced})
 }
@@ -276,113 +256,23 @@ func (s *State) listManagers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-type registerManagerReq struct {
-	ApplicationID   string                      `json:"applicationId,omitempty"`
-	ApplicationCode string                      `json:"applicationCode,omitempty"`
-	ApplicationType string                      `json:"applicationType,omitempty"`
-	ExecutorKind    processmanager.ExecutorKind `json:"executorKind"`
-	ScopedClientIDs []string                    `json:"scopedClientIds,omitempty"`
-	EndpointPath    *string                     `json:"endpointPath,omitempty"`
-	ConnectionCode  *string                     `json:"connectionCode,omitempty"`
-	Graph           processmanager.Graph        `json:"graph"`
-}
-
 func (s *State) registerManager(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
 	if err := auth.CanWriteProcesses(ac); err != nil {
 		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
 		return
 	}
-	var req registerManagerReq
+	var req operations.RegisterManagerCommand
 	if err := decodeProcessJSON(w, r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
 		return
 	}
-	req.Graph.Normalize()
-	if err := req.Graph.Validate(); err != nil {
-		writeErr(w, http.StatusBadRequest, "INVALID_GRAPH", err.Error())
-		return
-	}
-	appCode := req.ApplicationCode
-	if appCode == "" {
-		appCode = strings.SplitN(req.Graph.Code, ":", 2)[0]
-	}
-	appID := req.ApplicationID
-	appType := req.ApplicationType
-	if appID == "" && s.Apps != nil {
-		if app, err := s.Apps.FindByCode(r.Context(), appCode); err == nil && app != nil {
-			appID = string(app.ID)
-			if appType == "" {
-				appType = string(app.Type)
-			}
-		}
-	}
-	if ac.IsApplicationScoped() && (appID == "" || !ac.CanAccessApplication(appID)) {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to application "+appCode)
-		return
-	}
-	if req.Graph.Availability == processmanager.AvailabilityGlobal && !ac.IsAnchor() {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", "GLOBAL availability requires anchor access")
-		return
-	}
-	for _, cid := range req.ScopedClientIDs {
-		if !ac.CanAccessClient(cid) {
-			writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to client "+cid)
-			return
-		}
-	}
-	if appType == "" {
-		appType = "APPLICATION"
-	}
-	if req.Graph.ScenarioCode != "" {
-		sc, err := s.Repo.FindScenarioByCode(r.Context(), req.Graph.ScenarioCode)
-		if err != nil {
-			writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
-			return
-		}
-		if sc != nil {
-			if err := req.Graph.ValidateAgainstScenario(*sc, appCode); err != nil {
-				writeErr(w, http.StatusBadRequest, "SCENARIO_CONTRACT_VIOLATION", err.Error())
-				return
-			}
-		}
-	}
-	execKind := req.ExecutorKind
-	if execKind == "" {
-		execKind = processmanager.ExecutorDeclarative
-	}
-	mgr := &processmanager.Manager{
-		Code:            req.Graph.Code,
-		ApplicationID:   appID,
-		ApplicationCode: appCode,
-		ApplicationType: appType,
-		Availability:    req.Graph.Availability,
-		ScopedClientIDs: req.ScopedClientIDs,
-		ExecutorKind:    execKind,
-		EndpointPath:    req.EndpointPath,
-		ConnectionCode:  req.ConnectionCode,
-		Name:            req.Graph.Name,
-	}
-	tx, err := s.Repo.Pool().Begin(r.Context())
+	res, err := usecaseop.RunTx(r.Context(), s.UoW, operations.RegisterManager(s.Repo, s.Guard), req, auth.NewExecutionContext(r.Context()))
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
+		writeUseCaseErr(w, err)
 		return
 	}
-	defer func() { _ = tx.Rollback(r.Context()) }()
-	ver, err := s.Repo.RegisterManagerVersionTx(r.Context(), tx, mgr, req.Graph, nil)
-	if err != nil {
-		writeErr(w, http.StatusBadRequest, "REGISTER_FAILED", err.Error())
-		return
-	}
-	if err := processmanager.SyncProcessCatalogTx(r.Context(), tx, *mgr, *ver); err != nil {
-		writeErr(w, http.StatusInternalServerError, "CATALOG_SYNC_FAILED", err.Error())
-		return
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]any{"manager": mgr, "version": ver})
+	writeJSON(w, http.StatusCreated, res)
 }
 
 func (s *State) listInstances(w http.ResponseWriter, r *http.Request) {
@@ -520,6 +410,26 @@ func (s *State) cancelInstance(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// mayPublish is who may hand a process manager an event directly: the event
+// has the effects of a published one (the jobs it leads to are signed by the
+// platform), so the caller must be one who could publish it. Writing process
+// definitions does not include that; an anchor's process permission does.
+func (s *State) mayPublish(ctx context.Context, ac *auth.AuthContext, eventType string) error {
+	if !ac.IsAnchor() {
+		if err := auth.CanWritePermission(ac, "platform:messaging:batch:events-write"); err != nil {
+			return err
+		}
+	}
+	ok, err := sdk.NewAppScope(s.Apps).CanAccessCode(ctx, ac, sdk.FirstSegment(eventType))
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return httperror.Forbidden("no access to the application of event type " + eventType)
+	}
+	return nil
+}
+
 func (s *State) deliverEvent(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
 	if err := auth.CanWriteProcesses(ac); err != nil {
@@ -527,7 +437,7 @@ func (s *State) deliverEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var ev processmanager.IncomingEvent
-	if err := json.NewDecoder(r.Body).Decode(&ev); err != nil {
+	if err := decodeProcessJSON(w, r, &ev); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
 		return
 	}
@@ -535,9 +445,11 @@ func (s *State) deliverEvent(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to client")
 		return
 	}
-	if ev.ActorID == "" {
-		ev.ActorID = ac.PrincipalID
+	if err := s.mayPublish(r.Context(), ac, ev.EventType); err != nil {
+		writeUseCaseErr(w, err)
+		return
 	}
+	ev.ActorID = ac.PrincipalID
 	res, err := s.Coordinator.HandleEvent(r.Context(), ev)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "DELIVER_FAILED", err.Error())

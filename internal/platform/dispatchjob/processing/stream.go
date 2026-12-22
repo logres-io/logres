@@ -119,10 +119,19 @@ func (h *Handler) serveStream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Past expiry (subscription maxAgeSeconds): drop without delivering and
-	// without writing to Postgres.
-	if job.ExpiresAt != nil && !now.Before(*job.ExpiresAt) {
+	// without writing to Postgres. Time held does not count, as above.
+	expiresAt := job.ExpiresAt
+	if h.repo != nil {
+		var err error
+		if expiresAt, err = h.repo.ExpiresAt(ctx, job, now); err != nil {
+			slog.Error("dispatch stream-process: expiry check failed", "job_id", jobID, "err", err)
+			unavailable(w, "expiry check failed")
+			return
+		}
+	}
+	if expiresAt != nil && !now.Before(*expiresAt) {
 		streamdispatch.ObserveExpired()
-		slog.Info("stream dispatch expired", "job_id", jobID, "expires_at", job.ExpiresAt)
+		slog.Info("stream dispatch expired", "job_id", jobID, "expires_at", expiresAt)
 		writeJSON(w, http.StatusOK, processResponse{Ack: true, Message: "expired"})
 		return
 	}

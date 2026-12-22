@@ -82,18 +82,21 @@ func (s *State) desired(ctx context.Context, in *desiredInput) (*desiredOutput, 
 		}
 		wakeIn := min(reRender, remaining)
 		var wake <-chan struct{}
+		forget := func() {}
 		if s.Listener != nil {
-			wake = s.Listener.Wait(in.Pool)
+			wake, forget = s.Listener.Wait(in.Pool)
 		}
 		timer := time.NewTimer(wakeIn)
 		select {
 		case <-ctx.Done(): // caller gone (timeout, disconnect, or server shutdown)
 			timer.Stop()
+			forget()
 			return nil, ctx.Err()
 		case <-timer.C: // re-render interval elapsed; try again
 		case <-wake: // NOTIFY fng_desired for this pool
 			timer.Stop()
 		}
+		forget()
 	}
 }
 

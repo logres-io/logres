@@ -25,6 +25,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/platform/shared/sdk"
 )
 
 const (
@@ -515,6 +516,17 @@ func (s *State) resend(ctx context.Context, in *resendInput) (*apicommon.Out[Res
 	if p == nil {
 		return nil, httperror.NotFound("Invitation", in.ID)
 	}
+	// The emailed link reaches only the invitee; a returned one signs the
+	// caller in as them.
+	if returnLink {
+		const action = "return the invitation link of"
+		if p.AllApplications && ac.IsApplicationScoped() {
+			return nil, otherAccess(action)
+		}
+		if err := s.requireOwnInvitee(ctx, ac, p, action); err != nil {
+			return nil, err
+		}
+	}
 	link, sent := s.deliver(ctx, p, send, returnLink, redirect)
 	// A resend that delivered nothing is an error, never a silent success: the
 	// administrator would believe the invitee has a fresh link.
@@ -544,6 +556,17 @@ func (s *State) revoke(ctx context.Context, in *userInput) (*apicommon.Empty, er
 	}
 	if inv == nil {
 		return nil, httperror.NotFound("Invitation", in.ID)
+	}
+	p, err := s.Principals.FindByID(ctx, ids.PrincipalID(in.ID))
+	if err != nil {
+		return nil, usecase.Internal("REPO", "find_by_id failed", err)
+	}
+	if p == nil {
+		return nil, httperror.NotFound("Invitation", in.ID)
+	}
+	// The whole user is deactivated, not only their place in this application.
+	if err := s.requireOwnInvitee(ctx, ac, p, "revoke the invitation of"); err != nil {
+		return nil, err
 	}
 	// Deactivate first: a passwordless active user can ask for a fresh
 	// set-password link at the login page, so deleting the link alone would not
@@ -590,3 +613,33 @@ func ownRoles(appCode string, names []string) []string {
 
 func boolDefaultTrue(b *bool) bool { return b == nil || *b }
 func boolOrFalse(b *bool) bool     { return b != nil && *b }
+
+func otherAccess(action string) error {
+	return usecase.Authorization("INVITEE_HAS_OTHER_ACCESS",
+		"cannot "+action+" a user who also has access to applications you cannot administer")
+}
+
+// requireOwnInvitee refuses, 403 INVITEE_HAS_OTHER_ACCESS, an action on the
+// user's whole account when the user also has roles in, or access to, an
+// application the caller cannot act for; and, as every takeover of an
+// account's credentials does, one whose platform permissions exceed the
+// caller's (403 ROLE_ABOVE_CALLER).
+func (s *State) requireOwnInvitee(ctx context.Context, ac *auth.AuthContext, p *principal.Principal, action string) error {
+	refused := otherAccess(action)
+	for _, id := range p.AccessibleApplicationIDs {
+		if !ac.CanAccessApplication(string(id)) {
+			return refused
+		}
+	}
+	apps := sdk.NewAppScope(s.Apps)
+	for _, ra := range p.Roles {
+		ok, err := apps.CanAccessCode(ctx, ac, sdk.FirstSegment(ra.Role.String()))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return refused
+		}
+	}
+	return operations.RequireTargetRolesWithinCaller(ctx, s.Roles, p)
+}

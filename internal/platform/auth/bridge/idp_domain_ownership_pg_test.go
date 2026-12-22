@@ -60,6 +60,7 @@ func (f *oidcTestFixture) mapDomain(t *testing.T, domain, idpID string, tenant *
 		edmops.CreateMapping(emaildomainmapping.NewRepository(testpg.Pool(t)), identityprovider.NewRepository(testpg.Pool(t))),
 		edmops.CreateCommand{
 			EmailDomain: domain, IdentityProviderID: idpID, ScopeType: "ANCHOR", RequiredOIDCTenantID: tenant,
+			AutoCreateUsers: true,
 		}, testpg.TestEC())
 	require.NoError(t, err)
 }

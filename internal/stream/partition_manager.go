@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/logres-io/logres/internal/sqlc/dbq"
@@ -70,6 +71,26 @@ type PayloadExpirer interface {
 // retention, so a payload object is kept for the retention plus 35 days
 // (payloadstore.ExpirySlackDays, and the S3 lifecycle rule's figure).
 const PayloadExpirySlackDays = 35
+
+// partitionLockTimeout bounds how long creating or dropping a partition waits
+// for its lock on the parent table. That lock is exclusive, so while the DDL
+// waits for one long read (a dump, a wide console search) every later insert
+// and claim on the table queues behind it. Giving up is harmless: partitions
+// are made months ahead, and the next pass tries again. A var only so tests can
+// shorten it.
+var partitionLockTimeout = 3 * time.Second
+
+// execDDL runs one partition statement under partitionLockTimeout.
+func (m *PartitionManager) execDDL(ctx context.Context, sql string) error {
+	return pgx.BeginFunc(ctx, m.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('lock_timeout', $1, true)`,
+			strconv.FormatInt(partitionLockTimeout.Milliseconds(), 10)+"ms"); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, sql)
+		return err
+	})
+}
 
 // PartitionManagerConfig tunes the manager (months forward / retention days /
 // tick interval), plus a shorter retention for the scheduled-job history
@@ -479,7 +500,7 @@ func (m *PartitionManager) ensureForward(ctx context.Context, parent string, now
 		start := monthStart(now, offset)
 		end := monthStart(now, offset+1)
 		name := fmt.Sprintf("%s_%s", parent, start.Format("2006_01"))
-		_, err := m.pool.Exec(ctx, fmt.Sprintf(
+		err := m.execDDL(ctx, fmt.Sprintf(
 			`CREATE TABLE IF NOT EXISTS %s PARTITION OF %s FOR VALUES FROM ('%s') TO ('%s')`,
 			pgQuoteIdent(name), pgQuoteIdent(parent),
 			start.Format("2006-01-02"), end.Format("2006-01-02")))
@@ -504,7 +525,7 @@ func (m *PartitionManager) ensureBack(ctx context.Context, parent string, now ti
 			continue // dropOld would drop it
 		}
 		name := fmt.Sprintf("%s_%s", parent, start.Format("2006_01"))
-		_, err := m.pool.Exec(ctx, fmt.Sprintf(
+		err := m.execDDL(ctx, fmt.Sprintf(
 			`CREATE TABLE IF NOT EXISTS %s PARTITION OF %s FOR VALUES FROM ('%s') TO ('%s')`,
 			pgQuoteIdent(name), pgQuoteIdent(parent),
 			start.Format("2006-01-02"), end.Format("2006-01-02")))
@@ -552,7 +573,7 @@ func (m *PartitionManager) dropOld(ctx context.Context, parent string, now time.
 			continue // not a YYYY_MM monthly partition (e.g. a default) — leave it
 		}
 		if !end.After(cutoff) { // end <= cutoff
-			if _, err := m.pool.Exec(ctx, fmt.Sprintf(`DROP TABLE IF EXISTS %s`, pgQuoteIdent(name))); err != nil {
+			if err := m.execDDL(ctx, fmt.Sprintf(`DROP TABLE IF EXISTS %s`, pgQuoteIdent(name))); err != nil {
 				slog.Warn("partition manager: drop failed", "partition", name, "err", err)
 				dropErrs = append(dropErrs, fmt.Errorf("drop partition %s: %w", name, err))
 				continue

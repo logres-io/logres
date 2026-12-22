@@ -74,9 +74,13 @@ func newResourceFixture(t *testing.T, client *auth.OAuthClient) *resourceFixture
 		principalops.AssignRolesCommand{UserID: userEv.UserID, Roles: []string{shopEv.Name, otherEv.Name}}, testpg.TestEC())
 	require.NoError(t, err)
 
+	principalID := string(userEv.UserID)
 	if client.PrincipalID != nil {
-		id := string(userEv.UserID)
-		client.PrincipalID = &id
+		principalID = newServicePrincipal(t)
+		client.PrincipalID = &principalID
+		_, err = pool.Exec(t.Context(), `INSERT INTO iam_principal_roles (principal_id, role_name, assignment_source)
+			SELECT $1, unnest($2::text[]), 'ADMIN_ASSIGNED'`, principalID, []string{shopEv.Name, otherEv.Name})
+		require.NoError(t, err)
 	}
 	codes := grantstore.NewAuthorizationCodeRepository(pool)
 	key := base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
@@ -119,7 +123,7 @@ func newResourceFixture(t *testing.T, client *auth.OAuthClient) *resourceFixture
 	if client.ClientType == auth.OAuthClientConfidential {
 		client.SetSecretRef(encrypted(t, s, "s3cr3t"))
 	}
-	return &resourceFixture{s: s, principal: string(userEv.UserID), shopRole: shopRole, codes: codes}
+	return &resourceFixture{s: s, principal: principalID, shopRole: shopRole, codes: codes}
 }
 
 func tokenOf(t *testing.T, rr *httptest.ResponseRecorder) (map[string]any, map[string]any) {

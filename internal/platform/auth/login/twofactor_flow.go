@@ -103,13 +103,13 @@ type MFAService interface {
 
 // TokenIssuer mints and parses the between-step tokens (mfatoken.Issuer).
 type TokenIssuer interface {
-	Mint(subject string, purpose mfatoken.Purpose, ttl time.Duration) (string, error)
+	MintBound(subject string, purpose mfatoken.Purpose, ttl time.Duration, passwordHash *string) (string, error)
 	Parse(token string, want mfatoken.Purpose) (*mfatoken.Claims, error)
 }
 
 // DomainPolicy resolves a domain's 2FA stance (twofa.Policy).
 type DomainPolicy interface {
-	Evaluate(ctx context.Context, email string) twofa.Eval
+	Evaluate(ctx context.Context, email string) (twofa.Eval, error)
 }
 
 // PrincipalFinder loads the principal a token or a session names.
@@ -160,8 +160,8 @@ var (
 	ErrSessionNotIssued = errors.New("login: session not issued")
 )
 
-// PasswordChangeRequiredError is returned by TwoFactor.Verify when the user
-// passed their second factor but must change their administrator-reset
+// PasswordChangeRequiredError is returned by TwoFactor.Verify and
+// CompleteEnrollment when the user passed their second factor but must change their administrator-reset
 // password before a session is issued. Token is a short-lived
 // PurposePasswordChangeAfterMFA token for POST /auth/change-required-password.
 type PasswordChangeRequiredError struct {
@@ -231,7 +231,7 @@ func (t *TwoFactor) Decide(r *http.Request, p *principal.Principal) (Decision, e
 				}
 			}
 		}
-		tok, err := t.Tokens.Mint(string(p.ID), mfatoken.PurposePending, t.PendingTTL())
+		tok, err := t.Tokens.MintBound(string(p.ID), mfatoken.PurposePending, t.PendingTTL(), passwordHashOf(p))
 		if err != nil {
 			return Decision{}, err
 		}
@@ -240,7 +240,7 @@ func (t *TwoFactor) Decide(r *http.Request, p *principal.Principal) (Decision, e
 	if !ev.Requires2FA() {
 		return Decision{}, nil
 	}
-	tok, err := t.Tokens.Mint(string(p.ID), mfatoken.PurposeEnroll, t.EnrollTTL())
+	tok, err := t.Tokens.MintBound(string(p.ID), mfatoken.PurposeEnroll, t.EnrollTTL(), passwordHashOf(p))
 	if err != nil {
 		return Decision{}, err
 	}
@@ -327,12 +327,8 @@ func (t *TwoFactor) Verify(w http.ResponseWriter, r *http.Request, token, method
 	// If an administrator reset the user's password, hold off issuing a session
 	// (or trusting this device, since changing the password revokes all trusted
 	// devices) until they choose a new password.
-	if p.UserIdentity != nil && p.UserIdentity.PasswordChangeRequired {
-		tok, err := t.Tokens.Mint(string(p.ID), mfatoken.PurposePasswordChangeAfterMFA, t.PendingTTL())
-		if err != nil {
-			return nil, ErrSessionNotIssued
-		}
-		return p, &PasswordChangeRequiredError{Token: tok}
+	if err := t.holdForPasswordChange(p); err != nil {
+		return p, err
 	}
 	if rememberDevice {
 		t.rememberDevice(w, r, p)
@@ -341,6 +337,20 @@ func (t *TwoFactor) Verify(w http.ResponseWriter, r *http.Request, token, method
 		return nil, err
 	}
 	return p, nil
+}
+
+// holdForPasswordChange is the refusal of a sign-in that passed its factor but
+// still owes a forced password change: a *PasswordChangeRequiredError carrying
+// the token for the next step, or nil when nothing is owed.
+func (t *TwoFactor) holdForPasswordChange(p *principal.Principal) error {
+	if p.UserIdentity == nil || !p.UserIdentity.PasswordChangeRequired {
+		return nil
+	}
+	tok, err := t.Tokens.MintBound(string(p.ID), mfatoken.PurposePasswordChangeAfterMFA, t.PendingTTL(), passwordHashOf(p))
+	if err != nil {
+		return ErrSessionNotIssued
+	}
+	return &PasswordChangeRequiredError{Token: tok}
 }
 
 // SendChallengeEmail emails a sign-in code to the pending token's user, when
@@ -406,7 +416,8 @@ func (t *TwoFactor) BeginEnrollment(ctx context.Context, token string, method mf
 // CompleteEnrollment confirms the factor begun with the enroll token and, when
 // the code matches, completes the sign-in (the session cookie set on w, the
 // success recorded). It returns the user and the first recovery codes, shown
-// once (nil for an email factor).
+// once (nil for an email factor). A user who owes a forced password change gets
+// a *PasswordChangeRequiredError instead of a session, as from Verify.
 func (t *TwoFactor) CompleteEnrollment(w http.ResponseWriter, r *http.Request, token string, method mfa.MethodType, code string) (*principal.Principal, []string, error) {
 	ctx := r.Context()
 	en, err := t.PendingEnrollment(ctx, token)
@@ -425,6 +436,11 @@ func (t *TwoFactor) CompleteEnrollment(w http.ResponseWriter, r *http.Request, t
 			recordLoginAttempt(ctx, t.Attempts, loginattempt.OutcomeFailure, email, ids.StringPtr(&en.Principal.ID), ip, "Invalid 2FA enrolment code")
 		}
 		return nil, nil, err
+	}
+	// No recovery codes on this path: they are shown once, with a session. The
+	// user generates them after signing in.
+	if err := t.holdForPasswordChange(en.Principal); err != nil {
+		return en.Principal, nil, err
 	}
 	codes := t.ensureRecoveryCodes(ctx, en.Principal)
 	if err := t.issueSession(w, r, en.Principal); err != nil {
@@ -466,7 +482,10 @@ func issueSession(w http.ResponseWriter, r *http.Request, minter SessionMinter, 
 
 // usable is p's usable factor types and the domain's evaluation.
 func (t *TwoFactor) usable(ctx context.Context, p *principal.Principal) ([]string, twofa.Eval, error) {
-	ev := t.Policy.Evaluate(ctx, emailOf(p))
+	ev, err := t.Policy.Evaluate(ctx, emailOf(p))
+	if err != nil {
+		return nil, ev, err
+	}
 	confirmed, err := t.MFA.ConfirmedMethods(ctx, string(p.ID))
 	if err != nil {
 		return nil, ev, err
@@ -500,7 +519,10 @@ func methodAllowed(ev twofa.Eval, m mfa.MethodType) bool {
 
 // begin starts enrolling method for p, after the domain gate.
 func (t *TwoFactor) begin(ctx context.Context, p *principal.Principal, method mfa.MethodType) (*mfa.TOTPEnrollment, error) {
-	ev := t.Policy.Evaluate(ctx, emailOf(p))
+	ev, err := t.Policy.Evaluate(ctx, emailOf(p))
+	if err != nil {
+		return nil, err
+	}
 	switch method {
 	case mfa.MethodTOTP, mfa.MethodEmailPin:
 	default:
@@ -522,7 +544,10 @@ func (t *TwoFactor) begin(ctx context.Context, p *principal.Principal, method mf
 // confirm confirms the begun enrolment of method for p (the domain gate again:
 // the policy may have changed since begin), then notifies and audits.
 func (t *TwoFactor) confirm(ctx context.Context, p *principal.Principal, method mfa.MethodType, code string) error {
-	ev := t.Policy.Evaluate(ctx, emailOf(p))
+	ev, err := t.Policy.Evaluate(ctx, emailOf(p))
+	if err != nil {
+		return err
+	}
 	var confirm func(context.Context, string, string) (bool, error)
 	op := ""
 	switch method {
@@ -572,7 +597,11 @@ func (t *TwoFactor) ensureRecoveryCodes(ctx context.Context, p *principal.Princi
 // rememberDevice issues a trusted-device token and sets the cookie, when the
 // domain allows it (a no-op otherwise).
 func (t *TwoFactor) rememberDevice(w http.ResponseWriter, r *http.Request, p *principal.Principal) {
-	ev := t.Policy.Evaluate(r.Context(), emailOf(p))
+	ev, err := t.Policy.Evaluate(r.Context(), emailOf(p))
+	if err != nil {
+		slog.ErrorContext(r.Context(), "remember device: 2FA policy lookup failed", "principal", p.ID, "err", err)
+		return
+	}
 	if !ev.RememberEnabled() {
 		return
 	}
@@ -626,7 +655,19 @@ func (t *TwoFactor) tokenPrincipal(ctx context.Context, token string, purpose mf
 	if err != nil || p == nil || !p.Active {
 		return nil, ErrInvalidToken
 	}
+	// A pending or enroll token dies with the password it was issued under (an
+	// account with no password hash has a binding of its own).
+	if !claims.BoundTo(passwordHashOf(p)) {
+		return nil, ErrInvalidToken
+	}
 	return p, nil
+}
+
+func passwordHashOf(p *principal.Principal) *string {
+	if p == nil || p.UserIdentity == nil {
+		return nil
+	}
+	return p.UserIdentity.PasswordHash
 }
 
 // auditMFA records a 2FA state change to the audit trail (best effort).

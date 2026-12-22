@@ -55,6 +55,51 @@ func (r *InstanceRepository) List(ctx context.Context, f InstanceListFilters) ([
 	return out, rows.Err()
 }
 
+// DeliverableFilter selects what [InstanceRepository.ListDeliverable] returns.
+type DeliverableFilter struct {
+	// At leaves out instances deferred (not_before) past this time.
+	At    time.Time
+	Limit int64
+	// ExcludeClients leaves out these clients' instances, ExcludePlatform the
+	// instances that belong to no client, ExcludeJobs these jobs' instances.
+	ExcludeClients  []string
+	ExcludePlatform bool
+	ExcludeJobs     []string
+}
+
+// ListDeliverable returns QUEUED instances ready to be delivered, OLDEST first
+// (the reverse of List), walking the (status, created_at) index.
+func (r *InstanceRepository) ListDeliverable(ctx context.Context, f DeliverableFilter) ([]ScheduledJobInstance, error) {
+	// A nil slice is bound as NULL, which `<> ALL` would match nothing against.
+	clients, jobs := f.ExcludeClients, f.ExcludeJobs
+	if clients == nil {
+		clients = []string{}
+	}
+	if jobs == nil {
+		jobs = []string{}
+	}
+	rows, err := r.pool.Query(ctx, instanceSelect+`
+		 WHERE status = 'QUEUED'
+		   AND (not_before IS NULL OR not_before <= $1)
+		   AND CASE WHEN client_id IS NULL THEN NOT $3::boolean ELSE client_id <> ALL($2::text[]) END
+		   AND scheduled_job_id <> ALL($4::text[])
+		 ORDER BY created_at ASC, id ASC
+		 LIMIT $5`, f.At, clients, f.ExcludePlatform, jobs, f.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("scheduled_job_instance list_deliverable: %w", err)
+	}
+	defer rows.Close()
+	var out []ScheduledJobInstance
+	for rows.Next() {
+		inst, err := scanInstance(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *inst)
+	}
+	return out, rows.Err()
+}
+
 // Count returns the total number of instances matching the filters,
 // ignoring Limit and Offset (so the caller can render "12 of 1,328").
 func (r *InstanceRepository) Count(ctx context.Context, f InstanceListFilters) (int64, error) {
@@ -395,6 +440,21 @@ func (r *InstanceRepository) MarkDeliveryFailed(ctx context.Context, instanceID,
 	return nil
 }
 
+// RequeueDelivery records a failed attempt that has attempts left: back to
+// QUEUED, not to be delivered again before until.
+func (r *InstanceRepository) RequeueDelivery(ctx context.Context, instanceID string, until time.Time, errMsg string) error {
+	_, err := r.pool.Exec(ctx, `
+		UPDATE msg_scheduled_job_instances
+		   SET status = 'QUEUED', not_before = $2, delivery_error = $3
+		 WHERE id = $1
+		   AND status IN ('QUEUED', 'IN_FLIGHT')
+		   AND completed_at IS NULL`, instanceID, until, errMsg)
+	if err != nil {
+		return fmt.Errorf("scheduled_job_instance requeue_delivery: %w", err)
+	}
+	return nil
+}
+
 // DeferDelivery returns an IN_FLIGHT instance to QUEUED, not to be
 // delivered before until, and gives back the attempt MarkInFlight counted:
 // the target asked to be called later (429 + Retry-After), which is
@@ -460,9 +520,6 @@ func buildInstanceQuery(base string, fl InstanceListFilters, withPagination bool
 	}
 	if fl.To != nil {
 		f.Clause("created_at < $%d", *fl.To)
-	}
-	if fl.DeliverableAt != nil {
-		f.Clause("(not_before IS NULL OR not_before <= $%d)", *fl.DeliverableAt)
 	}
 	q := base + f.Where()
 	if withPagination {

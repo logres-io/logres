@@ -20,14 +20,17 @@ import (
 func TestStreamProcessorRunsTheReplayWorker(t *testing.T) {
 	pool := testpg.Pool(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	t.Cleanup(func() {
-		cancel()
-		<-done
-	})
+	t.Cleanup(cancel)
 
 	const sub, replay = "sub_srvreplay0001", "srp_srvreplay0001"
-	_, err := pool.Exec(ctx,
+	// Left by an earlier run on the same database (-count).
+	_, err := pool.Exec(ctx, `DELETE FROM msg_subscription_replays WHERE id = $1`, replay)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `DELETE FROM msg_subscription_event_types WHERE subscription_id = $1`, sub)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `DELETE FROM msg_subscriptions WHERE id = $1`, sub)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx,
 		`INSERT INTO msg_subscriptions (id, code, name, target, status, mode, source)
 		 VALUES ($1, $1, $1, 'https://hooks.acme.test/replay', 'ACTIVE', 'IMMEDIATE', 'UI')`, sub)
 	require.NoError(t, err)
@@ -35,14 +38,25 @@ func TestStreamProcessorRunsTheReplayWorker(t *testing.T) {
 		`INSERT INTO msg_subscription_event_types (subscription_id, event_type_code)
 		 VALUES ($1, 'acme:srvreplay:order:created')`, sub)
 	require.NoError(t, err)
-	// Requested a minute ago, so its settle time has passed; it has no events
-	// to raise, which is enough to see the worker start and finish it.
+	// An event another test of this package left unprocessed. A replay waits
+	// for the ones older than its window, so the window ends well before it.
+	_, err = pool.Exec(ctx,
+		`INSERT INTO msg_events (id, created_at, spec_version, type, source, time, data)
+		 VALUES ('0SRVREPLAYEVT', NOW() - interval '2 minutes', '1.0', 'acme:srvreplay:order:left', 'test', NOW(), '{}')`)
+	require.NoError(t, err)
+	// The replay's settle time has passed; it has no events to raise, which
+	// is enough to see the worker start and finish it.
 	_, err = pool.Exec(ctx,
 		`INSERT INTO msg_subscription_replays (id, subscription_id, from_at, to_at, status)
-		 VALUES ($1, $2, NOW() - interval '1 day', NOW() - interval '1 minute', 'PENDING')`, replay, sub)
+		 VALUES ($1, $2, NOW() - interval '1 day', NOW() - interval '1 hour', 'PENDING')`, replay, sub)
 	require.NoError(t, err)
 
 	healths := stream.NewHealthService()
+	done := make(chan struct{})
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
 	go func() {
 		defer close(done)
 		StartStreamProcessorWithHealth(ctx, pool, EnvCfg{StreamFanOutEnabled: true}, healths)

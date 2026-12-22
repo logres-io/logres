@@ -6,8 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth/loginbackoff"
 	"github.com/logres-io/logres/internal/platform/auth/mfatoken"
 	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
 	"github.com/logres-io/logres/internal/platform/auth/passwordpolicy"
@@ -24,7 +26,8 @@ import (
 // hijacked session nor a known password alone is enough). OIDC / passwordless
 // accounts have no password to change here.
 func (e *Endpoint) handleChangePassword(w http.ResponseWriter, r *http.Request) {
-	p := e.principalFromSession(w, r)
+	// A sign-in credential: never for an API bearer or a stale session.
+	p := e.principalForWrite(w, r)
 	if p == nil {
 		return
 	}
@@ -39,7 +42,13 @@ func (e *Endpoint) handleChangePassword(w http.ResponseWriter, r *http.Request) 
 	// Federated accounts manage their password at the identity provider —
 	// same rule that closes the password login path, so a leftover hash from
 	// before a domain moved to SSO can't be kept alive from the Profile page.
-	if e.ssoManaged(r.Context(), p) {
+	managed, err := e.ssoManaged(r.Context(), p)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "change password: sign-in method lookup failed", "principal", p.ID, "err", err)
+		writeServerError(w, "SSO_LOOKUP_FAILED", "could not check how this account signs in")
+		return
+	}
+	if managed {
 		writeJSON(w, http.StatusBadRequest, errBody("SSO_MANAGED", "Your password is managed by your identity provider and cannot be changed here."))
 		return
 	}
@@ -47,11 +56,22 @@ func (e *Endpoint) handleChangePassword(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusBadRequest, errBody("NO_PASSWORD", "This account signs in without a password."))
 		return
 	}
+	// The current password and the second factor are guessable secrets like the
+	// sign-in ones: they share the per-(email, IP) backoff, checked before
+	// either is and fed by a wrong one.
+	email, ip := strings.ToLower(strings.TrimSpace(identityEmailOf(p))), clientIP(r)
+	if e.cfg.LoginAttempts != nil {
+		if d, err := loginbackoff.Check(r.Context(), e.cfg.LoginAttempts, e.cfg.BackoffPolicy, email, ip); err == nil && !d.Allowed {
+			writeTooManyRequests(w, d.RetryAfterSecs)
+			return
+		}
+	}
 	if err := passwordhash.VerifyContext(r.Context(), req.CurrentPassword, *p.UserIdentity.PasswordHash); err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			writeVerifyAborted(w, err)
 			return
 		}
+		e.recordAttempt(r.Context(), loginattempt.OutcomeFailure, email, ids.StringPtr(&p.ID), ip, "Invalid current password")
 		writeJSON(w, http.StatusUnauthorized, errBody("INVALID_CURRENT_PASSWORD", "Your current password is incorrect."))
 		return
 	}
@@ -80,6 +100,7 @@ func (e *Endpoint) handleChangePassword(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 			if !e.verifyAnySecondFactor(r, p, confirmed, req.Code) {
+				e.recordAttempt(r.Context(), loginattempt.OutcomeFailure, email, ids.StringPtr(&p.ID), ip, "Invalid 2FA code")
 				writeJSON(w, http.StatusBadRequest, errBody("INVALID_CODE", "That code didn't match — try again."))
 				return
 			}
@@ -172,11 +193,18 @@ func (e *Endpoint) handleChangeRequiredPassword(w http.ResponseWriter, r *http.R
 		writeServerError(w, "LOOKUP_FAILED", "could not load account")
 		return
 	}
-	if p == nil || !p.Active || !p.IsUser() || p.UserIdentity == nil || !p.UserIdentity.PasswordChangeRequired {
+	if p == nil || !p.Active || !p.IsUser() || p.UserIdentity == nil || !p.UserIdentity.PasswordChangeRequired ||
+		!claims.BoundTo(p.UserIdentity.PasswordHash) {
 		writeUnauthorized(w, "Invalid or expired password change session")
 		return
 	}
-	if e.ssoManaged(ctx, p) {
+	managed, err := e.ssoManaged(ctx, p)
+	if err != nil {
+		slog.ErrorContext(ctx, "required password change: sign-in method lookup failed", "principal", p.ID, "err", err)
+		writeServerError(w, "SSO_LOOKUP_FAILED", "could not check how this account signs in")
+		return
+	}
+	if managed {
 		writeJSON(w, http.StatusBadRequest, errBody("SSO_MANAGED", "Your password is managed by your identity provider and cannot be changed here."))
 		return
 	}
@@ -280,7 +308,8 @@ func (e *Endpoint) verifyAnySecondFactor(r *http.Request, p *principal.Principal
 // second factor is email can complete a password change. Rejected when email
 // isn't one of their confirmed factors.
 func (e *Endpoint) handleChangePasswordSendEmailCode(w http.ResponseWriter, r *http.Request) {
-	p := e.principalFromSession(w, r)
+	// As the change it serves: no code for a caller who could not submit it.
+	p := e.principalForWrite(w, r)
 	if p == nil {
 		return
 	}

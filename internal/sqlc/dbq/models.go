@@ -1308,6 +1308,14 @@ type MsgConnection struct {
 	Source           string        `db:"source"`
 }
 
+type MsgDeliveryHold struct {
+	ID        int64      `db:"id"`
+	Kind      string     `db:"kind"`
+	TargetID  string     `db:"target_id"`
+	StartedAt time.Time  `db:"started_at"`
+	EndedAt   *time.Time `db:"ended_at"`
+}
+
 type MsgDispatchJob struct {
 	ID                 string          `db:"id"`
 	ExternalID         *string         `db:"external_id"`

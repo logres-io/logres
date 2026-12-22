@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -29,6 +30,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/platform/shared/platformsink"
 	"github.com/logres-io/logres/internal/platform/usage"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/logres/internal/tsid"
 )
@@ -448,4 +450,119 @@ func TestMail_Sandbox(t *testing.T) {
 	require.Len(t, f.fake.sent, 2)
 	recipients := []string{f.fake.sent[0].Recipient, f.fake.sent[1].Recipient}
 	assert.ElementsMatch(t, []string{"x@allowed.example.com", "catchall@example.com"}, recipients)
+}
+
+// A paused backlog takes none of the sender's batch: another application's mail goes out in the
+// same pass, and a resume still releases the backlog.
+func TestMail_PausedBacklogDoesNotDelayOtherMail(t *testing.T) {
+	f := newFixture(t)
+	ctx := opCtx()
+	testpg.EnableApplicationForClient(t, f.other, f.acme)
+	f.sender.Config.SendBatch = 3
+
+	out, err := f.s.pause(ctx, &apicommon.In[PauseMailRequest]{Body: PauseMailRequest{TypeCode: typeCode, ClientID: "mailacme"}})
+	require.NoError(t, err)
+	var paused []MailItem
+	for i := range 10 {
+		paused = append(paused, item(fmt.Sprintf("0MSG00000001%02d", i), fmt.Sprintf("p%d@example.com", i), "P"))
+	}
+	f.ingest(t, paused...)
+	other := item("0MSG0000000199", "zoe@example.com", "O")
+	other.Type = otherType
+	otherSvc := auth.WithContext(context.Background(), &auth.AuthContext{
+		PrincipalID: "prn_mailsvc", Scope: auth.ScopeAnchor, Applications: []string{f.other},
+		Permissions: []string{PermIngest}, PrincipalType: auth.PrincipalTypeService,
+	})
+	res, err := f.s.ingest(otherSvc, &apicommon.In[MailBatchRequest]{Body: MailBatchRequest{Items: []MailItem{other}}})
+	require.NoError(t, err)
+	require.Equal(t, "SUCCESS", res.Body.Results[0].Status, "%+v", res.Body.Results[0])
+
+	f.pass(t)
+
+	assert.Equal(t, "SENT", f.deliveries(t, other.ID)[0].Status)
+	for _, it := range paused {
+		d := f.deliveries(t, it.ID)[0]
+		assert.Equal(t, "HELD", d.Status)
+		assert.Equal(t, "PAUSED", *d.LastError)
+	}
+
+	_, err = f.s.resume(ctx, &idInput{ID: out.Body.ID})
+	require.NoError(t, err)
+	for range 4 {
+		f.pass(t)
+	}
+	for _, it := range paused {
+		assert.Equal(t, "SENT", f.deliveries(t, it.ID)[0].Status)
+	}
+}
+
+// Expired deliveries are dropped apart from the batch of live ones.
+func TestMail_ExpiredBacklogDoesNotDelayLiveMail(t *testing.T) {
+	f := newFixture(t)
+	f.sender.Config.SendBatch = 3
+	var items []MailItem
+	for i := range 6 {
+		it := item(fmt.Sprintf("0MSG00000002%02d", i), fmt.Sprintf("e%d@example.com", i), "E")
+		it.ExpiresAt = time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
+		items = append(items, it)
+	}
+	f.ingest(t, items...)
+	live := item("0MSG0000000299", "zoe@example.com", "L")
+	f.ingest(t, live)
+
+	f.pass(t)
+
+	assert.Equal(t, "SENT", f.deliveries(t, live.ID)[0].Status)
+}
+
+// A pause that goes without releasing what it held does not keep the mail: it is looked at again.
+func TestMail_PausedMailIsLookedAtAgain(t *testing.T) {
+	f := newFixture(t)
+	_, err := f.s.pause(opCtx(), &apicommon.In[PauseMailRequest]{Body: PauseMailRequest{TypeCode: typeCode, ClientID: "mailacme"}})
+	require.NoError(t, err)
+	it := item("0MSG0000000300", "zoe@example.com", "R")
+	f.ingest(t, it)
+	f.pass(t)
+	require.Equal(t, "HELD", f.deliveries(t, it.ID)[0].Status)
+	_, err = f.pool.Exec(context.Background(), `DELETE FROM mail_pauses`)
+	require.NoError(t, err)
+
+	f.sender.Now = func() time.Time { return testpg.NanoClock().Add(mail.PausedRecheck + time.Minute) }
+	f.pass(t)
+
+	assert.Equal(t, "SENT", f.deliveries(t, it.ID)[0].Status)
+}
+
+// A resume made while the sender is holding deliveries for the pause waits, and releases them too.
+func TestMail_ResumeWaitsForTheSenderHolding(t *testing.T) {
+	f := newFixture(t)
+	bg := context.Background()
+	out, err := f.s.pause(opCtx(), &apicommon.In[PauseMailRequest]{Body: PauseMailRequest{TypeCode: typeCode, ClientID: "mailacme"}})
+	require.NoError(t, err)
+	it := item("0MSG0000000400", "zoe@example.com", "W")
+	f.ingest(t, it)
+
+	tx, err := f.pool.Begin(bg)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(bg) }()
+	now := testpg.NanoClock()
+	n, err := dbq.New(tx).MailDeliveriesParkPaused(bg, dbq.MailDeliveriesParkPausedParams{Now: now, Recheck: now.Add(time.Hour), Batch: 10})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, n)
+
+	resumed := make(chan error, 1)
+	go func() {
+		_, err := f.s.resume(opCtx(), &idInput{ID: out.Body.ID})
+		resumed <- err
+	}()
+	select {
+	case err := <-resumed:
+		t.Fatalf("the resume did not wait for the hold: %v", err)
+	case <-time.After(500 * time.Millisecond):
+	}
+	require.NoError(t, tx.Commit(bg))
+	require.NoError(t, <-resumed)
+
+	f.pass(t)
+	assert.Equal(t, "SENT", f.deliveries(t, it.ID)[0].Status)
 }

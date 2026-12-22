@@ -239,6 +239,7 @@ workers does in 0.31.0.
 | Key registration | `fieldauth/unlock.go`, `fieldidentity/unlock_key_register.go` | `unlockKeysEnabled` of the registering session's application |
 | Token answer | `fieldauth/endpoints.go`, `photo.go` | `unlockKeys`, `worker.photoVersion`, `worker.canSetOwnPhoto` |
 | Device photo routes | `fieldauth/photo.go` | `photosEnabled`, `requireEnrolledDevice` |
+| PIN change | `fieldauth/session.go` | `requireEnrolledDevice` only (the PIN rules stay client-wide) |
 | Client-wide PUT, override PATCH and DELETE, locks PUT | `fieldidentity/operations.go`, `policy_override_ops.go`, `policy_locks_ops.go`, `policy_override_settle.go` | the revocations of section 4 |
 
 Client-wide, unchanged: the PIN and its checks, `RecordFailure`, device enrolment, worker creation, the admin photo

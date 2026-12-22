@@ -19,6 +19,12 @@
 -- partitioned replacement, create partitions covering every existing row plus
 -- the forward horizon, copy all rows, drop the old table, and rename the PK
 -- constraint and indexes back to their canonical names.
+--
+-- Each table is locked against writes before its rows are read, so a row
+-- another running instance writes during the copy waits for the new table
+-- instead of being dropped with the old one. Reads continue until the swap.
+-- lock_timeout makes a busy table fail the migration (to be run again) rather
+-- than queue every other session behind it.
 
 -- +goose StatementBegin
 DO $migration204$
@@ -30,6 +36,8 @@ DECLARE
     p_start             TIMESTAMPTZ;
     partition_name      TEXT;
 BEGIN
+    SET LOCAL lock_timeout = '5s';
+
     -- =========================================================================
     -- 1. aud_logs — yearly RANGE partitions on performed_at (+ DEFAULT)
     -- =========================================================================
@@ -42,6 +50,8 @@ BEGIN
     ) INTO already_partitioned;
 
     IF NOT already_partitioned THEN
+        LOCK TABLE aud_logs IN SHARE ROW EXCLUSIVE MODE;
+
         CREATE TABLE aud_logs_new (
             id             VARCHAR(17)  NOT NULL,
             entity_type    VARCHAR(100) NOT NULL,
@@ -130,6 +140,8 @@ BEGIN
     ) INTO already_partitioned;
 
     IF NOT already_partitioned THEN
+        LOCK TABLE fng_trace_log IN SHARE ROW EXCLUSIVE MODE;
+
         CREATE TABLE fng_trace_log_new (
             id             TEXT           NOT NULL,
             function_id    TEXT           NOT NULL,
@@ -217,6 +229,8 @@ BEGIN
     ) INTO already_partitioned;
 
     IF NOT already_partitioned THEN
+        LOCK TABLE ing_trace_log IN SHARE ROW EXCLUSIVE MODE;
+
         CREATE TABLE ing_trace_log_new (
             id           TEXT           NOT NULL,
             ingestion_id TEXT           NOT NULL,

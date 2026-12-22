@@ -183,9 +183,12 @@ func TestFcdevOpaqueBearerEndToEndWithAuthCache(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, cookieRec.Code, "opaque bearer must never be accepted in fc_session cookie")
 
 	// 3. /oauth/introspect and /oauth/userinfo accept fc_at_... tokens.
-	introForm := url.Values{"token": {accessTok}, "client_id": {auth.FcdevCLIClientID}}
+	// The CLI is a public client, which cannot authenticate to introspection;
+	// the caller's own bearer token does.
+	introForm := url.Values{"token": {accessTok}}
 	introReq := httptest.NewRequest(http.MethodPost, xoPublicBase+"/oauth/introspect", strings.NewReader(introForm.Encode()))
 	introReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	introReq.Header.Set("Authorization", "Bearer "+accessTok)
 	introRec := httptest.NewRecorder()
 	r.ServeHTTP(introRec, introReq)
 	require.Equal(t, http.StatusOK, introRec.Code, introRec.Body.String())
@@ -237,9 +240,10 @@ func TestFcdevOpaqueBearerEndToEndWithAuthCache(t *testing.T) {
 	assert.Equal(t, []string{permRead}, scopedMe.Permissions)
 
 	// Introspecting the narrowed opaque token reports the narrowed scope.
-	scopedIntroForm := url.Values{"token": {scopedTok}, "client_id": {auth.FcdevCLIClientID}}
+	scopedIntroForm := url.Values{"token": {scopedTok}}
 	scopedIntroReq := httptest.NewRequest(http.MethodPost, xoPublicBase+"/oauth/introspect", strings.NewReader(scopedIntroForm.Encode()))
 	scopedIntroReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	scopedIntroReq.Header.Set("Authorization", "Bearer "+scopedTok)
 	scopedIntroRec := httptest.NewRecorder()
 	r.ServeHTTP(scopedIntroRec, scopedIntroReq)
 	require.Equal(t, http.StatusOK, scopedIntroRec.Code)

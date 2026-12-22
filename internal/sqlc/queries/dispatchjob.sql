@@ -17,6 +17,12 @@
 -- in the database, payload_ref a reference into the payload store (read only
 -- by a caller that needs the bytes, Repository.ResolvePayload), payload_size
 -- its length. A legacy job (payload_id NULL) has its payload in `payload`.
+--
+-- Two jobs can share an id (an id collision, Repository.createCollided: rows
+-- apart only in created_at), and a queue message names only the id. The row
+-- still waiting for a delivery therefore wins over one in delivery, and that
+-- over a settled one, so each of the two is found while it needs to be; the
+-- caller's writes then name (id, created_at).
 SELECT j.id, j.external_id, j.source, j.kind, j.code, j.subject, j.event_id,
        j.correlation_id, j.metadata, j.target_url, j.protocol, j.payload,
        j.payload_content_type, j.data_only, j.service_account_id, j.client_id,
@@ -28,7 +34,11 @@ SELECT j.id, j.external_id, j.source, j.kind, j.code, j.subject, j.event_id,
        j.payload_id, p.data AS payload_data, p.ref AS payload_ref, p.size AS payload_size
 FROM msg_dispatch_jobs j
 LEFT JOIN msg_payloads p ON p.id = j.payload_id AND p.created_at = j.created_at
-WHERE j.id = $1;
+WHERE j.id = $1
+ORDER BY CASE j.status WHEN 'QUEUED' THEN 0 WHEN 'PENDING' THEN 1
+                       WHEN 'PROCESSING' THEN 2 WHEN 'IN_PROGRESS' THEN 2 ELSE 3 END,
+         j.created_at
+LIMIT 1;
 
 -- name: DispatchJobAttemptInsert :exec
 -- One row per delivery attempt. The schema column `status` stores the

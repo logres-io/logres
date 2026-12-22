@@ -231,7 +231,7 @@ func TestMarkInFlightAndFailureGuardsPreventDoubleClaimAndCompletedClobber(t *te
 
 	inst, err := instances.FindByID(ctx, fired.InstanceID)
 	require.NoError(t, err)
-	assert.Equal(t, 1, inst.DeliveryAttempts)
+	assert.EqualValues(t, 1, inst.DeliveryAttempts)
 
 	// 2) If synchronous MarkComplete lands before a network error/429 hits MarkDeliveryFailed
 	//    or DeferDelivery, the COMPLETED status must not be clobbered back to QUEUED/DELIVERY_FAILED.

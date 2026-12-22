@@ -79,7 +79,7 @@ func ccToken(t *testing.T, s *State, c *auth.OAuthClient) (int, map[string]any) 
 
 func TestClientCredentialsAccessTokenFollowsClientAlg(t *testing.T) {
 	s := accessAlgState(t, true)
-	pid := newActivePrincipal(t, "cc-access-alg@token.test")
+	pid := newServicePrincipal(t)
 	ml, ok := s.Auth.Keys().Signing("ML-DSA-65")
 	require.True(t, ok)
 	rs, ok := s.Auth.Keys().Signing("RS256")
@@ -116,7 +116,7 @@ func TestClientCredentialsAccessTokenFollowsClientAlg(t *testing.T) {
 
 func TestClientCredentialsFailsClosedWithoutMLDSAKey(t *testing.T) {
 	s := accessAlgState(t, false) // RS256 only
-	pid := newActivePrincipal(t, "cc-access-closed@token.test")
+	pid := newServicePrincipal(t)
 	c := confidentialClient(t, s, "oac_ccalg_closed", pid, "s3cr3t")
 	c.AccessTokenSignedResponseAlg = auth.AccessTokenAlgMLDSA65
 	code, body := ccToken(t, s, c)

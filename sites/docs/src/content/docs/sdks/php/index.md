@@ -36,7 +36,8 @@ objects through a typed client.
 
 ## Requirements
 
-- PHP 8.1 or later and Laravel 10, 11, 12 or 13 (`composer.json`).
+- PHP 8.1 or later and Laravel 10, 11, 12 or 13 (`composer.json`). From the next release: PHP 8.4 or later and Laravel 12 or 13; the
+  SDK's `CHANGES.md` lists what else changes, mainly in `generated()`.
 - For the outbox: MySQL 8.0+, PostgreSQL 12+ or MongoDB 4.4+.
 - Optional: `spatie/laravel-permission` if you want roles and permissions mirrored into local tables.
 - Optional: `ext-sodium` (bundled with PHP) to mint push tickets, and to verify EdDSA tokens (see below).
@@ -53,7 +54,7 @@ or `EdDSA` as its ID-token algorithm. Field-worker tokens stay RS256 only
 ([Field](/sdks/php/field/)).
 
 :::note[Not released yet]
-On the development line the Laravel verifiers (`JwtSignature`) can verify ML-DSA-65, but only where PHP's OpenSSL extension can: the SDK calls `openssl_verify` with a SubjectPublicKeyInfo built from the JWK's 1952-byte `pub`, and has no pure-PHP implementation. Tested: PHP 8.4.28 and 8.6.0 with OpenSSL 4.1.0 verify the shared test vector; PHP 8.2.35 and 8.3.36 with OpenSSL 4.0.3 cannot. A runtime probe (`JwtSignature::mlDsaSupported()`) decides; where it fails the token is refused and a warning names what is missing. Every other algorithm (HS*, ES*, PS*, `none`, ML-DSA-44, ML-DSA-87) is refused. The SDK supports PHP ^8.1, so an OAuth client whose tokens a Laravel application verifies must stay on `RS256` (or `EdDSA`) unless every deployment runs a PHP that passes the probe. This is not in a released version yet (checked 2026-12-03).
+On the development line the Laravel verifiers (`JwtSignature`) can verify ML-DSA-65, but only where PHP's OpenSSL extension can: the SDK calls `openssl_verify` with a SubjectPublicKeyInfo built from the JWK's 1952-byte `pub`, and has no pure-PHP implementation. Tested: PHP 8.4.28 and 8.6.0 with OpenSSL 4.1.0 verify the shared test vector; PHP 8.2.35 and 8.3.36 with OpenSSL 4.0.3 cannot. A runtime probe (`JwtSignature::mlDsaSupported()`) decides; where it fails the token is refused and a warning names what is missing. Every other algorithm (HS*, ES*, PS*, `none`, ML-DSA-44, ML-DSA-87) is refused. The released SDK supports PHP ^8.1, so an OAuth client whose tokens a Laravel application verifies must stay on `RS256` (or `EdDSA`) unless every deployment runs a PHP that passes the probe. This is not in a released version yet (checked 2026-12-03).
 :::
 
 ## Install

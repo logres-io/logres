@@ -229,9 +229,16 @@ func (s *State) Revoke(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	_, _ = s.RefreshTokens.RevokeByHash(r.Context(), tokenHash)
-	if s.AccessTokens != nil && findErr == nil && stored != nil && stored.TokenFamily != nil && *stored.TokenFamily != "" {
-		_, _ = s.AccessTokens.RevokeByFamily(r.Context(), *stored.TokenFamily)
+	// The whole rotation family goes, not the presented token alone: a sibling
+	// (issued within the replay leeway) or a successor would otherwise keep
+	// refreshing after the client has signed out.
+	if findErr == nil && stored != nil && stored.TokenFamily != nil && *stored.TokenFamily != "" {
+		_, _ = s.RefreshTokens.RevokeAllInFamily(r.Context(), *stored.TokenFamily)
+		if s.AccessTokens != nil {
+			_, _ = s.AccessTokens.RevokeByFamily(r.Context(), *stored.TokenFamily)
+		}
+	} else {
+		_, _ = s.RefreshTokens.RevokeByHash(r.Context(), tokenHash)
 	}
 	w.WriteHeader(http.StatusOK)
 }

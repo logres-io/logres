@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/logres-io/logres/internal/common"
@@ -71,6 +72,33 @@ type dispatcher struct {
 	creds DeliveryCredsResolver
 	// wake is signalled by the poller when it queues an instance.
 	wake <-chan struct{}
+
+	// done is signalled when a delivery finishes, so the slot it frees is
+	// filled at once. nil (a dispatcher driven without run) signals nobody.
+	done chan struct{}
+	// deliveries tracks the calls in progress; mu guards the two counts the
+	// pool and the per-client cap are enforced with.
+	deliveries sync.WaitGroup
+	mu         sync.Mutex
+	active     int
+	perClient  map[string]int
+}
+
+// Bounds of a shutdown. Vars only so tests can shorten them.
+var (
+	// shutdownGrace is how long calls in progress may run on after shutdown
+	// begins. With outcomeWriteTimeout it stays inside the 30 s the server
+	// gives its HTTP drain (and a container its stop).
+	shutdownGrace = 20 * time.Second
+	// outcomeWriteTimeout bounds the status writes around a call. They run
+	// detached from the service context, so shutdown cannot lose them.
+	outcomeWriteTimeout = 5 * time.Second
+)
+
+// detached is a context for a status write: it survives shutdown, and is
+// bounded so a stuck database cannot hold the process.
+func detached(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), outcomeWriteTimeout)
 }
 
 // webhookEnvelope is the POST body delivered to a job's target URL. Field
@@ -98,23 +126,51 @@ type webhookEnvelope struct {
 }
 
 func (d *dispatcher) run(ctx context.Context) {
+	// Calls run on a context of their own: shutdown stops new claims at once
+	// but lets the calls in progress finish (see drain).
+	callCtx, cancelCalls := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancelCalls()
+	d.done = make(chan struct{}, 1)
 	t := time.NewTicker(d.cfg.DispatchInterval)
 	defer t.Stop()
 	for {
+		sweep := true
 		select {
 		case <-ctx.Done():
+			d.drain(cancelCalls)
 			slog.Info("scheduled-job dispatcher stopped")
 			return
 		case <-t.C:
 		case <-d.wake:
+		case <-d.done:
+			sweep = false // a freed slot, not a reason to sweep again
 		}
 		if !d.isLeader() {
 			continue
 		}
-		d.recoverStuck(ctx)
-		if err := d.tick(ctx); err != nil {
+		if sweep {
+			d.recoverStuck(ctx)
+		}
+		if _, err := d.fill(ctx, callCtx); err != nil && ctx.Err() == nil {
 			slog.Warn("scheduled-job dispatcher tick error", "err", err)
 		}
+	}
+}
+
+// drain waits up to shutdownGrace for the calls in progress, then cuts off the
+// rest and waits for their outcomes to be written.
+func (d *dispatcher) drain(cancelCalls context.CancelFunc) {
+	finished := make(chan struct{})
+	go func() {
+		d.deliveries.Wait()
+		close(finished)
+	}()
+	select {
+	case <-finished:
+	case <-time.After(shutdownGrace):
+		slog.Warn("scheduled-job dispatcher: shutdown grace expired; cutting off calls in progress", "grace", shutdownGrace)
+		cancelCalls()
+		<-finished
 	}
 }
 
@@ -164,76 +220,167 @@ func (d *dispatcher) recoverStuck(ctx context.Context) {
 		return
 	}
 	for _, a := range abandoned {
-		slog.Warn("scheduled-job dispatcher: abandoned stuck IN_FLIGHT instance (not re-fired)",
-			"instance_id", a.ID, "job_id", a.ScheduledJobID)
-		jid := a.ScheduledJobID
-		if err := d.instances.WriteLog(ctx, &scheduledjob.ScheduledJobInstanceLog{
-			ID:             tsid.Generate(tsid.ScheduledJobInstanceLog),
-			InstanceID:     a.ID,
-			ScheduledJobID: &jid,
-			ClientID:       a.ClientID,
-			Level:          "ERROR",
-			Message:        reason,
-		}); err != nil {
-			slog.Warn("scheduled-job dispatcher: write abandon log failed", "instance_id", a.ID, "err", err)
-		}
+		d.logAbandoned(ctx, a.ID, a.ScheduledJobID, a.ClientID, reason)
 	}
 }
 
-func (d *dispatcher) tick(ctx context.Context) error {
-	queued := scheduledjob.InstanceStatusQueued
-	limit := d.cfg.DispatchBatchSize
-	now := time.Now()
-	instances, err := d.instances.List(ctx, scheduledjob.InstanceListFilters{
-		Status:        &queued,
-		DeliverableAt: &now,
-		Limit:         &limit,
-	})
-	if err != nil {
-		return err
+// platformClient is the per-client key of jobs that belong to no client: they
+// share one cap, like one client.
+const platformClient = ""
+
+func clientKey(inst *scheduledjob.ScheduledJobInstance) string {
+	if inst.ClientID == nil {
+		return platformClient
 	}
-	// Batch-load jobs to avoid N+1 lookups within a tick.
+	return *inst.ClientID
+}
+
+// room reports the free workers, and the clients that are at their cap.
+func (d *dispatcher) room() (free int, full []string, platformFull bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	full = []string{}
+	for client, n := range d.perClient {
+		switch {
+		case n < d.cfg.perClient():
+		case client == platformClient:
+			platformFull = true
+		default:
+			full = append(full, client)
+		}
+	}
+	return d.cfg.workers() - d.active, full, platformFull
+}
+
+func (d *dispatcher) hasRoom(client string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.active < d.cfg.workers() && d.perClient[client] < d.cfg.perClient()
+}
+
+// start runs one claimed instance on its own goroutine, counted against the
+// pool and its client until the call and its outcome write are over.
+func (d *dispatcher) start(ctx context.Context, job *scheduledjob.ScheduledJob, inst *scheduledjob.ScheduledJobInstance) {
+	client := clientKey(inst)
+	d.mu.Lock()
+	if d.perClient == nil {
+		d.perClient = make(map[string]int)
+	}
+	d.active++
+	d.perClient[client]++
+	d.mu.Unlock()
+	d.deliveries.Go(func() {
+		defer func() {
+			d.mu.Lock()
+			d.active--
+			if d.perClient[client]--; d.perClient[client] == 0 {
+				delete(d.perClient, client)
+			}
+			d.mu.Unlock()
+			select {
+			case d.done <- struct{}{}:
+			default:
+			}
+		}()
+		d.deliver(ctx, job, inst)
+	})
+}
+
+// fill claims QUEUED instances, oldest first, until the pool is full or nothing
+// claimable is left, and starts a delivery for each. A client at its cap is
+// left out of the query, so its backlog cannot hide other clients' firings. An
+// instance is claimed only when a worker is free for it, so nothing sits
+// IN_FLIGHT waiting. ctx stops the claiming; calls run on callCtx. It returns
+// how many deliveries it started.
+func (d *dispatcher) fill(ctx, callCtx context.Context) (started int, err error) {
+	// Batch-load jobs to avoid N+1 lookups within a pass.
 	jobCache := make(map[string]*scheduledjob.ScheduledJob)
-	for i := range instances {
-		inst := &instances[i]
-		job, cached := jobCache[inst.ScheduledJobID]
-		if !cached {
-			job, err = d.jobs.FindByID(ctx, inst.ScheduledJobID)
-			if err != nil {
-				slog.Warn("scheduled-job dispatcher: load job failed", "job_id", inst.ScheduledJobID, "err", err)
+	unloadable := []string{}
+	limit := d.cfg.batchSize()
+	for ctx.Err() == nil {
+		free, full, platformFull := d.room()
+		if free <= 0 {
+			break
+		}
+		instances, err := d.instances.ListDeliverable(ctx, scheduledjob.DeliverableFilter{
+			At:              time.Now(),
+			Limit:           limit,
+			ExcludeClients:  full,
+			ExcludePlatform: platformFull,
+			ExcludeJobs:     unloadable,
+		})
+		if err != nil {
+			return started, err
+		}
+		progressed := false
+		for i := range instances {
+			if ctx.Err() != nil {
+				return started, nil
+			}
+			inst := &instances[i]
+			if !d.hasRoom(clientKey(inst)) {
 				continue
 			}
-			jobCache[inst.ScheduledJobID] = job
-		}
-		if job == nil {
-			// Job was deleted while the instance sat QUEUED. Mark the
-			// instance terminally DELIVERY_FAILED so it doesn't stay QUEUED
-			// forever (no FK/CASCADE
-			// — instances are firing history).
-			slog.Warn("scheduled-job dispatcher: orphan instance (job gone); marking DELIVERY_FAILED",
-				"instance_id", inst.ID, "job_id", inst.ScheduledJobID)
-			if err := d.instances.MarkDeliveryFailed(ctx, inst.ID, "ScheduledJob no longer exists", true); err != nil {
-				slog.Warn("scheduled-job dispatcher: mark_delivery_failed failed", "instance_id", inst.ID, "err", err)
+			job, cached := jobCache[inst.ScheduledJobID]
+			if !cached {
+				job, err = d.jobs.FindByID(ctx, inst.ScheduledJobID)
+				if err != nil {
+					slog.Warn("scheduled-job dispatcher: load job failed", "job_id", inst.ScheduledJobID, "err", err)
+					unloadable = append(unloadable, inst.ScheduledJobID)
+					progressed = true
+					continue
+				}
+				jobCache[inst.ScheduledJobID] = job
 			}
-			continue
+			if job == nil {
+				// Job was deleted while the instance sat QUEUED. Mark the
+				// instance terminally DELIVERY_FAILED so it doesn't stay QUEUED
+				// forever (no FK/CASCADE
+				// — instances are firing history).
+				slog.Warn("scheduled-job dispatcher: orphan instance (job gone); marking DELIVERY_FAILED",
+					"instance_id", inst.ID, "job_id", inst.ScheduledJobID)
+				if err := d.instances.MarkDeliveryFailed(ctx, inst.ID, "ScheduledJob no longer exists", true); err != nil {
+					return started, err
+				}
+				progressed = true
+				continue
+			}
+			claimed, err := d.claim(ctx, inst)
+			if err != nil {
+				return started, err
+			}
+			progressed = true
+			if claimed {
+				d.start(callCtx, job, inst)
+				started++
+			}
 		}
-		d.dispatchOne(ctx, job, inst)
+		if len(instances) < int(limit) || !progressed {
+			break
+		}
 	}
-	return nil
+	return started, nil
 }
 
-// dispatchOne marks the instance IN_FLIGHT, POSTs the webhook, and accepts
-// any 2xx response as delivered
-// (see the widened-from-202 note on the dispatcher type above).
-func (d *dispatcher) dispatchOne(ctx context.Context, job *scheduledjob.ScheduledJob, inst *scheduledjob.ScheduledJobInstance) {
-	if err := d.instances.MarkInFlight(ctx, inst.ID); err != nil {
+// claim flips the instance IN_FLIGHT. false means someone else has it.
+func (d *dispatcher) claim(ctx context.Context, inst *scheduledjob.ScheduledJobInstance) (bool, error) {
+	// Detached: a shutdown landing mid-statement must not leave a row IN_FLIGHT
+	// that nothing delivers.
+	wctx, cancel := detached(ctx)
+	defer cancel()
+	if err := d.instances.MarkInFlight(wctx, inst.ID); err != nil {
 		if errors.Is(err, scheduledjob.ErrInstanceNotQueued) {
 			slog.Debug("scheduled-job dispatcher: instance already claimed; skipping", "instance_id", inst.ID)
-			return
+			return false, nil
 		}
-		slog.Warn("scheduled-job dispatcher: mark_in_flight failed", "instance_id", inst.ID, "err", err)
-		return
+		return false, fmt.Errorf("claim %s: %w", inst.ID, err)
 	}
+	return true, nil
+}
+
+// deliver POSTs a claimed instance's webhook, and accepts any 2xx response as
+// delivered (see the widened-from-202 note on the dispatcher type above).
+func (d *dispatcher) deliver(ctx context.Context, job *scheduledjob.ScheduledJob, inst *scheduledjob.ScheduledJobInstance) {
 	attemptsAfter := inst.DeliveryAttempts + 1 // MarkInFlight bumped the row
 
 	if job.TargetURL == nil || *job.TargetURL == "" {
@@ -312,13 +459,19 @@ func (d *dispatcher) dispatchOne(ctx context.Context, job *scheduledjob.Schedule
 
 	resp, err := d.clientFor(job).Do(req)
 	if err != nil {
+		if ctx.Err() != nil {
+			d.abandonCutOff(ctx, inst)
+			return
+		}
 		d.handleFailure(ctx, job, inst, attemptsAfter, "Network/HTTP error: "+err.Error())
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 { // any 2xx = accepted/ack
-		if err := d.instances.MarkDelivered(ctx, inst.ID); err != nil {
+		wctx, cancel := detached(ctx)
+		defer cancel()
+		if err := d.instances.MarkDelivered(wctx, inst.ID); err != nil {
 			slog.Warn("scheduled-job dispatcher: mark_delivered failed", "instance_id", inst.ID, "err", err)
 		}
 		return
@@ -331,15 +484,21 @@ func (d *dispatcher) dispatchOne(ctx context.Context, job *scheduledjob.Schedule
 	case resp.StatusCode == http.StatusTooManyRequests:
 		// Back-pressure, not failure: ask again after Retry-After without
 		// spending an attempt (as dispatch-job delivery does).
-		wait := retryAfter(resp.Header.Get("Retry-After"))
-		if err := d.instances.DeferDelivery(ctx, inst.ID, time.Now().Add(wait), fmt.Sprintf("HTTP 429: deferred %s", wait)); err != nil {
+		// Never sooner than one dispatch interval: a freed slot is filled at
+		// once, and "Retry-After: 0" must not become a loop.
+		wait := max(retryAfter(resp.Header.Get("Retry-After")), d.cfg.DispatchInterval)
+		wctx, cancel := detached(ctx)
+		defer cancel()
+		if err := d.instances.DeferDelivery(wctx, inst.ID, time.Now().Add(wait), fmt.Sprintf("HTTP 429: deferred %s", wait)); err != nil {
 			slog.Warn("scheduled-job dispatcher: defer_delivery failed", "instance_id", inst.ID, "err", err)
 		}
 		return
 	case common.IsDeliveryRejected(resp.StatusCode, resp.Header.Get(common.DeliveryOutcomeHeader)):
 		// The target answered that retrying cannot help: terminal now.
 		msg := fmt.Sprintf("HTTP 422 rejected (FlowCatalyst-Outcome: reject), not retried: %s", string(snippet))
-		if err := d.instances.MarkDeliveryFailed(ctx, inst.ID, msg, true); err != nil {
+		wctx, cancel := detached(ctx)
+		defer cancel()
+		if err := d.instances.MarkDeliveryFailed(wctx, inst.ID, msg, true); err != nil {
 			slog.Warn("scheduled-job dispatcher: mark_delivery_failed failed", "instance_id", inst.ID, "err", err)
 		}
 		return
@@ -370,17 +529,67 @@ func retryAfter(v string) time.Duration {
 	return defaultRetryAfter
 }
 
+// Backoff between failed attempts: retryBackoffBase doubled per attempt
+// already made, at most retryBackoffMax.
+const (
+	retryBackoffBase = 10 * time.Second
+	retryBackoffMax  = 5 * time.Minute
+)
+
+func retryBackoff(attempts int32) time.Duration {
+	wait := retryBackoffBase
+	for i := int32(1); i < attempts && wait < retryBackoffMax; i++ {
+		wait *= 2
+	}
+	return min(wait, retryBackoffMax)
+}
+
 // handleFailure records a failed attempt: terminal (DELIVERY_FAILED) when max
-// attempts reached, else back to QUEUED for the next dispatch tick.
+// attempts reached, else back to QUEUED, not before the backoff has passed.
 func (d *dispatcher) handleFailure(ctx context.Context, job *scheduledjob.ScheduledJob, inst *scheduledjob.ScheduledJobInstance, attemptsAfter int32, errMsg string) {
-	terminal := attemptsAfter >= job.DeliveryMaxAttempts
-	if err := d.instances.MarkDeliveryFailed(ctx, inst.ID, errMsg, terminal); err != nil {
+	wctx, cancel := detached(ctx)
+	defer cancel()
+	if attemptsAfter < job.DeliveryMaxAttempts {
+		if err := d.instances.RequeueDelivery(wctx, inst.ID, time.Now().Add(retryBackoff(attemptsAfter)), errMsg); err != nil {
+			slog.Warn("scheduled-job dispatcher: requeue_delivery failed", "instance_id", inst.ID, "err", err)
+		}
+		return
+	}
+	if err := d.instances.MarkDeliveryFailed(wctx, inst.ID, errMsg, true); err != nil {
 		slog.Warn("scheduled-job dispatcher: mark_delivery_failed failed", "instance_id", inst.ID, "err", err)
 		return
 	}
-	if terminal {
-		slog.Warn("scheduled-job delivery exhausted retries",
-			"instance_id", inst.ID, "job_id", job.ID, "attempts", attemptsAfter, "err", errMsg)
+	slog.Warn("scheduled-job delivery exhausted retries",
+		"instance_id", inst.ID, "job_id", job.ID, "attempts", attemptsAfter, "err", errMsg)
+}
+
+// abandonCutOff records a call that outlasted the shutdown grace. Like a firing
+// orphaned by a crash (recoverStuck) it is not re-fired: whether the receiver
+// got it is unknown.
+func (d *dispatcher) abandonCutOff(ctx context.Context, inst *scheduledjob.ScheduledJobInstance) {
+	reason := fmt.Sprintf("ABANDONED: the platform shut down and the call had not answered within %s; "+
+		"NOT re-fired — the receiver may or may not have received it", shutdownGrace)
+	wctx, cancel := detached(ctx)
+	defer cancel()
+	if err := d.instances.MarkDeliveryFailed(wctx, inst.ID, reason, true); err != nil {
+		slog.Warn("scheduled-job dispatcher: mark_delivery_failed failed", "instance_id", inst.ID, "err", err)
+		return
+	}
+	d.logAbandoned(wctx, inst.ID, inst.ScheduledJobID, inst.ClientID, reason)
+}
+
+func (d *dispatcher) logAbandoned(ctx context.Context, instanceID, jobID string, clientID *string, reason string) {
+	slog.Warn("scheduled-job dispatcher: abandoned IN_FLIGHT instance (not re-fired)",
+		"instance_id", instanceID, "job_id", jobID)
+	if err := d.instances.WriteLog(ctx, &scheduledjob.ScheduledJobInstanceLog{
+		ID:             tsid.Generate(tsid.ScheduledJobInstanceLog),
+		InstanceID:     instanceID,
+		ScheduledJobID: &jobID,
+		ClientID:       clientID,
+		Level:          "ERROR",
+		Message:        reason,
+	}); err != nil {
+		slog.Warn("scheduled-job dispatcher: write abandon log failed", "instance_id", instanceID, "err", err)
 	}
 }
 

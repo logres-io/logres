@@ -179,14 +179,34 @@ func TestHostPoolRegistrySeparatesByOrigin(t *testing.T) {
 	assert.Equal(t, 3, reg.HostCount())
 }
 
+// The background sweep removes idle slots by itself; starting it twice and
+// closing twice are both harmless, and closing stops it.
 func TestHostPoolRegistrySweepLifecycle(t *testing.T) {
 	sizing := DefaultHostPoolSizing()
+	sizing.StreamsHighWatermark = 1
+	sizing.StreamsLowWatermark = 0
+	sizing.MaxSlotsPerHost = 4
+	sizing.SlotIdleGrace = time.Millisecond
 	sizing.SweepInterval = 10 * time.Millisecond
 	reg := NewHostPoolRegistry(sizing, makeBuilder())
+	host, _ := HostKeyFromURL("https://h.example/")
+	growAndRelease := func() {
+		guards := []*SlotGuard{reg.Acquire(host), reg.Acquire(host), reg.Acquire(host)}
+		require.Equal(t, 3, reg.TotalSlots())
+		for _, g := range guards {
+			g.Release()
+		}
+	}
+
 	reg.StartSweep()
-	// Second StartSweep is a no-op (idempotent).
 	reg.StartSweep()
+	growAndRelease()
+	require.Eventually(t, func() bool { return reg.TotalSlots() == 1 }, 10*time.Second, 5*time.Millisecond,
+		"the sweep never removed the idle slots")
+
 	reg.Close()
-	// Close after Close is a no-op.
 	reg.Close()
+	growAndRelease()
+	time.Sleep(5 * sizing.SweepInterval)
+	assert.Equal(t, 3, reg.TotalSlots(), "the sweep still runs after Close")
 }

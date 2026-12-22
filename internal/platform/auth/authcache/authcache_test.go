@@ -21,7 +21,7 @@ func TestCacheAuthorityRoleAndTokenLifecycle(t *testing.T) {
 		Roles:       []string{"platform:admin", "app:reader"},
 		Permissions: []string{"platform:a:b:c"},
 	}
-	c.SetAuthority(authIn)
+	c.SetAuthority(authIn, c.Generation())
 	authIn.Roles[0] = "mutated"
 
 	got, ok := c.GetAuthority("prn_1")
@@ -29,8 +29,8 @@ func TestCacheAuthorityRoleAndTokenLifecycle(t *testing.T) {
 	assert.Equal(t, []string{"platform:admin", "app:reader"}, got.Roles)
 
 	// Role store (positive + negative)
-	c.SetRole("platform:admin", []string{"platform:a:b:c"}, true)
-	c.SetRole("deleted:role", nil, false)
+	c.SetRole("platform:admin", []string{"platform:a:b:c"}, true, c.Generation())
+	c.SetRole("deleted:role", nil, false, c.Generation())
 
 	perms, found, hit := c.GetRole("platform:admin")
 	assert.True(t, hit)
@@ -50,7 +50,7 @@ func TestCacheAuthorityRoleAndTokenLifecycle(t *testing.T) {
 		ScopeMask:   []string{"platform:a:b:c"},
 		CreatedAt:   now,
 		ExpiresAt:   now.Add(10 * time.Second),
-	})
+	}, c.Generation())
 	tok, ok := c.GetToken("h1")
 	require.True(t, ok)
 	assert.Equal(t, "prn_1", tok.PrincipalID)
@@ -79,12 +79,12 @@ func TestApplyNotificationSelectiveEviction(t *testing.T) {
 	c.now = func() time.Time { return now }
 
 	seed := func() {
-		c.SetAuthority(&Authority{PrincipalID: "prn_a", Active: true, Roles: []string{"role:one"}})
-		c.SetAuthority(&Authority{PrincipalID: "prn_b", Active: true, Roles: []string{"role:two"}})
-		c.SetRole("role:one", []string{"p:1"}, true)
-		c.SetRole("role:two", []string{"p:2"}, true)
-		c.SetToken(&TokenRecord{TokenHash: "ta1", PrincipalID: "prn_a", TokenFamily: "fam_a", CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
-		c.SetToken(&TokenRecord{TokenHash: "tb1", PrincipalID: "prn_b", TokenFamily: "fam_b", CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
+		c.SetAuthority(&Authority{PrincipalID: "prn_a", Active: true, Roles: []string{"role:one"}}, c.Generation())
+		c.SetAuthority(&Authority{PrincipalID: "prn_b", Active: true, Roles: []string{"role:two"}}, c.Generation())
+		c.SetRole("role:one", []string{"p:1"}, true, c.Generation())
+		c.SetRole("role:two", []string{"p:2"}, true, c.Generation())
+		c.SetToken(&TokenRecord{TokenHash: "ta1", PrincipalID: "prn_a", TokenFamily: "fam_a", CreatedAt: now, ExpiresAt: now.Add(time.Hour)}, c.Generation())
+		c.SetToken(&TokenRecord{TokenHash: "tb1", PrincipalID: "prn_b", TokenFamily: "fam_b", CreatedAt: now, ExpiresAt: now.Add(time.Hour)}, c.Generation())
 	}
 
 	// Role eviction drops role:one and prn_a (which holds role:one), but keeps role:two and prn_b.
@@ -141,7 +141,7 @@ func TestApplyNotificationSelectiveEviction(t *testing.T) {
 func TestDisabledCacheIsNoOp(t *testing.T) {
 	c := New(0, nil)
 	assert.False(t, c.Enabled())
-	c.SetAuthority(&Authority{PrincipalID: "prn_1", Active: true})
+	c.SetAuthority(&Authority{PrincipalID: "prn_1", Active: true}, c.Generation())
 	_, ok := c.GetAuthority("prn_1")
 	assert.False(t, ok)
 

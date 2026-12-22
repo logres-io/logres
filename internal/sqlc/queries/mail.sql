@@ -71,10 +71,52 @@ ON CONFLICT (application_id) DO UPDATE SET
 -- ── The sender loop (section 5.1) ──────────────────────────────────────
 
 -- name: MailDeliveriesDue :many
+-- What is due and can still be sent. The expired are taken apart (MailDeliveriesExpired), so that a
+-- backlog of them does not keep live mail waiting.
 SELECT id, created_at FROM mail_deliveries
 WHERE status IN ('PENDING', 'HELD') AND next_attempt_at <= sqlc.arg(now)::timestamptz
+  AND expires_at > sqlc.arg(now)::timestamptz
 ORDER BY next_attempt_at
 LIMIT sqlc.arg(batch)::int;
+
+-- name: MailDeliveriesExpired :many
+-- What is due and past its expiry: to be dropped.
+SELECT id, created_at FROM mail_deliveries
+WHERE status IN ('PENDING', 'HELD') AND next_attempt_at <= sqlc.arg(now)::timestamptz
+  AND expires_at <= sqlc.arg(now)::timestamptz
+ORDER BY next_attempt_at
+LIMIT sqlc.arg(batch)::int;
+
+-- name: MailPausesExist :one
+SELECT EXISTS (SELECT 1 FROM mail_pauses)::boolean;
+
+-- name: MailPausesShare :exec
+-- Held to commit by whoever holds deliveries for a pause, so that a resume waits and then releases
+-- them too. Taken before any delivery's lock.
+SELECT id FROM mail_pauses ORDER BY id FOR SHARE;
+
+-- name: MailDeliveriesParkPaused :execrows
+-- Due deliveries a pause covers, held together so that they take none of the sender's batch. They
+-- come due again at recheck (or their expiry, if sooner); a resume makes them due at once. The share
+-- lock on the pauses makes a concurrent resume wait, and then see them.
+WITH paused AS MATERIALIZED (
+    SELECT application_id, client_id, type_id FROM mail_pauses ORDER BY id FOR SHARE
+), due AS (
+    SELECT d.id, d.created_at FROM mail_deliveries d
+    WHERE d.status IN ('PENDING', 'HELD') AND d.next_attempt_at <= sqlc.arg(now)::timestamptz
+      AND d.expires_at > sqlc.arg(now)::timestamptz
+      AND EXISTS (SELECT 1 FROM paused p
+                  WHERE p.application_id = d.application_id
+                    AND (p.client_id IS NULL OR p.client_id = d.client_id)
+                    AND (p.type_id IS NULL OR p.type_id = d.type_id))
+    ORDER BY d.next_attempt_at
+    LIMIT sqlc.arg(batch)::int
+    FOR UPDATE OF d
+)
+UPDATE mail_deliveries m SET status = 'HELD', last_error = 'PAUSED',
+    next_attempt_at = LEAST(sqlc.arg(recheck)::timestamptz, m.expires_at), updated_at = sqlc.arg(now)::timestamptz
+FROM due
+WHERE m.id = due.id AND m.created_at = due.created_at;
 
 -- name: MailDeliveriesDueCount :one
 SELECT count(*)::bigint FROM mail_deliveries

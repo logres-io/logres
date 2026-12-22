@@ -197,6 +197,10 @@ type Subscription struct {
 // IDStr satisfies usecase.HasID.
 func (s Subscription) IDStr() string { return s.ID }
 
+// DefaultMaxAgeSeconds is the maximum age of a delivery when a subscription
+// sets none: 72 hours, not counting time held (deliveryhold).
+const DefaultMaxAgeSeconds = 72 * 60 * 60
+
 // New constructs a Subscription with platform defaults.
 func New(code, name, endpoint string) *Subscription {
 	now := time.Now().UTC()
@@ -209,7 +213,7 @@ func New(code, name, endpoint string) *Subscription {
 		CustomConfig:   []ConfigEntry{},
 		Source:         SourceUI,
 		Status:         StatusActive,
-		MaxAgeSeconds:  86400,
+		MaxAgeSeconds:  DefaultMaxAgeSeconds,
 		DelaySeconds:   0,
 		Sequence:       99,
 		Mode:           common.DefaultDispatchMode,

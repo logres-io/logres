@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/logres-io/go-sdk/usecase"
@@ -627,10 +628,8 @@ func (r *Repository) Persist(ctx context.Context, p *Principal, tx *usecasepgx.D
 		if _, err := r.q.WithTx(tx.Inner()).AccessTokenDeleteByPrincipal(ctx, p.ID); err != nil {
 			return fmt.Errorf("end access tokens: %w", err)
 		}
-		if _, err := tx.Inner().Exec(ctx,
-			`DELETE FROM oauth_oidc_payloads WHERE type = 'RefreshToken' AND payload->>'accountId' = $1`,
-			string(p.ID)); err != nil {
-			return fmt.Errorf("end refresh tokens: %w", err)
+		if err := endGrants(ctx, tx.Inner(), p.ID); err != nil {
+			return fmt.Errorf("end grants: %w", err)
 		}
 		p.SessionsValidAfter = &stamp
 		p.InvalidateSessions = false
@@ -640,6 +639,17 @@ func (r *Repository) Persist(ctx context.Context, p *Principal, tx *usecasepgx.D
 	}
 	r.bumpVersion(ctx, p.ID, now)
 	return nil
+}
+
+// endGrants deletes, within tx, what the principal could still exchange for
+// tokens: refresh tokens and unredeemed authorization codes. Every write that
+// cuts the principal off calls it.
+func endGrants(ctx context.Context, tx pgx.Tx, principalID ids.PrincipalID) error {
+	_, err := tx.Exec(ctx,
+		`DELETE FROM oauth_oidc_payloads
+		  WHERE type IN ('RefreshToken', 'AuthorizationCode') AND payload->>'accountId' = $1`,
+		string(principalID))
+	return err
 }
 
 // InvalidateSessions ends every browser session and opaque access token the
@@ -666,10 +676,8 @@ func (r *Repository) InvalidateSessions(ctx context.Context, principalID ids.Pri
 	if _, err := q.AccessTokenDeleteByPrincipal(ctx, principalID); err != nil {
 		return time.Time{}, fmt.Errorf("end access tokens: %w", err)
 	}
-	if _, err := tx.Exec(ctx,
-		`DELETE FROM oauth_oidc_payloads WHERE type = 'RefreshToken' AND payload->>'accountId' = $1`,
-		string(principalID)); err != nil {
-		return time.Time{}, fmt.Errorf("end refresh tokens: %w", err)
+	if err := endGrants(ctx, tx, principalID); err != nil {
+		return time.Time{}, fmt.Errorf("end grants: %w", err)
 	}
 	if err := authcache.NotifyPrincipal(ctx, tx, string(principalID)); err != nil {
 		return time.Time{}, fmt.Errorf("notify auth cache: %w", err)
@@ -944,9 +952,7 @@ func (r *Repository) ChangePasswordHash(ctx context.Context, principalID ids.Pri
 	if _, err := r.q.WithTx(tx).AccessTokenDeleteByPrincipal(ctx, principalID); err != nil {
 		return time.Time{}, err
 	}
-	if _, err := tx.Exec(ctx,
-		`DELETE FROM oauth_oidc_payloads WHERE type = 'RefreshToken' AND payload->>'accountId' = $1`,
-		string(principalID)); err != nil {
+	if err := endGrants(ctx, tx, principalID); err != nil {
 		return time.Time{}, err
 	}
 	if err := authcache.NotifyPrincipal(ctx, tx, string(principalID)); err != nil {
@@ -992,9 +998,7 @@ func (r *Repository) ChangeRequiredPasswordHash(ctx context.Context, principalID
 	if _, err := r.q.WithTx(tx).AccessTokenDeleteByPrincipal(ctx, principalID); err != nil {
 		return time.Time{}, false, err
 	}
-	if _, err := tx.Exec(ctx,
-		`DELETE FROM oauth_oidc_payloads WHERE type = 'RefreshToken' AND payload->>'accountId' = $1`,
-		string(principalID)); err != nil {
+	if err := endGrants(ctx, tx, principalID); err != nil {
 		return time.Time{}, false, err
 	}
 	if err := authcache.NotifyPrincipal(ctx, tx, string(principalID)); err != nil {
@@ -1068,9 +1072,7 @@ func (r *Repository) Delete(ctx context.Context, p *Principal, tx *usecasepgx.Db
 	if _, err := q.AccessTokenDeleteByPrincipal(ctx, p.ID); err != nil {
 		return err
 	}
-	if _, err := tx.Inner().Exec(ctx,
-		`DELETE FROM oauth_oidc_payloads WHERE type = 'RefreshToken' AND payload->>'accountId' = $1`,
-		string(p.ID)); err != nil {
+	if err := endGrants(ctx, tx.Inner(), p.ID); err != nil {
 		return err
 	}
 	if err := q.PrincipalDelete(ctx, p.ID); err != nil {

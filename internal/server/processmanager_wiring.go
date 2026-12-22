@@ -15,10 +15,20 @@ import (
 	"github.com/logres-io/logres/internal/platform/dispatchpool"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/processmanager"
+	pmops "github.com/logres-io/logres/internal/platform/processmanager/operations"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/shared/platformsink"
 	"github.com/logres-io/logres/internal/tsid"
 )
+
+func processManagerGuard(repos *repoSet) pmops.Guard {
+	return pmops.Guard{
+		Apps:        repos.applicationRepo,
+		Connections: repos.connectionRepo,
+		Accounts:    repos.serviceAccountRepo,
+		Functions:   repos.functionRepo,
+	}
+}
 
 // pmTargetResolver resolves outbound execution URLs and HMAC signing secrets
 // for FUNCTION and REMOTE_HTTP Process Managers.
@@ -151,22 +161,87 @@ func (r *pmTargetResolver) lookupFunctionSigningSecret(ctx context.Context, fn *
 	return creds.SigningSecret, err
 }
 
+// lookupRemoteSigningSecret is the secret of the account that signs the calls
+// to a manager's own endpoint: its connection's, else its application's. The
+// application is the one its code names.
 func (r *pmTargetResolver) lookupRemoteSigningSecret(ctx context.Context, mgr processmanager.Manager) (string, error) {
+	appCode := processmanager.CodeApplication(mgr.Code)
+	appID, err := r.applicationID(ctx, appCode)
+	if err != nil {
+		return "", err
+	}
 	if mgr.ConnectionCode != nil && strings.TrimSpace(*mgr.ConnectionCode) != "" {
-		conn, err := r.findVisibleConnection(ctx, strings.TrimSpace(*mgr.ConnectionCode), mgr.ApplicationCode, nil)
+		conn, err := r.findVisibleConnection(ctx, strings.TrimSpace(*mgr.ConnectionCode), appCode, nil)
 		if err != nil {
 			return "", err
 		}
 		if conn != nil && strings.TrimSpace(conn.ServiceAccountID) != "" {
+			signer, err := r.repos.serviceAccountRepo.FindSigner(ctx, conn.ServiceAccountID)
+			if err != nil {
+				return "", err
+			}
+			own := processmanager.JobSigning{ManagerApp: appCode, ManagerAppID: appID, Code: mgr.Code}
+			if p := own.Problem(signer); p != "" {
+				return "", fmt.Errorf("processmanager: connection %q of manager %s: %s", conn.Code, mgr.Code, p)
+			}
 			creds, cerr := r.bySAID(ctx, conn.ServiceAccountID)
 			return creds.SigningSecret, cerr
 		}
 	}
-	if mgr.ApplicationID != "" {
-		creds, err := r.byAppID(ctx, mgr.ApplicationID)
+	if appID != "" {
+		creds, err := r.byAppID(ctx, appID)
 		return creds.SigningSecret, err
 	}
 	return "", nil
+}
+
+func (r *pmTargetResolver) applicationID(ctx context.Context, code string) (string, error) {
+	if r.repos.applicationRepo == nil || code == "" {
+		return "", nil
+	}
+	app, err := r.repos.applicationRepo.FindByCode(ctx, code)
+	if err != nil || app == nil {
+		return "", err
+	}
+	return string(app.ID), nil
+}
+
+// checkSigner refuses a job its manager may not have signed by the account it
+// resolved to (accountID nil: an account of the application its code names).
+// The definition was checked when it was registered, but the connection or
+// the function may have changed since, and an executor may answer with a code
+// its graph does not declare.
+func (r *pmTargetResolver) checkSigner(ctx context.Context, ej processmanager.EmittedJob, accountID *string) error {
+	job := processmanager.JobSigning{
+		ManagerApp: processmanager.CodeApplication(ej.ManagerCode),
+		Code:       ej.Code, Allowed: ej.Allowed, TargetURL: ej.TargetURL,
+	}
+	var signer *serviceaccount.Signer
+	if accountID != nil {
+		var err error
+		if signer, err = r.repos.serviceAccountRepo.FindSigner(ctx, *accountID); err != nil {
+			return err
+		}
+		if job.ManagerAppID, err = r.applicationID(ctx, job.ManagerApp); err != nil {
+			return err
+		}
+		if job.CodeAppID, err = r.applicationID(ctx, processmanager.CodeApplication(ej.Code)); err != nil {
+			return err
+		}
+		if ej.FunctionID != nil && *ej.FunctionID != "" && r.repos.functionRepo != nil {
+			fn, err := r.repos.functionRepo.FindByID(ctx, *ej.FunctionID)
+			if err != nil {
+				return err
+			}
+			if fn != nil && fn.ServiceAccountID != nil {
+				job.OwnAccountID = *fn.ServiceAccountID
+			}
+		}
+	}
+	if p := job.Problem(signer); p != "" {
+		return fmt.Errorf("processmanager: manager %s may not send %s: %s", ej.ManagerCode, ej.Code, p)
+	}
+	return nil
 }
 
 func (r *pmTargetResolver) lookupAppBaseURL(ctx context.Context, appID, appCode string) (string, error) {
@@ -198,27 +273,7 @@ func (r *pmTargetResolver) findVisibleConnection(ctx context.Context, code, appC
 	if r.repos.connectionRepo == nil {
 		return nil, nil
 	}
-	apps := []*string{nil}
-	if appCode != "" {
-		ac := appCode
-		apps = []*string{&ac, nil}
-	}
-	clients := []*string{nil}
-	if clientID != nil && *clientID != "" {
-		clients = []*string{clientID, nil}
-	}
-	for _, app := range apps {
-		for _, clt := range clients {
-			c, err := r.repos.connectionRepo.FindByCode(ctx, code, app, clt)
-			if err != nil {
-				return nil, err
-			}
-			if c != nil {
-				return c, nil
-			}
-		}
-	}
-	return nil, nil
+	return pmops.FindVisibleConnection(ctx, r.repos.connectionRepo, code, appCode, clientID)
 }
 
 func (r *pmTargetResolver) findVisiblePool(ctx context.Context, code string, clientID *string) (*dispatchpool.DispatchPool, error) {
@@ -353,6 +408,9 @@ func (r *pmTargetResolver) resolveEmittedJobTarget(ctx context.Context, ej proce
 		}
 	}
 
+	if err := r.checkSigner(ctx, ej, saID); err != nil {
+		return "", nil, nil, nil, err
+	}
 	return targetURL, connID, poolID, saID, nil
 }
 

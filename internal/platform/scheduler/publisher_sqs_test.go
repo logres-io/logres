@@ -29,6 +29,8 @@ type fakeSQS struct {
 	missingUntilCreated map[string]bool
 	// sendErr, when set, fails every send outright.
 	sendErr error
+	// maxBytes, when set, refuses a call whose bodies add up to more.
+	maxBytes int
 }
 
 func (f *fakeSQS) SendMessageBatch(_ context.Context, in *sqs.SendMessageBatchInput, _ ...func(*sqs.Options)) (*sqs.SendMessageBatchOutput, error) {
@@ -37,6 +39,9 @@ func (f *fakeSQS) SendMessageBatch(_ context.Context, in *sqs.SendMessageBatchIn
 	f.sends = append(f.sends, in)
 	if f.sendErr != nil {
 		return nil, f.sendErr
+	}
+	if f.maxBytes > 0 && bodyBytes(in) > f.maxBytes {
+		return nil, &sqstypes.BatchRequestTooLong{}
 	}
 	if f.missingUntilCreated[*in.QueueUrl] {
 		return nil, &sqstypes.QueueDoesNotExist{}
@@ -621,4 +626,71 @@ func TestSQSPublish_DisjointChunksRunConcurrentlyWithinWave(t *testing.T) {
 		t.Fatalf("total sends = %d, want 4", len(b.sends))
 	}
 	assertChunkInvariants(t, b.sends)
+}
+
+func bodyBytes(in *sqs.SendMessageBatchInput) int {
+	n := 0
+	for _, e := range in.Entries {
+		n += len(*e.MessageBody)
+	}
+	return n
+}
+
+// bigItems is n jobs in distinct groups, each with a body of about size bytes.
+func bigItems(n, size int) []PublishItem {
+	items := make([]PublishItem, n)
+	for i := range items {
+		id := fmt.Sprintf("big-%02d", i)
+		items[i] = item(id, "acme", "")
+		items[i].Message.MediationTarget = strings.Repeat("x", size)
+	}
+	return items
+}
+
+// Ten large messages exceed SQS's 1 MiB per call: they go in several calls, all
+// of them published, in order.
+func TestSQSPublish_CutsBatchesByBytes(t *testing.T) {
+	f := &fakeSQS{maxBytes: maxSQSBatchBytes}
+	p := testSQSPublisher(f, stubDestinations{})
+
+	unpublished, err := p.Publish(context.Background(), bigItems(10, 200<<10))
+	if err != nil || len(unpublished) != 0 {
+		t.Fatalf("unpublished %v, err %v", unpublished, err)
+	}
+	var sent []string
+	for _, in := range f.sends {
+		if n := bodyBytes(in); n > maxSQSBatchBytes {
+			t.Fatalf("call of %d bytes", n)
+		}
+		sent = append(sent, entryIDs(in)...)
+	}
+	if len(f.sends) != 2 || len(sent) != 10 || !slices.IsSorted(sent) {
+		t.Fatalf("calls %d, sent %v", len(f.sends), sent)
+	}
+}
+
+// A backend with a lower limit than SQS's answers "too long": the batch is
+// halved until it goes through.
+func TestSQSPublish_SplitsABatchRefusedAsTooLong(t *testing.T) {
+	f := &fakeSQS{maxBytes: 256 << 10}
+	p := testSQSPublisher(f, stubDestinations{})
+
+	unpublished, err := p.Publish(context.Background(), bigItems(8, 100<<10))
+	if err != nil || len(unpublished) != 0 {
+		t.Fatalf("unpublished %v, err %v", unpublished, err)
+	}
+}
+
+// A message too big on its own costs only itself (and its group), not the rest
+// of its batch.
+func TestSQSPublish_OneOversizedMessageFailsAlone(t *testing.T) {
+	f := &fakeSQS{maxBytes: maxSQSBatchBytes}
+	p := testSQSPublisher(f, stubDestinations{})
+	items := bigItems(3, 10)
+	items[1].Message.MediationTarget = strings.Repeat("x", maxSQSBatchBytes)
+
+	unpublished, err := p.Publish(context.Background(), items)
+	if err == nil || !slices.Equal(unpublished, []string{"big-01"}) {
+		t.Fatalf("unpublished %v, err %v", unpublished, err)
+	}
 }

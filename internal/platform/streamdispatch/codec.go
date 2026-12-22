@@ -21,8 +21,10 @@ import (
 )
 
 // MaxCompressedBase64Bytes caps the base64-encoded zstd payload carried inside
-// a queue message's StreamPayload. SQS's hard message limit is 256 KiB; 190 KiB
-// leaves ample headroom for the JSON envelope, metadata, and UTF-8 overhead.
+// a queue message's StreamPayload. 190 KiB leaves headroom for the JSON
+// envelope, metadata and UTF-8 overhead even under a 256 KiB message limit
+// (SQS's own is 1 MiB, for a message and for a whole batch; the publisher cuts
+// its batches by size).
 // Events exceeding this cap fall back transparently to the DURABLE path.
 const MaxCompressedBase64Bytes = 190 * 1024
 

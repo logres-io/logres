@@ -101,7 +101,7 @@ stateDiagram-v2
   DELIVERED --> COMPLETED: receiver reports completion
 ```
 
-A fired instance is `QUEUED`; the dispatcher (every 5 seconds) sends it and marks it `IN_FLIGHT`. Any
+A fired instance is `QUEUED`; the dispatcher sends it, oldest first and at most 4 at a time per client, and marks it `IN_FLIGHT`. Any
 `2xx` makes it `DELIVERED`, which is final unless the job tracks completion; then the receiver's
 report makes it `COMPLETED`, with a completion status of `SUCCESS` or `FAILURE` and an optional
 result. An instance that cannot be delivered ends `DELIVERY_FAILED`.
@@ -111,7 +111,7 @@ result. An instance that cannot be delivered ends `DELIVERY_FAILED`.
 | `2xx` | `DELIVERED` |
 | `429` | Back to `QUEUED`, not sent again before `Retry-After` (30 seconds when absent, at most an hour). No attempt is spent. |
 | `422` with `FlowCatalyst-Outcome: reject` | `DELIVERY_FAILED` at once |
-| Anything else, or no answer within the job's timeout | Another attempt on a later dispatch round, up to `deliveryMaxAttempts`, then `DELIVERY_FAILED` |
+| Anything else, or no answer within the job's timeout | Another attempt after a backoff (10 seconds, doubling, at most 5 minutes), up to `deliveryMaxAttempts`, then `DELIVERY_FAILED` |
 
 The platform waits for the job's `timeoutSeconds` (10 seconds when the job sets none,
 `FC_SCHEDULED_JOB_HTTP_TIMEOUT_SECONDS`; capped at `FC_SCHEDULED_JOB_HTTP_TIMEOUT_MAX_SECONDS`, 300), so a

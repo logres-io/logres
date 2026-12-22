@@ -95,3 +95,13 @@ func TestClaim_ARowAlreadyInFlightIsDroppedAndCounted(t *testing.T) {
 	assert.Equal(t, []string{"u01", "u02"}, s.published())
 	assert.Equal(t, 1.0, value(t, MetricsRegistry, "fc_scheduler_claims_already_inflight_total")-before)
 }
+
+// Two jobs can share an id (an id collision). Everything between a claim and
+// the broker is keyed by it, so one claim hands on only the first of them.
+func TestFilterNotInFlight_DropsARepeatedIDWithinOneClaim(t *testing.T) {
+	set := newInflightSet()
+	fresh, already := set.filterNotInFlight([]dispatchClaim{{id: "a"}, {id: "a"}, {id: "b"}})
+	if already != 1 || len(fresh) != 2 || fresh[0].id != "a" || fresh[1].id != "b" {
+		t.Fatalf("fresh %+v, already %d", fresh, already)
+	}
+}

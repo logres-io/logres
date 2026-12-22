@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -38,14 +39,32 @@ func NewListener(pool *pgxpool.Pool, log *slog.Logger) *Listener {
 }
 
 // Wait returns a channel that closes the next time pool's revision is
-// bumped. Callers register a fresh Wait for every wait cycle; a channel is
-// used (and discarded) at most once.
-func (l *Listener) Wait(pool string) <-chan struct{} {
+// bumped, and a func that forgets it. Callers register a fresh Wait for every
+// wait cycle; a channel is used (and discarded) at most once. The func must be
+// called when the cycle ends, however it ends: a pool that is never notified
+// would otherwise keep every channel it was ever waited on with.
+func (l *Listener) Wait(pool string) (<-chan struct{}, func()) {
 	ch := make(chan struct{})
 	l.mu.Lock()
 	l.waiters[pool] = append(l.waiters[pool], ch)
 	l.mu.Unlock()
-	return ch
+	return ch, func() { l.forget(pool, ch) }
+}
+
+// forget drops one waiter; a no-op once wake has dropped it.
+func (l *Listener) forget(pool string, ch chan struct{}) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	chans := l.waiters[pool]
+	i := slices.Index(chans, ch)
+	if i < 0 {
+		return
+	}
+	if len(chans) == 1 {
+		delete(l.waiters, pool)
+		return
+	}
+	l.waiters[pool] = slices.Delete(chans, i, i+1)
 }
 
 // wake closes and drops every waiter registered for pool. Closed by wake,

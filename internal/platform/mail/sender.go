@@ -111,19 +111,38 @@ type passState struct {
 	settings map[string]*dbq.MailAppSetting
 }
 
-// Pass decides up to Config.SendBatch due deliveries, one transaction each, then sends the copies
+// Pass first holds the due deliveries a pause covers, all at once. It then decides up to
+// Config.SendBatch due deliveries (and as many expired ones), one transaction each, and sends the copies
 // that passed, concurrently. It returns the first database error; a delivery's own failure is
 // recorded on it.
 func (s *Sender) Pass(ctx context.Context) error {
 	cfg := s.Config.WithDefaults()
 	q := dbq.New(s.Pool)
 	now := s.now()
+	paused, err := q.MailPausesExist(ctx)
+	if err != nil {
+		return fmt.Errorf("pauses: %w", err)
+	}
+	if paused {
+		if _, err := q.MailDeliveriesParkPaused(ctx, dbq.MailDeliveriesParkPausedParams{
+			Now: now, Recheck: now.Add(PausedRecheck), Batch: pausedPerPass,
+		}); err != nil {
+			return fmt.Errorf("hold paused deliveries: %w", err)
+		}
+	}
 	if n, err := q.MailDeliveriesDueCount(ctx, now); err == nil {
 		dueGauge.Set(float64(n))
 	}
 	due, err := q.MailDeliveriesDue(ctx, dbq.MailDeliveriesDueParams{Now: now, Batch: int32(cfg.SendBatch)}) //nolint:gosec // a bounded setting
 	if err != nil {
 		return fmt.Errorf("due deliveries: %w", err)
+	}
+	expired, err := q.MailDeliveriesExpired(ctx, dbq.MailDeliveriesExpiredParams{Now: now, Batch: int32(cfg.SendBatch)}) //nolint:gosec // a bounded setting
+	if err != nil {
+		return fmt.Errorf("expired deliveries: %w", err)
+	}
+	for _, d := range expired {
+		due = append(due, dbq.MailDeliveriesDueRow(d))
 	}
 	ps := &passState{types: map[string]*mailtype.Type{}, settings: map[string]*dbq.MailAppSetting{}}
 	var jobs []*job

@@ -648,6 +648,40 @@ func TestAppUsers_ResendAndRevoke(t *testing.T) {
 		assert.Zero(t, n, "the earlier link no longer works")
 	})
 
+	t.Run("an invitee with another application's role: no link, no revoke", func(t *testing.T) {
+		_, err := f.s.resend(ctx, &resendInput{AppCode: f.own, ID: f.u["pend"], Body: ResendInvitationRequest{ReturnInviteLink: &yes}})
+		testpg.RequireUsecaseError(t, err, usecase.KindAuthorization, "INVITEE_HAS_OTHER_ACCESS")
+		assert.Empty(t, f.inv.links)
+		_, err = f.s.revoke(ctx, &userInput{AppCode: f.own, ID: f.u["pend"]})
+		testpg.RequireUsecaseError(t, err, usecase.KindAuthorization, "INVITEE_HAS_OTHER_ACCESS")
+		var active bool
+		require.NoError(t, f.pool.QueryRow(context.Background(), `SELECT active FROM iam_principals WHERE id = $1`, f.u["pend"]).Scan(&active))
+		assert.True(t, active)
+	})
+
+	t.Run("an all-applications caller is held to its own platform permissions", func(t *testing.T) {
+		all := f.ctx(&auth.AuthContext{PrincipalID: "prn_alladmin", Scope: auth.ScopeAnchor, Permissions: f.allPerms(), AllApplications: true})
+		_, err := f.pool.Exec(context.Background(), `INSERT INTO iam_role_permissions (role_id, permission) SELECT id, 'platform:iam:user:delete' FROM iam_roles WHERE name = $1`, f.platformRole)
+		require.NoError(t, err)
+		_, err = f.pool.Exec(context.Background(), `INSERT INTO iam_principal_roles (principal_id, role_name, assignment_source) VALUES ($1, $2, 'ADMIN_ASSIGNED')`, f.u["pend"], f.platformRole)
+		require.NoError(t, err)
+		_, err = f.s.resend(all, &resendInput{AppCode: f.own, ID: f.u["pend"], Body: ResendInvitationRequest{ReturnInviteLink: &yes}})
+		testpg.RequireUsecaseError(t, err, usecase.KindAuthorization, role.CeilingCode)
+	})
+
+	// From here the invitee is this application's alone.
+	_, err := f.pool.Exec(context.Background(), `DELETE FROM iam_principal_roles WHERE principal_id = $1 AND role_name <> $2`, f.u["pend"], f.own+":clerk")
+	require.NoError(t, err)
+
+	t.Run("an all-applications invitee's link is emailed, never returned", func(t *testing.T) {
+		_, err := f.s.resend(ctx, &resendInput{AppCode: f.own, ID: f.u["pend"], Body: ResendInvitationRequest{ReturnInviteLink: &yes}})
+		testpg.RequireUsecaseError(t, err, usecase.KindAuthorization, "INVITEE_HAS_OTHER_ACCESS")
+		_, err = f.s.resend(ctx, &resendInput{AppCode: f.own, ID: f.u["pend"]})
+		require.NoError(t, err)
+	})
+	_, err = f.pool.Exec(context.Background(), `UPDATE iam_principals SET all_applications = FALSE WHERE id = $1`, f.u["pend"])
+	require.NoError(t, err)
+
 	t.Run("resend can return the link instead", func(t *testing.T) {
 		out, err := f.s.resend(ctx, &resendInput{AppCode: f.own, ID: f.u["pend"], Body: ResendInvitationRequest{ReturnInviteLink: &yes}})
 		require.NoError(t, err)

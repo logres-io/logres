@@ -36,16 +36,16 @@ func TestListenInvalidatesAcrossPostgresNotify(t *testing.T) {
 		t.Fatal("timed out waiting for authcache LISTEN")
 	}
 
-	c.SetAuthority(&Authority{PrincipalID: "prn_notify_1", Active: true, Roles: []string{"app:editor"}})
-	c.SetAuthority(&Authority{PrincipalID: "prn_notify_2", Active: true, Roles: []string{"app:viewer"}})
-	c.SetRole("app:editor", []string{"app:doc:edit"}, true)
+	c.SetAuthority(&Authority{PrincipalID: "prn_notify_1", Active: true, Roles: []string{"app:editor"}}, c.Generation())
+	c.SetAuthority(&Authority{PrincipalID: "prn_notify_2", Active: true, Roles: []string{"app:viewer"}}, c.Generation())
+	c.SetRole("app:editor", []string{"app:doc:edit"}, true, c.Generation())
 	c.SetToken(&TokenRecord{
 		TokenHash:   "tok_hash_1",
 		PrincipalID: "prn_notify_1",
 		TokenFamily: "fam_notify_1",
 		CreatedAt:   time.Now().UTC(),
 		ExpiresAt:   time.Now().UTC().Add(time.Hour),
-	})
+	}, c.Generation())
 
 	// Transactional NotifyRole must not fire before commit, and must evict after commit.
 	tx, err := pool.Begin(ctx)

@@ -17,7 +17,13 @@
 --     psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ops/196-message-group-read-indexes-online.sql
 -- Re-runnable: a finished step is skipped. A failed CONCURRENTLY build leaves an
 -- INVALID index on that partition; drop it (DROP INDEX CONCURRENTLY <name>) and
--- re-run.
+-- re-run. Migration 196 refuses to run while either parent index is INVALID.
+--
+-- A database that applied 196 before it had that check can be verified with
+-- (both must be true; if one is not, run this script, which finishes it):
+--     SELECT indexrelid::regclass, indisvalid FROM pg_index
+--      WHERE indexrelid::regclass::text IN ('idx_msg_events_read_message_group_created',
+--                                          'idx_msg_dispatch_jobs_read_message_group_created');
 
 CREATE INDEX IF NOT EXISTS idx_msg_events_read_message_group_created
     ON ONLY msg_events_read (message_group varchar_pattern_ops, created_at DESC)

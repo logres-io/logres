@@ -243,9 +243,16 @@ on an event, `payloadUnavailable: true` on a job. The **Sign** action answers
   subscriptions of the same events keep receiving them. The envelope's `messageGroup` is
   the event's own group.
 - **`delaySeconds`** on a subscription holds each delivery until that many seconds after
-  the event was ingested. **`maxAgeSeconds`** (24 hours unless set) is the limit: a delivery
+  the event's own time. **`maxAgeSeconds`** (72 hours unless set) is the limit: a delivery
   not made within that time of the event is not made — the dispatch job becomes
-  `EXPIRED`. Both are fixed when the event arrives; editing the subscription affects later
+  `EXPIRED`. Both count from the event's own time, which is the time in its id when the
+  id is a TSID, not the time the platform received it. So time an event waits in the
+  producer's outbox counts: after an outage longer than `maxAgeSeconds`, the backlog
+  arrives already expired and is not delivered. Time a job is **held** does not count: while
+  its subscription or connection is paused or disabled, or its pool is suspended or
+  archived, it does not age. A job that had used 10 of its 72 hours when a connection was
+  paused has 62 left when it is activated, however long the pause was. An `expiresAt` a job
+  was created with is a deadline and is not moved by a pause. Both are fixed when the event arrives; editing the subscription affects later
   events only. A requeued job is delivered regardless of its age.
 - **Retries** follow the job's `retryStrategy`: `exponential` (the default: 5 s, 15 s, 30 s,
   60 s, then every 120 s), `fixed` (every 30 s) or `immediate`.
@@ -375,9 +382,15 @@ How firing behaves:
   `timeoutSeconds` (default 10 seconds, at most 300). The same value is sent to
   the receiver.
 - **Delivery and failures.** Any 2xx response means delivered; other responses
-  are retried up to the job's delivery max attempts, then the instance is
+  are retried, after a backoff (10 seconds, doubling, at most 5 minutes), up to
+  the job's delivery max attempts, then the instance is
   `DELIVERY_FAILED`. Completion is acknowledged by the consumer; an instance
   that never acks stays visible as running rather than silently vanishing.
+- **One slow target does not hold up the rest.** Firings are delivered oldest
+  first, several at once, and at most 4 at a time for one client.
+- **Deploys.** A call in progress when the platform shuts down has 20 seconds to
+  finish; after that it is marked `DELIVERY_FAILED` with an `ABANDONED` reason
+  and is not sent again.
 - **Crash recovery never re-fires.** An instance left `IN_FLIGHT` by a platform
   crash is, after the call timeout plus a margin (6 minutes by default), marked
   `DELIVERY_FAILED` with an `ABANDONED` reason and an error log entry. It is not

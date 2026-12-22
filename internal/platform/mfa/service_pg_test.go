@@ -1,22 +1,19 @@
+//go:build integration
+
 package mfa
 
 import (
 	"context"
 	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"testing"
 	"time"
 
-	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pquerna/otp/totp"
 
-	"github.com/logres-io/logres/internal/migrate"
 	"github.com/logres-io/logres/internal/platform/shared/email"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // captureMailer records the last email so the test can read the PIN out of the
@@ -39,38 +36,10 @@ func (c *captureMailer) pin(t *testing.T) string {
 	return m[1]
 }
 
-// TestServicePG exercises the DB-backed service behaviors against embedded
-// Postgres. Gated like the migrate drop-in test.
-//
-//	FC_MFA_PG_TEST=1 go test ./internal/platform/mfa/ -run TestServicePG -v
+// TestServicePG runs the service's database-backed behaviour end to end.
 func TestServicePG(t *testing.T) {
-	if os.Getenv("FC_MFA_PG_TEST") == "" {
-		t.Skip("set FC_MFA_PG_TEST=1 to run the embedded-Postgres mfa service test")
-	}
 	ctx := context.Background()
-
-	const port = 15434
-	pg := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().
-		Port(port).
-		DataPath(filepath.Join(t.TempDir(), "data")).
-		RuntimePath(filepath.Join(t.TempDir(), "runtime")).
-		Username("postgres").Password("postgres").Database("flowcatalyst").
-		StartTimeout(90 * time.Second))
-	if err := pg.Start(); err != nil {
-		t.Fatalf("start embedded pg: %v", err)
-	}
-	defer func() { _ = pg.Stop() }()
-
-	pool, err := pgxpool.New(ctx, fmt.Sprintf(
-		"postgresql://postgres:postgres@localhost:%d/flowcatalyst?sslmode=disable", port))
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer pool.Close()
-
-	if err := migrate.Run(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
+	pool := testpg.Pool(t)
 
 	const pid = "prn_testmfauser00" // 17 chars (VARCHAR(17))
 	const addr = "user@example.com"

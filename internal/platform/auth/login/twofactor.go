@@ -219,6 +219,13 @@ func (e *Endpoint) enrollConfirm(w http.ResponseWriter, r *http.Request, method 
 	r = r.WithContext(loginattempt.WithClientContext(r.Context(), req.OAuthClientID, req.RedirectURI))
 	p, codes, err := e.tf.CompleteEnrollment(w, r, req.EnrollToken, method, req.Code)
 	if err != nil {
+		if pcr, ok := errors.AsType[*PasswordChangeRequiredError](err); ok {
+			writeJSON(w, http.StatusOK, passwordChangeRequiredResponse{
+				Status:              "password_change_required",
+				PasswordChangeToken: pcr.Token,
+			})
+			return
+		}
 		e.writeEnrollErr(w, method, err)
 		return
 	}

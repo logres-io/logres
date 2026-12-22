@@ -94,6 +94,17 @@ func main() {
 	rootCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	// SIGTERM / SIGINT → cancel rootCtx → server.Run drains. Registered before the
+	// migrations so a signal also interrupts them, and the wait for another
+	// process's migration lock.
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-stop
+		slog.Info("shutdown signal received")
+		cancel()
+	}()
+
 	// The platform database is only needed by subsystems that read/write
 	// Postgres. A standalone router-only deployment
 	// needs no database — it reads its config from the platform API
@@ -153,15 +164,6 @@ func main() {
 		slog.Info("no database-backed subsystem enabled; skipping postgres connect/migrate/seed",
 			"router", cfg.RouterEnabled, "mcp", cfg.MCPEnabled)
 	}
-
-	// SIGTERM / SIGINT → cancel rootCtx → server.Run drains.
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
-	go func() {
-		<-stop
-		slog.Info("shutdown signal received")
-		cancel()
-	}()
 
 	// Redirect legacy root/SPA URLs (/, /dashboard, /auth/login, ...) to /ui
 	// when the platform API is enabled. A router-only or worker-only instance

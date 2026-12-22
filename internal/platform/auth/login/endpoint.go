@@ -253,12 +253,20 @@ func (e *Endpoint) handleCheckDomain(w http.ResponseWriter, r *http.Request) {
 	domain := strings.ToLower(email[at+1:])
 
 	edm, err := e.cfg.Mappings.FindByEmailDomain(r.Context(), domain)
-	if err != nil || edm == nil {
+	if err != nil {
+		httperror.Write(w, usecase.Internal("REPO", "sign-in method lookup failed", err))
+		return
+	}
+	if edm == nil {
 		writeJSON(w, http.StatusOK, e.withPasswordSetupRequired(r, checkDomainResponse{AuthMethod: "internal"}, email))
 		return
 	}
 	idp, err := e.cfg.IdentityProviders.FindByID(r.Context(), edm.IdentityProviderID)
-	if err != nil || idp == nil {
+	if err != nil {
+		httperror.Write(w, usecase.Internal("REPO", "sign-in method lookup failed", err))
+		return
+	}
+	if idp == nil {
 		writeJSON(w, http.StatusOK, e.withPasswordSetupRequired(r, checkDomainResponse{AuthMethod: "internal"}, email))
 		return
 	}
@@ -360,8 +368,18 @@ func (e *Endpoint) handleCheckDomainQuery(w http.ResponseWriter, r *http.Request
 	}
 	resp := domainCheckResponse{Domain: domain, AuthMethod: "INTERNAL"}
 	if domain != "" {
-		if edm, err := e.cfg.Mappings.FindByEmailDomain(r.Context(), domain); err == nil && edm != nil {
-			if idp, err := e.cfg.IdentityProviders.FindByID(r.Context(), edm.IdentityProviderID); err == nil && idp != nil {
+		edm, err := e.cfg.Mappings.FindByEmailDomain(r.Context(), domain)
+		if err != nil {
+			httperror.Write(w, usecase.Internal("REPO", "sign-in method lookup failed", err))
+			return
+		}
+		if edm != nil {
+			idp, err := e.cfg.IdentityProviders.FindByID(r.Context(), edm.IdentityProviderID)
+			if err != nil {
+				httperror.Write(w, usecase.Internal("REPO", "sign-in method lookup failed", err))
+				return
+			}
+			if idp != nil {
 				pid := idp.ID
 				resp.ProviderID = &pid
 				if idp.Type == identityprovider.TypeOIDC {
@@ -575,16 +593,18 @@ func (e *Endpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// statement. The error is explicit (not the generic 401): the domain's
 	// auth method is public knowledge via check-domain, so there is nothing
 	// to hide, and the SPA can point the user at SSO.
-	if at := strings.IndexByte(email, '@'); at >= 0 && at < len(email)-1 {
-		domain := email[at+1:]
-		if edm, derr := e.cfg.Mappings.FindByEmailDomain(r.Context(), domain); derr == nil && edm != nil {
-			if idp, ierr := e.cfg.IdentityProviders.FindByID(r.Context(), edm.IdentityProviderID); ierr == nil && idp != nil && idp.Type == identityprovider.TypeOIDC {
-				e.recordAttempt(r.Context(), loginattempt.OutcomeFailure, email, nil, ip, "SSO required")
-				httperror.Write(w, usecase.Authorization("SSO_REQUIRED",
-					"This email domain signs in through its identity provider; password login is disabled"))
-				return
-			}
-		}
+	// A lookup that fails is a server error: whether the path is closed is
+	// unknown, so it is not taken.
+	managed, err := emaildomainmapping.ManagedByOIDC(r.Context(), e.cfg.Mappings, e.cfg.IdentityProviders, email)
+	if err != nil {
+		httperror.Write(w, usecase.Internal("REPO", "sign-in method lookup failed", err))
+		return
+	}
+	if managed {
+		e.recordAttempt(r.Context(), loginattempt.OutcomeFailure, email, nil, ip, "SSO required")
+		httperror.Write(w, usecase.Authorization("SSO_REQUIRED",
+			"This email domain signs in through its identity provider; password login is disabled"))
+		return
 	}
 
 	p, err := e.cfg.Principals.FindByEmail(r.Context(), email)
@@ -617,6 +637,9 @@ func (e *Endpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 		if newHash, herr := passwordhash.Hash(req.Password); herr == nil {
 			if uerr := e.cfg.Principals.UpdatePasswordHash(r.Context(), p.ID, newHash); uerr != nil {
 				slog.Warn("password rehash persist failed; login continues", "principal", p.ID, "err", uerr)
+			} else {
+				// The step tokens below are bound to the stored hash.
+				p.UserIdentity.PasswordHash = &newHash
 			}
 		}
 	}
@@ -667,7 +690,7 @@ func (e *Endpoint) requirePasswordChange(w http.ResponseWriter, p *principal.Pri
 	if ttl <= 0 {
 		ttl = defaultPendingTokenTTL
 	}
-	tok, err := e.cfg.MFATokens.Mint(string(p.ID), purpose, ttl)
+	tok, err := e.cfg.MFATokens.MintBound(string(p.ID), purpose, ttl, passwordHashOf(p))
 	if err != nil {
 		slog.Error("mint password change token failed", "principal", p.ID, "err", err)
 		writeServerError(w, "TOKEN_MINT_FAILED", "could not start required password change")
@@ -720,7 +743,7 @@ func (e *Endpoint) writeLoginOK(w http.ResponseWriter, r *http.Request, p *princ
 		Permissions:   buildPermissionList(claims),
 		ClientID:      ids.StringPtr(p.ClientID),
 		RecoveryCodes: recoveryCodes,
-		SsoManaged:    e.ssoManaged(r.Context(), p),
+		SsoManaged:    e.ssoManagedHint(r.Context(), p),
 	})
 }
 
@@ -729,14 +752,25 @@ func (e *Endpoint) writeLoginOK(w http.ResponseWriter, r *http.Request, p *princ
 // external identity, or its email domain is mapped to an OIDC provider — the
 // same rule that closes the password login path in handleLogin. Such users
 // manage any password at the provider, so password self-service is closed.
-func (e *Endpoint) ssoManaged(ctx context.Context, p *principal.Principal) bool {
+func (e *Endpoint) ssoManaged(ctx context.Context, p *principal.Principal) (bool, error) {
 	if p.ExternalIdentity != nil {
-		return true
+		return true, nil
 	}
 	if p.UserIdentity == nil {
-		return false
+		return false, nil
 	}
 	return emaildomainmapping.ManagedByOIDC(ctx, e.cfg.Mappings, e.cfg.IdentityProviders, p.UserIdentity.Email)
+}
+
+// ssoManagedHint is ssoManaged for the ssoManaged member of a response, which
+// only shapes the UI (change-password decides for itself): a failed lookup is
+// logged and reads false.
+func (e *Endpoint) ssoManagedHint(ctx context.Context, p *principal.Principal) bool {
+	managed, err := e.ssoManaged(ctx, p)
+	if err != nil {
+		slog.WarnContext(ctx, "ssoManaged lookup failed", "principal", p.ID, "err", err)
+	}
+	return managed
 }
 
 // ── /auth/logout ─────────────────────────────────────────────────────────
@@ -833,7 +867,7 @@ func (e *Endpoint) handleMe(w http.ResponseWriter, r *http.Request) {
 		Clients:         clients,
 		Applications:    apps,
 		AllApplications: allApps,
-		SsoManaged:      e.ssoManaged(r.Context(), p),
+		SsoManaged:      e.ssoManagedHint(r.Context(), p),
 	})
 }
 

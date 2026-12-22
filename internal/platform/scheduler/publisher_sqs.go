@@ -31,6 +31,12 @@ var sqsCallTimeout = 25 * time.Second
 // poller's claim size, which is why publishing chunks.
 const maxSQSBatchSize = 10
 
+// maxSQSBatchBytes is SQS's cap on one message and on one SendMessageBatch as
+// a whole: 1 MiB, the sum of the lengths of all the messages in it (AWS
+// SendMessageBatch API reference). Ten STREAM messages, each carrying up to
+// 190 KiB of payload, exceed it.
+const maxSQSBatchBytes = 1 << 20
+
 // maxSQSWaveConcurrency caps how many mutually group-disjoint SendMessageBatch
 // calls one lane Publish may run in parallel within a single wave.
 const maxSQSWaveConcurrency = 8
@@ -212,13 +218,8 @@ func (p *SQSDispatchPublisher) publishQueue(ctx context.Context, queueName strin
 			failedIDs, err := p.sendChunk(ctx, queueName, chunk, nonce)
 			if err != nil {
 				lastErr = err
-				for _, item := range chunk {
-					unpublished = append(unpublished, item.JobID)
-					failedGroups[groupIDFor(item)] = true
-				}
 				slog.Warn("sqs dispatch chunk failed; job(s) will revert to PENDING",
-					"queue", queueName, "count", len(chunk), "err", err)
-				continue
+					"queue", queueName, "count", len(failedIDs), "err", err)
 			}
 			for _, item := range chunk {
 				if failedIDs[item.JobID] {
@@ -249,13 +250,8 @@ func (p *SQSDispatchPublisher) publishQueue(ctx context.Context, queueName strin
 			r := results[i]
 			if r.err != nil {
 				lastErr = r.err
-				for _, item := range chunk {
-					unpublished = append(unpublished, item.JobID)
-					failedGroups[groupIDFor(item)] = true
-				}
 				slog.Warn("sqs dispatch chunk failed; job(s) will revert to PENDING",
-					"queue", queueName, "count", len(chunk), "err", r.err)
-				continue
+					"queue", queueName, "count", len(r.failedIDs), "err", r.err)
 			}
 			for _, item := range chunk {
 				if r.failedIDs[item.JobID] {
@@ -458,15 +454,20 @@ func (c *chunker) remove(i int) {
 	c.groups = append(c.groups[:i], c.groups[i+1:]...)
 }
 
-// sendChunk sends one chunk to one queue, creating the queue and retrying once
-// when it does not exist yet. Returns the job ids SQS itself reported failed.
+// sendChunk sends one chunk to one queue, in as many calls as its size in
+// bytes needs, and returns the job ids that were not published. A chunk holds
+// at most one job per group, so cutting it up cannot reorder a group. err is
+// the error of a call that failed outright, if any did.
 func (p *SQSDispatchPublisher) sendChunk(ctx context.Context, queueName string, chunk []PublishItem, nonce string) (map[string]bool, error) {
-	queueURL := p.settings.QueueURIFor(queueName)
 	entries := make([]sqstypes.SendMessageBatchRequestEntry, 0, len(chunk))
+	failed := make(map[string]bool)
 	for _, item := range chunk {
 		body, err := json.Marshal(item.Message)
 		if err != nil {
-			return nil, fmt.Errorf("marshal dispatch message %q: %w", item.JobID, err)
+			for _, it := range chunk {
+				failed[it.JobID] = true
+			}
+			return failed, fmt.Errorf("marshal dispatch message %q: %w", item.JobID, err)
 		}
 		entries = append(entries, sqstypes.SendMessageBatchRequestEntry{
 			Id:                     aws.String(item.JobID),
@@ -475,31 +476,74 @@ func (p *SQSDispatchPublisher) sendChunk(ctx context.Context, queueName string, 
 			MessageDeduplicationId: aws.String(dedupID(item.JobID, nonce)),
 		})
 	}
-	in := &sqs.SendMessageBatchInput{QueueUrl: aws.String(queueURL), Entries: entries}
+	var lastErr error
+	for len(entries) > 0 {
+		n := entriesWithin(entries, maxSQSBatchBytes)
+		if err := p.sendEntries(ctx, queueName, entries[:n], failed); err != nil {
+			lastErr = err
+		}
+		entries = entries[n:]
+	}
+	return failed, lastErr
+}
 
-	out, err := p.sendBatch(ctx, in)
-	if err != nil {
-		if !isQueueMissing(err) {
-			return nil, err
-		}
-		if cerr := p.createQueue(ctx, queueName); cerr != nil {
-			return nil, cerr
-		}
-		// The same request, with the same dedup ids: the first attempt never
-		// reached a queue that could have deduplicated anything, so this is
-		// still the one publish attempt, not a second.
-		out, err = p.sendBatch(ctx, in)
-		if err != nil {
-			return nil, err
+// entriesWithin is how many of the leading entries fit in one call of at most
+// limit bytes: at least one, since an entry that is too big on its own can only
+// be sent and refused. The publisher sets no message attributes, which SQS
+// would count too.
+func entriesWithin(entries []sqstypes.SendMessageBatchRequestEntry, limit int) int {
+	size := 0
+	for i, e := range entries {
+		size += len(*e.MessageBody) + len(*e.MessageGroupId) + len(*e.MessageDeduplicationId)
+		if size > limit && i > 0 {
+			return i
 		}
 	}
-	failed := make(map[string]bool, len(out.Failed))
+	return len(entries)
+}
+
+// sendEntries makes one call, creating the queue and retrying once when it does
+// not exist yet, and adds the ids that were not published to failed. A call SQS
+// refuses as too long (a queue backend with a lower limit) is halved and sent
+// again, in order.
+func (p *SQSDispatchPublisher) sendEntries(ctx context.Context, queueName string, entries []sqstypes.SendMessageBatchRequestEntry, failed map[string]bool) error {
+	in := &sqs.SendMessageBatchInput{QueueUrl: aws.String(p.settings.QueueURIFor(queueName)), Entries: entries}
+
+	out, err := p.sendBatch(ctx, in)
+	if err != nil && isQueueMissing(err) {
+		if cerr := p.createQueue(ctx, queueName); cerr != nil {
+			err = cerr
+		} else {
+			// The same request, with the same dedup ids: the first attempt
+			// never reached a queue that could have deduplicated anything, so
+			// this is still the one publish attempt, not a second.
+			out, err = p.sendBatch(ctx, in)
+		}
+	}
+	if err != nil {
+		if isBatchTooLong(err) && len(entries) > 1 {
+			half := len(entries) / 2
+			first := p.sendEntries(ctx, queueName, entries[:half], failed)
+			second := p.sendEntries(ctx, queueName, entries[half:], failed)
+			return errors.Join(first, second)
+		}
+		for _, e := range entries {
+			failed[*e.Id] = true
+		}
+		return err
+	}
 	for _, f := range out.Failed {
 		if f.Id != nil {
 			failed[*f.Id] = true
 		}
 	}
-	return failed, nil
+	return nil
+}
+
+// isBatchTooLong reports whether err is SQS refusing a batch for its size.
+func isBatchTooLong(err error) bool {
+	var tooLong *sqstypes.BatchRequestTooLong
+	return errors.As(err, &tooLong)
 }
 
 // sendBatch is one SendMessageBatch call under its own deadline.

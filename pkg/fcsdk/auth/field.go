@@ -222,12 +222,12 @@ func (v *FieldTokenVerifier) ensureRegistered(ctx context.Context) (string, erro
 	return v.jwksURL, nil
 }
 
-func (v *FieldTokenVerifier) keys(ctx context.Context) (jwk.Set, error) {
+func (v *FieldTokenVerifier) keys(ctx context.Context, kid string) (jwk.Set, error) {
 	jwksURL, err := v.ensureRegistered(ctx)
 	if err != nil {
 		return nil, err
 	}
-	set, err := v.cache.Get(ctx, jwksURL)
+	set, err := v.cache.getForKid(ctx, jwksURL, kid)
 	if err != nil {
 		return nil, newErr(KindDiscovery, "fetch JWKS: "+err.Error())
 	}
@@ -317,7 +317,8 @@ func (v *FieldTokenVerifier) Verify(ctx context.Context, authorizationHeader, dp
 		}
 		return nil, fieldErr(FieldReasonInvalidToken, "alg must be RS256, got "+got)
 	}
-	set, err := v.keys(ctx)
+	kid, _ := msg.Signatures()[0].ProtectedHeaders().KeyID()
+	set, err := v.keys(ctx, kid)
 	if err != nil {
 		return nil, err
 	}

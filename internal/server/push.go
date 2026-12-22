@@ -35,22 +35,29 @@ type PushAuth struct {
 	Auth     *authservice.AuthService
 }
 
-// pushEnvPrefix is the prefix of the gateway's settings in the environment: FC_PUSH_STREAM_SECRET
-// is the framework module's push.stream.secret (PUSH_STREAM_SECRET), and so on for every
-// push.* setting of the module (framework contract section 10).
-const pushEnvPrefix = "FC_PUSH_"
+// pushEnvPrefixes are the spellings of the prefix of the gateway's settings in the environment:
+// LOGRES_PUSH_STREAM_SECRET (or FC_PUSH_STREAM_SECRET) is the framework module's
+// push.stream.secret (PUSH_STREAM_SECRET), and so on for every push.* setting of the module
+// (framework contract section 10).
+var pushEnvPrefixes = []string{"LOGRES_PUSH_", "FC_PUSH_", "FLOWCATALYST_PUSH_"}
 
-// PushEnvironment returns the gateway's settings from environ ("NAME=value" pairs) as the
-// framework module reads them: every FC_PUSH_X becomes PUSH_X, except the component flag
-// FC_PUSH_ENABLED. APP_ENV is production so that no local configuration file is read.
+// PushEnvironment returns the gateway's settings as the framework module reads them: every
+// LOGRES_PUSH_X or FC_PUSH_X named in environ ("NAME=value" pairs) becomes PUSH_X, except the
+// component flag PUSH_ENABLED and the platform's own PUSH_DB_POOL_MAX. The value is envutil's, so
+// LOGRES_ wins. APP_ENV is production so that no local configuration file is read.
 func PushEnvironment(environ []string) map[string]string {
 	env := map[string]string{"APP_ENV": "production"}
 	for _, kv := range environ {
-		name, val, ok := strings.Cut(kv, "=")
-		if !ok || !strings.HasPrefix(name, pushEnvPrefix) || name == "FC_PUSH_ENABLED" || name == "FC_PUSH_DB_POOL_MAX" {
+		name, _, ok := strings.Cut(kv, "=")
+		if !ok {
 			continue
 		}
-		env["PUSH_"+strings.TrimPrefix(name, pushEnvPrefix)] = val
+		for _, prefix := range pushEnvPrefixes {
+			setting, found := strings.CutPrefix(name, prefix)
+			if found && setting != "ENABLED" && setting != "DB_POOL_MAX" {
+				env["PUSH_"+setting] = envutil.Get("LOGRES_PUSH_" + setting)
+			}
+		}
 	}
 	return env
 }

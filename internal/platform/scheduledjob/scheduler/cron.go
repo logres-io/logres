@@ -11,11 +11,12 @@
 //     advances last_fired_at monotonically. It then sleeps until the next due
 //     slot across all jobs, at most PollInterval, so sub-PollInterval
 //     schedules fire on time.
-//   - dispatcher — every DispatchInterval, claims QUEUED instances, marks them
-//     IN_FLIGHT, POSTs the firing webhook: any 2xx → DELIVERED (terminal
+//   - dispatcher — every DispatchInterval, and whenever a call finishes, claims
+//     QUEUED instances oldest first, marks them IN_FLIGHT and POSTs the firing
+//     webhook on a bounded pool with a per-client cap: any 2xx → DELIVERED (terminal
 //     unless the job tracks completion); any other response or a transport
-//     error → retry (back to QUEUED) until delivery_max_attempts, then
-//     DELIVERY_FAILED. Deliberately widened from the original 202-only contract.
+//     error → retry (back to QUEUED, after a backoff) until
+//     delivery_max_attempts, then DELIVERY_FAILED. Deliberately widened from the original 202-only contract.
 //     It also abandons instances stuck IN_FLIGHT after a crash (marked
 //     DELIVERY_FAILED, never re-fired).
 //
@@ -29,6 +30,7 @@ package scheduler
 import (
 	"context"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"sync"
@@ -43,12 +45,41 @@ import (
 type Config struct {
 	PollInterval      time.Duration // poller wake-up (default 30s)
 	DispatchInterval  time.Duration // dispatcher wake-up (default 5s)
-	DispatchBatchSize int64         // max QUEUED instances per dispatch tick (default 32)
+	DispatchBatchSize int64         // max QUEUED instances read per claim query (default 32)
+	DispatchWorkers   int           // max delivery calls in progress at once (default 32)
+	DispatchPerClient int           // max of those calls for one client (default 4)
 	HTTPTimeout       time.Duration // webhook HTTP timeout when the job sets no timeoutSeconds (default 10s)
 	MaxHTTPTimeout    time.Duration // ceiling on a job's timeoutSeconds as the webhook timeout (default 300s)
 	// InFlightMargin is added to MaxHTTPTimeout to get how long an instance may
 	// sit IN_FLIGHT before it is declared abandoned (default 60s).
 	InFlightMargin time.Duration
+}
+
+const (
+	defaultDispatchBatchSize = 32
+	defaultDispatchWorkers   = 32
+	defaultDispatchPerClient = 4
+)
+
+func (c Config) batchSize() int64 {
+	if c.DispatchBatchSize <= 0 {
+		return defaultDispatchBatchSize
+	}
+	return c.DispatchBatchSize
+}
+
+func (c Config) workers() int {
+	if c.DispatchWorkers <= 0 {
+		return defaultDispatchWorkers
+	}
+	return c.DispatchWorkers
+}
+
+func (c Config) perClient() int {
+	if c.DispatchPerClient <= 0 {
+		return min(defaultDispatchPerClient, c.workers())
+	}
+	return min(c.DispatchPerClient, c.workers())
 }
 
 // DefaultConfig returns the standard defaults.
@@ -57,6 +88,8 @@ func DefaultConfig() Config {
 		PollInterval:      30 * time.Second,
 		DispatchInterval:  5 * time.Second,
 		DispatchBatchSize: 32,
+		DispatchWorkers:   defaultDispatchWorkers,
+		DispatchPerClient: defaultDispatchPerClient,
 		HTTPTimeout:       10 * time.Second,
 		MaxHTTPTimeout:    300 * time.Second,
 		InFlightMargin:    60 * time.Second,
@@ -69,6 +102,8 @@ func DefaultConfig() Config {
 //	FC_SCHEDULED_JOB_POLL_SECONDS
 //	FC_SCHEDULED_JOB_DISPATCH_SECONDS
 //	FC_SCHEDULED_JOB_DISPATCH_BATCH
+//	FC_SCHEDULED_JOB_DISPATCH_WORKERS
+//	FC_SCHEDULED_JOB_DISPATCH_PER_CLIENT
 //	FC_SCHEDULED_JOB_HTTP_TIMEOUT_SECONDS
 //	FC_SCHEDULED_JOB_HTTP_TIMEOUT_MAX_SECONDS
 func ConfigFromEnv() Config {
@@ -81,6 +116,12 @@ func ConfigFromEnv() Config {
 	}
 	if n, ok := envutil.Uint("FC_SCHEDULED_JOB_DISPATCH_BATCH"); ok {
 		c.DispatchBatchSize = int64(n)
+	}
+	if n, ok := envutil.Uint("FC_SCHEDULED_JOB_DISPATCH_WORKERS"); ok {
+		c.DispatchWorkers = int(min(n, math.MaxInt32))
+	}
+	if n, ok := envutil.Uint("FC_SCHEDULED_JOB_DISPATCH_PER_CLIENT"); ok {
+		c.DispatchPerClient = int(min(n, math.MaxInt32))
 	}
 	if n, ok := envutil.Uint("FC_SCHEDULED_JOB_HTTP_TIMEOUT_SECONDS"); ok {
 		c.HTTPTimeout = time.Duration(n) * time.Second
@@ -133,7 +174,8 @@ func NewService(
 // Run spawns the poller + dispatcher loops and blocks until ctx is cancelled.
 func (s *Service) Run(ctx context.Context) {
 	slog.Info("scheduled-job scheduler starting",
-		"poll", s.cfg.PollInterval, "dispatch", s.cfg.DispatchInterval, "batch", s.cfg.DispatchBatchSize)
+		"poll", s.cfg.PollInterval, "dispatch", s.cfg.DispatchInterval, "batch", s.cfg.batchSize(),
+		"workers", s.cfg.workers(), "per_client", s.cfg.perClient())
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() { defer wg.Done(); s.poller.run(ctx) }()

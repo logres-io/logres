@@ -206,6 +206,10 @@ The first call performs OIDC discovery to find the JWKS, which is then cached an
 (`JWKSRefreshInterval`). `Validate` checks the signature, issuer, audience and `exp`/`nbf` with a 60
 second clock skew (`ClockSkew`). `RefreshJWKS` forces a refetch after a known key rotation.
 
+A failed fetch of the key set is tried again by a later `Validate`, and a token that names a key id the
+cached set does not hold causes a refetch. Both are limited to one request every 5 seconds, shared by
+concurrent callers. (In releases up to v0.13.0 a failed first fetch lasted until the hourly refresh.)
+
 It accepts a `token_use` of `api`, `identity` or none. A field token, or any other class, is refused as
 `ErrInvalidToken`. The result is an `*auth.AuthContext` with `PrincipalID()`, `Email()`, `Name()`,
 `IsAnchor()`, `IsService()`, `HasClientAccess(id)`, `HasRole(role)`, `ClientIDs()`, `Roles()` and

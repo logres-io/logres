@@ -31,6 +31,9 @@ const (
 func (s *Sender) decide(ctx context.Context, tx pgx.Tx, ps *passState, id string, createdAt time.Time) (*job, error) {
 	cfg := s.Config.WithDefaults()
 	q := dbq.New(tx)
+	if err := q.MailPausesShare(ctx); err != nil {
+		return nil, fmt.Errorf("lock pauses: %w", err)
+	}
 	d, err := q.MailDeliveryForUpdate(ctx, dbq.MailDeliveryForUpdateParams{ID: id, CreatedAt: createdAt})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -66,12 +69,22 @@ func (s *Sender) decide(ctx context.Context, tx pgx.Tx, ps *passState, id string
 		})
 	}
 
+	// Held for a pause: looked at again much later (a resume makes it due at once), so that paused
+	// mail does not take the sender's batch.
+	holdPaused := func() (*job, error) {
+		until := now.Add(PausedRecheck)
+		if d.ExpiresAt.Before(until) {
+			until = d.ExpiresAt
+		}
+		return hold(until, "PAUSED")
+	}
+
 	if !now.Before(d.ExpiresAt) {
 		return drop(ReasonExpired)
 	}
 	// 1. Paused.
 	if _, err := q.MailPaused(ctx, dbq.MailPausedParams{ApplicationID: d.ApplicationID, ClientID: d.ClientID, TypeID: d.TypeID}); err == nil {
-		return hold(now.Add(PausedRecheck), "PAUSED")
+		return holdPaused()
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("pauses: %w", err)
 	}
@@ -137,7 +150,7 @@ func (s *Sender) decide(ctx context.Context, tx pgx.Tx, ps *passState, id string
 				return nil, err
 			}
 			if surged {
-				return hold(now.Add(PausedRecheck), "PAUSED")
+				return holdPaused()
 			}
 		}
 	}

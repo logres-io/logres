@@ -618,14 +618,15 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 	// Promote wiring deps (WP8, plan §8.5): the repositories + runner URL
 	// template SetAlias/DeleteAlias/DeleteFunction reconcile against.
 	svcs.functionWiring = functionops.WiringDeps{
-		Subscriptions:      repos.subscriptionRepo,
-		ScheduledJobs:      repos.scheduledJobRepo,
-		DispatchPools:      repos.dispatchPoolRepo,
-		ServiceAccounts:    repos.serviceAccountRepo,
-		Connections:        repos.connectionRepo,
-		ProcessManagers:    svcs.processManagerRepo,
-		RunnerURLTemplate:  cfg.FunctionsRunnerURL,
-		RunnerURLByRuntime: cfg.FunctionsRunnerURLByRuntime,
+		Subscriptions:       repos.subscriptionRepo,
+		ScheduledJobs:       repos.scheduledJobRepo,
+		DispatchPools:       repos.dispatchPoolRepo,
+		ServiceAccounts:     repos.serviceAccountRepo,
+		Connections:         repos.connectionRepo,
+		ProcessManagers:     svcs.processManagerRepo,
+		ProcessManagerGuard: processManagerGuard(repos),
+		RunnerURLTemplate:   cfg.FunctionsRunnerURL,
+		RunnerURLByRuntime:  cfg.FunctionsRunnerURLByRuntime,
 	}
 
 	// Function control-plane NOTIFY listener (docs/function-runner-plan.md

@@ -10,12 +10,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	pm "github.com/logres-io/logres/internal/platform/processmanager"
-	pmapi "github.com/logres-io/logres/internal/platform/processmanager/api"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/testpg"
 )
@@ -39,10 +37,9 @@ func anchorCtx(req *http.Request) *http.Request {
 
 func TestProcessManagerAPI_ScenarioRegisterBindDeliverAndInspect(t *testing.T) {
 	pool := testpg.Pool(t)
-	repo := pm.NewRepository(pool)
-	coord := &pm.Coordinator{Repo: repo}
-	r := chi.NewRouter()
-	pmapi.RegisterRoutes(r, &pmapi.State{Repo: repo, Coordinator: coord})
+	testpg.EnsureApplication(t, "orders")
+	testpg.EnsureApplication(t, "billing")
+	r := router(t)
 
 	do := func(method, path string, body any) *httptest.ResponseRecorder {
 		var buf bytes.Buffer

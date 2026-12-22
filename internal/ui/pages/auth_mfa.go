@@ -259,19 +259,7 @@ func (h *AuthMFA) verify(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		h.signedIn(w, r, next)
 	case errors.As(err, &pcr):
-		h.clearChallengeCookie(w)
-		v := signinView{
-			Ctx:                 signinContextFromLanding(next),
-			Step:                stepPasswordChange,
-			PasswordChangeToken: pcr.Token,
-			Theme:               loadSigninTheme(h.Upstream, r, authThemeClient(r)).withoutCSS(),
-		}
-		if c.Principal != nil && c.Principal.UserIdentity != nil {
-			v.Email = c.Principal.UserIdentity.Email
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusOK)
-		_ = signinDocument(v.title(), v.Theme, false, nil, signinLoginBody(v)).Render(r.Context(), w)
+		h.passwordChangeStep(w, r, pcr, c.Principal, next)
 	case errors.Is(err, login.ErrInvalidToken):
 		h.expired(w, r)
 	case errors.As(err, &throttled):
@@ -427,4 +415,22 @@ func authNext(raw string) string {
 // sign-in's own second-factor step does the same, signinTheme.withoutCSS).
 func (h *AuthMFA) render(w http.ResponseWriter, r *http.Request, status int, title string, scripts []string, content templ.Component) {
 	renderAuthPage(w, r, status, title, loadSigninTheme(h.Upstream, r, authThemeClient(r)).withoutCSS(), scripts, content)
+}
+
+// passwordChangeStep draws the forced password change that stands between a
+// passed (or newly enrolled) factor and the session.
+func (h *AuthMFA) passwordChangeStep(w http.ResponseWriter, r *http.Request, pcr *login.PasswordChangeRequiredError, p *principal.Principal, next string) {
+	h.clearChallengeCookie(w)
+	v := signinView{
+		Ctx:                 signinContextFromLanding(next),
+		Step:                stepPasswordChange,
+		PasswordChangeToken: pcr.Token,
+		Theme:               loadSigninTheme(h.Upstream, r, authThemeClient(r)).withoutCSS(),
+	}
+	if p != nil && p.UserIdentity != nil {
+		v.Email = p.UserIdentity.Email
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_ = signinDocument(v.title(), v.Theme, false, nil, signinLoginBody(v)).Render(r.Context(), w)
 }

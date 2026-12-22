@@ -26,6 +26,17 @@ import (
 
 func TestMain(m *testing.M) { testpg.RunMain(m) }
 
+// tick delivers everything claimable now and waits for it.
+func (d *dispatcher) tick(ctx context.Context) error {
+	for {
+		n, err := d.fill(ctx, context.WithoutCancel(ctx))
+		d.deliveries.Wait()
+		if err != nil || n == 0 {
+			return err
+		}
+	}
+}
+
 // TestDispatcherTick_OrphanInstance_MarkedDeliveryFailed covers the orphan
 // path: a QUEUED instance whose job was deleted while it sat in the queue
 // must be marked terminally DELIVERY_FAILED by the next dispatcher tick

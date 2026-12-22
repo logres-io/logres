@@ -58,10 +58,20 @@ again.
 
 What this means for you:
 
-- **Start one process first.** The migration run takes no lock across processes. When a release
-  carries migrations, let one `logres-server` process start and finish (`migrations applied` in its
-  log) before the others start, rather than starting every replica at once. A process whose
-  migration run fails exits with `migrations failed`, and your orchestrator restarts it.
+- **One process migrates at a time.** The migration run holds a PostgreSQL session advisory lock on a
+  connection of its own. Other processes starting against the same database wait for it (they log
+  `another process is migrating this database; waiting for it`), then find nothing left to do. The
+  lock is released when the process that holds it exits or dies, and a shutdown signal ends the wait.
+  A process whose migration run fails exits with `migrations failed`, and your orchestrator restarts
+  it. A session lock needs a session: connect the database URL directly, through a session-mode
+  pooler or through RDS Proxy, not through a transaction-mode pooler such as PgBouncer
+  `pool_mode=transaction`, which can leave the lock held on a server connection it keeps.
+- **Allow for the migration in health checks.** `/health` does not answer until the migrations and
+  the seed have finished, including any wait for another process's lock. The container image's
+  `HEALTHCHECK` allows about 110 seconds (a 20 second start period, then three checks 30 seconds
+  apart). An orchestrator that replaces unhealthy tasks would kill a longer migration, which rolls
+  back and starts again from the beginning. Before a release with a slow migration, lengthen the
+  health-check grace period, or let one process apply the migrations before the service is rolled.
 - **Read the release's notes for ops scripts.** A migration that would lock a large table for long is
   shipped with an optional script in `scripts/ops/` to run with `psql` *before* the deploy (for
   example an online index build). The migration then finds the work done and does nothing. The script

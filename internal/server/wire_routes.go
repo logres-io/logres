@@ -663,6 +663,8 @@ func registerPlatformAPI(r chi.Router, cfg EnvCfg, pool *pgxpool.Pool, uow *usec
 			Repo:        svcs.processManagerRepo,
 			Coordinator: svcs.processManagerCoord,
 			Apps:        repos.applicationRepo,
+			Guard:       processManagerGuard(repos),
+			UoW:         uow,
 		})
 		bff.RegisterFilterOptions(r, &bff.FilterOptionsState{
 			Clients:    repos.clientRepo,
@@ -835,7 +837,7 @@ func runFieldAttestationStatus(ctx context.Context, sweep func(context.Context, 
 // envDuration is a Go duration ("48h") from the environment; unset, empty or
 // not a positive duration is def (and logged when set).
 func envDuration(name string, def time.Duration) time.Duration {
-	v := strings.TrimSpace(os.Getenv(name))
+	v := strings.TrimSpace(envutil.Get(name))
 	if v == "" {
 		return def
 	}

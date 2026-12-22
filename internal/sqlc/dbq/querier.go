@@ -133,6 +133,11 @@ type Querier interface {
 	CorsOriginFindByOrigin(ctx context.Context, origin string) (TntCorsAllowedOrigin, error)
 	CorsOriginListStrings(ctx context.Context) ([]string, error)
 	CorsOriginUpsert(ctx context.Context, arg CorsOriginUpsertParams) error
+	DeliveryHoldEnd(ctx context.Context, arg DeliveryHoldEndParams) error
+	DeliveryHoldStart(ctx context.Context, arg DeliveryHoldStartParams) error
+	// The holds a job made at since has waited behind: its subscription's, its
+	// connection's (its own, or its subscription's) and its pool's.
+	DeliveryHoldsSince(ctx context.Context, arg DeliveryHoldsSinceParams) ([]DeliveryHoldsSinceRow, error)
 	// One row per delivery attempt. The schema column `status` stores the
 	// attempt outcome (`SUCCESS` / `FAILURE`); the entity exposes a
 	// derived `success` bool to match the legacy-platform wire shape.
@@ -168,6 +173,12 @@ type Querier interface {
 	// in the database, payload_ref a reference into the payload store (read only
 	// by a caller that needs the bytes, Repository.ResolvePayload), payload_size
 	// its length. A legacy job (payload_id NULL) has its payload in `payload`.
+	//
+	// Two jobs can share an id (an id collision, Repository.createCollided: rows
+	// apart only in created_at), and a queue message names only the id. The row
+	// still waiting for a delivery therefore wins over one in delivery, and that
+	// over a settled one, so each of the two is found while it needs to be; the
+	// caller's writes then name (id, created_at).
 	DispatchJobFindByID(ctx context.Context, id string) (DispatchJobFindByIDRow, error)
 	// Batch load by id (write table), for the Resend operation, which reloads
 	// multiple aggregates to reset via usecaseop.SaveAll. The same columns as
@@ -620,10 +631,18 @@ type Querier interface {
 	// TYPE: the one type.
 	MailCounted(ctx context.Context, arg MailCountedParams) (int64, error)
 	// ── The sender loop (section 5.1) ──────────────────────────────────────
+	// What is due and can still be sent. The expired are taken apart (MailDeliveriesExpired), so that a
+	// backlog of them does not keep live mail waiting.
 	MailDeliveriesDue(ctx context.Context, arg MailDeliveriesDueParams) ([]MailDeliveriesDueRow, error)
 	MailDeliveriesDueCount(ctx context.Context, now time.Time) (int64, error)
+	// What is due and past its expiry: to be dropped.
+	MailDeliveriesExpired(ctx context.Context, arg MailDeliveriesExpiredParams) ([]MailDeliveriesExpiredRow, error)
 	// The deliveries of accepted messages, one per recipient, PENDING and due at once.
 	MailDeliveriesInsert(ctx context.Context, arg MailDeliveriesInsertParams) error
+	// Due deliveries a pause covers, held together so that they take none of the sender's batch. They
+	// come due again at recheck (or their expiry, if sooner); a resume makes them due at once. The share
+	// lock on the pauses makes a concurrent resume wait, and then see them.
+	MailDeliveriesParkPaused(ctx context.Context, arg MailDeliveriesParkPausedParams) (int64, error)
 	// A pause removed: the held deliveries it covered are due at once.
 	MailDeliveriesRelease(ctx context.Context, arg MailDeliveriesReleaseParams) (int64, error)
 	MailDeliveryBounced(ctx context.Context, arg MailDeliveryBouncedParams) error
@@ -681,6 +700,10 @@ type Querier interface {
 	// The pause that covers a delivery, if any: the application, the application and client, the type,
 	// the type and client.
 	MailPaused(ctx context.Context, arg MailPausedParams) (MailPausedRow, error)
+	MailPausesExist(ctx context.Context) (bool, error)
+	// Held to commit by whoever holds deliveries for a pause, so that a resume waits and then releases
+	// them too. Taken before any delivery's lock.
+	MailPausesShare(ctx context.Context) error
 	// Deliveries to the address counted since the instant, for the application and client.
 	MailRecipientCounted(ctx context.Context, arg MailRecipientCountedParams) (int64, error)
 	MailRepeatSeen(ctx context.Context, arg MailRepeatSeenParams) (bool, error)

@@ -210,6 +210,10 @@ sent one after another. And once a group fails within a `Publish` call, its late
 are reported unpublished without being sent. A group is therefore either delivered in claim order or
 cut off at its first failure, never reordered.
 
+SQS also caps one `SendMessageBatch` at 1 MiB in total, which ten large `STREAM` messages exceed, so
+a chunk over that size goes in several calls. A call refused as too long (a backend with a lower
+limit) is halved and sent again.
+
 ## Destination queues
 
 The platform composes one queue per **(tenant, priority)** (`dispatchqueue.ComposeName`):
@@ -260,8 +264,8 @@ Signing and verification happen in the platform, so the derived key is never sha
 
 The scheduler's part ends at `QUEUED`. The delivery callback then:
 
-- **settles an expired job** (`expires_at` reached: the subscription's `maxAgeSeconds`, or an
-  `expiresAt` given at creation) as `EXPIRED`, without delivering or counting an attempt;
+- **settles an expired job** (`expires_at` reached: the subscription's `maxAgeSeconds`, moved by the
+  time the job was held, or an `expiresAt` given at creation) as `EXPIRED`, without delivering or counting an attempt;
 - **returns a job to `PENDING`** (no attempt spent) when its pool is suspended or archived, or when a
   `BLOCK_ON_ERROR` sibling ahead of it is now held. This mirrors the claim-time hold-back for messages
   that were already on the queue when the group blocked;

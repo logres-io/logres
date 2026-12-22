@@ -31,8 +31,16 @@ import (
 //go:embed all:sql
 var migrationsFS embed.FS
 
-// Run applies every pending migration to pool's database.
+// Run applies every pending migration to pool's database. Only one process at
+// a time does so: a session advisory lock (acquireLock) is held around the
+// whole run, and a process that had to wait then finds nothing to do.
 func Run(ctx context.Context, pool *pgxpool.Pool) error {
+	release, err := acquireLock(ctx, pool)
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	db := stdlib.OpenDBFromPool(pool)
 	defer db.Close()
 

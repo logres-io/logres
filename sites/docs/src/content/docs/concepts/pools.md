@@ -149,9 +149,9 @@ A pool is `ACTIVE`, `SUSPENDED` or `ARCHIVED`, and the status is enforced:
 
 The router-config document still lists every pool, whatever its status. To hold only one consumer's
 deliveries instead, **pause the connection** the jobs go through
-([subscriptions and connections](/concepts/subscriptions-and-connections/)). Held jobs still age: a job that reaches
-its `maxAgeSeconds` limit (24 hours by default) while its pool is suspended becomes `EXPIRED` instead
-of being delivered. See [dispatch jobs](/concepts/dispatch-jobs/).
+([subscriptions and connections](/concepts/subscriptions-and-connections/)). Jobs held either way do not
+age: the time does not count towards the subscription's `maxAgeSeconds` (72 hours by default). An
+`expiresAt` a job was created with is a deadline and passes all the same. See [dispatch jobs](/concepts/dispatch-jobs/).
 
 ## High availability
 

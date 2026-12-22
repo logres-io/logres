@@ -39,3 +39,12 @@ func ProbeResults(ctx context.Context, t interface {
 	}
 	return out
 }
+
+// LockName is the name of the migration advisory lock. Test-only.
+const LockName = lockName
+
+// For the drop-in safety test.
+var (
+	Bootstrap       = bootstrap
+	ShippedVersions = shippedVersions
+)

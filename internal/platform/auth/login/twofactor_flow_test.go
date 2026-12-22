@@ -107,9 +107,12 @@ func (f *flowFakeMFA) ListTrustedDevices(context.Context, string) ([]mfa.Trusted
 }
 func (f *flowFakeMFA) RevokeTrustedDevice(context.Context, string, string) error { return nil }
 
-type flowPolicy struct{ ev twofa.Eval }
+type flowPolicy struct {
+	ev  twofa.Eval
+	err error
+}
 
-func (p flowPolicy) Evaluate(context.Context, string) twofa.Eval { return p.ev }
+func (p flowPolicy) Evaluate(context.Context, string) (twofa.Eval, error) { return p.ev, p.err }
 
 type flowPrincipals map[string]*principal.Principal
 
@@ -139,6 +142,7 @@ type flowRig struct {
 	sessions *flowSessions
 	issuer   *mfatoken.Issuer
 	router   chi.Router
+	tf       *TwoFactor
 }
 
 func newFlowRig(t *testing.T, allowed ...string) *flowRig {
@@ -153,6 +157,7 @@ func newFlowRig(t *testing.T, allowed ...string) *flowRig {
 			ID: "prn_ann", Type: principal.TypeUser, Active: true, UserIdentity: principal.NewUserIdentity("ann@x.test"),
 		}},
 	}}
+	rig.tf = e.tf
 	rig.router = chi.NewRouter()
 	e.RegisterTwoFactorRoutes(rig.router)
 	return rig
@@ -160,7 +165,7 @@ func newFlowRig(t *testing.T, allowed ...string) *flowRig {
 
 func (rig *flowRig) token(t *testing.T, purpose mfatoken.Purpose) string {
 	t.Helper()
-	tok, err := rig.issuer.Mint("prn_ann", purpose, time.Minute)
+	tok, err := rig.issuer.MintBound("prn_ann", purpose, time.Minute, nil)
 	require.NoError(t, err)
 	return tok
 }

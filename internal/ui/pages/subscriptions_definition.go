@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/subscription"
 	"seroni.logres.io/go/ui/kit"
 )
 
@@ -83,7 +84,7 @@ func (h *Subscriptions) export1(w http.ResponseWriter, r *http.Request) (defExpo
 
 // subDefaults are the create dialog's starting values (the SPA's).
 func subDefaults() subForm {
-	return subForm{Open: true, Queue: "DEFAULT", Mode: "NEXT_ON_ERROR", MaxAge: "86400", Timeout: "30", Delay: "0", Sequence: "99"}
+	return subForm{Open: true, Queue: "DEFAULT", Mode: "NEXT_ON_ERROR", MaxAge: strconv.Itoa(subscription.DefaultMaxAgeSeconds), Timeout: "30", Delay: "0", Sequence: "99"}
 }
 
 // importDefinition fills the create dialog from a pasted or uploaded

@@ -472,7 +472,7 @@ func TestFcdevDeactivatedUserAndRemovedRoles(t *testing.T) {
 	st, body = rig.refresh(auth.FcdevCLIClientID, rt)
 	assert.Equal(t, 400, st)
 	assert.Equal(t, "invalid_grant", body["error"])
-	assert.Contains(t, body["error_description"], "not active")
+	assert.Contains(t, body["error_description"], "Invalid or expired refresh token", "deactivating the account ends its refresh tokens")
 }
 
 func TestFcdevRevokeEndsTheSession(t *testing.T) {

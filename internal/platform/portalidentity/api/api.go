@@ -209,7 +209,11 @@ func (s *State) ensure(ctx context.Context, in *apicommon.In[PortalUserRequest])
 	// callers get ssoManaged and send their own version of that email.
 	if s.IdPs != nil {
 		domain := ident.Email[strings.LastIndexByte(ident.Email, '@')+1:]
-		if idp, derr := identityprovider.OIDCProviderForDomain(ctx, s.IdPs, domain); derr == nil && idp != nil {
+		idp, derr := identityprovider.OIDCProviderForDomain(ctx, s.IdPs, domain)
+		if derr != nil {
+			return nil, usecase.Internal("IDP", "identity provider lookup failed", derr)
+		}
+		if idp != nil {
 			resp.SSOManaged = true
 			pending := ident.LastLoginAt == nil
 			switch {

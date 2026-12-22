@@ -195,7 +195,7 @@ holds the jobs behind it.
 
 ### Delay and age before delivery
 
-Two subscription settings are applied before the request is made, both counted from the event's creation. `delaySeconds` holds the delivery until that time has passed: the callback tells the router the exact time (`{"ack": false, "notBefore": ..., "delaySeconds": ...}`) and the router redelivers then. `maxAgeSeconds` (24 hours unless set) is the limit: a job reached after it is marked `EXPIRED`, acknowledged and never attempted, even when it spent the time held behind a failed job in a `BLOCK_ON_ERROR` group. A job whose [pool](/concepts/pools/) is `SUSPENDED` or `ARCHIVED` is returned to `PENDING` without an attempt and waits for the pool to be active.
+Two subscription settings are applied before the request is made, both counted from the event's creation. `delaySeconds` holds the delivery until that time has passed: the callback tells the router the exact time (`{"ack": false, "notBefore": ..., "delaySeconds": ...}`) and the router redelivers then. `maxAgeSeconds` (72 hours unless set, not counting time held by a paused subscription or connection or a suspended pool) is the limit: a job reached after it is marked `EXPIRED`, acknowledged and never attempted, even when it spent the time held behind a failed job in a `BLOCK_ON_ERROR` group. A job whose [pool](/concepts/pools/) is `SUSPENDED` or `ARCHIVED` is returned to `PENDING` without an attempt and waits for the pool to be active.
 
 ### ack=false means "later", not "failed"
 

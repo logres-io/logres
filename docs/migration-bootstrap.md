@@ -5,6 +5,9 @@
 re-migrated (019/022 drop and recreate the messaging tables) and a migration is never recorded as applied
 without its effect existing.
 
+`migrate.Run` holds a session advisory lock (`lock.go`) on a connection of its own around the bootstrap,
+the ledger repair and goose's run, so one process migrates at a time.
+
 ## Rules
 
 1. **goose's ledger wins.** If it records any migration, no other tracker adds to it. Entries whose effect probe

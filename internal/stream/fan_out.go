@@ -1,9 +1,11 @@
 package stream
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -156,14 +158,17 @@ type claimedEvent struct {
 }
 
 // claimUnfannedEvents stamps `fanned_out_at` and returns the claimed
-// rows in one shot via a single CTE.
+// rows in one shot via a single CTE, in (created_at, id) order. Jobs are built,
+// and their ids minted, in the order returned, and the id is the scheduler's
+// tie-break within a group: events of one millisecond must not swap. RETURNING
+// promises no order, so the rows are sorted again here.
 func claimUnfannedEvents(ctx context.Context, tx pgx.Tx, batchSize int) ([]claimedEvent, error) {
 	rows, err := tx.Query(ctx,
 		`WITH batch AS (
 		    SELECT id, created_at
 		      FROM msg_events
 		     WHERE fanned_out_at IS NULL
-		     ORDER BY created_at
+		     ORDER BY created_at, id
 		     LIMIT $1
 		     FOR UPDATE SKIP LOCKED
 		 )
@@ -197,6 +202,9 @@ func claimUnfannedEvents(ctx context.Context, tx pgx.Tx, batchSize int) ([]claim
 		}
 		out = append(out, e)
 	}
+	slices.SortFunc(out, func(a, b claimedEvent) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), cmp.Compare(a.ID, b.ID))
+	})
 	return out, rows.Err()
 }
 
