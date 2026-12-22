@@ -142,7 +142,7 @@ the directory as prefix, resolved by the Go module proxy:
 | `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.14.1** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
 | `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.18.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
 | `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.12.1** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
-| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.17.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
+| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.17.1** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
 
 There is no BOM, build tag or feature flag: a driver is a package (`locks/redislock`) compiled only
 when you import it. The core module requires directly:
@@ -373,22 +373,22 @@ packages (`@seroni/views`, `@seroni/kit`, `@seroni/i18n`, `@seroni/theme`, `@ser
 
 ```toml title="Cargo.toml"
 [dependencies]
-seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0" }
-seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0" }
-seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0" }
+seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
+seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
+seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
 # the same line for each crate you use: seroni-usecase, seroni-http, ...
 
 [dependencies.seroni-locks]
 git = "https://github.com/logres-io/seroni"
-tag = "rust-v0.12.0"
+tag = "rust-v0.13.0"
 features = ["postgres", "redis"]
 
 [dev-dependencies]
-seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0" }
+seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
 ```
 
 The Rust framework lives in `rust/crates/` (edition 2024, Rust 1.98, pinned by
-`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.12.0`**), not crates.io: every
+`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.13.0`**), not crates.io: every
 crate keeps `publish = false` by design ([the Rust build contract](/framework/specs/rust-build/)).
 Pin every `seroni-*` line to the same tag. To develop against a local checkout, add an uncommitted
 `[patch."https://github.com/logres-io/seroni"]` table mapping each crate to its path. Install the
@@ -396,7 +396,7 @@ checked-SQL helper from the same tag:
 
 ```sh
 cargo install --locked --git https://github.com/logres-io/seroni \
-  --tag rust-v0.12.0 cargo-seroni
+  --tag rust-v0.13.0 cargo-seroni
 ```
 
 It ships as 32 workspace crates:

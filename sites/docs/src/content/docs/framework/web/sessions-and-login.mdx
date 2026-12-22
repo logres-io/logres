@@ -495,7 +495,7 @@ Inside a handler, `auth.authenticate(&req).await` returns `ResolvedAuth` (`conte
 | Topic | Behaviour |
 |---|---|
 | No session and no token | `401 UNAUTHENTICATED`. For an **HTML navigation** the framework answers `302 /auth/login?returnTo=<path and query>` instead, so a server-rendered page sends people to sign in. An SPA's `fetch` gets the `401` and navigates itself. In Go, a `401` returned as an error becomes the `302`; a handler that writes a `401` itself is not redirected |
-| Route that does not require a context | Go `Sessions.Current(r)`, Rust `auth.current_session(&req.headers)` read the session |
+| Route that does not require a context | Go `Sessions.Current(r)`, Rust `auth.current_session(&req.headers).await?` read the session (a store that fails is a `500`) |
 | Credentials present at all | Go `Module.CarriesCredentials(r)`, for a route that also serves callers without them and must still answer a bad credential `401` |
 | Permission check in a use case | `context.hasPermission(...)` in `authorize`; see [context](/framework/core/context/) |
 | Field workers | See [field workers](/framework/web/field-workers/) |

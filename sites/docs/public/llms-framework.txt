@@ -929,7 +929,7 @@ the directory as prefix, resolved by the Go module proxy:
 | `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.14.1** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
 | `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.18.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
 | `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.12.1** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
-| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.17.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
+| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.17.1** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
 
 There is no BOM, build tag or feature flag: a driver is a package (`locks/redislock`) compiled only
 when you import it. The core module requires directly:
@@ -1155,22 +1155,22 @@ packages (`@seroni/views`, `@seroni/kit`, `@seroni/i18n`, `@seroni/theme`, `@ser
 
 ```toml title="Cargo.toml"
 [dependencies]
-seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0" }
-seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0" }
-seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0" }
+seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
+seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
+seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
 # the same line for each crate you use: seroni-usecase, seroni-http, ...
 
 [dependencies.seroni-locks]
 git = "https://github.com/logres-io/seroni"
-tag = "rust-v0.12.0"
+tag = "rust-v0.13.0"
 features = ["postgres", "redis"]
 
 [dev-dependencies]
-seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0" }
+seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0" }
 ```
 
 The Rust framework lives in `rust/crates/` (edition 2024, Rust 1.98, pinned by
-`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.12.0`**), not crates.io: every
+`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.13.0`**), not crates.io: every
 crate keeps `publish = false` by design ([the Rust build contract](/framework/specs/rust-build/)).
 Pin every `seroni-*` line to the same tag. To develop against a local checkout, add an uncommitted
 `[patch."https://github.com/logres-io/seroni"]` table mapping each crate to its path. Install the
@@ -1178,7 +1178,7 @@ checked-SQL helper from the same tag:
 
 ```sh
 cargo install --locked --git https://github.com/logres-io/seroni \
-  --tag rust-v0.12.0 cargo-seroni
+  --tag rust-v0.13.0 cargo-seroni
 ```
 
 It ships as 32 workspace crates:
@@ -2226,7 +2226,7 @@ upgrade, change the version in every URL at once.
 
 ```toml title="Cargo.toml"
 seroni-core = { git = "https://github.com/logres-io/seroni",
-  tag = "rust-v0.12.0", features = ["sqlx"] }
+  tag = "rust-v0.13.0", features = ["sqlx"] }
 ```
 
 A Rust 1.98 (edition 2024) Tokio, Axum and `sqlx` service with **Open** and **Close** use cases.
@@ -2253,7 +2253,7 @@ events.
 
 | Path | Holds |
 |---|---|
-| `Cargo.toml` | Pins every `seroni-*` crate to git tag `rust-v0.12.0` |
+| `Cargo.toml` | Pins every `seroni-*` crate to git tag `rust-v0.13.0` |
 | `.cargo/config.toml` | Sets `SQLX_OFFLINE`: ordinary builds need no database |
 | `fw-sql.toml` | The migration sets `cargo seroni sql prepare` and `check` apply |
 | `.sqlx/` | The committed offline cache for `sqlx::query!` and `query_as!` |
@@ -2409,7 +2409,7 @@ Both need `sqlx-cli` 0.8.6 and `cargo-seroni`:
 
 ```sh
 cargo install --locked --git https://github.com/logres-io/seroni \
-  --tag rust-v0.12.0 cargo-seroni
+  --tag rust-v0.13.0 cargo-seroni
 make sql-prepare
 make sql-check
 ```
@@ -2493,8 +2493,8 @@ capabilities are built in each peer implementation, and the current known limits
 | Go server-rendered UI (`seroni.logres.io/go/ui`) | **go/ui/v0.14.1** | Go module proxy |
 | Go platform integration (`seroni.logres.io/go/logres`) | **go/logres/v0.18.0** | Go module proxy |
 | Go server-rendered UI wiring (`seroni.logres.io/go/ui/fwui`) | **go/ui/fwui/v0.12.1** | Go module proxy |
-| `seroni`, the application template and skills CLI (`seroni.logres.io/go/fwcli`) | **go/fwcli/v0.17.0** | Go module proxy (`go run seroni.logres.io/go/fwcli/cmd/seroni@latest new [--lang go\|java\|rust\|ts]`) |
-| Rust framework crates (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **rust-v0.12.0** | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io) |
+| `seroni`, the application template and skills CLI (`seroni.logres.io/go/fwcli`) | **go/fwcli/v0.17.1** | Go module proxy (`go run seroni.logres.io/go/fwcli/cmd/seroni@latest new [--lang go\|java\|rust\|ts]`) |
+| Rust framework crates (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **rust-v0.13.0** | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io) |
 | TypeScript framework (43 `@seroni/*` packages, one version for all) | **ts-v0.5.0** | One tarball per package on the GitHub release of the tag `ts-vX.Y.Z` (on no npm registry) |
 
 Use Java `v0.1.1` or later (**do not use `v0.1.0`**: its upload is incomplete). From `v0.4.0`, Java
@@ -2508,9 +2508,9 @@ only and need a token with `read:packages`); see [Getting started](/framework/ge
 
 - The Nuxt UI packages (`@seroni/ui`, `@seroni/api-runtime`, `@seroni/push`): link
   by path from a checkout of the framework repository.
-- Rust framework crates (`rust/crates/seroni-*`): released by git tag (**`rust-v0.12.0`**) on
+- Rust framework crates (`rust/crates/seroni-*`): released by git tag (**`rust-v0.13.0`**) on
   `https://github.com/logres-io/seroni` rather than crates.io (`publish = false` stays on
-  every crate by design; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0"`,
+  every crate by design; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0"`,
   or use `[patch."https://github.com/logres-io/seroni"]` for a local checkout). See
   [the Rust build contract](/framework/specs/rust-build/).
 - TypeScript (`@seroni/*`): released by git tag (**`ts-v0.1.0`**) as one tarball per package on the
@@ -2531,7 +2531,7 @@ and the server-rendered `examples/orders-demo-ui`) and runs on both Bun (`Bun.se
 `runCluster`), isolated background workers (`runIsolatedWorker` / `BackgroundWorker`) and a bounded
 `CpuWorkerPool` (`createCpuPool`) for CPU-bound offload.
 
-| Area | Go (`go/v0.22.0`) | Java (`v0.21.0`) | TypeScript (`ts-v0.5.0`) | Rust (`rust-v0.12.0`, 32 crates) |
+| Area | Go (`go/v0.22.0`) | Java (`v0.21.0`) | TypeScript (`ts-v0.5.0`) | Rust (`rust-v0.13.0`, 32 crates) |
 |---|---|---|---|---|
 | Linear Declare -> Build lifecycle, configuration, secrets, `Context`, health, background loops, metrics | Built (`go/fw`, `go/config`, `go/secrets`) | Built (`seroni-core`) | Built (`@seroni/core`, `@seroni/secrets`, `@seroni/runtime` workers/clustering) | Built (`seroni-core`, `seroni-secrets`) |
 | Compile-time guardrails | Built (`seronivet`: 9 `go vet` analyzers incl. `auditdata` & `versioncheck` + NilAway) | Built (`seroni-errorprone`: 6 Error Prone checkers incl. `AuditDataCheck` + `@CheckReturnValue` + NullAway via `seroni-app-parent`) | Strict erasable ESM TS (`strict`, `exactOptionalPropertyTypes`, branded types, sealed `Valid`/`Authorized`/`Committed`/`AuditSpec` tokens) | Built (`deny(unsafe_code)` + strict Clippy lints + typestate `Valid`/`Authorized`/`Committed`) |
@@ -2580,8 +2580,8 @@ See [Framework UI](/framework/ui/overview/).
   the gateway. Long-running operations and workflows publish their progress pushes the same way in every
   language. See [Push](/framework/web/push/).
 - **Rust distribution and remaining parity items.** All 32 Rust crates (`rust/crates/seroni-*`) and
-  `cargo-seroni` are released by git tag (`rust-v0.12.0`, consumed via
-  `git = "https://github.com/logres-io/seroni", tag = "rust-v0.12.0"`, not crates.io).
+  `cargo-seroni` are released by git tag (`rust-v0.13.0`, consumed via
+  `git = "https://github.com/logres-io/seroni", tag = "rust-v0.13.0"`, not crates.io).
   Remaining Rust differences: pre-built server-rendered admin page builders (`adminui`) and the
   `PlatformFlags` driver remains Go/Java-only for now.
 - **TypeScript distribution.** The `@seroni/*` packages are tested in CI on both Bun and Node 24 against
@@ -23971,13 +23971,16 @@ route({
 use std::sync::Arc;
 use seroni_http::{
     IdempotencyConfig, MemoryIdempotencyStore, RouteOptions, idempotency_middleware,
+    spawn_idempotency_prune,
 };
 #[cfg(feature = "postgres")]
 use seroni_http::PostgresIdempotencyStore;
 
 // or MemoryIdempotencyStore::new()
 let store = Arc::new(PostgresIdempotencyStore::new(db.clone()));
-let once = idempotency_middleware(store, IdempotencyConfig::default(), None);
+let config = IdempotencyConfig::default();
+spawn_idempotency_prune(boot, store.clone(), config.retention)?; // once per store
+let once = idempotency_middleware(store, config, None);
 
 router.route(
     http::Method::POST,
@@ -24017,7 +24020,7 @@ router.route(
 | Go | Keys live in the default database, table `fw_idempotency_keys` (migration set of module `http-idempotency`). `keys.Option()` combines `httpfw.RequiresContext()` and `httpfw.With(keys.Middleware)`, so a missing context is caught at registration, not as `500` at request time. Options `Retention`, `Wait` and `InFlightTimeout` of `idempotency.New`. An hourly loop deletes the expired keys |
 | Java | `MemoryIdempotencyStore` (in `seroni-http`) keeps keys in one process: tests only, because a retry that reaches another replica, or arrives after a restart, runs again. `DatabaseIdempotencyStore` (in `seroni-data`, module id `http-idempotency`) uses the same table as Go and registers the loop `http-idempotency-prune`; both pass the shared `IdempotencyStoreContract` tests. Settings: the ones above, read by `DatabaseIdempotencyStore.build`; or `Idempotency.Options(retention, maxWait, inFlightTimeout)` in code (`Idempotency.Options.defaults()` is 24 h, 10 s, 5 min), passed as `Idempotency.middleware(store, clock, options)`. The hourly loop deletes expired keys 1000 at a time |
 | TypeScript | `@seroni/idempotency`: `IdempotencyModule` contributes the migration set of module `http-idempotency` (the same `fw_idempotency_keys` table), and `keys(boot, db, opts?)` builds the middleware and registers the hourly loop `http-idempotency-prune`. No setting is read: the options `retentionMs`, `waitMs` and `inFlightTimeoutMs` (24 h, 10 s, 5 min) are code. `idempotencyMiddleware(store, opts)` takes another `KeyStore`. On the sending side, `idempotencyKey` is a `RequestOptions` field of `@seroni/httpclient` |
-| Rust | `PostgresIdempotencyStore` needs the `postgres` feature and uses `fw_idempotency_keys` (`seroni_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s) and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m) |
+| Rust | `PostgresIdempotencyStore` needs the `postgres` feature and uses `fw_idempotency_keys` (`seroni_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s) and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m). `spawn_idempotency_prune(boot, store, retention)` starts the hourly loop `http-idempotency-prune`; without it old keys stay in the table |
 
 ## CORS
 
@@ -29699,7 +29702,7 @@ Inside a handler, `auth.authenticate(&req).await` returns `ResolvedAuth` (`conte
 | Topic | Behaviour |
 |---|---|
 | No session and no token | `401 UNAUTHENTICATED`. For an **HTML navigation** the framework answers `302 /auth/login?returnTo=<path and query>` instead, so a server-rendered page sends people to sign in. An SPA's `fetch` gets the `401` and navigates itself. In Go, a `401` returned as an error becomes the `302`; a handler that writes a `401` itself is not redirected |
-| Route that does not require a context | Go `Sessions.Current(r)`, Rust `auth.current_session(&req.headers)` read the session |
+| Route that does not require a context | Go `Sessions.Current(r)`, Rust `auth.current_session(&req.headers).await?` read the session (a store that fails is a `500`) |
 | Credentials present at all | Go `Module.CarriesCredentials(r)`, for a route that also serves callers without them and must still answer a bad credential `401` |
 | Permission check in a use case | `context.hasPermission(...)` in `authorize`; see [context](/framework/core/context/) |
 | Field workers | See [field workers](/framework/web/field-workers/) |
@@ -30067,7 +30070,10 @@ auth.build(boot, { sessions: "memory" });         // memory
 #### Rust
 
 ```rust
-PostgresSessionStore::new(db, clock);  // migration_set(); purge_expired()
+// migration_set() creates the table; spawn_purge starts the loop auth-session-purge
+let store = Arc::new(PostgresSessionStore::new(db, clock));
+store.spawn_purge(boot)?;
+
 RedisSessionStore::new(conn, clock);
 CookieSessionStore::new(CookieKeys::parse(&keys)?, clock);
 MemorySessionStore::new(clock);
@@ -30075,7 +30081,7 @@ MemorySessionStore::new(clock);
 
 | Store | Revocable on logout | Notes |
 |---|---|---|
-| `database` | yes | Table `fw_session`. The loop `auth-session-purge` deletes expired rows every 10 minutes, 1000 at a time. Java: `DatabaseSessionStore.declare(app)` first (`seroni-data`) |
+| `database` | yes | Table `fw_session`. The loop `auth-session-purge` deletes expired rows every 10 minutes, 1000 at a time. Java: `DatabaseSessionStore.declare(app)` first (`seroni-data`). Rust: `store.spawn_purge(boot)` starts the loop |
 | `redis` | yes | Go and Rust need Redis 6.2 or later (`GETDEL`) |
 | `cookie` | **no**: a copy of the cookie taken before logout works until it expires | Needs `auth.cookie-keys` |
 | `memory` | yes | One process only |
@@ -30154,7 +30160,7 @@ cfg.absolute_lifetime = Duration::from_secs(8 * 3600);
 
 | Timeout | Default | Meaning |
 |---|---|---|
-| idle | 30 minutes (1 hour in Rust `AuthConfig::new`) | Ends a session nobody has used for that long |
+| idle | 30 minutes | Ends a session nobody has used for that long |
 | absolute | 8 hours, matching the platform's own session length in production | Ends every session that long after sign-in, however busy. Never extended. An idle timeout longer than it fails start-up |
 
 | Behaviour | Rule |
@@ -33273,6 +33279,7 @@ let logres = declared
     .builder()
     .with_locks(locks) // the overlap lock of exclusive scheduled jobs
     .with_once_records(db.clone()) // the purge of old once records
+    .with_outbox(db.clone()) // the health check of the outbox
     .build(boot)?;
 
 logres.receivers().on_dispatch("billing:invoices:invoice:paid", handler)?;
@@ -33371,7 +33378,7 @@ deliveries are answered `503` and retried
 | Per-client sync, principals sync, OpenAPI sync | Not exposed. |
 | Wrappers for most platform APIs (events, dispatch jobs, users) | The client wraps what the framework's own admin pages read. For everything else use the SDK client or `exchange` helper it exposes ([below](#calling-a-platform-api-yourself)). |
 | Docs sync in Java | `Definitions.docs(...)` is accepted and skipped with a warning, because the Java SDK cannot sync documentation pages yet. Go sends them. |
-| Automatic `flowcatalyst`/`outbox` health check wiring in Rust | `seroni-logres` provides `Definitions`, `Catalog`, `sync`, `SyncCommand`, and `register_sync_on_boot` across all 13 categories, plus `PlatformClient::exchange`; automatic `flowcatalyst`/`outbox` health-check registration is not built in Rust yet. |
+| `with_locks(locks)`, `with_once_records(db)`, `with_outbox(db)` | Rust | The overlap lock, the purge of old `once` records, and the `outbox` health check. All optional; the last two need the feature `postgres`. |
 | Reading the admin registry in TypeScript | The module does not read the admin sections: pass their operators-only permissions in `syncOptions` ([below](#client-managed-roles)). |
 
 ## Health and readiness
@@ -33381,7 +33388,7 @@ Two checks are added, both **informational** ([modules and lifecycle](/framework
 | Check | Down when |
 |---|---|
 | `flowcatalyst` | Fetching a token with the service-account credentials fails (the platform refuses them or cannot be reached, and the cached token has run out). While a receiver has handlers it is also down when the token does not name the application's service principal, because then no handler can run ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)). |
-| `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `logres.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. |
+| `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `logres.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. Rust adds it when the builder has `with_outbox(db)`, and it is down when the table cannot be read. |
 
 To make either decide readiness, list it as critical:
 
