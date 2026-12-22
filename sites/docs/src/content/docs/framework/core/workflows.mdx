@@ -1167,22 +1167,22 @@ let definitions = serve_workflows(&receivers, "orders", &wf)?;
 
 ## Settings
 
-Set these under `workflow.*` in configuration. The defaults differ by language.
+Set these under `workflow.*` in configuration. A value outside its range stops the start-up.
 
-| Key | Go and TypeScript default | Java default | What it does |
-|---|---|---|---|
-| `workflow.delivery-budget` | `10s` (0 to 10m) | `15s` | Time one delivery spends advancing states |
-| `workflow.max-sleep-hop` | `7d` (1h to 30d) | `7d` | Longest single wake-up job horizon |
-| `workflow.max-payload-bytes` | `65536` | `65536` | Size cap for input, data, output and signal JSON |
-| `workflow.repair-interval` | `5m` (0s disables) | `1h` | How often the repair loop checks for lost wake jobs |
-| `workflow.repair-grace` | `2m` | `10m` | How far past `wake_at` a run must be before repair acts |
-| `workflow.dispatch-pool-id`, `workflow.dispatch-pool-code` | unset | unset | Optional dispatch pool for workflow jobs; set at most one |
-| `workflow.progress-interval` | `1s` | `1s` | Shortest gap between progress pushes for one run |
-| `workflow.webhook-public-base-url`, `workflow.webhook-signing-key` | unset | not declared | Signed webhook callback URLs (Go and TypeScript) |
+| Key | Default | What it does |
+|---|---|---|
+| `workflow.delivery-budget` | `10s` (0 to 10m) | Time one delivery spends advancing states |
+| `workflow.max-sleep-hop` | `7d` (1h to 30d) | Longest single wake-up job horizon |
+| `workflow.max-payload-bytes` | `65536` (1024 to 1048576) | Size cap for input, data, output and signal JSON |
+| `workflow.repair-interval` | `5m` (30s to 24h; 0s disables) | How often the repair loop checks for lost wake jobs |
+| `workflow.repair-grace` | `2m` (10s to 24h) | How far past `wake_at` a run must be before repair acts |
+| `workflow.dispatch-pool-id`, `workflow.dispatch-pool-code` | unset | Optional dispatch pool for workflow jobs; set at most one |
+| `workflow.progress-interval` | `1s` (0 to 1m) | Shortest gap between progress pushes for one run |
+| `workflow.webhook-public-base-url`, `workflow.webhook-signing-key` | unset | Signed webhook callback URLs (Go and TypeScript only) |
 
 <LangOnly lang="Rust">
 
-In Rust the same values are fields of `WorkflowConfig` (`delivery_budget` `15s`, `max_sleep_hop` `7d`, `max_payload_bytes`, `dispatch_pool_id`, `dispatch_pool_code`, `repair_grace` `10m`, `progress_interval` `1s`).
+In Rust, `app.module(WorkflowModule)` declares these settings and its builder starts the repair loop. Without the module, the same values are fields of `WorkflowConfig`.
 
 </LangOnly>
 
@@ -1228,8 +1228,8 @@ For end users, declare `Stages` and render the milestone stepper: `kit.WorkflowP
 |---|---|
 | Partitions | `fw_workflow_runs`, `_transitions`, `_resumes` and `_attributes` are range-partitioned weekly on the run id `wfr_<TSID>`, managed by the [partition manager](/framework/core/partitions/). |
 | Bounded tables | `fw_workflow_unique_keys` and `fw_workflow_waits` delete rows on the terminal transition, so they track only active runs. |
-| Repair | The `workflows-repair` loop, lock-gated, redelivers active runs whose wake or deadline job was lost. |
-| Purge when finished | `PurgeWhenFinished` clears `input`, `data` and `output` on completion and keeps the audit metadata. |
+| Repair | The `workflows-repair` loop, lock-gated, redelivers active runs whose wake, hand-over or deadline job was lost. |
+| Purge when finished | `PurgeWhenFinished` clears `input`, `data`, `output`, the payload of every signal and the ledger's `detail` when the run ends, whether it completed, failed or was cancelled, and keeps the audit metadata. A purged run cannot be retried. Before the release of this change, Java and Rust purged completed runs only and kept the signal payloads: clean up older rows yourself. |
 | Offboarding | Go, Java and TypeScript register export (NDJSON) and purge hooks with [client lifecycle](/framework/core/client-lifecycle/): `RegisterClientLifecycle` in Go, `registerClientLifecycle` in Java and TypeScript. Rust has no workflow lifecycle hooks yet. |
 
 <LangOnly lang="Java">
@@ -1378,6 +1378,9 @@ sequenceDiagram
 | Atomic start | The domain change, the `QUEUED` run, the uniqueness reservation, the first wake job and any deadline commit in one transaction. |
 | No duplicate or concurrent turn | Each delivery takes `pg_try_advisory_xact_lock` and checks a monotonic `dispatch_seq`. A stale duplicate acknowledges; a concurrent one defers briefly. A signal raises `dispatch_seq`, which is why a timeout job queued earlier is ignored. |
 | A sleeping run never blocks others | Workflow jobs carry no `messageGroup`, because the router holds a group behind any future-scheduled job. |
+| A failed attempt leaves nothing behind | Its transaction is rolled back and the attempt is recorded in a new one. A signal it had taken is there again for the next attempt. |
+| A late outcome is dropped | An external state runs without the run's lock, so two deliveries can overlap. The outcome of the one that ends after the run has moved on is dropped, success or failure. |
+| External attempts are timed | An attempt that passes its step timeout (30s by default) has failed and is retried, even if the handler ignores its cancellation. |
 | Bounded delivery | One delivery chains `Goto` transitions until `workflow.delivery-budget` is spent, then hands off to a follow-up job. |
 | Long sleeps | A sleep or timeout past `workflow.max-sleep-hop` hops in steps of that size until `wake_at`. |
 | Early signals | A signal for a token the run owns but does not wait on yet (a token claimed at start) is stored in `fw_workflow_resumes` and taken when the run enters the wait. |

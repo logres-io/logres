@@ -385,7 +385,7 @@ What to do with each result depends on the work:
 |---|---|---|
 | Completed (value) | The action returned and the lock was held throughout | Use the value |
 | NotAcquired | The lock was busy for the whole wait; the action did not run | "Another replica is doing it", so do nothing; for work that must happen, try again later |
-| Lost | The lock was lost while the action ran. A value is present if the action still returned normally. **Treat the work as having run without exclusion** | Log it, and if the work is not safe to repeat, check its effects |
+| Lost | The lock was lost while the action ran: a renewal or the release found it gone, or no renewal succeeded before the lease ran out (a store that does not answer counts). A value is present if the action still returned normally. **Treat the work as having run without exclusion** | Log it, and if the work is not safe to repeat, check its effects |
 
 A failure to reach the store at all (the database is down) is an error, not one of these results. How each language does the renewal and reports a loss:
 
@@ -393,7 +393,7 @@ A failure to reach the store at all (the database is down) is an error, not one 
 |---|---|
 | Go | `With` renews every `lease / 3`; the action's context is cancelled on loss. An error from the action is returned beside the outcome, but the context error caused by a loss is not (the outcome is `Lost`). `locks.WithVoid` is `With` for an action with no value |
 | Java | A virtual thread renews; the action's thread is interrupted on loss. An exception from the action is rethrown after release: unchecked unchanged, checked wrapped in `LockedActionException` |
-| TypeScript | `withLock(key, leaseMs, maxWaitMs, action, signal?)` returns `Promise<Result<WithLock<T>, LockStoreError>>`; it renews every `Math.max(20, Math.floor(leaseMs / 3))` ms and releases in `finally`. On loss `lost` is aborted. If the action throws while the lease is held, the lock is released and the error rethrown |
+| TypeScript | `withLock(key, leaseMs, maxWaitMs, action, signal?)` returns `Promise<Result<WithLock<T>, LockStoreError>>`; it renews every `Math.max(20, Math.floor(leaseMs / 3))` ms and releases when the action ends. On loss `lost` is aborted. If the action throws while the lease is held, the lock is released and the error rethrown |
 | Rust | `with_lock` renews in a `tokio::select!` loop. On loss it cancels `lease.lost()`; an action that returns cleanly gives `WithLock::Lost(Some(v))`, otherwise its future is dropped (`WithLock::Lost(None)`). Return a `Result` for domain errors |
 
 ### The lower-level operations

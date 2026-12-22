@@ -128,9 +128,9 @@ const receivers = new Receivers({
 receivers
   .onDispatch("billing:invoices:invoice:paid", async (_ctx, delivery, _signal) => {
     const res = await delivery.once(db, "mark-paid", async (tx) => {
-      await markPaid(tx, delivery.data);
+      return markPaid(tx, delivery.data); // a Result: an err rolls back
     });
-    if (!res.ok) throw new Error(res.error.message);
+    if (!res.ok) throw new Error("the invoice could not be marked paid");
     return DispatchResults.ack();
   })
   .onScheduledJob("nightly-export", async () => JobResults.success());
@@ -138,14 +138,14 @@ receivers
 const app = compileApp({ routes: [...receivers.routes()] });
 ```
 
-`receivers.routes()` returns the three `auth: "public"` `POST` routes. Call `receivers.setReady(false)` while shutting down, and `await receivers.drainBackground()` to let scheduled-job tasks settle.
+`receivers.routes()` returns the three `auth: "public"` `POST` routes. The module stops the receivers at shutdown: running scheduled jobs are aborted and reported as interrupted. In wiring of your own, call `await receivers.stop()`.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust title="orders/receivers.rs" {5-16}
 use std::sync::Arc;
-use seroni_logres::{DispatchResult, JobOptions, JobResult, claim_once};
+use seroni_logres::{DispatchResult, JobOptions, JobResult};
 
 let db_for_handler = db.clone();
 receivers.on_dispatch(
@@ -153,14 +153,9 @@ receivers.on_dispatch(
     Arc::new(move |_ctx, d| {
         let db = db_for_handler.clone();
         Box::pin(async move {
-            let mut tx = db.begin().await.map_err(|e| e.to_string())?;
-            if claim_once(&mut tx, "mark-paid", &d.meta.job_id)
+            d.once(&db, "mark-paid", async |tx| mark_paid(tx, &d.data).await)
                 .await
-                .map_err(|e| e.to_string())?
-            {
-                mark_paid(&mut tx, &d.data).await.map_err(|e| e.to_string())?;
-                tx.commit().await.map_err(|e| e.to_string())?;
-            }
+                .map_err(|e| e.to_string())?;
             Ok(DispatchResult::Ack)
         })
     }),
@@ -1061,11 +1056,9 @@ await runMigrations(db, [LOGRES_MIGRATION_SET]); // creates fw_dispatch_once
 
 // Inside a dispatch handler:
 const res = await delivery.once(db, "send-invoice", async (tx) => {
-  const ran = await useCaseRunner.runJoined(sendInvoice, ctx, cmd, tx);
-  if (!ran.ok) throw new Error(ran.error.message);
-  return ran.value;
+  return useCaseRunner.runJoined(sendInvoice, ctx, cmd, tx);
 });
-if (!res.ok) throw new Error(res.error.message);
+if (!res.ok) throw new Error("not sent"); // rolled back; the platform retries
 // res.value: { kind: "ran", value } the first time, { kind: "already-done" } after
 
 // Periodic cleanup of old records:
@@ -1077,17 +1070,16 @@ Names match `[A-Za-z0-9._:-]{1,200}`.
 </TabItem>
 <TabItem label="Rust">
 
-```rust {4}
-use seroni_logres::claim_once;
+```rust {3-5}
+use seroni_logres::Once;
 
-let mut tx = db.begin().await?;
-if claim_once(&mut tx, "send-invoice", &d.meta.job_id).await? {
-    use_cases.run_joined(&send_invoice, &ctx, cmd, &mut tx).await?;
-    tx.commit().await?;
-}
+let done = d.once(&db, "send-invoice", async |tx| {
+    use_cases.run_joined(&send_invoice, &ctx, cmd, tx).await
+}).await?;
+// Once::Ran(value) the first time, Once::AlreadyDone after
 ```
 
-Enable the `postgres` feature on `seroni-logres` and include `seroni_logres::migration_set()` in your migrations.
+Enable the `postgres` feature on `seroni-logres`. `LogresSettings` adds the table's migration, so do not add `seroni_logres::migration_set()` yourself.
 
 </TabItem>
 </LangTabs>
@@ -1095,10 +1087,11 @@ Enable the `postgres` feature on `seroni-logres` and include `seroni_logres::mig
 | Behaviour | Detail |
 |---|---|
 | Same transaction | The record and the work commit or roll back together. A repeat skips the work (Java `OnceResult.AlreadyDone`); a concurrent repeat waits for the first, then skips, or runs if the first rolled back. A throw (Go: an error or panic) rolls everything back and propagates, so the platform retries. |
-| Per language | TypeScript `delivery.once` is `runDispatchOnce(db, handlerName, jobId, work)`: it inserts `(handler, job_id)` with `ON CONFLICT DO NOTHING` in a `READ COMMITTED` transaction, so concurrent repeats block until the first commits or rolls back; a throw rolls back and rethrows (`503`). `purgeDispatchOnce(db, olderThanIso)` deletes rows with `processed_at < olderThanIso::timestamptz`, returning `Result<number, DbError>`. Rust `claim_once` runs `INSERT INTO fw_dispatch_once (handler, job_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`: `Ok(true)` first time, `Ok(false)` on a duplicate; `purge_once_before(&db, before)` deletes rows whose `processed_at < before`. |
+| Work that failed is not done | When the work returns a failure, everything is rolled back, the job's record included, so a redelivery runs it again: Java `OnceResult.Failed(error)` when the work returns a failed `UseCaseResult`, TypeScript the `err` itself, Rust `OnceError::Work(error)`, Go the returned error. If the failure can never succeed, answer `reject`. |
+| Per language | TypeScript `delivery.once` is `runDispatchOnce(db, handlerName, jobId, work)`: it inserts `(handler, job_id)` with `ON CONFLICT DO NOTHING` in a `READ COMMITTED` transaction, so concurrent repeats block until the first commits or rolls back; a throw rolls back and rethrows (`503`). `purgeDispatchOnce(db, olderThanIso)` deletes rows with `processed_at < olderThanIso::timestamptz`, returning `Result<number, DbError>`. Rust `Delivery::once` opens and commits the transaction itself; `claim_once(&mut tx, handler, job_id)` is the insert alone, for a transaction of your own, and `purge_once_before(&db, before)` deletes old rows in batches. |
 | Migration | The table is created by the module's migration set `flowcatalyst` on the default database. |
 | Names | The handler name says which piece of work the record is for. Two steps that share a name share one record, so the second is skipped as if it had run. Give each step its own. |
-| With a use case | Run it in the same transaction: Go `Defined.RunJoined(ctx, cx, cmd, tx)`; Java `useCases.run(useCase, context, command, Tx.of(connection))`; TypeScript `runner.runJoined(uc, ctx, cmd, tx)`; Rust `runner.run_joined(&uc, &ctx, cmd, &mut tx)` or `run_loaded_joined`. The record, the writes and the outbox rows then commit together, and the use case reads inside the transaction, so it sees what the work wrote before it. Its after-commit functions run after the transaction commits. |
+| With a use case | Run it in the same transaction: Go `Defined.RunJoined(ctx, cx, cmd, tx)`; Java `useCases.run(useCase, context, command, Tx.of(connection))`; TypeScript `runner.runJoined(uc, ctx, cmd, tx)`; Rust `use_cases.run_joined(&uc, &ctx, cmd, tx)` or `run_loaded_joined`. The record, the writes and the outbox rows then commit together, and the use case reads inside the transaction, so it sees what the work wrote before it. Its after-commit functions run after the transaction commits. |
 | Does not compose | An HTTP call, email or message send inside the work is in no transaction (a rollback does not unsend it), and a read on a pool you kept, instead of the transaction you were handed, does not see the work's uncommitted writes. Send the job id as the idempotency key on such calls. |
 | Retention | Rows older than `once-retention` (30 days; the application's clock against `processed_at`) are deleted by a background task the module owns (Java: one virtual thread; Go: the loop `flowcatalyst-once-purge`): at start-up, then every `once-purge-interval`, in batches of 5 000 rows and at most 200 batches per run, stopping at shutdown. |
 | Replicas | A run takes the service lock `fw-dispatch-once-purge` from the default lock store without waiting, and skips when another replica has it; with no lock store it just runs, because the delete is idempotent. |

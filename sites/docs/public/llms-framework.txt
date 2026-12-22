@@ -6128,7 +6128,7 @@ What to do with each result depends on the work:
 |---|---|---|
 | Completed (value) | The action returned and the lock was held throughout | Use the value |
 | NotAcquired | The lock was busy for the whole wait; the action did not run | "Another replica is doing it", so do nothing; for work that must happen, try again later |
-| Lost | The lock was lost while the action ran. A value is present if the action still returned normally. **Treat the work as having run without exclusion** | Log it, and if the work is not safe to repeat, check its effects |
+| Lost | The lock was lost while the action ran: a renewal or the release found it gone, or no renewal succeeded before the lease ran out (a store that does not answer counts). A value is present if the action still returned normally. **Treat the work as having run without exclusion** | Log it, and if the work is not safe to repeat, check its effects |
 
 A failure to reach the store at all (the database is down) is an error, not one of these results. How each language does the renewal and reports a loss:
 
@@ -6136,7 +6136,7 @@ A failure to reach the store at all (the database is down) is an error, not one 
 |---|---|
 | Go | `With` renews every `lease / 3`; the action's context is cancelled on loss. An error from the action is returned beside the outcome, but the context error caused by a loss is not (the outcome is `Lost`). `locks.WithVoid` is `With` for an action with no value |
 | Java | A virtual thread renews; the action's thread is interrupted on loss. An exception from the action is rethrown after release: unchecked unchanged, checked wrapped in `LockedActionException` |
-| TypeScript | `withLock(key, leaseMs, maxWaitMs, action, signal?)` returns `Promise<Result<WithLock<T>, LockStoreError>>`; it renews every `Math.max(20, Math.floor(leaseMs / 3))` ms and releases in `finally`. On loss `lost` is aborted. If the action throws while the lease is held, the lock is released and the error rethrown |
+| TypeScript | `withLock(key, leaseMs, maxWaitMs, action, signal?)` returns `Promise<Result<WithLock<T>, LockStoreError>>`; it renews every `Math.max(20, Math.floor(leaseMs / 3))` ms and releases when the action ends. On loss `lost` is aborted. If the action throws while the lease is held, the lock is released and the error rethrown |
 | Rust | `with_lock` renews in a `tokio::select!` loop. On loss it cancels `lease.lost()`; an action that returns cleanly gives `WithLock::Lost(Some(v))`, otherwise its future is dropped (`WithLock::Lost(None)`). Return a `Result` for domain errors |
 
 ### The lower-level operations
@@ -9948,24 +9948,28 @@ OnceResult<UseCaseResult<InvoiceSent>> once =
     d.once(db, "send-invoice", connection ->
         useCases.run(
             sendInvoice, context, new SendInvoice("42"), Tx.of(connection)));
+// OnceResult.Failed when the use case failed: nothing was kept
 ```
 
 #### TypeScript
 
 ```ts
-const onceRes = await delivery.once(db, "send-invoice", async (tx) =>
+const onceRes = await delivery.once(db, "send-invoice", (tx) =>
   runner.runJoined(sendInvoice, ctx, cmd, tx),
 );
+// an err when the use case failed: nothing was kept
 ```
 
 #### Rust
 
 ```rust
-if seroni_logres::claim_once(&mut tx, "send-invoice", delivery.job_id()).await? {
-    let committed = use_cases
-        .run_joined(&send_invoice, &ctx, SendInvoice::parse("42")?, &mut tx)
-        .await?;
-}
+let cmd = SendInvoice::parse("42")?;
+let once = delivery
+    .once(&db, "send-invoice", async |tx| {
+        use_cases.run_joined(&send_invoice, &ctx, cmd, tx).await
+    })
+    .await;
+// Err(OnceError::Work(e)) when the use case failed: nothing was kept
 ```
 
 The run validates and authorises, then takes a savepoint, and everything else runs under it on your
@@ -13963,22 +13967,22 @@ let definitions = serve_workflows(&receivers, "orders", &wf)?;
 
 ## Settings
 
-Set these under `workflow.*` in configuration. The defaults differ by language.
+Set these under `workflow.*` in configuration. A value outside its range stops the start-up.
 
-| Key | Go and TypeScript default | Java default | What it does |
-|---|---|---|---|
-| `workflow.delivery-budget` | `10s` (0 to 10m) | `15s` | Time one delivery spends advancing states |
-| `workflow.max-sleep-hop` | `7d` (1h to 30d) | `7d` | Longest single wake-up job horizon |
-| `workflow.max-payload-bytes` | `65536` | `65536` | Size cap for input, data, output and signal JSON |
-| `workflow.repair-interval` | `5m` (0s disables) | `1h` | How often the repair loop checks for lost wake jobs |
-| `workflow.repair-grace` | `2m` | `10m` | How far past `wake_at` a run must be before repair acts |
-| `workflow.dispatch-pool-id`, `workflow.dispatch-pool-code` | unset | unset | Optional dispatch pool for workflow jobs; set at most one |
-| `workflow.progress-interval` | `1s` | `1s` | Shortest gap between progress pushes for one run |
-| `workflow.webhook-public-base-url`, `workflow.webhook-signing-key` | unset | not declared | Signed webhook callback URLs (Go and TypeScript) |
+| Key | Default | What it does |
+|---|---|---|
+| `workflow.delivery-budget` | `10s` (0 to 10m) | Time one delivery spends advancing states |
+| `workflow.max-sleep-hop` | `7d` (1h to 30d) | Longest single wake-up job horizon |
+| `workflow.max-payload-bytes` | `65536` (1024 to 1048576) | Size cap for input, data, output and signal JSON |
+| `workflow.repair-interval` | `5m` (30s to 24h; 0s disables) | How often the repair loop checks for lost wake jobs |
+| `workflow.repair-grace` | `2m` (10s to 24h) | How far past `wake_at` a run must be before repair acts |
+| `workflow.dispatch-pool-id`, `workflow.dispatch-pool-code` | unset | Optional dispatch pool for workflow jobs; set at most one |
+| `workflow.progress-interval` | `1s` (0 to 1m) | Shortest gap between progress pushes for one run |
+| `workflow.webhook-public-base-url`, `workflow.webhook-signing-key` | unset | Signed webhook callback URLs (Go and TypeScript only) |
 
 <LangOnly lang="Rust">
 
-In Rust the same values are fields of `WorkflowConfig` (`delivery_budget` `15s`, `max_sleep_hop` `7d`, `max_payload_bytes`, `dispatch_pool_id`, `dispatch_pool_code`, `repair_grace` `10m`, `progress_interval` `1s`).
+In Rust, `app.module(WorkflowModule)` declares these settings and its builder starts the repair loop. Without the module, the same values are fields of `WorkflowConfig`.
 
 </LangOnly>
 
@@ -14023,8 +14027,8 @@ For end users, declare `Stages` and render the milestone stepper: `kit.WorkflowP
 |---|---|
 | Partitions | `fw_workflow_runs`, `_transitions`, `_resumes` and `_attributes` are range-partitioned weekly on the run id `wfr_<TSID>`, managed by the [partition manager](/framework/core/partitions/). |
 | Bounded tables | `fw_workflow_unique_keys` and `fw_workflow_waits` delete rows on the terminal transition, so they track only active runs. |
-| Repair | The `workflows-repair` loop, lock-gated, redelivers active runs whose wake or deadline job was lost. |
-| Purge when finished | `PurgeWhenFinished` clears `input`, `data` and `output` on completion and keeps the audit metadata. |
+| Repair | The `workflows-repair` loop, lock-gated, redelivers active runs whose wake, hand-over or deadline job was lost. |
+| Purge when finished | `PurgeWhenFinished` clears `input`, `data`, `output`, the payload of every signal and the ledger's `detail` when the run ends, whether it completed, failed or was cancelled, and keeps the audit metadata. A purged run cannot be retried. Before the release of this change, Java and Rust purged completed runs only and kept the signal payloads: clean up older rows yourself. |
 | Offboarding | Go, Java and TypeScript register export (NDJSON) and purge hooks with [client lifecycle](/framework/core/client-lifecycle/): `RegisterClientLifecycle` in Go, `registerClientLifecycle` in Java and TypeScript. Rust has no workflow lifecycle hooks yet. |
 
 <LangOnly lang="Java">
@@ -14166,6 +14170,9 @@ sequenceDiagram
 | Atomic start | The domain change, the `QUEUED` run, the uniqueness reservation, the first wake job and any deadline commit in one transaction. |
 | No duplicate or concurrent turn | Each delivery takes `pg_try_advisory_xact_lock` and checks a monotonic `dispatch_seq`. A stale duplicate acknowledges; a concurrent one defers briefly. A signal raises `dispatch_seq`, which is why a timeout job queued earlier is ignored. |
 | A sleeping run never blocks others | Workflow jobs carry no `messageGroup`, because the router holds a group behind any future-scheduled job. |
+| A failed attempt leaves nothing behind | Its transaction is rolled back and the attempt is recorded in a new one. A signal it had taken is there again for the next attempt. |
+| A late outcome is dropped | An external state runs without the run's lock, so two deliveries can overlap. The outcome of the one that ends after the run has moved on is dropped, success or failure. |
+| External attempts are timed | An attempt that passes its step timeout (30s by default) has failed and is retried, even if the handler ignores its cancellation. |
 | Bounded delivery | One delivery chains `Goto` transitions until `workflow.delivery-budget` is spent, then hands off to a follow-up job. |
 | Long sleeps | A sleep or timeout past `workflow.max-sleep-hop` hops in steps of that size until `wake_at`. |
 | Early signals | A signal for a token the run owns but does not wait on yet (a token claimed at start) is stored in `fw_workflow_resumes` and taken when the run enters the wait. |
@@ -22890,7 +22897,7 @@ if (!serverRes.ok) throw serverRes.error;
 
 ```rust {9-16,18-19}
 use seroni_http::{DispatcherConfig, Router, Spa, SpaOptions};
-use tokio::net::TcpListener;
+use std::net::SocketAddr;
 
 let mut router = Router::new();
 router.context_resolver(auth_resolver);
@@ -22906,8 +22913,8 @@ let dispatcher = router.build(DispatcherConfig {
     ..DispatcherConfig::default()
 })?;
 
-let listener = TcpListener::bind("0.0.0.0:8080").await?;
-dispatcher.serve(listener, drain).await?;
+// binds when the application starts; shutdown waits for the requests in flight
+dispatcher.serve_with(boot, SocketAddr::from(([0, 0, 0, 0], 8080)));
 ```
 
 Routes cannot change once serving starts, and every start-up problem is reported together.
@@ -22917,7 +22924,7 @@ Routes cannot change once serving starts, and every start-up problem is reported
 | Go | `httpfw.Declare` claims the `http` component (a misspelt key under it fails start-up listing the real ones), adds the `http.*` settings and the `openapi` and `routes` commands | `httpfw.NewServer` merges the tables (`web.AddRoutes(rt)` adds a module's), adds the health endpoints, registers the start action that binds the address and returns `fw.Serve` | A `*fw.StartupError`. Registering after the server was built panics |
 | Java | `Http.declare(app)`; `OpenApi.declare` for typed operations | `Http.build(boot)` registers `onServe` to compile the table and open the port after every `onStarted` hook, and `onStopServing` to drain first. `HttpServer.port()` is the bound port (matters when `http.port` is `0`) | `StartupException` (port cannot be bound); `IllegalStateException` for a late registration |
 | TypeScript | Compose `route`, `scope`, `healthRoutes`, `metricsRoutes` | `compileApp(...)` returns an immutable `CompiledHttpApp`; `createServerAdapter()` or `serveCluster(...)` binds the port. `createServerAdapter({ preferNodeHttp: true })` selects `node:http` on Node.js | `Result<CompiledHttpApp, StartupError>` |
-| Rust | `Router::new()` | `router.build(config)` consumes the router and returns the `Dispatcher` to `serve` | `Err(Vec<String>)` |
+| Rust | `Router::new()` | `router.build(config)` consumes the router and returns the `Dispatcher`; `serve_with(boot, addr)` serves it for the application's lifetime | `Err(Vec<String>)` |
 
 | Start-up problem | Reported as |
 |---|---|
@@ -23298,6 +23305,7 @@ produces is this envelope (`application/json`; `details` is omitted when empty, 
 | no route | 404 | `NOT_FOUND` |
 | method not allowed | 405 | `METHOD_NOT_ALLOWED` |
 | body over the limit | 413 | `PAYLOAD_TOO_LARGE` |
+| body that arrives too late (Rust) | 408 | `REQUEST_TIMEOUT` |
 | unsupported content type | 415 | `UNSUPPORTED_MEDIA_TYPE` |
 | server draining on shutdown | 503 | `UNAVAILABLE` |
 | a service the request needs is unavailable (an open circuit breaker) | 503 | `UNAVAILABLE`, with `Retry-After` |
@@ -23897,7 +23905,8 @@ let resp = serve_sse(last_id, rx, SseOptions {
 | Reconnect | `Last-Event-ID` (or the `lastEventId` query parameter for clients that cannot set the header; anything that is not a number of 0 or more counts as none): the replay is sent first, then live events, each once and in id order, because the stream subscribes before it replays and skips any id already sent |
 | Heartbeat | A `: ping` comment when idle for `http.sse.heartbeat` (25 s) |
 | Headers | `Cache-Control: no-cache`, `X-Accel-Buffering: no` |
-| A stream ends when | The client goes; the live channel closes (Go; the client reconnects with its last id); shutdown begins (Go `httpfw.Draining`, Java `closeAll()` via `HttpServer.beforeDrain`, Rust `opts.drain`); in Java, the client falls more than 256 events behind (`EventStreams.BUFFER`; it is sent what it held) or the replay throws (WARN) |
+| A stream ends when | The client goes; the live channel closes (Go; the client reconnects with its last id); shutdown begins (Go `httpfw.Draining`, Java `closeAll()` via `HttpServer.beforeDrain`, Rust `opts.drain`); in Java, the client falls more than 256 events behind (`EventStreams.BUFFER`; it is sent what it held) |
+| A stream that fails | When the replay or the live source fails, the connection is cut off without the normal end, so a client never takes part of an answer for the whole. An event source then connects again with its last id. This holds for every streamed response |
 | Timeout | `http.request-timeout` does not cut a stream |
 | Go | `ReplayLimit` (the replay's page size) defaults to 1000 and `Heartbeat` to 25 s. An `sse.Event` is an `ID` (0 sends no `id:` line), a `Type` (a line break in it is an error) and `Data`. The event log, its fan-out to the instances and its retention are the application's |
 | Java | `EventStreams` is in `io.logres.seroni.http.sse`; the HTTP module provides one. `publish` is in-process and never blocks. Each instance publishes what its own tail of the shared log reads, so any instance serves any stream (wake the tail with PostgreSQL `NOTIFY`, and poll as a safety net). Ask for replay pages with `Replay.after(lastId, 1000)`; `serve(request, filter)` without a replay starts live |
@@ -30239,8 +30248,10 @@ The module keys `/auth/login` and `/auth/callback` on the TCP peer and takes no 
 #### Rust
 
 ```rust
-// limiter: a seroni_ratelimit::RateLimiter, policy: a RateLimitPolicy
-cfg.login_rate_limit = Some((limiter, policy));
+use seroni_auth::LoginRateLimit;
+
+cfg.login_rate_limit = Some(LoginRateLimit::behind_proxies(1)?);
+// LoginRateLimit::new(limiter, key_fn) shares one across replicas; None removes it
 ```
 
 **Behind a proxy, replace the default**: it keys on the TCP peer (the proxy), so all users share one bucket, and the module logs one warning on the first `X-Forwarded-For`. See [rate limiting](/framework/web/rate-limiting/).
@@ -33250,43 +33261,25 @@ after registering the handlers on `receivers`.
 
 #### Rust
 
-```rust title="src/lib.rs" collapse={1-6}
-use std::sync::Arc;
-use std::time::Duration;
-use seroni_core::{ApplicationCode, Secret};
-use seroni_logres::{
-    PlatformClient, PlatformConfig, ReceiverConfig, Receivers, SignatureGate,
-};
+```rust title="src/app.rs"
+use seroni_logres::LogresSettings;
 
-let client = Arc::new(PlatformClient::new(
-    PlatformConfig {
-        enabled: true,
-        base_url: "https://platform.example.com".to_owned(),
-        application: ApplicationCode::try_from("orders")?,
-        client_id: "orders-service".to_owned(),
-        client_secret: Some(Secret::new(secret)),
-        static_token: None,
-        static_service_principal: None,
-        timeout: Duration::from_secs(30),
-    },
-    clock.clone(),
-)?);
+// declare: the settings logres.* and the fw_dispatch_once migration
+let logres = app.module(LogresSettings);
 
-let receivers = Arc::new(Receivers::new(ReceiverConfig {
-    prefix: "/fc".to_owned(),
-    subscription_target_base_url: Some("https://orders.example.com".to_owned()),
-    application: ApplicationCode::try_from("orders")?,
-    gate: SignatureGate::new(Some(signing_secret), None, true, clock),
-    principal: Receivers::principal_from_client(Arc::clone(&client)),
-    dispatch_timeout: Duration::from_secs(25),
-    job_default_timeout: Duration::from_secs(600),
-    job_lock_lease: Duration::from_secs(600),
-    completion_retry_delay: Duration::from_secs(1),
-    lock: Some(lock),
-    completion_reporter: Some(Receivers::reporter_from_client(Arc::clone(&client))),
-}));
-receivers.mount(&mut router); // register handlers first
+// build: the platform client and the receivers
+let logres = declared
+    .logres
+    .builder()
+    .with_locks(locks) // the overlap lock of exclusive scheduled jobs
+    .with_once_records(db.clone()) // the purge of old once records
+    .build(boot)?;
+
+logres.receivers().on_dispatch("billing:invoices:invoice:paid", handler)?;
+logres.mount(&mut router)?; // after every handler is registered
 ```
+
+`logres.client()` is the platform client. While the module is enabled, a missing base URL, application or credential stops the start-up. Building a `PlatformClient` and `Receivers` by hand still works.
 
 `PlatformConfig::disabled(application)` gives a client whose calls fail with code `"DISABLED"`.
 
@@ -34061,7 +34054,7 @@ The module mounts `POST /fc/dispatch` and `POST /fc/scheduled-jobs`: see [Receiv
 | Go | `seroni.logres.io/go/logres` | A Go module of its own, so no other framework package pulls in the platform SDK. It requires `github.com/logres-io/go-sdk` v0.16.0 from the module proxy, so no platform checkout is needed. Both framework modules must be released with tags. To build against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted `go/logres/go.local.work` with a `replace` to it. |
 | Java | `seroni-logres`, package `io.logres.seroni.flowcatalyst` | The only module that imports the SDK, `io.logres:logres-sdk`. |
 | TypeScript | `@seroni/logres` | A tarball of the `ts-vX.Y.Z` release, like every `@seroni/*` package. `@seroni/logres/testing` has `FakePlatform` and the signed-delivery helpers. |
-| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `seroni_logres::migration_set()` (the `fw_dispatch_once` table under `FLOWCATALYST_MODULE_ID`, `"flowcatalyst"`), `claim_once` and `purge_once_before`. |
+| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `Delivery::once` and its `fw_dispatch_once` table, whose migration `LogresSettings` declares. |
 
 ## Testing
 
@@ -34195,9 +34188,9 @@ const receivers = new Receivers({
 receivers
   .onDispatch("billing:invoices:invoice:paid", async (_ctx, delivery, _signal) => {
     const res = await delivery.once(db, "mark-paid", async (tx) => {
-      await markPaid(tx, delivery.data);
+      return markPaid(tx, delivery.data); // a Result: an err rolls back
     });
-    if (!res.ok) throw new Error(res.error.message);
+    if (!res.ok) throw new Error("the invoice could not be marked paid");
     return DispatchResults.ack();
   })
   .onScheduledJob("nightly-export", async () => JobResults.success());
@@ -34205,13 +34198,13 @@ receivers
 const app = compileApp({ routes: [...receivers.routes()] });
 ```
 
-`receivers.routes()` returns the three `auth: "public"` `POST` routes. Call `receivers.setReady(false)` while shutting down, and `await receivers.drainBackground()` to let scheduled-job tasks settle.
+`receivers.routes()` returns the three `auth: "public"` `POST` routes. The module stops the receivers at shutdown: running scheduled jobs are aborted and reported as interrupted. In wiring of your own, call `await receivers.stop()`.
 
 #### Rust
 
 ```rust title="orders/receivers.rs" {5-16}
 use std::sync::Arc;
-use seroni_logres::{DispatchResult, JobOptions, JobResult, claim_once};
+use seroni_logres::{DispatchResult, JobOptions, JobResult};
 
 let db_for_handler = db.clone();
 receivers.on_dispatch(
@@ -34219,14 +34212,9 @@ receivers.on_dispatch(
     Arc::new(move |_ctx, d| {
         let db = db_for_handler.clone();
         Box::pin(async move {
-            let mut tx = db.begin().await.map_err(|e| e.to_string())?;
-            if claim_once(&mut tx, "mark-paid", &d.meta.job_id)
+            d.once(&db, "mark-paid", async |tx| mark_paid(tx, &d.data).await)
                 .await
-                .map_err(|e| e.to_string())?
-            {
-                mark_paid(&mut tx, &d.data).await.map_err(|e| e.to_string())?;
-                tx.commit().await.map_err(|e| e.to_string())?;
-            }
+                .map_err(|e| e.to_string())?;
             Ok(DispatchResult::Ack)
         })
     }),
@@ -35054,11 +35042,9 @@ await runMigrations(db, [LOGRES_MIGRATION_SET]); // creates fw_dispatch_once
 
 // Inside a dispatch handler:
 const res = await delivery.once(db, "send-invoice", async (tx) => {
-  const ran = await useCaseRunner.runJoined(sendInvoice, ctx, cmd, tx);
-  if (!ran.ok) throw new Error(ran.error.message);
-  return ran.value;
+  return useCaseRunner.runJoined(sendInvoice, ctx, cmd, tx);
 });
-if (!res.ok) throw new Error(res.error.message);
+if (!res.ok) throw new Error("not sent"); // rolled back; the platform retries
 // res.value: { kind: "ran", value } the first time, { kind: "already-done" } after
 
 // Periodic cleanup of old records:
@@ -35069,25 +35055,25 @@ Names match `[A-Za-z0-9._:-]{1,200}`.
 
 #### Rust
 
-```rust {4}
-use seroni_logres::claim_once;
+```rust {3-5}
+use seroni_logres::Once;
 
-let mut tx = db.begin().await?;
-if claim_once(&mut tx, "send-invoice", &d.meta.job_id).await? {
-    use_cases.run_joined(&send_invoice, &ctx, cmd, &mut tx).await?;
-    tx.commit().await?;
-}
+let done = d.once(&db, "send-invoice", async |tx| {
+    use_cases.run_joined(&send_invoice, &ctx, cmd, tx).await
+}).await?;
+// Once::Ran(value) the first time, Once::AlreadyDone after
 ```
 
-Enable the `postgres` feature on `seroni-logres` and include `seroni_logres::migration_set()` in your migrations.
+Enable the `postgres` feature on `seroni-logres`. `LogresSettings` adds the table's migration, so do not add `seroni_logres::migration_set()` yourself.
 
 | Behaviour | Detail |
 |---|---|
 | Same transaction | The record and the work commit or roll back together. A repeat skips the work (Java `OnceResult.AlreadyDone`); a concurrent repeat waits for the first, then skips, or runs if the first rolled back. A throw (Go: an error or panic) rolls everything back and propagates, so the platform retries. |
-| Per language | TypeScript `delivery.once` is `runDispatchOnce(db, handlerName, jobId, work)`: it inserts `(handler, job_id)` with `ON CONFLICT DO NOTHING` in a `READ COMMITTED` transaction, so concurrent repeats block until the first commits or rolls back; a throw rolls back and rethrows (`503`). `purgeDispatchOnce(db, olderThanIso)` deletes rows with `processed_at < olderThanIso::timestamptz`, returning `Result<number, DbError>`. Rust `claim_once` runs `INSERT INTO fw_dispatch_once (handler, job_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`: `Ok(true)` first time, `Ok(false)` on a duplicate; `purge_once_before(&db, before)` deletes rows whose `processed_at < before`. |
+| Work that failed is not done | When the work returns a failure, everything is rolled back, the job's record included, so a redelivery runs it again: Java `OnceResult.Failed(error)` when the work returns a failed `UseCaseResult`, TypeScript the `err` itself, Rust `OnceError::Work(error)`, Go the returned error. If the failure can never succeed, answer `reject`. |
+| Per language | TypeScript `delivery.once` is `runDispatchOnce(db, handlerName, jobId, work)`: it inserts `(handler, job_id)` with `ON CONFLICT DO NOTHING` in a `READ COMMITTED` transaction, so concurrent repeats block until the first commits or rolls back; a throw rolls back and rethrows (`503`). `purgeDispatchOnce(db, olderThanIso)` deletes rows with `processed_at < olderThanIso::timestamptz`, returning `Result<number, DbError>`. Rust `Delivery::once` opens and commits the transaction itself; `claim_once(&mut tx, handler, job_id)` is the insert alone, for a transaction of your own, and `purge_once_before(&db, before)` deletes old rows in batches. |
 | Migration | The table is created by the module's migration set `flowcatalyst` on the default database. |
 | Names | The handler name says which piece of work the record is for. Two steps that share a name share one record, so the second is skipped as if it had run. Give each step its own. |
-| With a use case | Run it in the same transaction: Go `Defined.RunJoined(ctx, cx, cmd, tx)`; Java `useCases.run(useCase, context, command, Tx.of(connection))`; TypeScript `runner.runJoined(uc, ctx, cmd, tx)`; Rust `runner.run_joined(&uc, &ctx, cmd, &mut tx)` or `run_loaded_joined`. The record, the writes and the outbox rows then commit together, and the use case reads inside the transaction, so it sees what the work wrote before it. Its after-commit functions run after the transaction commits. |
+| With a use case | Run it in the same transaction: Go `Defined.RunJoined(ctx, cx, cmd, tx)`; Java `useCases.run(useCase, context, command, Tx.of(connection))`; TypeScript `runner.runJoined(uc, ctx, cmd, tx)`; Rust `use_cases.run_joined(&uc, &ctx, cmd, tx)` or `run_loaded_joined`. The record, the writes and the outbox rows then commit together, and the use case reads inside the transaction, so it sees what the work wrote before it. Its after-commit functions run after the transaction commits. |
 | Does not compose | An HTTP call, email or message send inside the work is in no transaction (a rollback does not unsend it), and a read on a pool you kept, instead of the transaction you were handed, does not see the work's uncommitted writes. Send the job id as the idempotency key on such calls. |
 | Retention | Rows older than `once-retention` (30 days; the application's clock against `processed_at`) are deleted by a background task the module owns (Java: one virtual thread; Go: the loop `flowcatalyst-once-purge`): at start-up, then every `once-purge-interval`, in batches of 5 000 rows and at most 200 batches per run, stopping at shutdown. |
 | Replicas | A run takes the service lock `fw-dispatch-once-purge` from the default lock store without waiting, and skips when another replica has it; with no lock store it just runs, because the delete is idempotent. |

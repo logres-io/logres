@@ -1092,8 +1092,10 @@ The module keys `/auth/login` and `/auth/callback` on the TCP peer and takes no 
 <TabItem label="Rust">
 
 ```rust
-// limiter: a seroni_ratelimit::RateLimiter, policy: a RateLimitPolicy
-cfg.login_rate_limit = Some((limiter, policy));
+use seroni_auth::LoginRateLimit;
+
+cfg.login_rate_limit = Some(LoginRateLimit::behind_proxies(1)?);
+// LoginRateLimit::new(limiter, key_fn) shares one across replicas; None removes it
 ```
 
 </TabItem>

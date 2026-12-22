@@ -164,43 +164,25 @@ after registering the handlers on `receivers`.
 </TabItem>
 <TabItem label="Rust">
 
-```rust title="src/lib.rs" collapse={1-6}
-use std::sync::Arc;
-use std::time::Duration;
-use seroni_core::{ApplicationCode, Secret};
-use seroni_logres::{
-    PlatformClient, PlatformConfig, ReceiverConfig, Receivers, SignatureGate,
-};
+```rust title="src/app.rs"
+use seroni_logres::LogresSettings;
 
-let client = Arc::new(PlatformClient::new(
-    PlatformConfig {
-        enabled: true,
-        base_url: "https://platform.example.com".to_owned(),
-        application: ApplicationCode::try_from("orders")?,
-        client_id: "orders-service".to_owned(),
-        client_secret: Some(Secret::new(secret)),
-        static_token: None,
-        static_service_principal: None,
-        timeout: Duration::from_secs(30),
-    },
-    clock.clone(),
-)?);
+// declare: the settings logres.* and the fw_dispatch_once migration
+let logres = app.module(LogresSettings);
 
-let receivers = Arc::new(Receivers::new(ReceiverConfig {
-    prefix: "/fc".to_owned(),
-    subscription_target_base_url: Some("https://orders.example.com".to_owned()),
-    application: ApplicationCode::try_from("orders")?,
-    gate: SignatureGate::new(Some(signing_secret), None, true, clock),
-    principal: Receivers::principal_from_client(Arc::clone(&client)),
-    dispatch_timeout: Duration::from_secs(25),
-    job_default_timeout: Duration::from_secs(600),
-    job_lock_lease: Duration::from_secs(600),
-    completion_retry_delay: Duration::from_secs(1),
-    lock: Some(lock),
-    completion_reporter: Some(Receivers::reporter_from_client(Arc::clone(&client))),
-}));
-receivers.mount(&mut router); // register handlers first
+// build: the platform client and the receivers
+let logres = declared
+    .logres
+    .builder()
+    .with_locks(locks) // the overlap lock of exclusive scheduled jobs
+    .with_once_records(db.clone()) // the purge of old once records
+    .build(boot)?;
+
+logres.receivers().on_dispatch("billing:invoices:invoice:paid", handler)?;
+logres.mount(&mut router)?; // after every handler is registered
 ```
+
+`logres.client()` is the platform client. While the module is enabled, a missing base URL, application or credential stops the start-up. Building a `PlatformClient` and `Receivers` by hand still works.
 
 `PlatformConfig::disabled(application)` gives a client whose calls fail with code `"DISABLED"`.
 
@@ -1035,7 +1017,7 @@ The module mounts `POST /fc/dispatch` and `POST /fc/scheduled-jobs`: see [Receiv
 | Go | `seroni.logres.io/go/logres` | A Go module of its own, so no other framework package pulls in the platform SDK. It requires `github.com/logres-io/go-sdk` v0.16.0 from the module proxy, so no platform checkout is needed. Both framework modules must be released with tags. To build against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted `go/logres/go.local.work` with a `replace` to it. |
 | Java | `seroni-logres`, package `io.logres.seroni.flowcatalyst` | The only module that imports the SDK, `io.logres:logres-sdk`. |
 | TypeScript | `@seroni/logres` | A tarball of the `ts-vX.Y.Z` release, like every `@seroni/*` package. `@seroni/logres/testing` has `FakePlatform` and the signed-delivery helpers. |
-| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `seroni_logres::migration_set()` (the `fw_dispatch_once` table under `FLOWCATALYST_MODULE_ID`, `"flowcatalyst"`), `claim_once` and `purge_once_before`. |
+| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `Delivery::once` and its `fw_dispatch_once` table, whose migration `LogresSettings` declares. |
 
 ## Testing
 

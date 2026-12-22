@@ -154,7 +154,7 @@ if (!serverRes.ok) throw serverRes.error;
 
 ```rust {9-16,18-19}
 use seroni_http::{DispatcherConfig, Router, Spa, SpaOptions};
-use tokio::net::TcpListener;
+use std::net::SocketAddr;
 
 let mut router = Router::new();
 router.context_resolver(auth_resolver);
@@ -170,8 +170,8 @@ let dispatcher = router.build(DispatcherConfig {
     ..DispatcherConfig::default()
 })?;
 
-let listener = TcpListener::bind("0.0.0.0:8080").await?;
-dispatcher.serve(listener, drain).await?;
+// binds when the application starts; shutdown waits for the requests in flight
+dispatcher.serve_with(boot, SocketAddr::from(([0, 0, 0, 0], 8080)));
 ```
 
 </TabItem>
@@ -184,7 +184,7 @@ Routes cannot change once serving starts, and every start-up problem is reported
 | Go | `httpfw.Declare` claims the `http` component (a misspelt key under it fails start-up listing the real ones), adds the `http.*` settings and the `openapi` and `routes` commands | `httpfw.NewServer` merges the tables (`web.AddRoutes(rt)` adds a module's), adds the health endpoints, registers the start action that binds the address and returns `fw.Serve` | A `*fw.StartupError`. Registering after the server was built panics |
 | Java | `Http.declare(app)`; `OpenApi.declare` for typed operations | `Http.build(boot)` registers `onServe` to compile the table and open the port after every `onStarted` hook, and `onStopServing` to drain first. `HttpServer.port()` is the bound port (matters when `http.port` is `0`) | `StartupException` (port cannot be bound); `IllegalStateException` for a late registration |
 | TypeScript | Compose `route`, `scope`, `healthRoutes`, `metricsRoutes` | `compileApp(...)` returns an immutable `CompiledHttpApp`; `createServerAdapter()` or `serveCluster(...)` binds the port. `createServerAdapter({ preferNodeHttp: true })` selects `node:http` on Node.js | `Result<CompiledHttpApp, StartupError>` |
-| Rust | `Router::new()` | `router.build(config)` consumes the router and returns the `Dispatcher` to `serve` | `Err(Vec<String>)` |
+| Rust | `Router::new()` | `router.build(config)` consumes the router and returns the `Dispatcher`; `serve_with(boot, addr)` serves it for the application's lifetime | `Err(Vec<String>)` |
 
 | Start-up problem | Reported as |
 |---|---|
@@ -593,6 +593,7 @@ produces is this envelope (`application/json`; `details` is omitted when empty, 
 | no route | 404 | `NOT_FOUND` |
 | method not allowed | 405 | `METHOD_NOT_ALLOWED` |
 | body over the limit | 413 | `PAYLOAD_TOO_LARGE` |
+| body that arrives too late (Rust) | 408 | `REQUEST_TIMEOUT` |
 | unsupported content type | 415 | `UNSUPPORTED_MEDIA_TYPE` |
 | server draining on shutdown | 503 | `UNAVAILABLE` |
 | a service the request needs is unavailable (an open circuit breaker) | 503 | `UNAVAILABLE`, with `Retry-After` |
@@ -1250,7 +1251,8 @@ let resp = serve_sse(last_id, rx, SseOptions {
 | Reconnect | `Last-Event-ID` (or the `lastEventId` query parameter for clients that cannot set the header; anything that is not a number of 0 or more counts as none): the replay is sent first, then live events, each once and in id order, because the stream subscribes before it replays and skips any id already sent |
 | Heartbeat | A `: ping` comment when idle for `http.sse.heartbeat` (25 s) |
 | Headers | `Cache-Control: no-cache`, `X-Accel-Buffering: no` |
-| A stream ends when | The client goes; the live channel closes (Go; the client reconnects with its last id); shutdown begins (Go `httpfw.Draining`, Java `closeAll()` via `HttpServer.beforeDrain`, Rust `opts.drain`); in Java, the client falls more than 256 events behind (`EventStreams.BUFFER`; it is sent what it held) or the replay throws (WARN) |
+| A stream ends when | The client goes; the live channel closes (Go; the client reconnects with its last id); shutdown begins (Go `httpfw.Draining`, Java `closeAll()` via `HttpServer.beforeDrain`, Rust `opts.drain`); in Java, the client falls more than 256 events behind (`EventStreams.BUFFER`; it is sent what it held) |
+| A stream that fails | When the replay or the live source fails, the connection is cut off without the normal end, so a client never takes part of an answer for the whole. An event source then connects again with its last id. This holds for every streamed response |
 | Timeout | `http.request-timeout` does not cut a stream |
 | Go | `ReplayLimit` (the replay's page size) defaults to 1000 and `Heartbeat` to 25 s. An `sse.Event` is an `ID` (0 sends no `id:` line), a `Type` (a line break in it is an error) and `Data`. The event log, its fan-out to the instances and its retention are the application's |
 | Java | `EventStreams` is in `io.logres.seroni.http.sse`; the HTTP module provides one. `publish` is in-process and never blocks. Each instance publishes what its own tail of the shared log reads, so any instance serves any stream (wake the tail with PostgreSQL `NOTIFY`, and poll as a safety net). Ask for replay pages with `Replay.after(lastId, 1000)`; `serve(request, filter)` without a replay starts live |

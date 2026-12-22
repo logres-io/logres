@@ -1605,26 +1605,30 @@ OnceResult<UseCaseResult<InvoiceSent>> once =
     d.once(db, "send-invoice", connection ->
         useCases.run(
             sendInvoice, context, new SendInvoice("42"), Tx.of(connection)));
+// OnceResult.Failed when the use case failed: nothing was kept
 ```
 
 </TabItem>
 <TabItem label="TypeScript">
 
 ```ts
-const onceRes = await delivery.once(db, "send-invoice", async (tx) =>
+const onceRes = await delivery.once(db, "send-invoice", (tx) =>
   runner.runJoined(sendInvoice, ctx, cmd, tx),
 );
+// an err when the use case failed: nothing was kept
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-if seroni_logres::claim_once(&mut tx, "send-invoice", delivery.job_id()).await? {
-    let committed = use_cases
-        .run_joined(&send_invoice, &ctx, SendInvoice::parse("42")?, &mut tx)
-        .await?;
-}
+let cmd = SendInvoice::parse("42")?;
+let once = delivery
+    .once(&db, "send-invoice", async |tx| {
+        use_cases.run_joined(&send_invoice, &ctx, cmd, tx).await
+    })
+    .await;
+// Err(OnceError::Work(e)) when the use case failed: nothing was kept
 ```
 
 </TabItem>
