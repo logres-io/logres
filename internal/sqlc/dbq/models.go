@@ -1360,6 +1360,7 @@ type MsgDispatchJob struct {
 	ConnectionID       *string         `db:"connection_id"`
 	NotBefore          *time.Time      `db:"not_before"`
 	PayloadID          *string         `db:"payload_id"`
+	Parked             bool            `db:"parked"`
 }
 
 type MsgDispatchJobAttempt struct {
@@ -1576,6 +1577,12 @@ type MsgEventsRead struct {
 	ProjectedAt     time.Time `db:"projected_at"`
 	CreatedAt       time.Time `db:"created_at"`
 	PayloadID       *string   `db:"payload_id"`
+}
+
+type MsgParkedTarget struct {
+	SubscriptionID string `db:"subscription_id"`
+	ConnectionID   string `db:"connection_id"`
+	DispatchPoolID string `db:"dispatch_pool_id"`
 }
 
 type MsgPayload struct {
