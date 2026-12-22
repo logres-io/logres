@@ -6,11 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/logres-io/go-sdk/usecase"
 
 	"github.com/logres-io/logres/internal/tsid"
 )
@@ -130,19 +133,17 @@ func (r *Repository) findScenarioQ(ctx context.Context, q queryRower, code strin
 	return &sc, nil
 }
 
-func (r *Repository) ListScenarios(ctx context.Context, appCode string) ([]Scenario, error) {
-	q := `
+// ListScenarios lists scenarios, of appCode when it is not empty. A non-nil
+// applicationIDs confines the list to those applications.
+func (r *Repository) ListScenarios(ctx context.Context, appCode string, applicationIDs []string) ([]Scenario, error) {
+	const q = `
 		SELECT id, code, application_id, application_code, name, description,
 		       input_event_types, allowed_dispatch_codes, default_manager_code,
 		       source, created_at, updated_at
-		FROM pm_scenarios`
-	var args []any
-	if appCode != "" {
-		q += ` WHERE application_code = $1`
-		args = append(args, appCode)
-	}
-	q += ` ORDER BY code ASC`
-	rows, err := r.pool.Query(ctx, q, args...)
+		FROM pm_scenarios
+		WHERE ($1 = '' OR application_code = $1) AND ($2::text[] IS NULL OR application_id = ANY($2))
+		ORDER BY code ASC`
+	rows, err := r.pool.Query(ctx, q, appCode, applicationIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -379,7 +380,9 @@ func (r *Repository) FindManagerByCode(ctx context.Context, code string) (*Manag
 	return scanManager(r.pool.QueryRow(ctx, `SELECT `+managerCols+` FROM pm_managers WHERE code = $1`, code))
 }
 
-func (r *Repository) ListManagers(ctx context.Context, appCode, scenarioCode string) ([]Manager, error) {
+// ListManagers lists managers, of appCode and scenarioCode when they are not
+// empty. A non-nil applicationIDs confines the list to those applications.
+func (r *Repository) ListManagers(ctx context.Context, appCode, scenarioCode string, applicationIDs []string) ([]Manager, error) {
 	var conds []string
 	var args []any
 	if appCode != "" {
@@ -389,6 +392,10 @@ func (r *Repository) ListManagers(ctx context.Context, appCode, scenarioCode str
 	if scenarioCode != "" {
 		args = append(args, scenarioCode)
 		conds = append(conds, fmt.Sprintf("scenario_code = $%d", len(args)))
+	}
+	if applicationIDs != nil {
+		args = append(args, applicationIDs)
+		conds = append(conds, fmt.Sprintf("application_id = ANY($%d)", len(args)))
 	}
 	q := `SELECT ` + managerCols + ` FROM pm_managers`
 	if len(conds) > 0 {
@@ -440,29 +447,35 @@ func (r *Repository) getVersionQ(ctx context.Context, q queryRower, managerID st
 
 // --- Scenario Bindings & Candidates ---
 
-func (r *Repository) SetScenarioBinding(ctx context.Context, clientID, scenarioCode, managerCode, actor string) (*ScenarioBinding, error) {
+// BindableManager is the scenario and the flow a client may choose for it, or
+// a validation error saying why it may not.
+func (r *Repository) BindableManager(ctx context.Context, clientID, scenarioCode, managerCode string) (*Scenario, *Manager, error) {
+	refuse := func(format string, args ...any) error {
+		return usecase.Validation("BINDING_FAILED", fmt.Sprintf(format, args...))
+	}
 	sc, err := r.FindScenarioByCode(ctx, scenarioCode)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if sc == nil {
-		return nil, fmt.Errorf("scenario %q not found", scenarioCode)
+		return nil, nil, refuse("scenario %q not found", scenarioCode)
 	}
 	mgr, err := r.FindManagerByCode(ctx, managerCode)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if mgr == nil {
-		return nil, fmt.Errorf("process manager %q not found", managerCode)
-	}
-	if mgr.ScenarioCode == nil || *mgr.ScenarioCode != sc.Code {
-		return nil, fmt.Errorf("process manager %q does not implement scenario %q", managerCode, scenarioCode)
+	// One answer, so that a caller does not learn which other managers exist.
+	if mgr == nil || mgr.ScenarioCode == nil || *mgr.ScenarioCode != sc.Code {
+		return nil, nil, refuse("scenario %q has no process manager %q", scenarioCode, managerCode)
 	}
 	if !mgr.VisibleToClient(clientID) {
-		return nil, fmt.Errorf("process manager %q is not available to client %q", managerCode, clientID)
+		return nil, nil, refuse("process manager %q is not available to client %q", managerCode, clientID)
 	}
+	return sc, mgr, nil
+}
 
-	now := time.Now().UTC()
+// SetScenarioBindingTx stores the flow that serves a scenario for a client.
+func (r *Repository) SetScenarioBindingTx(ctx context.Context, tx pgx.Tx, clientID, scenarioID, managerID, actor string) (*ScenarioBinding, error) {
 	var actorPtr *string
 	if actor != "" {
 		actorPtr = &actor
@@ -477,20 +490,18 @@ func (r *Repository) SetScenarioBinding(ctx context.Context, clientID, scenarioC
 			updated_at = EXCLUDED.updated_at
 		RETURNING client_id, scenario_id, manager_id, bound_by, bound_at, updated_at`
 	var b ScenarioBinding
-	if err := r.pool.QueryRow(ctx, q, clientID, sc.ID, mgr.ID, actorPtr, now).
+	if err := tx.QueryRow(ctx, q, clientID, scenarioID, managerID, actorPtr, time.Now().UTC()).
 		Scan(&b.ClientID, &b.ScenarioID, &b.ManagerID, &b.BoundBy, &b.BoundAt, &b.UpdatedAt); err != nil {
 		return nil, err
 	}
 	return &b, nil
 }
 
-func (r *Repository) ClearScenarioBinding(ctx context.Context, clientID, scenarioCode string) error {
-	sc, err := r.FindScenarioByCode(ctx, scenarioCode)
-	if err != nil || sc == nil {
-		return err
-	}
-	_, err = r.pool.Exec(ctx, `DELETE FROM pm_scenario_bindings WHERE client_id = $1 AND scenario_id = $2`, clientID, sc.ID)
-	return err
+// ClearScenarioBindingTx returns a client to the scenario's default flow, and
+// says whether it had chosen another.
+func (r *Repository) ClearScenarioBindingTx(ctx context.Context, tx pgx.Tx, clientID, scenarioID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `DELETE FROM pm_scenario_bindings WHERE client_id = $1 AND scenario_id = $2`, clientID, scenarioID)
+	return tag.RowsAffected() > 0, err
 }
 
 func (r *Repository) GetScenarioBinding(ctx context.Context, clientID, scenarioID string) (*ScenarioBinding, error) {
@@ -542,19 +553,22 @@ func (r *Repository) ResolveActiveManagerForScenario(ctx context.Context, client
 
 // ListScenarioCandidates returns all selectable flows for (scenarioCode, clientID)
 // along with active binding status and active draining counts on previous flows.
-func (r *Repository) ListScenarioCandidates(ctx context.Context, scenarioCode, clientID string) (*ScenarioCandidatesResponse, error) {
+// A non-nil applicationIDs confines the scenario to those applications (nil
+// answer for another's). It does not narrow the flows: another application's
+// manager written for the scenario is one the client may select.
+func (r *Repository) ListScenarioCandidates(ctx context.Context, scenarioCode, clientID string, applicationIDs []string) (*ScenarioCandidatesResponse, error) {
 	sc, err := r.FindScenarioByCode(ctx, scenarioCode)
 	if err != nil {
 		return nil, err
 	}
-	if sc == nil {
+	if sc == nil || applicationIDs != nil && !slices.Contains(applicationIDs, sc.ApplicationID) {
 		return nil, nil
 	}
 	binding, err := r.GetScenarioBinding(ctx, clientID, sc.ID)
 	if err != nil {
 		return nil, err
 	}
-	allMgrs, err := r.ListManagers(ctx, "", sc.Code)
+	allMgrs, err := r.ListManagers(ctx, "", sc.Code, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -651,6 +665,7 @@ func (r *Repository) ListScenarioCandidates(ctx context.Context, scenarioCode, c
 type InstanceFilter struct {
 	ClientID       string
 	ClientIDs      []string
+	ApplicationIDs []string // non-nil: only instances of these applications' managers
 	ManagerCode    string
 	ScenarioCode   string
 	Status         InstanceStatus
@@ -705,6 +720,11 @@ func (r *Repository) ListInstances(ctx context.Context, f InstanceFilter) ([]Ins
 		}
 		args = append(args, f.ClientIDs)
 		conds = append(conds, fmt.Sprintf("i.client_id = ANY($%d)", len(args)))
+	}
+	if f.ApplicationIDs != nil {
+		args = append(args, f.ApplicationIDs)
+		conds = append(conds, fmt.Sprintf(
+			"i.manager_id = ANY(ARRAY(SELECT m.id FROM pm_managers m WHERE m.application_id = ANY($%d)))", len(args)))
 	}
 	if f.ManagerCode != "" {
 		args = append(args, f.ManagerCode)

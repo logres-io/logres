@@ -663,6 +663,7 @@ func registerPlatformAPI(r chi.Router, cfg EnvCfg, pool *pgxpool.Pool, uow *usec
 			Repo:        svcs.processManagerRepo,
 			Coordinator: svcs.processManagerCoord,
 			Apps:        repos.applicationRepo,
+			Clients:     repos.clientRepo,
 			Guard:       processManagerGuard(repos),
 			UoW:         uow,
 		})

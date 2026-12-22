@@ -17,6 +17,12 @@ export const sources = [PERMS, ROLES];
 const GENERATOR = 'scripts/generate/permissions.mjs';
 const WILDCARD_ROLE = 'platform:super-admin';
 
+// What a role's permission names do not say, shown under its table.
+const ROLE_NOTES = {
+	'platform:application-service':
+		'`platform:application-service:process:view` reads the scenarios, process managers and instances of the applications the account is bound to. `platform:application-service:process:sync` registers their process managers and syncs their scenarios and processes. `platform:application-service:process:bind` selects or clears a client\'s flow for their scenarios, and `platform:application-service:process:cancel` cancels their instances. None of these reveals an instance\'s payload or delivers an event or a timeout: those need a `platform:messaging:process` write permission.',
+};
+
 export function parsePermissions(src) {
 	const toks = tokenize(src);
 	const byName = new Map(); // const identifier -> value
@@ -132,6 +138,7 @@ ${table(['Context', 'Permissions'], contexts.map((c) => [code(c), perms.filter((
 		}
 		const ctxs = [...new Set(r.permissions.map((p) => p.split(':')[1]))].sort();
 		rolesBody += table(['Context', 'Permissions'], ctxs.map((c) => [c, r.permissions.filter((p) => p.split(':')[1] === c).sort().map((p) => code(p)).join('<br>')]));
+		if (ROLE_NOTES[r.code]) rolesBody += `\n${ROLE_NOTES[r.code]}\n`;
 	}
 	return [
 		{ path: 'src/content/docs/reference/permissions.mdx', content: `${permsPage.trimEnd()}\n` },

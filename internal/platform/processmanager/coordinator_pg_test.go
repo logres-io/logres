@@ -172,23 +172,25 @@ func TestCoordinatorEndToEnd_ScenariosOverridesDrainingAndDynamicKeys(t *testing
 
 	// 4. Verify tenant isolation on Scenario candidates:
 	// cltOther sees ONLY Standard; cltAcme sees Standard + Acme Custom.
-	otherCands, err := repo.ListScenarioCandidates(ctx, sc.Code, cltOther)
+	otherCands, err := repo.ListScenarioCandidates(ctx, sc.Code, cltOther, nil)
 	require.NoError(t, err)
 	require.Len(t, otherCands.Candidates, 1)
 	assert.Equal(t, defCode, otherCands.Candidates[0].ManagerCode)
 	assert.True(t, otherCands.IsDefault)
 
 	// cltOther cannot bind Acme's client-scoped flow.
-	_, err = repo.SetScenarioBinding(ctx, cltOther, sc.Code, acmeMgr.Code, "admin")
+	_, _, err = repo.BindableManager(ctx, cltOther, sc.Code, acmeMgr.Code)
 	require.Error(t, err)
 
 	// cltAcme sees both and binds Acme Custom.
-	acmeCands, err := repo.ListScenarioCandidates(ctx, sc.Code, cltAcme)
+	acmeCands, err := repo.ListScenarioCandidates(ctx, sc.Code, cltAcme, nil)
 	require.NoError(t, err)
 	require.Len(t, acmeCands.Candidates, 2)
 
-	_, err = repo.SetScenarioBinding(ctx, cltAcme, sc.Code, acmeMgr.Code, "admin@acme")
-	require.NoError(t, err)
+	require.NoError(t, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		_, err := repo.SetScenarioBindingTx(ctx, tx, cltAcme, sc.ID, acmeMgr.ID, "admin@acme")
+		return err
+	}))
 
 	// 5. Wire Coordinator with fake JVM Function executor.
 	coord := &pm.Coordinator{
@@ -301,10 +303,13 @@ func TestCoordinatorEndToEnd_ScenariosOverridesDrainingAndDynamicKeys(t *testing
 	assert.JSONEq(t, `{"orderId":"ORD-1","approvedBy":"jane"}`, string(lastJob.Payload))
 
 	// 11. Admin switches cltAcme BACK to standard-fulfilment while ORD-1 is still in flight!
-	require.NoError(t, repo.ClearScenarioBinding(ctx, cltAcme, sc.Code))
+	require.NoError(t, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		_, err := repo.ClearScenarioBindingTx(ctx, tx, cltAcme, sc.ID)
+		return err
+	}))
 
 	// Candidate list now reports 1 draining instance on acme-qa-fulfilment!
-	candsAfterSwitch, err := repo.ListScenarioCandidates(ctx, sc.Code, cltAcme)
+	candsAfterSwitch, err := repo.ListScenarioCandidates(ctx, sc.Code, cltAcme, nil)
 	require.NoError(t, err)
 	assert.True(t, candsAfterSwitch.IsDefault)
 	require.Len(t, candsAfterSwitch.Draining, 1)

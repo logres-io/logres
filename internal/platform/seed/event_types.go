@@ -152,6 +152,8 @@ func PlatformEventTypes() []PlatformEventTypeDef {
 	push("platform:admin:processes:synced", "Processes Synced")
 	push("platform:admin:process-manager:registered", "Process Manager Registered")
 	push("platform:admin:process-scenario:saved", "Process Scenario Saved")
+	push("platform:admin:process-scenario:bound", "Process Scenario Bound")
+	push("platform:admin:process-scenario:unbound", "Process Scenario Unbound")
 
 	group("platform:admin:scheduled-job",
 		"created", "updated", "paused", "resumed", "archived", "deleted", "fired-manually")

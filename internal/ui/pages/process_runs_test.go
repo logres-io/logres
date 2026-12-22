@@ -56,11 +56,11 @@ func (f *fakeProcessRunsStore) GetVersion(context.Context, string, int) (*pm.Ver
 	return nil, nil
 }
 
-func (f *fakeProcessRunsStore) ListScenarios(context.Context, string) ([]pm.Scenario, error) {
+func (f *fakeProcessRunsStore) ListScenarios(context.Context, string, []string) ([]pm.Scenario, error) {
 	return slices.Clone(f.scenarios), nil
 }
 
-func (f *fakeProcessRunsStore) ListManagers(context.Context, string, string) ([]pm.Manager, error) {
+func (f *fakeProcessRunsStore) ListManagers(context.Context, string, string, []string) ([]pm.Manager, error) {
 	return slices.Clone(f.managers), nil
 }
 

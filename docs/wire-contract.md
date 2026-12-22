@@ -1623,6 +1623,35 @@ The owner's decision of 2026-11-22 (`docs/function-runner-plan.md`, "What the pl
 - Events `platform:admin:process-manager:registered` and `platform:admin:process-scenario:saved` are new;
   both writes are now in the audit log.
 
+## Process managers: an application's own service account (2026-12-22)
+
+`docs/process-managers-spec.md` section 8.2 lists what the account may call. What callers see change:
+
+- `GET /api/process-managers`, `/scenarios`, `/scenarios/{code}/candidates`, `/instances` and
+  `/instances/{id}` also admit `platform:application-service:process:view`, for the applications the
+  account is bound to. Lists and `total` cover only those; another application's scenario or instance is
+  `404 SCENARIO_NOT_FOUND` or `404 INSTANCE_NOT_FOUND`. An account bound to no application is `403
+  FORBIDDEN` on the lists and candidates. `includePayload=true` still needs a
+  `platform:messaging:process:*` write permission.
+- `POST /api/process-managers` also admits `platform:application-service:process:sync`, for a manager of
+  an application the account is bound to.
+- `PUT` and `DELETE /api/clients/{clientId}/process-scenarios/{code}` also admit the new
+  `platform:application-service:process:bind`, and `POST /api/process-managers/instances/{id}/cancel` the
+  new `platform:application-service:process:cancel`, confined in the same way. The built-in
+  `platform:application-service` role holds both (migration 207 adds them to an existing one). For a caller
+  admitted by them a scenario that does not exist is `404 SCENARIO_NOT_FOUND`; the callers admitted before
+  keep `400 BINDING_FAILED` and, on `DELETE`, `204`.
+- New events `platform:admin:process-scenario:bound` and `:unbound`: choosing and clearing a client's flow
+  are now in the audit log. A `DELETE` that removes nothing records nothing.
+- Unchanged for that account, `403 FORBIDDEN`: `POST /api/process-managers/scenarios`, `/deliver` and
+  `/timeout`.
+- For every caller, `clientId` (query, path, or the `/deliver` body) is the client's id or its identifier,
+  in any case. An identifier used to be compared with stored ids as it was: a client's own caller got
+  `403`, and an anchor an answer without the client's choice of flow or its instances, or a binding that
+  had no effect. An identifier no client has is now `404 CLIENT_NOT_FOUND` for an anchor and `403
+  FORBIDDEN` for anyone else. Answers carry the id. `scopedClientIds` of a registration takes ids only.
+- Callers with `platform:messaging:process:*` keep the access they had.
+
 ## OAuth client secret rotation: the linked service account (2026-12-22)
 
 Rotating a client's secret answers with the credential of the service account the client is linked to, so

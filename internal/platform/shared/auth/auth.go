@@ -145,6 +145,9 @@ const (
 	permAppSvcRoleUpdate         = "platform:application-service:role:update"
 	permAppSvcRoleDelete         = "platform:application-service:role:delete"
 	permAppSvcProcessSync        = "platform:application-service:process:sync"
+	permAppSvcProcessView        = "platform:application-service:process:view"
+	permAppSvcProcessBind        = "platform:application-service:process:bind"
+	permAppSvcProcessCancel      = "platform:application-service:process:cancel"
 	permAppSvcConfigView         = "platform:application-service:config:view"
 	permAppSvcConfigUpdate       = "platform:application-service:config:update"
 	permAppSvcConfigReveal       = "platform:application-service:config:reveal"
@@ -864,6 +867,70 @@ func CanUpdateProcesses(a *AuthContext) error { return requirePermission(a, perm
 func CanDeleteProcesses(a *AuthContext) error { return requirePermission(a, permProcessDelete) }
 func CanWriteProcesses(a *AuthContext) error {
 	return requireAny(a, permProcessCreate, permProcessUpdate, permProcessDelete)
+}
+
+// CanReadProcessManagers is the coarse guard for reading scenarios, process
+// managers and their instances: the messaging process view, or the
+// application-service one an application's service account holds. A caller
+// admitted only by the second reads its own applications' rows
+// (CanReadProcessManagersOf).
+func CanReadProcessManagers(a *AuthContext) error {
+	return requireAny(a, permProcessView, permAppSvcProcessView)
+}
+
+// CanReadAllProcessManagers reports whether the caller reads them without the
+// per-application confinement. Lists use it to decide whether to filter.
+func CanReadAllProcessManagers(a *AuthContext) bool { return a.HasPermission(permProcessView) }
+
+// CanReadProcessManagersOf reports whether the caller may see a scenario,
+// manager or instance of applicationID at all. On false the handler answers
+// 404, so another application's is not revealed.
+func CanReadProcessManagersOf(a *AuthContext, applicationID string) bool {
+	return CanReadAllProcessManagers(a) || a.HasPermission(permAppSvcProcessView) && a.CanAccessApplication(applicationID)
+}
+
+// CanRegisterProcessManagers is the coarse guard for registering a process
+// manager: a messaging process write, or the application-service process:sync.
+// It includes no other write: selecting a client's flow and cancelling an
+// instance have their own permissions (CanBindProcessScenarios,
+// CanCancelProcessInstances), and delivering an event or a timeout needs
+// CanWriteProcesses.
+func CanRegisterProcessManagers(a *AuthContext) error {
+	return requireAny(a, permProcessCreate, permProcessUpdate, permProcessDelete, permAppSvcProcessSync)
+}
+
+// CanReplaceProcessManagerOf reports whether the caller may replace a stored
+// manager of applicationID: any, with a messaging process write; else one of
+// an application it is bound to.
+func CanReplaceProcessManagerOf(a *AuthContext, applicationID string) bool {
+	return CanWriteProcesses(a) == nil || a.HasPermission(permAppSvcProcessSync) && a.CanAccessApplication(applicationID)
+}
+
+// CanBindProcessScenarios is the coarse guard for selecting or clearing a
+// client's flow for a scenario: a messaging process write, or the
+// application-service process:bind for scenarios of its own applications
+// (CanBindProcessScenarioOf).
+func CanBindProcessScenarios(a *AuthContext) error {
+	return requireAny(a, permProcessCreate, permProcessUpdate, permProcessDelete, permAppSvcProcessBind)
+}
+
+// CanBindProcessScenarioOf reports whether the caller may select a client's
+// flow for a scenario of applicationID.
+func CanBindProcessScenarioOf(a *AuthContext, applicationID string) bool {
+	return CanWriteProcesses(a) == nil || a.HasPermission(permAppSvcProcessBind) && a.CanAccessApplication(applicationID)
+}
+
+// CanCancelProcessInstances is the coarse guard for cancelling an instance: a
+// messaging process write, or the application-service process:cancel for
+// instances of its own applications' managers (CanCancelProcessInstanceOf).
+func CanCancelProcessInstances(a *AuthContext) error {
+	return requireAny(a, permProcessCreate, permProcessUpdate, permProcessDelete, permAppSvcProcessCancel)
+}
+
+// CanCancelProcessInstanceOf reports whether the caller may cancel an instance
+// of a manager of applicationID.
+func CanCancelProcessInstanceOf(a *AuthContext, applicationID string) bool {
+	return CanWriteProcesses(a) == nil || a.HasPermission(permAppSvcProcessCancel) && a.CanAccessApplication(applicationID)
 }
 
 // ── Application permissions ──────────────────────────────────────────────

@@ -161,7 +161,7 @@ func (c *Coordinator) HandleEvent(ctx context.Context, ev IncomingEvent) (Handle
 			managers = []Manager{*m}
 		}
 	} else {
-		all, err := c.Repo.ListManagers(ctx, "", "")
+		all, err := c.Repo.ListManagers(ctx, "", "", nil)
 		if err != nil {
 			return res, err
 		}

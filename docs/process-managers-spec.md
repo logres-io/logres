@@ -136,6 +136,8 @@ The application's own per-client settings screen queries the platform API:
 GET /api/process-managers/scenarios/{scenarioCode}/candidates?clientId={clientId}
 ```
 
+`clientId` is the client's id (`clt_…`) or its identifier, here and on every other route that takes one. The application's own service account may call this for its own Scenarios (Section 8.2). A flow of another application written for the Scenario is listed too, with its owner and diagram: the client may select it.
+
 Response includes:
 - Scenario metadata (`code`, `name`, `description`)
 - Currently active binding (`managerCode`, `managerVersion`, `boundBy`, `boundAt`, `isDefault`)
@@ -591,10 +593,24 @@ Every Process Manager version deterministically generates a **Mermaid v12-safe**
    - **Whose account signs:** receivers trust a job as its signing account's, so a manager may emit a job only when that account is its own application's (or its Function's own). Another application's account signs only a job of that application's code that the Scenario's `allowedDispatchCodes` lists, and only to that application's own address (no `targetUrl`). A standalone manager reaches another system through a connection that signs as its own application. Refused `403 DISPATCH_SIGNER_NOT_ALLOWED` at registration and promote, and checked again when each job is emitted.
    - **The caller too:** whoever registers a manager must itself be allowed to use the accounts that will sign, as for subscriptions: an anchor of the application, or, for a target with a connection, a caller who may use the connection's account.
    - **Events:** an executor emits only its own application's event types. `POST /api/process-managers/deliver` needs, besides the process permission, an anchor or the event-publishing permission, and access to the event type's application.
-2. **Payload privacy & audited reveal:**
+2. **An application's own service account** (the `platform:application-service` role):
+
+   | Call | Its own application | Another application |
+   |---|---|---|
+   | List Scenarios, Process Managers, instances | Yes (`process:view`) | Left out, of the totals too |
+   | A Scenario's candidates | Yes (`process:view`) | `404 SCENARIO_NOT_FOUND` |
+   | One instance, without its payload | Yes (`process:view`) | `404 INSTANCE_NOT_FOUND` |
+   | Register a Process Manager | Yes (`process:sync`) | `403 FORBIDDEN` |
+   | Sync Scenarios (`/api/applications/{appCode}/process-scenarios/sync`) | Yes (`process:sync`) | `403 FORBIDDEN` |
+   | Set or clear a client's flow for a Scenario | Yes (`process:bind`) | `404 SCENARIO_NOT_FOUND` |
+   | Cancel an instance | Yes (`process:cancel`) | `404 INSTANCE_NOT_FOUND` |
+   | Reveal a payload, save one Scenario, deliver an event, fire a timeout | No: `platform:messaging:process:create`, `:update` or `:delete` | No |
+
+   The application is the one stored on the Scenario or Process Manager; an instance's is its Process Manager's. So an instance of another application's flow belongs to that application, even when it runs this application's Scenario. The client checks apply as well. A caller with `platform:messaging:process:view` reads every application's.
+3. **Payload privacy & audited reveal:**
    - Default read APIs redact `instance.data` (returning keys/attributes/state/lineage only).
    - Full payload inspection requires an explicit elevated permission (`processes:payload:read`), writes an audit log entry, and responds with `Cache-Control: no-store` — identical to Durable Workflows.
-3. **End-to-end tracing & lineage:**
+4. **End-to-end tracing & lineage:**
    - Every emitted `DispatchJob` automatically receives:
      - `correlationId` = `instance.correlation_id`
      - `causationId` = `trigger.event_id`

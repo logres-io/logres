@@ -230,7 +230,9 @@ Each schema is a JSON Schema (draft-07) for the event's `data`. In the **Data** 
 
 | Event type | Name | Data |
 | --- | --- | --- |
+| `platform:admin:process-scenario:bound` | Process Scenario Bound | `clientId`: string<br>`managerCode`: string<br>`scenarioCode`: string<br>`scenarioId`: string |
 | `platform:admin:process-scenario:saved` | Process Scenario Saved | `allowedDispatchCodes`: string[]<br>`applicationCode`: string<br>`code`: string<br>`scenarioId`: string |
+| `platform:admin:process-scenario:unbound` | Process Scenario Unbound | `clientId`: string<br>`scenarioCode`: string<br>`scenarioId`: string |
 
 ### platform:admin:processes
 

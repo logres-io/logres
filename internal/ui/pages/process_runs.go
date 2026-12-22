@@ -22,8 +22,8 @@ type ProcessRunsStore interface {
 	ListCorrelationsForInstance(ctx context.Context, instanceID string) ([]pm.Correlation, error)
 	ListTransitions(ctx context.Context, instanceID string) ([]pm.Transition, error)
 	GetVersion(ctx context.Context, managerID string, version int) (*pm.Version, error)
-	ListScenarios(ctx context.Context, appCode string) ([]pm.Scenario, error)
-	ListManagers(ctx context.Context, appCode, scenarioCode string) ([]pm.Manager, error)
+	ListScenarios(ctx context.Context, appCode string, applicationIDs []string) ([]pm.Scenario, error)
+	ListManagers(ctx context.Context, appCode, scenarioCode string, applicationIDs []string) ([]pm.Manager, error)
 }
 
 // ProcessRuns mounts the Platform Console Process Manager Runs and Scenarios UI
@@ -229,12 +229,12 @@ func (p *ProcessRuns) listScenarios(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	store := p.store()
-	scenarios, err := store.ListScenarios(r.Context(), "")
+	scenarios, err := store.ListScenarios(r.Context(), "", nil)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	managers, err := store.ListManagers(r.Context(), "", "")
+	managers, err := store.ListManagers(r.Context(), "", "", nil)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

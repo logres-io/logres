@@ -464,6 +464,12 @@ func platformEventSchemas() map[string]json.RawMessage {
 	m["platform:admin:process-scenario:saved"] = obj(
 		reqStr("scenarioId"), reqStr("code"), reqStr("applicationCode"), reqStrArray("allowedDispatchCodes"),
 	)
+	m["platform:admin:process-scenario:bound"] = obj(
+		reqStr("scenarioId"), reqStr("scenarioCode"), reqStr("clientId"), reqStr("managerCode"),
+	)
+	m["platform:admin:process-scenario:unbound"] = obj(
+		reqStr("scenarioId"), reqStr("scenarioCode"), reqStr("clientId"),
+	)
 
 	// ── platform:admin:scheduled-job ────────────────────────────────────
 	for _, ev := range []string{"created", "updated", "paused", "resumed", "archived", "deleted"} {

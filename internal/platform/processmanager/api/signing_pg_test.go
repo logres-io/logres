@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/connection"
 	"github.com/logres-io/logres/internal/platform/function"
 	pm "github.com/logres-io/logres/internal/platform/processmanager"
@@ -33,7 +34,7 @@ func router(t *testing.T) chi.Router {
 	apps := application.NewRepository(pool)
 	r := chi.NewRouter()
 	pmapi.RegisterRoutes(r, &pmapi.State{
-		Repo: repo, Coordinator: &pm.Coordinator{Repo: repo}, Apps: apps, UoW: testpg.NewUoW(t),
+		Repo: repo, Coordinator: &pm.Coordinator{Repo: repo}, Apps: apps, Clients: client.NewRepository(pool), UoW: testpg.NewUoW(t),
 		Guard: operations.Guard{
 			Apps: apps, Connections: connection.NewRepository(pool),
 			Accounts: serviceaccount.NewRepository(pool), Functions: function.NewRepository(pool),

@@ -12,9 +12,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/processmanager"
 	"github.com/logres-io/logres/internal/platform/processmanager/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
@@ -27,6 +29,8 @@ type State struct {
 	Repo        *processmanager.Repository
 	Coordinator *processmanager.Coordinator
 	Apps        *application.Repository
+	// Clients turns a client's identifier into its id, where a route takes one.
+	Clients *client.Repository
 	// Guard decides whose service accounts a manager's jobs may be signed by.
 	Guard operations.Guard
 	UoW   *usecasepgx.UnitOfWork
@@ -87,13 +91,90 @@ func writeUseCaseErr(w http.ResponseWriter, err error) {
 	writeErr(w, status, uc.Code, uc.Message)
 }
 
+// readScope is the applications a read is confined to: nil for a caller that
+// reads every application's. A caller confined to none is refused, rather than
+// shown an empty list.
+func readScope(ac *auth.AuthContext) ([]string, error) {
+	if err := auth.CanReadProcessManagers(ac); err != nil {
+		return nil, httperror.Forbidden(err.Error())
+	}
+	if auth.CanReadAllProcessManagers(ac) || !ac.IsApplicationScoped() {
+		return nil, nil
+	}
+	if len(ac.Applications) == 0 {
+		return nil, httperror.Forbidden(sdk.ReadScopeRefused)
+	}
+	return ac.Applications, nil
+}
+
+// clientID resolves the client a caller names, by its id or its identifier, to
+// the id every row is stored under, and checks the caller may act for it.
+func (s *State) clientID(ctx context.Context, ac *auth.AuthContext, ref string) (string, error) {
+	id := strings.TrimSpace(ref)
+	// An identifier has no underscore, so it is never taken for an id.
+	if id != "" && !strings.HasPrefix(id, "clt_") {
+		c, err := s.Clients.FindByIdentifier(ctx, strings.ToLower(id))
+		if err != nil {
+			return "", err
+		}
+		if c != nil {
+			id = string(c.ID)
+		} else if ac.IsAnchor() {
+			return "", usecase.NotFound("CLIENT_NOT_FOUND", "no client "+ref)
+		}
+	}
+	if !ac.CanAccessClient(id) {
+		return "", httperror.Forbidden("no access to client " + ref)
+	}
+	return id, nil
+}
+
+// bindableScenario refuses, as if it did not exist, a scenario of an application
+// the caller may not select flows for.
+func (s *State) bindableScenario(ctx context.Context, ac *auth.AuthContext, code string) error {
+	if auth.CanWriteProcesses(ac) == nil {
+		return nil
+	}
+	sc, err := s.Repo.FindScenarioByCode(ctx, code)
+	if err != nil {
+		return err
+	}
+	if sc == nil || !auth.CanBindProcessScenarioOf(ac, sc.ApplicationID) {
+		return usecase.NotFound("SCENARIO_NOT_FOUND", "process scenario not found")
+	}
+	return nil
+}
+
+// visibleInstance is inst, or nil when may refuses its application, which is its
+// manager's.
+func (s *State) visibleInstance(ctx context.Context, ac *auth.AuthContext, inst *processmanager.Instance,
+	may func(*auth.AuthContext, string) bool,
+) (*processmanager.Instance, error) {
+	if inst == nil {
+		return nil, nil
+	}
+	mgr, err := s.Repo.FindManagerByID(ctx, inst.ManagerID)
+	if err != nil {
+		return nil, err
+	}
+	app := ""
+	if mgr != nil {
+		app = mgr.ApplicationID
+	}
+	if !may(ac, app) {
+		return nil, nil
+	}
+	return inst, nil
+}
+
 func (s *State) listScenarios(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
-	if err := auth.CanReadProcesses(ac); err != nil {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
+	apps, err := readScope(ac)
+	if err != nil {
+		writeUseCaseErr(w, err)
 		return
 	}
-	items, err := s.Repo.ListScenarios(r.Context(), r.URL.Query().Get("application"))
+	items, err := s.Repo.ListScenarios(r.Context(), r.URL.Query().Get("application"), apps)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
 		return
@@ -167,21 +248,23 @@ func (s *State) syncAppScenarios(w http.ResponseWriter, r *http.Request) {
 
 func (s *State) listScenarioCandidates(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
-	if err := auth.CanReadProcesses(ac); err != nil {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
+	apps, err := readScope(ac)
+	if err != nil {
+		writeUseCaseErr(w, err)
 		return
 	}
 	code := chi.URLParam(r, "code")
-	clientID := strings.TrimSpace(r.URL.Query().Get("clientId"))
-	if clientID == "" {
+	ref := strings.TrimSpace(r.URL.Query().Get("clientId"))
+	if ref == "" {
 		writeErr(w, http.StatusBadRequest, "CLIENT_ID_REQUIRED", "clientId query parameter is required")
 		return
 	}
-	if !ac.CanAccessClient(clientID) {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to client "+clientID)
+	clientID, err := s.clientID(r.Context(), ac, ref)
+	if err != nil {
+		writeUseCaseErr(w, err)
 		return
 	}
-	resp, err := s.Repo.ListScenarioCandidates(r.Context(), code, clientID)
+	resp, err := s.Repo.ListScenarioCandidates(r.Context(), code, clientID, apps)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
 		return
@@ -195,14 +278,18 @@ func (s *State) listScenarioCandidates(w http.ResponseWriter, r *http.Request) {
 
 func (s *State) setScenarioBinding(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
-	if err := auth.CanWriteProcesses(ac); err != nil {
+	if err := auth.CanBindProcessScenarios(ac); err != nil {
 		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
 		return
 	}
-	clientID := chi.URLParam(r, "clientId")
+	clientID, err := s.clientID(r.Context(), ac, chi.URLParam(r, "clientId"))
+	if err != nil {
+		writeUseCaseErr(w, err)
+		return
+	}
 	code := chi.URLParam(r, "code")
-	if !ac.CanAccessClient(clientID) {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to client "+clientID)
+	if err := s.bindableScenario(r.Context(), ac, code); err != nil {
+		writeUseCaseErr(w, err)
 		return
 	}
 	var body struct {
@@ -212,9 +299,10 @@ func (s *State) setScenarioBinding(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "INVALID_REQUEST", "managerCode is required")
 		return
 	}
-	binding, err := s.Repo.SetScenarioBinding(r.Context(), clientID, code, body.ManagerCode, ac.PrincipalID)
+	binding, err := usecaseop.RunTx(r.Context(), s.UoW, operations.BindScenario(s.Repo),
+		operations.BindScenarioCommand{ClientID: clientID, ScenarioCode: code, ManagerCode: body.ManagerCode}, auth.NewExecutionContext(r.Context()))
 	if err != nil {
-		writeErr(w, http.StatusBadRequest, "BINDING_FAILED", err.Error())
+		writeUseCaseErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, binding)
@@ -222,18 +310,23 @@ func (s *State) setScenarioBinding(w http.ResponseWriter, r *http.Request) {
 
 func (s *State) clearScenarioBinding(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
-	if err := auth.CanWriteProcesses(ac); err != nil {
+	if err := auth.CanBindProcessScenarios(ac); err != nil {
 		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
 		return
 	}
-	clientID := chi.URLParam(r, "clientId")
-	code := chi.URLParam(r, "code")
-	if !ac.CanAccessClient(clientID) {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to client "+clientID)
+	clientID, err := s.clientID(r.Context(), ac, chi.URLParam(r, "clientId"))
+	if err != nil {
+		writeUseCaseErr(w, err)
 		return
 	}
-	if err := s.Repo.ClearScenarioBinding(r.Context(), clientID, code); err != nil {
-		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
+	code := chi.URLParam(r, "code")
+	if err := s.bindableScenario(r.Context(), ac, code); err != nil {
+		writeUseCaseErr(w, err)
+		return
+	}
+	if _, err := usecaseop.RunTx(r.Context(), s.UoW, operations.UnbindScenario(s.Repo),
+		operations.UnbindScenarioCommand{ClientID: clientID, ScenarioCode: code}, auth.NewExecutionContext(r.Context())); err != nil {
+		writeUseCaseErr(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -241,11 +334,12 @@ func (s *State) clearScenarioBinding(w http.ResponseWriter, r *http.Request) {
 
 func (s *State) listManagers(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
-	if err := auth.CanReadProcesses(ac); err != nil {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
+	apps, err := readScope(ac)
+	if err != nil {
+		writeUseCaseErr(w, err)
 		return
 	}
-	items, err := s.Repo.ListManagers(r.Context(), r.URL.Query().Get("application"), r.URL.Query().Get("scenario"))
+	items, err := s.Repo.ListManagers(r.Context(), r.URL.Query().Get("application"), r.URL.Query().Get("scenario"), apps)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
 		return
@@ -258,7 +352,7 @@ func (s *State) listManagers(w http.ResponseWriter, r *http.Request) {
 
 func (s *State) registerManager(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
-	if err := auth.CanWriteProcesses(ac); err != nil {
+	if err := auth.CanRegisterProcessManagers(ac); err != nil {
 		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
 		return
 	}
@@ -277,15 +371,18 @@ func (s *State) registerManager(w http.ResponseWriter, r *http.Request) {
 
 func (s *State) listInstances(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
-	if err := auth.CanReadProcesses(ac); err != nil {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
+	apps, err := readScope(ac)
+	if err != nil {
+		writeUseCaseErr(w, err)
 		return
 	}
 	q := r.URL.Query()
 	clientID := q.Get("clientId")
-	if clientID != "" && !ac.CanAccessClient(clientID) {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to client "+clientID)
-		return
+	if clientID != "" {
+		if clientID, err = s.clientID(r.Context(), ac, clientID); err != nil {
+			writeUseCaseErr(w, err)
+			return
+		}
 	}
 	if !ac.IsAnchor() && clientID == "" {
 		if len(ac.Clients) == 1 {
@@ -308,6 +405,7 @@ func (s *State) listInstances(w http.ResponseWriter, r *http.Request) {
 	offset, _ := strconv.Atoi(q.Get("offset"))
 	items, total, err := s.Repo.ListInstances(r.Context(), processmanager.InstanceFilter{
 		ClientID:       clientID,
+		ApplicationIDs: apps,
 		ManagerCode:    q.Get("managerCode"),
 		ScenarioCode:   q.Get("scenarioCode"),
 		Status:         st,
@@ -328,13 +426,17 @@ func (s *State) listInstances(w http.ResponseWriter, r *http.Request) {
 
 func (s *State) getInstance(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
-	if err := auth.CanReadProcesses(ac); err != nil {
+	if err := auth.CanReadProcessManagers(ac); err != nil {
 		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
 		return
 	}
 	id := chi.URLParam(r, "id")
 	inst, err := s.Repo.FindInstanceByID(r.Context(), id)
 	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
+		return
+	}
+	if inst, err = s.visibleInstance(r.Context(), ac, inst, auth.CanReadProcessManagersOf); err != nil {
 		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
 		return
 	}
@@ -381,13 +483,17 @@ func (s *State) getInstance(w http.ResponseWriter, r *http.Request) {
 
 func (s *State) cancelInstance(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
-	if err := auth.CanWriteProcesses(ac); err != nil {
+	if err := auth.CanCancelProcessInstances(ac); err != nil {
 		writeErr(w, http.StatusForbidden, "FORBIDDEN", err.Error())
 		return
 	}
 	id := chi.URLParam(r, "id")
 	inst, err := s.Repo.FindInstanceByID(r.Context(), id)
 	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
+		return
+	}
+	if inst, err = s.visibleInstance(r.Context(), ac, inst, auth.CanCancelProcessInstanceOf); err != nil {
 		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
 		return
 	}
@@ -441,10 +547,12 @@ func (s *State) deliverEvent(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
 		return
 	}
-	if !ac.CanAccessClient(ev.ClientID) {
-		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to client")
+	clientID, err := s.clientID(r.Context(), ac, ev.ClientID)
+	if err != nil {
+		writeUseCaseErr(w, err)
 		return
 	}
+	ev.ClientID = clientID
 	if err := s.mayPublish(r.Context(), ac, ev.EventType); err != nil {
 		writeUseCaseErr(w, err)
 		return

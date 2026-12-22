@@ -394,6 +394,10 @@ var permsApplicationService = []string{
 	"platform:application-service:scheduled-job:fire",
 	"platform:application-service:process:view",
 	"platform:application-service:process:sync",
+	// Select or clear a client's flow for its own application's scenarios, and
+	// cancel instances of its own application's process managers.
+	"platform:application-service:process:bind",
+	"platform:application-service:process:cancel",
 	// Read and write its own application's platform config (list, get, set,
 	// delete). Confined to the applications the account is bound to.
 	"platform:application-service:config:view",

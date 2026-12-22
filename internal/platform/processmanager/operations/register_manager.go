@@ -111,6 +111,9 @@ func authorizeManager(ctx context.Context, repo *processmanager.Repository, guar
 		return nil, usecase.Internal("REPO", "find process manager failed", err)
 	}
 	if existing != nil {
+		if !auth.CanReplaceProcessManagerOf(ac, existing.ApplicationID) {
+			return nil, httperror.Forbidden("no access to application " + existing.ApplicationCode)
+		}
 		if err := requireAudience(ac, existing.Availability, existing.ScopedClientIDs); err != nil {
 			return nil, err
 		}
