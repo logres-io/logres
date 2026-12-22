@@ -20,6 +20,7 @@ import (
 	"seroni.logres.io/go/ui/kit"
 
 	"github.com/logres-io/logres/internal/platform/auth/bridge"
+	"github.com/logres-io/logres/internal/platform/branding"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/clientaddr"
 	"github.com/logres-io/logres/internal/ui/guard"
@@ -565,10 +566,10 @@ var defaultSigninTheme = signinTheme{
 	Subtitle:        "Platform Administration",
 	Footer:          "Secure access to your Logres platform",
 	LogoHeight:      defaultLogoHeight,
-	Primary:         "#0F5132",
-	Accent:          "#10B981",
-	Background:      "linear-gradient(135deg, #0F5132 0%, #0B291C 100%)",
-	BackgroundColor: "#0B291C",
+	Primary:         branding.DefaultPrimaryColor,
+	Accent:          branding.DefaultAccentColor,
+	Background:      branding.DefaultBackgroundGradient,
+	BackgroundColor: branding.DefaultBackgroundColor,
 }
 
 var (
@@ -632,6 +633,9 @@ func (raw themeResponse) signinTheme() signinTheme {
 		if src != nil && cssColor.MatchString(strings.TrimSpace(*src)) {
 			*dst = strings.TrimSpace(*src)
 		}
+	}
+	if branding.IsReplacedDefault(deref(raw.PrimaryColor), deref(raw.AccentColor), deref(raw.BackgroundColor), deref(raw.BackgroundGradient)) {
+		raw.PrimaryColor, raw.AccentColor, raw.BackgroundColor, raw.BackgroundGradient = nil, nil, nil, nil
 	}
 	color(&th.Primary, raw.PrimaryColor)
 	color(&th.Accent, raw.AccentColor)
@@ -734,9 +738,10 @@ const signinAccentClass = "signin-accent"
 // value (the colours arrive as the --login-accent custom property on the page,
 // validated). The accent buttons' colour is an inline style, so the states
 // need !important.
-const signinStyles = `.signin-accent:hover:not(:disabled){background:color-mix(in srgb,var(--login-accent,#10B981) 85%,black)!important;border-color:color-mix(in srgb,var(--login-accent,#10B981) 85%,black)!important}` +
-	`.signin-accent:active:not(:disabled){background:color-mix(in srgb,var(--login-accent,#10B981) 75%,black)!important;border-color:color-mix(in srgb,var(--login-accent,#10B981) 75%,black)!important}` +
-	`.signin-accent:focus-visible{outline-color:var(--login-accent,#10B981)}`
+const signinStyles = `html{scrollbar-gutter:auto}` + // no pale strip beside the page's own background
+	`.signin-accent:hover:not(:disabled){background:color-mix(in srgb,var(--login-accent,` + branding.DefaultAccentColor + `) 85%,black)!important;border-color:color-mix(in srgb,var(--login-accent,` + branding.DefaultAccentColor + `) 85%,black)!important}` +
+	`.signin-accent:active:not(:disabled){background:color-mix(in srgb,var(--login-accent,` + branding.DefaultAccentColor + `) 75%,black)!important;border-color:color-mix(in srgb,var(--login-accent,` + branding.DefaultAccentColor + `) 75%,black)!important}` +
+	`.signin-accent:focus-visible{outline-color:var(--login-accent,` + branding.DefaultAccentColor + `)}`
 
 // ── Rendering ────────────────────────────────────────────────────────────
 

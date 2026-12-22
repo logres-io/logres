@@ -70,9 +70,9 @@ func TestPlatformStylesheetHasTheLogresLook(t *testing.T) {
 	}
 	css := string(body)
 	for _, want := range []string{
-		"--primary:#0f5132",                         // light primary: the brand's deep green
-		"--primary:#10b981",                         // dark primary: the brand's emerald
-		"--fc-sidebar-background:#131816",           // the ink shell
+		"--primary:#1f6b4a",                         // light primary
+		"--primary:#5fb58d",                         // dark primary
+		"--fc-sidebar-background:#1b2420",           // the ink shell
 		".fc-btn[aria-current]",                     // the chosen one of a set
 		".fc-toolbar-state>.fc-btn-primary-outline", // Filters is neutral until a filter is set
 		".select-none.border-border",                // the kit Button's outline

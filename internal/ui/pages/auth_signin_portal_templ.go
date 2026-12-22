@@ -34,7 +34,7 @@ func portalBody(v portalView) templ.Component {
 		}
 		switch v.Step {
 		case portalStepExpired:
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p style=\"color:#627d98;font-size:14px;line-height:1.6;margin:0\">This sign-in session has expired. Please return to the application and try again; it will bring you back here.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p style=\"color:#5c6661;font-size:14px;line-height:1.6;margin:0\">This sign-in session has expired. Please return to the application and try again; it will bring you back here.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -87,7 +87,7 @@ func portalEmailStep(v portalView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><p style=\"color:#627d98;font-size:14px;margin:0\">Enter your email address to continue.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><p style=\"color:#5c6661;font-size:14px;margin:0\">Enter your email address to continue.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -175,7 +175,7 @@ func portalPasswordStep(v portalView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\"><p style=\"color:#627d98;font-size:14px;margin:0\">Enter your password to sign in.</p><div style=\"display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#f8fafc;border-radius:8px\"><span style=\"color:#475569;font-size:14px;overflow-wrap:anywhere\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\"><p style=\"color:#5c6661;font-size:14px;margin:0\">Enter your password to sign in.</p><div style=\"display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#f6f5f1;border-radius:8px\"><span style=\"color:#4b5550;font-size:14px;overflow-wrap:anywhere\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -278,7 +278,7 @@ func portalPasswordStep(v portalView) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if v.ResetSent {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<span style=\"color:#166534\">If an account exists, a reset email has been sent.</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<span style=\"color:#1d6a47\">If an account exists, a reset email has been sent.</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

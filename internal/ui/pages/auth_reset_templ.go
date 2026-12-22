@@ -88,7 +88,7 @@ func forgotBody(v forgotView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<p style=\"color:#627d98;font-size:14px;line-height:1.6;margin:0\">Enter your email address and we'll send you a link to reset your password.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<p style=\"color:#5c6661;font-size:14px;line-height:1.6;margin:0\">Enter your email address and we'll send you a link to reset your password.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -59,10 +59,10 @@ func defaultTheme() themeValues {
 		BrandName:          "Logres",
 		BrandSubtitle:      "Platform Administration",
 		LogoHeight:         "40",
-		PrimaryColor:       "#0F5132",
-		AccentColor:        "#10B981",
-		BackgroundColor:    "#0B291C",
-		BackgroundGradient: "linear-gradient(135deg, #0F5132 0%, #0B291C 100%)",
+		PrimaryColor:       branding.DefaultPrimaryColor,
+		AccentColor:        branding.DefaultAccentColor,
+		BackgroundColor:    branding.DefaultBackgroundColor,
+		BackgroundGradient: branding.DefaultBackgroundGradient,
 		FooterText:         "Secure access to your Logres platform",
 	}
 }
@@ -98,6 +98,10 @@ func (v themeValues) overlay(raw string) themeValues {
 	text("backgroundColor", &v.BackgroundColor)
 	text("backgroundGradient", &v.BackgroundGradient)
 	text("customCss", &v.CustomCSS)
+	if branding.IsReplacedDefault(v.PrimaryColor, v.AccentColor, v.BackgroundColor, v.BackgroundGradient) {
+		v.PrimaryColor, v.AccentColor = branding.DefaultPrimaryColor, branding.DefaultAccentColor
+		v.BackgroundColor, v.BackgroundGradient = branding.DefaultBackgroundColor, branding.DefaultBackgroundGradient
+	}
 	return v
 }
 

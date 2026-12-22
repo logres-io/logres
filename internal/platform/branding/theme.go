@@ -22,10 +22,24 @@ const (
 	themeSection  = "login"
 	themeProperty = "theme"
 
-	// Defaults follow the Logres Architectural Emerald brand palette.
-	DefaultPrimaryColor = "#0F5132"
-	DefaultAccentColor  = "#10B981"
+	// The defaults are the console's own look (internal/ui/uiassets/theme/
+	// logres.css): its green, which carries a white label (6:1), and its shell.
+	DefaultPrimaryColor       = "#1F6B4A"
+	DefaultAccentColor        = "#1F6B4A"
+	DefaultBackgroundColor    = "#1B2420"
+	DefaultBackgroundGradient = "linear-gradient(160deg, #26332D 0%, #1B2420 100%)"
 )
+
+// IsReplacedDefault reports whether a stored theme's colours are the defaults
+// from before 2026-12-22, which the settings form stored on every save. Nobody
+// chose them, so such a theme follows the defaults of today. A background that
+// is not stored is "".
+func IsReplacedDefault(primary, accent, background, gradient string) bool {
+	is := func(stored, old string) bool { return strings.EqualFold(strings.TrimSpace(stored), old) }
+	return is(primary, "#0F5132") && is(accent, "#10B981") &&
+		(is(background, "") || is(background, "#0B291C")) &&
+		(is(gradient, "") || is(gradient, "linear-gradient(135deg, #0F5132 0%, #0B291C 100%)"))
+}
 
 // colorPattern allows only hex (#rgb..#rrggbbaa) and rgb()/rgba() values, so a
 // configured colour can't break out of the inline style attribute it's placed
@@ -49,6 +63,8 @@ type rawTheme struct {
 	BrandName    *string `json:"brandName"`
 	PrimaryColor *string `json:"primaryColor"`
 	AccentColor  *string `json:"accentColor"`
+	Background   *string `json:"backgroundColor"`
+	Gradient     *string `json:"backgroundGradient"`
 	LogoURL      *string `json:"logoUrl"`
 	LogoSVG      *string `json:"logoSvg"`
 	FooterText   *string `json:"footerText"`
@@ -84,6 +100,9 @@ func LoadTheme(ctx context.Context, r Reader) Theme {
 
 	if raw.BrandName != nil && strings.TrimSpace(*raw.BrandName) != "" {
 		t.BrandName = strings.TrimSpace(*raw.BrandName)
+	}
+	if IsReplacedDefault(value(raw.PrimaryColor), value(raw.AccentColor), value(raw.Background), value(raw.Gradient)) {
+		raw.PrimaryColor, raw.AccentColor = nil, nil
 	}
 	if raw.PrimaryColor != nil {
 		t.PrimaryColor = safeColor(*raw.PrimaryColor, t.PrimaryColor)
@@ -213,4 +232,11 @@ func (t Theme) RenderEmail(c EmailContent) string {
 		`font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#8a94a6;text-align:center;">` +
 		html.EscapeString(footer) + `</td></tr>` +
 		`</table></td></tr></table></body></html>`
+}
+
+func value(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

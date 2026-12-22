@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/logres-io/logres/internal/platform/auth/bridge"
+	"github.com/logres-io/logres/internal/platform/branding"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/ui/guard"
 )
@@ -244,7 +245,7 @@ func TestLoginThemeIsSanitised(t *testing.T) {
 	assert.Contains(t, body, "Acme &lt;b&gt;Corp&lt;/b&gt;", "text is escaped")
 	assert.Contains(t, body, "linear-gradient(135deg, #111 0%, #222 100%)")
 	assert.Contains(t, body, "--login-primary:#123456")
-	assert.Contains(t, body, "--login-accent:#10B981", "an accent that is not a plain colour keeps the default")
+	assert.Contains(t, body, "--login-accent:"+branding.DefaultAccentColor, "an accent that is not a plain colour keeps the default")
 	assert.NotContains(t, body, "evil.example")
 	assert.NotContains(t, body, "javascript:")
 	assert.NotContains(t, body, "<script>alert", "no tenant markup runs: the SVG is an image data URL, the CSS cannot close its element")

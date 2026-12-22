@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/logres/internal/platform/branding"
 	"github.com/logres-io/logres/internal/platform/mfa"
 	"github.com/logres-io/logres/internal/ui/shell"
 	"seroni.logres.io/go/ui/kit"
@@ -68,7 +69,20 @@ func TestAppBrandReadsThePlatformTheme(t *testing.T) {
 			Background: "#0a1929",
 		}, got.Colors)
 
-		// Explicit Logres defaults leave Colors empty so logres.css renders as-is.
+		// Explicit Logres defaults leave Colors empty so logres.css renders as-is:
+		// those of today, and the ones an earlier version stored on every save.
+		now := themeResponse{
+			PrimaryColor: new(branding.DefaultPrimaryColor), AccentColor: new(branding.DefaultAccentColor),
+			BackgroundColor: new(branding.DefaultBackgroundColor), BackgroundGradient: new(branding.DefaultBackgroundGradient),
+		}
+		assert.Empty(t, now.signinTheme().shellColors())
+		old := themeResponse{
+			PrimaryColor: new("#0F5132"), AccentColor: new("#10B981"),
+			BackgroundColor: new("#0B291C"), BackgroundGradient: new("linear-gradient(135deg, #0F5132 0%, #0B291C 100%)"),
+		}
+		assert.Equal(t, defaultSigninTheme, old.signinTheme())
+		old.BackgroundColor = new("#223344")
+		assert.Equal(t, "#10B981", old.signinTheme().Accent, "a theme with one colour of its own was chosen")
 		defUp := brandUpstream(
 			`{"primaryColor":"#0F5132","accentColor":"#10B981","backgroundColor":"#0B291C"}`,
 			`{"platformName":"Logres"}`,
@@ -141,13 +155,13 @@ func TestSettingsSavesInvalidateTheShellBrand(t *testing.T) {
 }
 
 // The sign-in pages show the SPA's default logo (the bolt on a tile) when the
-// theme has none, the footer in the SPA's colour, and accent buttons that
+// theme has none, the footer, and accent buttons that
 // darken on hover; the styles are fixed rules, the colour a validated value.
 func TestSignInDefaultLogoAndAccentStates(t *testing.T) {
 	body := siReq{target: "/ui/auth/login"}.do(signInRouter(siThemed(), false)).Body.String()
 	assert.Contains(t, body, `width:72px;height:72px;background:rgba(255,255,255,.1);border-radius:16px`)
 	assert.Contains(t, body, `<svg style="width:40px;height:40px;color:#fff"`)
-	assert.Contains(t, body, `color:#627d98;font-size:14px`)
+	assert.Contains(t, body, `color:rgba(255,255,255,.6);font-size:14px`)
 	assert.Contains(t, body, signinAccentClass)
 	assert.Contains(t, body, "<style>"+signinStyles+"</style>")
 	assert.NotContains(t, body, "<img", "no logo configured")

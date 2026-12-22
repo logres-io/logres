@@ -1,4 +1,4 @@
-kit-module: seroni.logres.io/go/ui v0.13.1
+kit-module: seroni.logres.io/go/ui v0.14.0
 theme-repo: seroni (ui-kit/theme)
-theme-commit: 86c4f5672573073735c8ab1e44dfcaab9f99759c
+theme-commit: db3ee683796bfcf1c1b203181cbbd4ed54e6d068
 tailwind: v4.3.5

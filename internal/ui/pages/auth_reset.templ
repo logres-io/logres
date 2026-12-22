@@ -14,7 +14,7 @@ templ forgotBody(v forgotView) {
 		@signinError(v.Error)
 		<form method="post" action="/ui/auth/forgot-password" class="flex flex-col gap-5">
 			@signinHidden(v.Ctx)
-			<p style="color:#627d98;font-size:14px;line-height:1.6;margin:0">Enter your email address and we'll send you a link to reset your password.</p>
+			<p style="color:#5c6661;font-size:14px;line-height:1.6;margin:0">Enter your email address and we'll send you a link to reset your password.</p>
 			@kit.Field(kit.FieldProps{Label: "Email address", For: "email"}) {
 				@kit.Input(kit.InputProps{
 					ID: "email", Name: "email", Type: "email", Value: v.Email, Placeholder: "you@company.com", Required: true,

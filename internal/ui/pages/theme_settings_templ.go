@@ -712,14 +712,14 @@ func thmPreviewPanel(p thmPreview) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else if p.LogoURL != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<p style=\"color:#9fb3c8;font-size:0.75rem;margin:0 0 0.75rem;word-break:break-all\">Logo: ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<p style=\"color:rgba(255,255,255,.72);font-size:0.75rem;margin:0 0 0.75rem;word-break:break-all\">Logo: ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var26 string
 			templ_7745c5c3_Var26, templ_7745c5c3_Err = templ.JoinStringErrs(p.LogoURL)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/theme_settings.templ`, Line: 197, Col: 104}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/theme_settings.templ`, Line: 197, Col: 118}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var26))
 			if templ_7745c5c3_Err != nil {
@@ -756,20 +756,20 @@ func thmPreviewPanel(p thmPreview) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</h1><p style=\"color:#9fb3c8;font-size:0.8125rem;margin:0.25rem 0 1.25rem\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</h1><p style=\"color:rgba(255,255,255,.72);font-size:0.8125rem;margin:0.25rem 0 1.25rem\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var28 string
 		templ_7745c5c3_Var28, templ_7745c5c3_Err = templ.JoinStringErrs(p.Subtitle)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/theme_settings.templ`, Line: 204, Col: 85}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/theme_settings.templ`, Line: 204, Col: 99}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var28))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "</p><div style=\"background:#fff;border-radius:0.625rem;padding:1.5rem 1.25rem;text-align:left\"><h2 style=\"font-size:0.9375rem;font-weight:600;color:#1e293b;margin:0 0 1rem\">Sign in</h2><div style=\"height:2.25rem;background:#f1f5f9;border-radius:0.375rem;margin-bottom:0.75rem\"></div><div style=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "</p><div style=\"background:#fff;border-radius:0.625rem;padding:1.5rem 1.25rem;text-align:left\"><h2 style=\"font-size:0.9375rem;font-weight:600;color:#141a17;margin:0 0 1rem\">Sign in</h2><div style=\"height:2.25rem;background:#f6f5f1;border-radius:0.375rem;margin-bottom:0.75rem\"></div><div style=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -782,14 +782,14 @@ func thmPreviewPanel(p thmPreview) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\">Continue</div></div><p style=\"color:#627d98;font-size:0.6875rem;margin:1rem 0 0\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\">Continue</div></div><p style=\"color:rgba(255,255,255,.6);font-size:0.6875rem;margin:1rem 0 0\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var30 string
 		templ_7745c5c3_Var30, templ_7745c5c3_Err = templ.JoinStringErrs(p.Footer)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/theme_settings.templ`, Line: 210, Col: 74}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/theme_settings.templ`, Line: 210, Col: 87}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var30))
 		if templ_7745c5c3_Err != nil {

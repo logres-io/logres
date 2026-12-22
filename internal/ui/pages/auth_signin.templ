@@ -42,11 +42,11 @@ templ signinDocument(title string, th signinTheme, portal bool, scripts []string
 					} else {
 						@signinBrand(th)
 					}
-					<div style="background:#fff;color:#102a43;border-radius:16px;padding:40px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+					<div style="background:#fff;color:#141a17;border-radius:16px;padding:40px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
 						@content
 					</div>
 					if !portal {
-						<p style="text-align:center;color:#627d98;font-size:14px;margin:24px 0 0">{ th.Footer }</p>
+						<p style="text-align:center;color:rgba(255,255,255,.6);font-size:14px;margin:24px 0 0">{ th.Footer }</p>
 					}
 				</main>
 			</div>
@@ -66,7 +66,7 @@ templ signinBrand(th signinTheme) {
 			</div>
 		}
 		<h1 style="font-size:32px;font-weight:700;color:#fff;margin:0">{ th.BrandName }</h1>
-		<p style="color:#9fb3c8;margin:8px 0 0;font-size:16px">{ th.Subtitle }</p>
+		<p style="color:rgba(255,255,255,.72);margin:8px 0 0;font-size:16px">{ th.Subtitle }</p>
 	</div>
 }
 
@@ -78,7 +78,7 @@ templ signinHidden(c signinContext) {
 }
 
 templ signinTitle(text string) {
-	<h2 style="font-size:20px;font-weight:600;color:#102a43;margin:0 0 24px">{ text }</h2>
+	<h2 style="font-size:20px;font-weight:600;color:#141a17;margin:0 0 24px">{ text }</h2>
 }
 
 templ signinError(message string) {
@@ -106,10 +106,10 @@ templ signinSubmit(label string, th signinTheme) {
 
 // signinIdentity is the email being signed in, with a way back.
 templ signinIdentity(v signinView, changeLabel string) {
-	<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#f8fafc;border-radius:8px">
+	<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#f6f5f1;border-radius:8px">
 		<div style="display:flex;align-items:center;gap:12px;min-width:0">
-			<div style={ "width:40px;height:40px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;background:linear-gradient(135deg," + v.Theme.Accent + " 0%,#47a3f3 100%)" }>{ v.initial() }</div>
-			<span style="color:#475569;font-size:14px;overflow-wrap:anywhere">{ v.Email }</span>
+			<div style={ "width:40px;height:40px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;background:" + v.Theme.Accent }>{ v.initial() }</div>
+			<span style="color:#4b5550;font-size:14px;overflow-wrap:anywhere">{ v.Email }</span>
 		</div>
 		<a href={ templ.SafeURL(v.loginLink()) } style={ "font-size:14px;font-weight:500;color:" + v.Theme.Accent }>{ changeLabel }</a>
 	</div>
@@ -185,7 +185,7 @@ templ signinSetupStep(v signinView) {
 		@signinHidden(v.Ctx)
 		<input type="hidden" name="email" value={ v.Email }/>
 		@signinIdentity(v, "Use a different email")
-		<p style="color:#627d98;font-size:14px;line-height:1.6;margin:0">
+		<p style="color:#5c6661;font-size:14px;line-height:1.6;margin:0">
 			This is your first time signing in. We'll email you a link to create your password. This confirms it's really you.
 		</p>
 		@signinSubmit("Email me a link", v.Theme)
@@ -217,18 +217,18 @@ templ signinTwoFactorStep(v signinView) {
 		}
 		switch v.Method {
 			case "TOTP":
-				<p style="margin:0;font-size:14px;color:#627d98">Enter the 6-digit code from your authenticator app.</p>
+				<p style="margin:0;font-size:14px;color:#5c6661">Enter the 6-digit code from your authenticator app.</p>
 			case "EMAIL_PIN":
 				if v.EmailSent {
-					<p style="margin:0;font-size:14px;color:#627d98">Enter the code we emailed you.</p>
+					<p style="margin:0;font-size:14px;color:#5c6661">Enter the code we emailed you.</p>
 				} else {
-					<p style="margin:0;font-size:14px;color:#627d98">We'll email a one-time code to your address.</p>
+					<p style="margin:0;font-size:14px;color:#5c6661">We'll email a one-time code to your address.</p>
 					@kit.Button(kit.ButtonProps{Type: "submit", Icon: "mail", Attrs: templ.Attributes{"name": "action", "value": "send", "formnovalidate": true}}) {
 						Email me a code
 					}
 				}
 			default:
-				<p style="margin:0;font-size:14px;color:#627d98">Enter one of your recovery codes.</p>
+				<p style="margin:0;font-size:14px;color:#5c6661">Enter one of your recovery codes.</p>
 		}
 		if v.Method != "EMAIL_PIN" || v.EmailSent {
 			@kit.Input(kit.InputProps{
@@ -267,7 +267,7 @@ templ signinPasswordChangeStep(v signinView) {
 		if v.Email != "" {
 			@signinIdentity(v, "Change")
 		}
-		<p style="color:#627d98;font-size:14px;line-height:1.6;margin:0">
+		<p style="color:#5c6661;font-size:14px;line-height:1.6;margin:0">
 			Your password was reset by an administrator. Choose a new password to continue.
 		</p>
 		@kit.Field(kit.FieldProps{Label: "New password", For: "newPassword"}) {
@@ -318,7 +318,7 @@ templ signinContinue(target, background string) {
 			@templ.Raw("<style>@keyframes fc-late{to{opacity:1;visibility:visible}}.fc-late{opacity:0;visibility:hidden;animation:fc-late 0s linear 3s forwards}</style>")
 		</head>
 		<body style={ "margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:" + background }>
-			<a class="fc-late" href={ templ.SafeURL(target) } aria-label="Continue to the next page" style="font-family:system-ui,sans-serif;font-size:15px;background:#fff;color:#102a43;padding:10px 18px;border-radius:8px;text-decoration:none">Continue</a>
+			<a class="fc-late" href={ templ.SafeURL(target) } aria-label="Continue to the next page" style="font-family:system-ui,sans-serif;font-size:15px;background:#fff;color:#141a17;padding:10px 18px;border-radius:8px;text-decoration:none">Continue</a>
 		</body>
 	</html>
 }
@@ -356,11 +356,11 @@ templ signinIdentityMismatchBody(th signinTheme, info bridge.IdentityMismatchInf
 			Title:       "Sign-in was not completed",
 			Description: identityMismatchSummary(info),
 		})
-		<div style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:14px">
+		<div style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:#f6f5f1;border:1px solid #e4e4e7;border-radius:8px;font-size:14px">
 			if info.RequestedEmail != "" {
 				<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-					<span style="color:#627d98">Requested account</span>
-					<strong style="color:#102a43;overflow-wrap:anywhere">{ info.RequestedEmail }</strong>
+					<span style="color:#5c6661">Requested account</span>
+					<strong style="color:#141a17;overflow-wrap:anywhere">{ info.RequestedEmail }</strong>
 				</div>
 			}
 			if info.ReturnedName != "" {
@@ -373,7 +373,7 @@ templ signinIdentityMismatchBody(th signinTheme, info bridge.IdentityMismatchInf
 				@mismatchRow("Username", info.ReturnedUsername)
 			}
 		</div>
-		<p style="color:#475569;font-size:14px;line-height:1.6;margin:0">
+		<p style="color:#4b5550;font-size:14px;line-height:1.6;margin:0">
 			This browser may still be signed in to your organisation's account at { info.ProviderName } as { mismatchWho(info) }, for example from someone else using this computer. Signing out of this site is not enough: sign out of { info.ProviderName } itself, your organisation's sign-in, then try again and choose the right account.
 		</p>
 		<div class="flex flex-col gap-3">
@@ -393,13 +393,13 @@ templ signinIdentityMismatchBody(th signinTheme, info bridge.IdentityMismatchInf
 				}) {
 					Sign out of { info.ProviderName }
 				}
-				<p style="color:#627d98;font-size:12px;line-height:1.5;margin:-4px 0 0;text-align:center">
+				<p style="color:#5c6661;font-size:12px;line-height:1.5;margin:-4px 0 0;text-align:center">
 					Opens your organisation's sign-out page in a new tab. When it is done, come back and choose <strong>Try again and choose account</strong>.
 				</p>
 			}
 		</div>
-		<div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#475569;line-height:1.5">
-			<strong style="display:block;color:#102a43;margin-bottom:4px">Using more than one account?</strong>
+		<div style="padding:14px 16px;background:#f6f5f1;border:1px solid #e4e4e7;border-radius:8px;font-size:13px;color:#4b5550;line-height:1.5">
+			<strong style="display:block;color:#141a17;margin-bottom:4px">Using more than one account?</strong>
 			Maintain a separate browser profile for each identity so sessions don't conflict:
 			<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
 				for _, g := range browserProfileGuides {
@@ -429,19 +429,19 @@ func identityMismatchSummary(info bridge.IdentityMismatchInfo) string {
 templ signinLogoutBody(th signinTheme) {
 	@signinTitle("Log out of the Identity Server?")
 	<form method="post" action="/ui/auth/logout" class="flex flex-col gap-5">
-		<p style="color:#627d98;font-size:14px;line-height:1.6;margin:0">
+		<p style="color:#5c6661;font-size:14px;line-height:1.6;margin:0">
 			You have been signed out of the application. To finish signing out completely, for example so that you can sign back in as a different user, you also need to log out of the Identity Server.
 		</p>
 		@signinSubmit("Log out of Identity Server", th)
-		<p style="color:#627d98;font-size:13px;margin:0">If you don't want to log out, you can simply close this tab.</p>
+		<p style="color:#5c6661;font-size:13px;margin:0">If you don't want to log out, you can simply close this tab.</p>
 	</form>
 }
 
 // mismatchRow is one label/value line of the identity-mismatch summary box.
 templ mismatchRow(label, value string) {
 	<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-		<span style="color:#627d98">{ label }</span>
-		<strong style="color:#102a43;overflow-wrap:anywhere">{ value }</strong>
+		<span style="color:#5c6661">{ label }</span>
+		<strong style="color:#141a17;overflow-wrap:anywhere">{ value }</strong>
 	</div>
 }
 
@@ -459,7 +459,7 @@ templ signinNoAccountBody(th signinTheme, info bridge.NoAccountInfo) {
 			Title:       "Sign-in was not completed",
 			Description: "There is no account here for " + info.ReturnedEmail + ".",
 		})
-		<div style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:14px">
+		<div style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:#f6f5f1;border:1px solid #e4e4e7;border-radius:8px;font-size:14px">
 			if info.ReturnedName != "" {
 				@mismatchRow("Signed in at "+info.ProviderName+" as", info.ReturnedName)
 				@mismatchRow("Email", info.ReturnedEmail)
@@ -467,10 +467,10 @@ templ signinNoAccountBody(th signinTheme, info bridge.NoAccountInfo) {
 				@mismatchRow("Signed in at "+info.ProviderName+" as", info.ReturnedEmail)
 			}
 		</div>
-		<p style="color:#475569;font-size:14px;line-height:1.6;margin:0">
+		<p style="color:#4b5550;font-size:14px;line-height:1.6;margin:0">
 			If this is you, ask your administrator to add you, then sign in again.
 		</p>
-		<p style="color:#475569;font-size:14px;line-height:1.6;margin:0">
+		<p style="color:#4b5550;font-size:14px;line-height:1.6;margin:0">
 			If you meant to sign in with a different account, this browser may still be signed in to your organisation's account at { info.ProviderName }, for example from someone else using this computer. Signing out of this site is not enough: sign out of { info.ProviderName } itself, your organisation's sign-in, then use a different email address.
 		</p>
 		if info.ProviderLogoutURL != "" {
@@ -482,7 +482,7 @@ templ signinNoAccountBody(th signinTheme, info bridge.NoAccountInfo) {
 				}) {
 					Sign out of { info.ProviderName }
 				}
-				<p style="color:#627d98;font-size:12px;line-height:1.5;margin:-4px 0 0;text-align:center">
+				<p style="color:#5c6661;font-size:12px;line-height:1.5;margin:-4px 0 0;text-align:center">
 					Opens your organisation's sign-out page in a new tab.
 				</p>
 			</div>

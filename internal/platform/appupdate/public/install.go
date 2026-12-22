@@ -40,8 +40,8 @@ const APKContentType = "application/vnd.android.package-archive"
 // admits it by its hash and nothing else. Colours are the console's (its
 // light and dark themes), copied so the page needs nothing from elsewhere.
 const installCSS = `
-:root{color-scheme:light dark;--bg:#f8fafc;--fg:#1e293b;--card:#fff;--border:#e2e8f0;--muted:#64748b;--primary:#059669;--primary-hover:#047857;--on-primary:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--fg:#e2e8f0;--card:#1e293b;--border:#334155;--muted:#94a3b8;--primary:#10b981;--primary-hover:#34d399;--on-primary:#022c22}}
+:root{color-scheme:light dark;--bg:#faf9f6;--fg:#141a17;--card:#fff;--border:#e4e4e7;--muted:#5c6661;--primary:#1f6b4a;--primary-hover:#17533a;--on-primary:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111312;--fg:#f4f4f5;--card:#181b19;--border:#2a2f2c;--muted:#a1a8a4;--primary:#5fb58d;--primary-hover:#7fc8a5;--on-primary:#0b2217}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 3rem}

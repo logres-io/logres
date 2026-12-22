@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/branding"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/platformconfig"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
@@ -74,7 +75,7 @@ func TestThemeSettingsPage(t *testing.T) {
 	})
 	t.Run("reset to defaults shows the built-in look, unsaved", func(t *testing.T) {
 		body := h.serve(t, cfgAdmin(), req{target: "/ui/platform/settings/theme?defaults=1"})
-		mustContain(t, body, `name="brandName" value="Logres"`, `name="accentColor" value="#10B981"`)
+		mustContain(t, body, `name="brandName" value="Logres"`, `name="accentColor" value="`+branding.DefaultAccentColor+`"`)
 		if len(h.ops.sets) != 0 {
 			t.Fatal("a GET saved the defaults")
 		}
@@ -230,7 +231,7 @@ func TestThemePreview(t *testing.T) {
 	})
 	t.Run("an invalid colour or gradient falls back and cannot break out of the style", func(t *testing.T) {
 		body := post("backgroundColor", `red;"onclick="x`, "backgroundGradient", `url(javascript:alert(1))`, "accentColor", `"><script>`)
-		mustContain(t, body, "background:#0B291C", "background-color:#10B981")
+		mustContain(t, body, "background:"+branding.DefaultBackgroundColor, "background-color:"+branding.DefaultAccentColor)
 		mustNotContain(t, body, "javascript", "<script", "onclick")
 	})
 	t.Run("a gradient wins over the colour", func(t *testing.T) {
