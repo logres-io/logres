@@ -145,12 +145,13 @@ func TestImmediateDeferralWithDelayIsHandedBackOnce(t *testing.T) {
 func TestOrderedHeadDeferralWithDelayReturnsWholeGroupWithHeadsRealDelay(t *testing.T) {
 	group := "g"
 	cons := &cascadeConsumer{wantTotal: 3, done: make(chan struct{})}
-	med := &cascadeMediator{failID: "m0", failWith: deferredWithDelay(600)}
+	med := &cascadeMediator{failID: "m0", failWith: deferredWithDelay(600), hold: make(chan struct{})}
 	pool := newCascadePool(med, func(string) queue.Consumer { return cons })
 
 	pool.submit(context.Background(), mkOrdered("m0", &group))
 	pool.submit(context.Background(), mkOrdered("m1", &group))
 	pool.submit(context.Background(), mkOrdered("m2", &group))
+	close(med.hold) // the head is answered with the whole group behind it
 
 	select {
 	case <-cons.done:
