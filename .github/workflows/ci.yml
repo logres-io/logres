@@ -53,14 +53,14 @@ jobs:
           go-version: "1.27.5"
           cache: true
 
-      # The tests start an embedded PostgreSQL whose archive comes from Maven
-      # Central. Kept between runs, so a failed download does not fail every
-      # integration package.
+      # The tests start an embedded PostgreSQL. Its archive is kept between runs;
+      # without it the script fetches it, with retries and a second source.
       - uses: actions/cache@v6
         with:
           path: ~/.embedded-postgres-go
-          key: embedded-postgres-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/testpg/pgbin/pgbin.go', 'go.sum') }}
-          restore-keys: embedded-postgres-${{ runner.os }}-${{ runner.arch }}-
+          key: embedded-postgres-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-test-postgres.sh') }}
+      - name: Fetch the PostgreSQL the tests use
+        run: scripts/fetch-test-postgres.sh
 
       # `make build` builds the Go binaries, the ingestor runtime jar and the JVM function API (ingestor/mvnw).
       # Build Seroni (from its pinned tag in ingestor/pom.xml) and the Java SDK it pins into ~/.m2 so CI
