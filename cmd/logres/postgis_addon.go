@@ -211,7 +211,7 @@ const (
 
 // regularFileExists: p exists and is not a directory.
 func regularFileExists(p string) bool {
-	st, err := os.Stat(p)
+	st, err := os.Stat(p) //nolint:gosec // G703: a local CLI path chosen by the developer (--root, the project directory)
 	return err == nil && !st.IsDir()
 }
 

@@ -52,7 +52,7 @@ func detectLang(dir string) (string, error) {
 	return "", fmt.Errorf("%s: no go.mod, Cargo.toml or package.json — not a function project", dir)
 }
 
-func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil } //nolint:gosec // G703: a local CLI path chosen by the developer (--root, the project directory)
 
 func hasGoFiles(dir string) bool {
 	m, _ := filepath.Glob(filepath.Join(dir, "*.go"))
