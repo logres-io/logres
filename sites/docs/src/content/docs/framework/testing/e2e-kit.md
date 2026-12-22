@@ -148,7 +148,7 @@ The calls do the following:
 | `control(path, handler)` | registers `/control/<path>`; the handler gets the decoded query and returns the `200` body; an exception becomes a `500` with its message, which the TypeScript client puts in its error; any method is accepted |
 | `serve()` | starts the control server, prints `READY`, waits; the JVM's shutdown hook closes everything |
 
-The third `start` argument is the origin the browser sees when something else fronts the backend (the Vite dev server). The blank `AUTH_CLIENT_SECRET` keeps the run independent of the developer's machine: `APP_ENV=test` still reads `config/secrets.local.yaml`, and a real `auth.client-secret` there would make the client confidential and fail every sign-in with `LOGIN_FAILED`. An environment variable beats every file, and a blank secret means a public client ([Sessions and login](/framework/web/sessions-and-login/)). If you build the environment without `environment()`, set `AUTH_CLIENT_SECRET` to the empty string yourself.
+The third `start` argument is the origin the browser sees when something else fronts the backend (the Vite dev server). The blank `AUTH_CLIENT_SECRET` keeps the run independent of the developer's machine: `APP_ENV=test` still reads `.env.local`, and a real `auth.client-secret` there would make the client confidential and fail every sign-in with `LOGIN_FAILED`. An environment variable beats every file, and a blank secret means a public client ([Sessions and login](/framework/web/sessions-and-login/)). If you build the environment without `environment()`, set `AUTH_CLIENT_SECRET` to the empty string yourself.
 
 ### 4. The fixtures
 
@@ -240,7 +240,7 @@ It does not run browsers other than Chromium, a real platform, or more than one 
 | Mistake | What goes wrong | Instead |
 |---|---|---|
 | Running your own `playwright` binary | two copies of `@playwright/test`; `did not expect test.beforeEach() to be called here` | run it through the kit's `cli.ts`, as in step 1 |
-| A real `auth.client-secret` in `config/secrets.local.yaml` | the test client turns confidential; every sign-in fails with `LOGIN_FAILED` | build the environment with `environment()`, or set `AUTH_CLIENT_SECRET` to the empty string |
+| A real `auth.client-secret` in `.env.local` | the test client turns confidential; every sign-in fails with `LOGIN_FAILED` | build the environment with `environment()`, or set `AUTH_CLIENT_SECRET` to the empty string |
 | Running the Java and Go orders suites together | they share ports 4392 and 4393 | run one, then the other; for your own application pick a free pair, never 8080 or 15432 |
 | Tests that depend on each other's data | one worker and one database, so order matters | start each test from your reset endpoint (`freshData()`) |
 | Repeating business-rule tests in the browser | slow, and they fail for unrelated reasons | write them as use-case tests; see [When to write a browser test](#when-to-write-a-browser-test-and-when-not-to) |

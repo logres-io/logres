@@ -373,7 +373,7 @@ RateLimiter api = MemoryRateLimiter.create(
     "api", RateLimitPolicy.of(config.get(LIMIT), config.get(PERIOD)));
 ```
 
-`ingest.rate-limit: 20` in `application.yaml` (or `INGEST_RATE_LIMIT=20`) then gives 20 per minute.
+`INGEST_RATE_LIMIT=20` in `.env` (or in the environment) then gives 20 per minute.
 
 </TabItem>
 <TabItem label="TypeScript">

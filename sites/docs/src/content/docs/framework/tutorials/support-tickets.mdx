@@ -697,7 +697,7 @@ go test ./examples/tickets-trial/...
 go run ./examples/tickets-trial openapi --out web/openapi.json
 ```
 
-`serve` needs `AUTH_ISSUER`, `AUTH_CLIENT_ID` and `AUTH_PUBLIC_BASE_URL` (from `main.go`), and reads `config/application.yaml`, so run it from `examples/tickets-trial`.
+`serve` needs `AUTH_ISSUER`, `AUTH_CLIENT_ID` and `AUTH_PUBLIC_BASE_URL` (from `main.go`), and reads `.env` from the working directory, so run it from `examples/tickets-trial`.
 
 </TabItem>
 <TabItem label="Java">
@@ -711,7 +711,7 @@ cd ../ui && pnpm install && pnpm tickets:e2e
 </TabItem>
 </LangTabs>
 
-The service reads `config/application.yaml`. Never point a test at a database you care about: the tests and the launcher start their own.
+The service reads `.env`. Never point a test at a database you care about: the tests and the launcher start their own.
 
 | Setting | Default | Override |
 |---|---|---|

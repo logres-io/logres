@@ -972,24 +972,20 @@ shuts down cleanly.
 </TabItem>
 </LangTabs>
 
-Configuration is one PostgreSQL. Any value can be overridden by the environment variable named after its
+Configuration is one PostgreSQL, the instance `main`. Any value can be overridden by the environment variable named after its
 path, so `database.instances.main.url` becomes `DATABASE_INSTANCES_MAIN_URL`:
 
-```yaml title="config/application.yaml"
-database:
-  default: main
-  instances:
-    main:
-      url: jdbc:postgresql://localhost:5432/app
-      username: app
-      password: ""
-      pool: { max: 10, min-idle: 1, connect-timeout: 5s }
-      migrate: true
+```sh title=".env"
+DATABASE_INSTANCES_MAIN_URL=jdbc:postgresql://localhost:5432/app
+DATABASE_INSTANCES_MAIN_USERNAME=app
+DATABASE_INSTANCES_MAIN_POOL_MAX=10
+DATABASE_INSTANCES_MAIN_POOL_MIN_IDLE=1
+DATABASE_INSTANCES_MAIN_POOL_CONNECT_TIMEOUT=5s
+DATABASE_INSTANCES_MAIN_MIGRATE=true
 ```
 
-Set `DATABASE_INSTANCES_MAIN_PASSWORD` rather than editing the file, or put secrets in
-`config/secrets.local.yaml` (never committed). The Java file also has `logres.enabled: false`, so
-that example runs with no platform. The TypeScript example's file names database `orders` on `127.0.0.1`, and its `serve` reads the sign-in settings from the environment.
+Set `DATABASE_INSTANCES_MAIN_PASSWORD` in `.env.local` (never committed) or the environment, rather than in `.env`. The Java example's `.env` also has `LOGRES_ENABLED=false`, so
+that example runs with no platform. The TypeScript example's `.env` names database `orders` on `127.0.0.1`, and its `serve` reads the sign-in settings from the environment.
 
 ## Step 8: Running a scenario
 

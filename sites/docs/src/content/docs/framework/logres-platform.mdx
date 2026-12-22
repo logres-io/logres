@@ -179,19 +179,17 @@ let mails = mail_decl.build(boot, Some(&db), opts)?;
 </TabItem>
 </LangTabs>
 
-Set `mail.driver: custom` with a sender. `custom` without a sender, and a sender with any other driver,
+Set `mail.driver` to `custom` (`MAIL_DRIVER=custom`) with a sender. `custom` without a sender, and a sender with any other driver,
 stop the service at start-up. The built-in SMTP sender needs no code:
 
-```yaml
-mail:
-  driver: smtp
-  smtp:
-    host: smtp.example.com
-    port: 587
-    from: noreply@example.com
-    tls: starttls # starttls (default) | tls | none (local and test only)
-    username: mailer
-    # the password comes from MAIL_SMTP_PASSWORD (a secret)
+```sh title=".env"
+MAIL_DRIVER=smtp
+MAIL_SMTP_HOST=smtp.example.com
+MAIL_SMTP_PORT=587
+MAIL_SMTP_FROM=noreply@example.com
+MAIL_SMTP_TLS=starttls   # starttls (default) | tls | none (local and test only)
+MAIL_SMTP_USERNAME=mailer
+# the password is MAIL_SMTP_PASSWORD (a secret): .env.local or the environment
 ```
 
 With `smtp` or `custom`:

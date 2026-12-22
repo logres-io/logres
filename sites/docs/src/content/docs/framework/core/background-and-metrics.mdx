@@ -788,10 +788,8 @@ Every label combination is a series held in memory and stored by monitoring, so 
 
 Choose the driver in configuration:
 
-```yaml title="config/application.yaml"
-app:
-  metrics:
-    driver: memory
+```sh title=".env, or the deployment's environment"
+APP_METRICS_DRIVER=memory
 ```
 
 | `app.metrics.driver` | Behaviour |
@@ -826,11 +824,9 @@ Keep `memory` unless nothing will ever read the metrics.
 
 It is off by default, because metrics reveal routes and volumes. The HTTP module mounts it. Turn it on where a Prometheus server scrapes the service. For example, on a private path:
 
-```yaml title="config/application.yaml"
-http:
-  metrics:
-    enabled: true
-    path: /internal/metrics
+```sh title=".env, or the deployment's environment"
+HTTP_METRICS_ENABLED=true
+HTTP_METRICS_PATH=/internal/metrics
 ```
 
 | Key | Default | Meaning |

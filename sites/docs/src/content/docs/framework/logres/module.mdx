@@ -201,15 +201,16 @@ The options each language adds to the wiring:
 | `.database(db)`, `.routes(routes)`, `.locks(locks)`, `.permissionMapping(mapper)` | Java | The same four, as builder methods. All optional. |
 | `definitions`, `db`, `lockStore`, `pushes`, `syncOptions` | TypeScript | The options of `build`: what the sync sends, the `outbox` check and the purge, the overlap lock, the push gateway's rules and keys, and the client-managed role check (`operatorsOnlyPermissions`, `permissionMapper`). All optional. |
 
-The settings, with the secret taken from the environment:
+The settings, with the secret taken from `.env.local` or the environment:
 
-```yaml title="config/application.yaml"
-logres:
-  base-url: https://platform.example.com
-  application: orders
-  client-id: orders-service
-  # client-secret: from the environment, LOGRES_CLIENT_SECRET
+```sh title=".env"
+LOGRES_BASE_URL=https://platform.example.com
+LOGRES_APPLICATION=orders
+LOGRES_CLIENT_ID=orders-service
+# the client secret is LOGRES_CLIENT_SECRET, in .env.local or the environment
 ```
+
+The application code is the same in every deployment, so it can be an [application default](/framework/core/config/#application-defaults-in-code) instead: `"logres.application": "orders"`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -217,7 +218,7 @@ logres:
 | `logres.base-url` | URL | required while enabled | Absolute `http(s)` URL of the platform. |
 | `logres.application` | string | required while enabled | This application's code on the platform, `[a-z][a-z0-9-]*`. |
 | `logres.client-id` | string | required while enabled | OAuth client id of the application's service account. |
-| `logres.client-secret` | secret | required while enabled | Its secret. Use `LOGRES_CLIENT_SECRET` or `config/secrets.local.yaml` ([Configuration](/framework/core/config/)). |
+| `logres.client-secret` | secret | required while enabled | Its secret. Use `LOGRES_CLIENT_SECRET`, in `.env.local` or the environment ([Configuration](/framework/core/config/)). |
 | `logres.timeout` | duration | `30s` | Timeout of the module's own calls to the platform. Must be positive. |
 | `logres.subscription-target-base-url` | URL | none | What subscription (and scheduled-job) targets given as a path resolve against. |
 | `logres.sync.on-boot` | boolean | `false` | Also sync definitions in the started phase. Failures are logged, never fatal. |
@@ -292,10 +293,8 @@ Two checks are added, both **informational** ([modules and lifecycle](/framework
 
 To make either decide readiness, list it as critical:
 
-```yaml title="config/application.yaml"
-app:
-  health:
-    critical: [flowcatalyst, outbox]
+```sh title=".env, or the deployment's environment"
+APP_HEALTH_CRITICAL=flowcatalyst,outbox
 ```
 
 A critical `flowcatalyst` check takes **every** replica out of rotation during a platform outage. Alert on the checks instead: a down `outbox` check means events are not leaving your database, usually because the relay is not running.

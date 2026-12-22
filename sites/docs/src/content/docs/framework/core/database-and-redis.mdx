@@ -152,30 +152,59 @@ PostgreSQL is the only supported database system. Use cases, the outbox and migr
 the **default** instance, so add a second only for a database you use outside the write path, such as
 an analytics database.
 
-For example, declare each instance under `database.instances`, and name the default:
+For example, name the instances in code. With no names, the module declares one instance, `main`, which is the default. The first name is the default:
 
-```yaml title="config/application.yaml"
-database:
-  default: main
-  instances:
-    main:
-      url: jdbc:postgresql://localhost:5432/app
-      username: app
-      password: ""   # a secret, see below
-      pool: { max: 10, min-idle: 1, connect-timeout: 5s, login-timeout: 10s }
-      migrate: true
-    reporting:        # not migrated: the framework only connects
-      url: postgres://localhost:5432/reports
-      username: report
-      password: ""
+<LangTabs>
+<TabItem label="Go">
+
+```go
+database.Declare(app, database.Instances("main", "reporting"))
 ```
 
-The password is a secret: use the environment, or `secrets.local.yaml` on a developer machine (see
-[Configuration: secrets](/framework/core/config/#secrets)):
+</TabItem>
+<TabItem label="Java">
 
-```sh
-export DATABASE_INSTANCES_MAIN_PASSWORD='...'
-export DATABASE_INSTANCES_REPORTING_PASSWORD='...'
+```java
+Databases.declare(app, "main", "reporting");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const database = app.module(databaseModule({ instances: ["main", "reporting"] }));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let db_decl = app.module(DatabaseModule::with_instances(["main", "reporting"]));
+```
+
+</TabItem>
+</LangTabs>
+
+Each instance's keys are declared settings, so each has an environment name such as `DATABASE_INSTANCES_MAIN_URL`. Put the values in `.env` (committed, for a developer's machine) and `.env.local` (secrets), or give them in the deployment's environment. Names are lower case letters, digits and hyphens: `reporting` is `DATABASE_INSTANCES_REPORTING_URL`.
+
+```sh title=".env"
+DATABASE_INSTANCES_MAIN_URL=jdbc:postgresql://localhost:5432/app
+DATABASE_INSTANCES_MAIN_USERNAME=app
+DATABASE_INSTANCES_MAIN_POOL_MAX=10
+DATABASE_INSTANCES_MAIN_POOL_MIN_IDLE=1
+DATABASE_INSTANCES_MAIN_POOL_CONNECT_TIMEOUT=5s
+DATABASE_INSTANCES_MAIN_POOL_LOGIN_TIMEOUT=10s   # Java and Rust
+DATABASE_INSTANCES_MAIN_MIGRATE=true
+# not migrated: the framework only connects
+DATABASE_INSTANCES_REPORTING_URL=postgres://localhost:5432/reports
+DATABASE_INSTANCES_REPORTING_USERNAME=report
+```
+
+The password is a secret. It is never allowed with a value in `.env`: use `.env.local` on a developer machine, or the environment (see [Configuration: secrets](/framework/core/config/#secrets)):
+
+```sh title=".env.local, or the deployment's environment"
+DATABASE_INSTANCES_MAIN_PASSWORD='...'
+DATABASE_INSTANCES_REPORTING_PASSWORD='...'
 ```
 
 | Key | Default | Range | Meaning |
@@ -185,7 +214,7 @@ export DATABASE_INSTANCES_REPORTING_PASSWORD='...'
 | `pool.max` | 10 | 1 to 1000 | pool size |
 | `pool.min-idle` | 1 | 0 to `pool.max` | idle connections kept |
 | `pool.connect-timeout` | 5s | 250 ms to 5 min | how long a caller waits for a pooled connection (Java). In Go the value is passed to pgx as the connect timeout of one connection |
-| `pool.login-timeout` | 10s | 1 s to 5 min, whole seconds | **Java only.** How long the driver may spend on one attempt (TCP, TLS, authentication), so a server that accepts the connection and never answers cannot hold a start-up attempt for ever |
+| `pool.login-timeout` | 10s | 1 s to 5 min, whole seconds | **Java and Rust.** How long the driver may spend on one attempt (TCP, TLS, authentication), so a server that accepts the connection and never answers cannot hold a start-up attempt for ever |
 | `pool.idle-timeout` | 10m | `>= 0s` | **Java only.** Idle eviction timeout down to `pool.min-idle` (`0s` disables idle eviction) |
 | `pool.max-lifetime` | 30m | `>= 0s` | **Java only.** Maximum physical connection age with staggered rotation (`0s` disables rotation) |
 | `pool.keepalive` | 0s | `>= 0s` | **Java only.** Periodic background validation interval for idle connections (`0s` disables keepalive pings) |
@@ -193,7 +222,7 @@ export DATABASE_INSTANCES_REPORTING_PASSWORD='...'
 | `migrate` | true | | apply migrations at start-up; counts on the default instance |
 
 Every range is checked at start-up: a value outside it is refused. A leftover `driver` key fails
-start-up.
+start-up, and so does any name under `DATABASE_` that is no setting.
 
 ### Choosing pool settings
 
@@ -203,7 +232,7 @@ The defaults suit most services. Change a setting only with a reason:
 |---|---|---|
 | `pool.max` | Raise it when requests wait for a connection under normal load. Lower it when many replicas share one server | It is per instance and per replica: three replicas with `pool.max: 10` can hold 30 connections to one server, so keep the total below what the server allows |
 | `pool.connect-timeout` | You want work to fail faster or slower when every connection is busy or the database is unreachable | It is how long a caller waits for a connection |
-| `pool.login-timeout` (Java) | Almost never | `connect-timeout` cannot stop an attempt the pool has already started, so a server that accepts the TCP connection and never answers (a stuck container, a proxy with nothing behind it) would hold that attempt, and the pool's close after a failed start, on the driver. The 10 s default is twice `connect-timeout`, so on a normal failure the caller's timeout speaks first. It counts whole seconds because the PostgreSQL driver does: `1500ms` is refused, not rounded |
+| `pool.login-timeout` (Java, Rust) | Almost never | `connect-timeout` cannot stop an attempt the pool has already started, so a server that accepts the TCP connection and never answers (a stuck container, a proxy with nothing behind it) would hold that attempt, and the pool's close after a failed start, on the driver. The 10 s default is twice `connect-timeout`, so on a normal failure the caller's timeout speaks first. It counts whole seconds because the PostgreSQL driver does: `1500ms` is refused, not rounded |
 
 A start-up that fails on a timeout names both limits:
 
@@ -216,7 +245,7 @@ pool.login-timeout ...; the database is not answering, ...)
 
 ### A pool the host already owns
 
-An application configures its instances, as above. Only a process that **embeds** a framework
+An application names its instances in code, as above. Only a process that **embeds** a framework
 application beside its own code, and already has a `*pgxpool.Pool`, hands that pool over. For
 example:
 
@@ -235,8 +264,8 @@ the host's:
 | It is not closed at shutdown | The host closes it, after the application has stopped |
 | Its statements are not timed or traced by the framework | The tracer belongs to a pool's configuration when it is opened, so the instance's statement metrics and spans are missing unless the host's own pool configuration provides them |
 
-The default instance: with no configured instance, the first pool handed over is the default. When
-instances are configured too, `database.default` chooses among those, never a host's pool.
+The default instance: with no instance named in code, the first pool handed over is the default. When
+instances are named too, the default is the first name given in code, never a host's pool.
 
 </LangOnly>
 
@@ -261,13 +290,10 @@ CREATE INDEX idx_orders_client ON orders (client_id, id);
 Each module, and your application, contributes at most one set. The runner applies the sets to the
 **default** instance, in module registration order and by version within a set.
 
-With `migrate: false` the runner skips the instance:
+With `migrate` set to `false` the runner skips the instance:
 
-```yaml
-database:
-  instances:
-    main:
-      migrate: false
+```sh title=".env"
+DATABASE_INSTANCES_MAIN_MIGRATE=false
 ```
 
 ### How a migration run behaves
@@ -484,13 +510,46 @@ query.
 
 ## Redis
 
-Redis is configured the same way, as named instances under `redis.instances`:
+Redis is the same: the application names its instances in code (`main` when it names none), and each instance's keys are `redis.instances.<name>.url` and the others:
 
-```yaml title="config/application.yaml"
-redis:
-  default: default
-  instances:
-    default: { url: "redis://localhost:6379/0", timeout: 2s }
+<LangTabs>
+<TabItem label="Go">
+
+```go
+redisfw.Declare(app)                              // main
+redisfw.Declare(app, redisfw.Instances("cache"))  // a named instance
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+RedisConnections.declare(app);           // main
+RedisConnections.declare(app, "cache");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+redisModule();                            // main
+redisModule({ instances: ["cache"] });
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+RedisModule::default();                         // main
+RedisModule::with_instances(["cache"]);
+```
+
+</TabItem>
+</LangTabs>
+
+```sh title=".env"
+REDIS_INSTANCES_MAIN_URL=redis://localhost:6379/0
+REDIS_INSTANCES_MAIN_TIMEOUT=2s
 ```
 
 | Key | Default | Range | Meaning |
@@ -500,10 +559,10 @@ redis:
 | `timeout` | 2s | more than 0, at most 5 min | command timeout: the connect and read timeout (in Go also the write timeout). In Java it is also how long a caller waits for a pooled connection |
 | `pool.max` | 16 | 1 to 1000 | pool size |
 
-The password goes in the environment too:
+The password goes in `.env.local` or the environment too:
 
 ```sh
-export REDIS_INSTANCES_DEFAULT_PASSWORD='...'
+REDIS_INSTANCES_MAIN_PASSWORD='...'   # in .env.local or the environment
 ```
 
 Redis is **standalone only**: one instance is one Redis or Valkey server, with no Cluster or
@@ -553,7 +612,7 @@ const redisDecl = app.module(RedisModule);
 // build(boot: Boot):
 const redis = await redisDecl.connect(boot);
 if (!redis.ok) return redis;
-const client = redis.value.defaultInstance(); // or redis.value.get("default")
+const client = redis.value.defaultInstance(); // or redis.value.get("main")
 ```
 
 Every `RedisClient` call returns a `Result`: see the table below.
@@ -569,7 +628,7 @@ let redis_decl = app.module(RedisModule);
 
 // build(boot: &mut Boot):
 let redis = RedisConnections::connect(boot, &redis_decl).await?;
-let conn = redis.default_connection().unwrap(); // or redis.get("default")
+let conn = redis.default_connection().unwrap(); // or redis.get("main")
 // multiplexed, reconnecting redis::aio::ConnectionManager
 let mut manager = conn.manager();
 ```
@@ -658,10 +717,10 @@ See [Testing with a real application](/framework/testing/testing/#testing-with-a
 | Restarting after a failed concurrent index build | The INVALID index it left fails start-up again | Run the `DROP INDEX CONCURRENTLY` the message names, then start |
 | Registering your module before the modules whose tables you use | Registration order is migration order, so a migration that refers to the outbox or lock table fails if your set runs first | Register the outbox and lock modules first |
 | Expecting migrations on a second instance | They run only on the default instance | Create the tables there yourself and check them with `RequireTable` or `requireTable` |
-| Writing the password into `application.yaml` or into a URL in a committed file | The secret is in version control | Give it through the environment or `secrets.local.yaml` |
+| Writing the password into `.env` or into a URL in a committed file | A non-empty secret in `.env` fails start-up, and one in a URL is in version control | Give it through the environment or `.env.local` |
 | Using pgx's `key=value` connection string in Go | It is refused at start-up | Write a URL that every language reads |
 | Pointing an instance at a Redis Cluster or Sentinel endpoint | Only standalone servers are supported | Use a standalone Redis or Valkey server |
-| Setting `pool.login-timeout` for a Go service | Only Java declares it; Go rejects it at start-up as an unknown database instance key | Leave it out of Go services |
+| Setting `pool.login-timeout` for a Go service | Java and Rust declare it; Go rejects it at start-up as an unknown database instance key | Leave it out of Go services |
 
 ## What differs by language
 

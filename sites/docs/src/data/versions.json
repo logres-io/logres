@@ -1,39 +1,39 @@
 {
   "platform": {
     "logres": {
-      "version": "0.53.1",
-      "tag": "logres/v0.53.1",
-      "date": "2026-12-20"
+      "version": "0.55.1",
+      "tag": "logres/v0.55.1",
+      "date": "2026-12-22"
     },
     "ingestor": {
-      "version": "0.9.1",
-      "tag": "ingestor/v0.9.1",
-      "date": "2026-12-15"
+      "version": "0.9.4",
+      "tag": "ingestor/v0.9.4",
+      "date": "2026-12-22"
     },
     "ingestor-api": {
-      "version": "1.4.1",
-      "tag": "ingestor-api/v1.4.1",
-      "date": "2026-12-15"
+      "version": "1.4.2",
+      "tag": "ingestor-api/v1.4.2",
+      "date": "2026-12-22"
     },
     "go-sdk": {
-      "version": "0.17.1",
-      "tag": "go-sdk/v0.17.1",
-      "date": "2026-12-20"
+      "version": "0.17.2",
+      "tag": "go-sdk/v0.17.2",
+      "date": "2026-12-22"
     },
     "typescript-sdk": {
-      "version": "0.41.0",
-      "tag": "typescript-sdk/v0.41.0",
-      "date": "2026-12-19"
+      "version": "0.41.1",
+      "tag": "typescript-sdk/v0.41.1",
+      "date": "2026-12-22"
     },
     "laravel-sdk": {
-      "version": "0.39.0",
-      "tag": "laravel-sdk/v0.39.0",
-      "date": "2026-12-19"
+      "version": "0.40.1",
+      "tag": "laravel-sdk/v0.40.1",
+      "date": "2026-12-22"
     },
     "java-sdk": {
-      "version": "0.9.1",
-      "tag": "java-sdk/v0.9.1",
-      "date": "2026-12-21"
+      "version": "0.9.2",
+      "tag": "java-sdk/v0.9.2",
+      "date": "2026-12-22"
     },
     "rust-sdk": {
       "version": "0.4.0",
@@ -78,13 +78,13 @@
   },
   "framework": {
     "java": {
-      "version": "0.21.0",
-      "tag": "v0.21.0",
+      "version": "0.23.0",
+      "tag": "v0.23.0",
       "date": "2026-12-22"
     },
     "go": {
-      "version": "0.22.0",
-      "tag": "go/v0.22.0",
+      "version": "0.24.0",
+      "tag": "go/v0.24.0",
       "date": "2026-12-22"
     },
     "go-ui": {
@@ -93,8 +93,8 @@
       "date": "2026-12-22"
     },
     "go-logres": {
-      "version": "0.18.0",
-      "tag": "go/logres/v0.18.0",
+      "version": "0.19.0",
+      "tag": "go/logres/v0.19.0",
       "date": "2026-12-22"
     },
     "go-ui-fwui": {
@@ -103,13 +103,13 @@
       "date": "2026-12-22"
     },
     "go-fwcli": {
-      "version": "0.17.1",
-      "tag": "go/fwcli/v0.17.1",
+      "version": "0.18.0",
+      "tag": "go/fwcli/v0.18.0",
       "date": "2026-12-22"
     },
     "rust": {
-      "version": "0.13.0",
-      "tag": "rust-v0.13.0",
+      "version": "0.14.0",
+      "tag": "rust-v0.14.0",
       "date": "2026-12-22"
     }
   }

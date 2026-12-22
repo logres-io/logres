@@ -402,7 +402,7 @@ Add an `"APP_ENV"` entry to that map (for example `"test"`) so the configuration
 
 | Call | What it does |
 |---|---|
-| `AppOptions.builder().environment(Map)` | Replaces the process environment ([Configuration](/framework/core/config/)). Without `APP_ENV` the environment is `local`, and `local` (like `test`) **reads `config/secrets.local.yaml`**, so a test would read the developer's own secrets. Use a name for which that file is ignored (such as `ci`), or point `configDirectory` at a directory of its own. |
+| `AppOptions.builder().environment(Map)` | Replaces the process environment ([Configuration](/framework/core/config/)). Without `APP_ENV` the environment is `local`, and `local` (like `test`) **reads `.env` and `.env.local`**, so a test would read the developer's own secrets. Use a name for which those files are ignored (such as `ci`), or point `configDirectory` at a directory of its own. |
 | `instantSource(() -> NOW)` | Fixes the clock; event times and audit rows follow it. `monotonicClock(...)` does the same for locks and timeouts. |
 | `running.services()` | The typed record your build function returned (`db()`, `useCases()`, `orders()`), with no service-locator lookups |
 | `pg.reset()` | Drops and recreates the `public` schema; migrations re-run on `start()` |
@@ -1087,7 +1087,7 @@ Pass test policies or fakes into your `build(boot, &declared, ...)` function, as
 
 | Mistake | What goes wrong | Instead |
 |---|---|---|
-| Reading the developer's secrets in a test | `local` and `test` both read `config/secrets.local.yaml`, and with no `APP_ENV` in the map the environment is `local`, so the test differs per machine | Set `APP_ENV` in the map (`fw.WithEnvironment`, `AppOptions.builder().environment`, `Environment::from_pairs`), or use a config directory of your own |
+| Reading the developer's secrets in a test | `local` and `test` both read `.env.local`, and with no `APP_ENV` in the map the environment is `local`, so the test differs per machine | Set `APP_ENV` in the map (`fw.WithEnvironment`, `AppOptions.builder().environment`, `Environment::from_pairs`), or use a config directory of your own |
 | Forgetting `fwtest.Main` (Go) | `fwtest.NewDatabase` fails the test and tells you to add it | Add `TestMain` calling `fwtest.Main(m)` |
 | Expecting Redis tests to skip | Without `redis-server`, `valkey-server` or `FW_TEST_REDIS_URL`, a Go test that asks for Redis fails on purpose: Redis tests need real Lua semantics | Install one, or set `FW_TEST_REDIS_URL`; Java falls back to Testcontainers |
 | Pointing tests at the platform's development database | A `FW_TEST_DATABASE_URL` on port 15432 is refused, and no helper binds port 8080 | Use a server of its own |

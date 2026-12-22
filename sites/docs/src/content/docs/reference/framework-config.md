@@ -43,16 +43,17 @@ text is never included in an error.
 Lowest to highest, a later source wins key by key:
 
 1. Defaults declared with the setting.
-2. `config/application.yaml` under the working directory (or the directory you set).
-3. `config/application-<env>.yaml`, where `<env>` is `APP_ENV` (default `local`).
-4. `config/secrets.local.yaml`, read **only** when `APP_ENV` is `local` or `test`; git-ignored.
+2. The application's defaults, given in code.
+3. `.env` under the working directory (or the directory you set), read **only** when `APP_ENV` is `local` or `test`; committed, no secrets.
+4. `.env.local`, read **only** when `APP_ENV` is `local` or `test`; git-ignored.
 5. Environment variables.
+
+`APP_ENV` (default `local`) no longer selects a file. In any other environment the two files are ignored, with one `WARN`, and a deployment gives its values through the environment. A leftover `application.yaml`, `application-<env>.yaml` or `secrets.local.yaml` fails start-up in every environment: `seroni config from-yaml` converts them. See [Configuration](/framework/core/config/).
 
 ### Environment variable names
 
 The key upper-cased, with `.` and `-` replaced by `_`: `http.port` is `HTTP_PORT`, `logres.client-secret`
-is `LOGRES_CLIENT_SECRET`. The environment is never scanned; only names derived from declared keys and
-from instance sections are looked up. Because `.`, `-` and `_` all become `_`, two keys that produce the same
+is `LOGRES_CLIENT_SECRET`. The environment is never scanned; only names derived from declared keys are looked up. Because `.`, `-` and `_` all become `_`, two keys that produce the same
 variable (`a.b-c` and `a.b_c`) fail start-up; rename one.
 
 ### Value formats
@@ -63,7 +64,7 @@ variable (`a.b-c` and `a.b_c`) fail start-up; rename one.
 | boolean | `true` or `false` only. |
 | duration | `500ms`, `30s`, `5m`, `2h`, `1d`, or ISO 8601 such as `PT30S`. |
 | URI / URL | Any URI (Java) / absolute URL (Go). |
-| string list | A YAML list, or comma-separated text. |
+| string list | Comma-separated text. |
 | enum | The constant names. |
 | secret | Text, kept in a `Secret`; never logged. |
 
@@ -245,24 +246,15 @@ Any `http-clients.*` YAML section is removed and fails start-up.
 
 ## Named instances
 
-Connections are configured as named instances under a section. An instance must be named in a YAML file;
-`DATABASE_INSTANCES_MAIN_URL` and similar variables then override single values, but an instance cannot be
-created from variables alone. `<section>.default` names the default instance; with exactly one it may be omitted.
+A database or Redis connection is a named instance. The application names its instances in code; with no names, the module declares one instance, `main`, which is the default (the first name given is the default otherwise). Each instance's keys are declared settings, so their values come from `.env`, `.env.local` or the environment as `DATABASE_INSTANCES_MAIN_URL` and similar variables. `database.default` and `redis.default` are removed keys.
 
-```yaml
-database:
-  default: main
-  instances:
-    main:
-      url: jdbc:postgresql://localhost:5432/app
-      username: app
-      password: ""
-      pool: { max: 10, min-idle: 1, connect-timeout: 5s, login-timeout: 10s }
-      migrate: true
-redis:
-  default: default
-  instances:
-    default: { url: "redis://localhost:6379/0", timeout: 2s }
+```sh title=".env"
+DATABASE_INSTANCES_MAIN_URL=jdbc:postgresql://localhost:5432/app
+DATABASE_INSTANCES_MAIN_USERNAME=app
+DATABASE_INSTANCES_MAIN_POOL_MAX=10
+DATABASE_INSTANCES_MAIN_MIGRATE=true
+REDIS_INSTANCES_MAIN_URL=redis://localhost:6379/0
+REDIS_INSTANCES_MAIN_TIMEOUT=2s
 ```
 
 | Section | Keys |

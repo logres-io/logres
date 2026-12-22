@@ -1,6 +1,6 @@
 ---
 title: "Configuration"
-description: "Declaring and reading settings, sources and their order, environment variable names, named instances, what is configuration and what is code, removed keys, and secrets."
+description: "Declaring and reading settings, sources and their order, the .env files and their format, application defaults in code, environment variable names, named instances, what is configuration and what is code, secrets, and migrating from YAML."
 sources:
   - "fw:seroni-core/src/main/java/io/logres/seroni/config/Setting.java"
   - "fw:seroni-http/src/main/java/io/logres/seroni/httpclient/module/ServiceClients.java"
@@ -21,7 +21,11 @@ sources:
   - "fw:rust/crates/seroni-core/src/app.rs"
   - "fw:ts/packages/core/src/config.ts"
   - "fw:ts/packages/core/src/secret.ts"
-  - "fw:ts/packages/core/src/yaml.ts"
+  - "fw:docs/contracts/env-files.md"
+  - "fw:go/config/dotenv.go"
+  - "fw:go/config/load.go"
+  - "fw:go/config/envexample.go"
+  - "fw:go/fwcli/fromyaml.go"
   - "fw:ts/packages/core/src/app.ts"
   - "fw:ts/packages/core/src/ports.ts"
   - "fw:ts/packages/core/src/result.ts"
@@ -29,8 +33,6 @@ sources:
   - "fw:ts/packages/httpclient/src/client.ts"
   - "fw:go/auth/module.go"
   - "fw:go/httpclient/module/module.go"
-  - "fw:go/examples/orders-demo/config/application.yaml"
-  - "fw:examples/tickets-trial/config/application.yaml"
   - "fw:examples/tickets-trial/src/main/java/io/logres/seroni/examples/ticketstrial/NotifyAssignee.java"
   - "fw:examples/orders-demo-jte/src/test/java/io/logres/seroni/examples/ordersjte/OrdersAdminTest.java"
   - "fw:seroni-core/src/main/java/io/logres/seroni/core/App.java"
@@ -222,16 +224,14 @@ let password: Option<Secret> = cfg.find(decl.password); // Optional
 </TabItem>
 </LangTabs>
 
-Values come from files and the environment, so the same build runs anywhere:
+Values come from the environment and from `.env` files, so the same build runs anywhere:
 
-```yaml title="config/application.yaml"
-mail:
-  host: smtp.acme.example
-  timeout: 15s
+```sh title=".env"
+MAIL_HOST=smtp.acme.example
+MAIL_TIMEOUT=15s
 ```
 
-```sh title="Environment, which wins over the file"
-MAIL_HOST=smtp.internal.acme.example
+```sh title=".env.local (git-ignored), or the deployment's environment"
 MAIL_PASSWORD=...   # a secret: never in a committed file
 ```
 
@@ -442,26 +442,26 @@ Java rejects an undeclared setting with `IllegalArgumentException`, and settings
 
 ### Value formats
 
-A value that does not parse fails start-up with the key, source and expected type; a secret's text is never in an error.
+A value that does not parse fails start-up with the key, source and expected type; a secret's text is never in an error. A value is always text, in a file and in the environment:
 
-```yaml title="config/application.yaml"
-mail:
-  timeout: 500ms            # 500ms, 30s, 5m, 2h, 1d, or ISO-8601 such as PT30S
-  relays: [smtp-1, smtp-2]  # a YAML list, or "smtp-1,smtp-2" in a variable
-  tls: starttls             # an enum: the constant names
-  verify: true              # a boolean is true or false only
-  base-url: https://mail.acme.example  # a URI: any URI
-  # a string or integer is taken as written; a secret is kept in a Secret
+```sh title=".env"
+MAIL_TIMEOUT=500ms     # 500ms, 30s, 5m, 2h, 1d, or ISO-8601 such as PT30S
+MAIL_RELAYS=smtp-1,smtp-2             # a list is comma-separated text
+MAIL_TLS=starttls                     # an enum: the constant names
+MAIL_VERIFY=true                      # a boolean is true or false only
+MAIL_BASE_URL=https://mail.acme.example  # a URI: any URI
+# a string or integer is taken as written; a secret is kept in a Secret
 ```
 
 ## Sources, lowest to highest
 
-Values are layered: the declaration gives a default, the files describe the deployment, and the environment overrides single values, as a container platform does for a URL or a password. A later source wins over an earlier one, key by key: one variable overrides one key and leaves the rest of the file in force.
+Values are layered. The declaration gives a default, the application can give defaults in code, two files describe a developer's machine, and the environment overrides single values, as a container platform does for a URL or a password. A later source wins over an earlier one, key by key: one variable overrides one key and leaves the rest in force.
 
 ```mermaid
 flowchart LR
-  Def[Declared default] --> Files[application.yaml, then application-env.yaml]
-  Files --> Local[secrets.local.yaml, local and test only]
+  Def[Declared default] --> App[Application defaults in code]
+  App --> Env1[".env, local and test only"]
+  Env1 --> Local[".env.local, local and test only"]
   Local --> Env[Environment variables]
   Env --> Value[The value the setting reads]
 ```
@@ -469,11 +469,26 @@ flowchart LR
 | Order | Source | Notes |
 |---|---|---|
 | 1 | The declaration's default | |
-| 2 | `config/application.yaml`, then `config/application-{env}.yaml` | Missing files are fine |
-| 3 | `config/secrets.local.yaml` | Only when `env` is `local` or `test` |
-| 4 | Environment variables | Never scanned; only declared keys are looked up |
+| 2 | The application's defaults, given in code | [Application defaults](#application-defaults-in-code) |
+| 3 | `.env` | Committed. Only when `APP_ENV` is `local` or `test` |
+| 4 | `.env.local` | Git-ignored. Only when `APP_ENV` is `local` or `test` |
+| 5 | Environment variables | Never scanned; only declared keys are looked up |
 
-`env` is `APP_ENV`, default `local`. There are no external stores yet. The directory is `config/` under the working directory unless you change it:
+`APP_ENV` is read from the environment, default `local`. It no longer selects a file: there is no file per environment. It still gates what only a developer's machine or a test may do, such as `app.log.format: text`.
+
+**A deployment gives its values through the environment.** The two files are a developer's convenience. In any other environment a file that is present is ignored, and one `WARN` at start-up names it (never its content). The project template's `.dockerignore` excludes both files, so an image does not contain them.
+
+The files are configuration sources only. Reading them never sets a process environment variable, so a library that reads the environment itself (an AWS SDK, a proxy setting) does not see them.
+
+## The files
+
+| File | Committed | Holds |
+|---|---|---|
+| `.env` | yes | the values a developer's machine and the tests need: local URLs, ports, switches. No secret |
+| `.env.local` | no (in `.gitignore`) | the developer's secrets and personal overrides |
+| `.env.example` | yes, optional | a commented list of every setting, written by the `config-schema` command; never read |
+
+The configuration directory is the working directory unless you give another:
 
 <LangTabs>
 <TabItem label="Go">
@@ -507,14 +522,57 @@ let app = AppBuilder::new(AppName::of("mail-svc")).config_dir("/etc/mail-svc");
 </TabItem>
 </LangTabs>
 
+### The format
+
+The format is a strict subset of what dotenv tools accept, the same in every language. A line that fails is reported, with the file, the line number and the name, never the value.
+
+- A file is UTF-8 text. Lines end with LF or CRLF. A byte-order mark at the start is ignored.
+- A blank line, or a line whose first non-blank character is `#`, is ignored.
+- Every other line is `NAME=value`, optionally after `export `, so a shell can source the file.
+- `NAME` is upper case: `[A-Z_][A-Z0-9_]*`. Any other name, or a line without `=`, fails.
+- An unquoted value is the rest of the line, with trailing blanks removed. A `#` at the start of the value or after a blank fails: quote the value, or put the comment on a line of its own. `COLOUR=#fff` fails; `COLOUR="#fff"` works. A `#` after any other character is part of the value.
+- A single-quoted value (`'...'`) is taken exactly, with no escapes.
+- A double-quoted value (`"..."`) knows `\\`, `\"` and `\n`. Any other backslash sequence fails.
+- A closing quote must be on the same line. Only blanks, or a `#` comment, may follow it.
+- There is no interpolation: `$` and `${...}` are ordinary characters. There are no multi-line values.
+- A name given twice in one file fails. The same name in `.env` and `.env.local` is normal: `.env.local` wins.
+- An empty value (`NAME=`, `NAME=""`) is a value: the empty text.
+
+```sh title=".env"
+# Local development
+export HTTP_PORT=18091
+DATABASE_INSTANCES_MAIN_URL="jdbc:postgresql://localhost:15432/orders"
+ORDERS_GREETING='hello, $USER'   # kept as written: no interpolation
+```
+
+### What a name in a file must be
+
+The environment is never scanned. The files are, because they belong to the application. Each name falls into one of these cases:
+
+| Name | Result |
+|---|---|
+| The variable of a declared setting | Gives that setting's value |
+| Under a declared component, but no setting | Start-up fails |
+| Any other name | Ignored, with one `WARN` |
+| A secret with a value, in `.env` | Start-up fails |
+| `APP_ENV` | Start-up fails |
+
+In detail:
+
+1. A name that is the environment variable of a declared setting gives that setting's value. The variable of a [legacy key](#renamed-settings) is read too, with a warning.
+2. A name under a declared component that is no setting **fails start-up**, and the problem lists the closest declared names. A name is under a component when it starts with the component's environment form and `_`: `DATABASE_`, `HTTP_`, `LOGRES_`, and the components of your own settings (`ORDERS_` when a module declares `orders.base-url`). So a misspelt `DATABASE_INSTANCES_MAIN_UR` fails instead of being ignored.
+3. Any other name is ignored, with one `WARN` naming the file and every such name (never a value). `AWS_PROFILE` or `HTTPS_PROXY` do not stop a start; they belong in the environment.
+4. A secret with a non-empty value in `.env` fails start-up. Put it in `.env.local` or the environment. An empty secret is allowed, for a local database without a password.
+5. `APP_ENV` in a file fails start-up: it decides whether the files are read, so it is read from the environment only.
+
 ### Environment variable names
 
-The key uppercased, with `.` and `-` replaced by `_`. The environment is **never scanned**: only names derived from declared keys and instance sections are looked up.
+The key uppercased, with `.` and `-` replaced by `_`. The environment is **never scanned**: only names derived from declared keys are looked up.
 
 ```sh title="Environment"
 MAIL_HOST=smtp.acme.example               # mail.host
 HTTP_PORT=8080                            # http.port
-LOGRES_CLIENT_SECRET=...            # logres.client-secret
+LOGRES_CLIENT_SECRET=...                  # logres.client-secret
 DATABASE_INSTANCES_MAIN_URL=jdbc:...      # database.instances.main.url
 ```
 
@@ -524,51 +582,137 @@ DATABASE_INSTANCES_MAIN_URL=jdbc:...      # database.instances.main.url
 A_B_C=1   # a.b-c, a.b_c and a.b.c all read this one variable
 ```
 
-Start-up **fails** when two declared keys, or an instance key and another key, share a variable. The message names both keys and their modules; rename one. Tests pass their own environment map: see [Testing](#testing).
+Start-up **fails** when two declared keys share a variable. The message names both keys and their modules; rename one. Tests pass their own environment map: see [Testing](#testing).
 
 ### Names and components
 
 Keys are one global namespace with no module prefix: start yours with your own component, the first segment. The rest is the **path**.
 
-```yaml title="config/application.yaml"
-mail:            # the component, claimed by the mail module
-  smtp:
-    host: smtp.acme.example   # the path: smtp.host (key mail.smtp.host)
+```sh title=".env"
+# key mail.smtp.host: component mail, path smtp.host
+MAIL_SMTP_HOST=smtp.acme.example
 ```
 
 Planned, not built: settings held by the Logres platform, addressed as `{application}:{component}` plus the path (`orders:mail`, `smtp.host`). The application code comes from `logres.application` and is never written in a key. The framework's own components (`app`, `http`, `database`, `redis`, `logres`, `auth`) can never be stored there.
 
-## Named instances
+## Application defaults in code
 
-Connections are configured as named instances under a section. An instance section holds the connection, its secrets and its settings. For example, one PostgreSQL and one Redis:
+A value that is the same in every deployment used to sit in a file inside the image. Give it in code instead, when the application is put together. The keys are dotted, and the value is text, parsed and range-checked like a value from a file.
 
-```yaml title="config/application.yaml"
-database:
-  default: main              # may be omitted with exactly one instance
-  instances:
-    main:
-      url: jdbc:postgresql://localhost:5432/app   # required
-      username: app
-      password: ""           # a secret
-      pool:
-        max: 10              # 1 to 1000
-        min-idle: 1          # 0 to pool.max
-        connect-timeout: 5s  # 250 ms to 5 min
-        login-timeout: 10s   # Java only; 1 s to 5 min, whole seconds
-      migrate: true          # counts on the default instance
+<LangTabs>
+<TabItem label="Go">
 
-redis:
-  default: default
-  instances:
-    default:
-      url: "redis://localhost:6379/0"  # required; redis:// or rediss://,
-                                       # may carry user, password, database
-      password: ""           # a secret; wins over the URL's
-      timeout: 2s            # more than 0, at most 5 min
-      pool: { max: 16 }      # 1 to 1000
+```go
+app := fw.New("orders",
+	fw.WithDefaults(map[string]string{
+		"logres.application":  "orders",
+		"app.shutdown.drain": "20s",
+	}))
 ```
 
-Name the instance in a file; then `DATABASE_INSTANCES_MAIN_URL` or `DATABASE_INSTANCES_MAIN_PASSWORD` override single values. An unknown key fails start-up, and so does `driver` (one driver per connection type).
+</TabItem>
+<TabItem label="Java">
+
+```java
+AppOptions options =
+    AppOptions.builder()
+        .applicationDefaults(Map.of(
+            "logres.application", "orders",
+            "app.shutdown.drain", "20s"))
+        .build();
+```
+
+`applicationDefaults(String key, String value)` gives one.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const app = App.declare({
+  name: "orders",
+  defaults: { "logres.application": "orders", "app.shutdown.drain": "20s" },
+});
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let app = AppBuilder::new(AppName::of("orders"))
+    .defaults([("logres.application", "orders"), ("app.shutdown.drain", "20s")]);
+```
+
+</TabItem>
+</LangTabs>
+
+- Defaults sit above the declaration's default and below every file and the environment, so a deployment can still change every value.
+- A bad default is a start-up problem naming the key and the source `application defaults`.
+- A default for a key that no module declares fails start-up as unknown.
+- A default for a secret fails start-up: a secret has no default anywhere.
+- Calling it more than once adds to the map, and a later value for the same key wins (Go, Java, Rust).
+
+This is not a code override of a setting. A default is the lowest source the application controls, and configuration still wins over it.
+
+## Named instances
+
+A database or Redis connection is a named instance, and the application names its instances **in code**. With no names given, the module declares one instance, `main`, which is the default. For example, one default PostgreSQL and a second, `reporting`:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+database.Declare(app)                                       // main
+database.Declare(app, database.Instances("main", "reporting")) // main: default
+redisfw.Declare(app, redisfw.Instances("cache"))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Databases.declare(app);                      // main
+Databases.declare(app, "main", "reporting"); // the first is the default
+RedisConnections.declare(app, "cache");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+databaseModule();                                     // main
+databaseModule({ instances: ["main", "reporting"] }); // the first is the default
+redisModule({ instances: ["cache"] });
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+DatabaseModule::default();                                   // main
+DatabaseModule::with_instances(["main", "reporting"]); // first: default
+RedisModule::with_instances(["cache"]);
+```
+
+</TabItem>
+</LangTabs>
+
+Each instance's keys are ordinary declared settings, so they have the same environment names as any other. The values go in `.env` and `.env.local`, or in the environment:
+
+```sh title=".env"
+DATABASE_INSTANCES_MAIN_URL=jdbc:postgresql://localhost:5432/app   # required
+DATABASE_INSTANCES_MAIN_USERNAME=app
+DATABASE_INSTANCES_MAIN_POOL_MAX=10          # 1 to 1000
+DATABASE_INSTANCES_MAIN_POOL_MIN_IDLE=1      # 0 to pool.max
+DATABASE_INSTANCES_MAIN_POOL_CONNECT_TIMEOUT=5s   # 250 ms to 5 min
+DATABASE_INSTANCES_MAIN_MIGRATE=true         # counts on the default instance
+REDIS_INSTANCES_CACHE_URL=redis://localhost:6379/0
+```
+
+```sh title=".env.local"
+DATABASE_INSTANCES_MAIN_PASSWORD=...         # a secret
+```
+
+`database.default` and `redis.default` are removed keys: the default is the first instance named in code. A misspelt instance variable fails start-up, as any name under a declared component does. There is one driver per connection type, so there is no `driver` key. [Database and Redis](/framework/core/database-and-redis/) has every instance key.
 
 ### Settings the framework declares
 
@@ -646,7 +790,7 @@ A bad value, or an undeclared setting, fails start-up as a problem of the module
 
 ## Removed keys and claimed components
 
-**Removed keys.** Keys whose behaviour moved to code fail start-up, in a file (the key or anything under it) or in the environment (the variable named after it). The problem says where the thing is defined now:
+**Removed keys.** Keys whose behaviour moved to code fail start-up, in a file (the name or anything under it) or in the environment. The problem says where the thing is defined now:
 
 ```text
 key 'http-clients.default' (from environment variable HTTP_CLIENTS_DEFAULT):
@@ -655,13 +799,12 @@ key 'http-clients.default' (from environment variable HTTP_CLIENTS_DEFAULT):
   (see /framework/core/config/#migrating-older-configuration)
 ```
 
-A key some module **declares** is never removed. In a file pattern a `*` stands for any instance name; in the environment it is replaced by each instance name your files have there. One-segment patterns such as `locks` are not looked up in the environment. The full list of removed keys is in the [config and code specification](/framework/specs/config-and-code/).
+A key some module **declares** is never removed. The full list of removed keys is in the [config and code specification](/framework/specs/config-and-code/); `database.default` and `redis.default` are there too.
 
-**Claimed components.** A module claims a component so that a typo cannot pass silently: every key under it in your files must be declared, or start-up fails naming the component's keys. With the opening example's claim on `mail`, this fails:
+**Claimed components.** A module claims a component so that a typo cannot pass silently: every name in your files under it must be a declared setting, or start-up fails naming the component's keys. With the opening example's claim on `mail`, this fails:
 
-```yaml title="config/application.yaml"
-mail:
-  hots: smtp.acme.example   # misspelt: start-up fails, naming the keys of "mail"
+```sh title=".env"
+MAIL_HOTS=smtp.acme.example   # misspelt: start-up fails, naming the keys of "mail"
 ```
 
 | | Go | Java | TypeScript | Rust |
@@ -669,11 +812,44 @@ mail:
 | Removed-key list | `config.FrameworkRemovedKeys()` | `KeyRules.frameworkRemovedKeys()` | `FRAMEWORK_REMOVED_KEYS` | `seroni_core::config::framework_removed_keys()` |
 | Claim a component | `Declarer.ClaimComponent` | `Declarer.claimComponent` | `d.claimComponent` in `declare` | `d.claim_component` in `Module::declare` |
 
-The framework claims `app`, `http`, `http-client`, `locks`, `secrets`, `logres` (and its older spelling `flowcatalyst`, see [Renamed settings](#renamed-settings)), `auth`, `object-stores`, `push`, `flags`, `tracing`, `client-lifecycle` (and `idempotency` in Java). Two claims of one component fail start-up. A component nobody claims is not checked at all, and environment variables are never checked for unknown keys.
+The framework claims `app`, `http`, `http-client`, `locks`, `secrets`, `logres` (and its older spelling `flowcatalyst`, see [Renamed settings](#renamed-settings)), `auth`, `object-stores`, `push`, `flags`, `tracing`, `client-lifecycle` (and `idempotency` in Java). Two claims of one component fail start-up. A name under a component nobody claims is ignored with the one `WARN` about names that are no setting.
+
+### Migrating from YAML
+
+Seroni no longer reads `application.yaml`, `application-<env>.yaml` or `secrets.local.yaml`. **A leftover file fails start-up in every environment**, so a value is never lost without a word. The problem names the file:
+
+```text
+config/application.yaml is no longer read: move its values to .env, the
+defaults of the application, or the deployment's environment
+(`seroni config from-yaml` converts it)
+```
+
+The `seroni` CLI converts the files for you:
+
+```sh
+seroni config from-yaml [dir]
+```
+
+| Old file | Becomes |
+|---|---|
+| `application.yaml`, `application-local.yaml` | `.env` |
+| `secrets.local.yaml` | `.env.local` |
+| any other `application-<env>.yaml` | a printed list of the environment variables that deployment must set |
+
+Keys under `database.instances.*` and `redis.instances.*` become the variables above, and the command says which instance names the application must now declare in code. It refuses to overwrite an existing file and writes nothing when anything is wrong.
+
+After the conversion:
+
+1. Move the values that are the same in every deployment into [application defaults](#application-defaults-in-code).
+2. Name every instance that is not just `main` [in code](#named-instances).
+3. Stop copying `config/` in the Dockerfile.
+4. Check that the deployment's environment sets every required setting before the first deploy. The image no longer carries a fallback for anything.
+5. Run `config-schema --env` to write `.env.example`.
 
 ### Migrating older configuration
 
-Lock stores, secret stores, HTTP client policies and rate limiters used to be YAML; they are code now. Each leftover key fails start-up naming its replacement. Delete it and write the replacement; for a per-deployment value, [declare a setting](#making-a-code-defined-thing-differ-per-deployment).
+Lock stores, secret stores, HTTP client policies and rate limiters used to be configuration; they are code now. Each leftover key fails start-up naming its replacement. Delete it and write the replacement; for a per-deployment value, [declare a setting](#making-a-code-defined-thing-differ-per-deployment).
+
 
 | Old configuration | Now |
 |---|---|
@@ -779,7 +955,7 @@ A module can rename a setting without breaking a deployment: the old key stays r
 Rename by replacing the prefix: `flowcatalyst.receivers.signing-secret` becomes `logres.receivers.signing-secret`, and `FLOWCATALYST_CLIENT_SECRET` becomes `LOGRES_CLIENT_SECRET`. Nothing else about a setting changes: its type, default, range and secrecy are the same.
 
 :::note
-`logres init --framework` still writes the older spelling, so a freshly scaffolded service starts with the warnings. They are harmless; rename when convenient.
+`logres init --framework` writes the canonical `LOGRES_*` names into `.env.local`, so a freshly scaffolded service starts without these warnings.
 :::
 
 ## Secrets
@@ -841,21 +1017,21 @@ Where the value lives:
 
 | Environment | Where the secret goes |
 |---|---|
-| Local and tests | `config/secrets.local.yaml` (in `.gitignore`), or the variable |
-| Anywhere else | The variable; the file is ignored unless `APP_ENV` is `local` or `test` |
+| Local and tests | `.env.local` (in `.gitignore`), or the variable |
+| Anywhere else | The variable; the files are ignored unless `APP_ENV` is `local` or `test` |
 
-Never commit a secret in `application.yaml`. A client's own credentials are [per-client secrets](/framework/core/secrets/).
+A secret with a value in `.env` fails start-up, so a committed file cannot hold one. An empty secret is allowed there, for a local database without a password. A client's own credentials are [per-client secrets](/framework/core/secrets/).
 
 ## Errors
 
 Problems are reported together, each naming the module, the key and the source:
 
 ```text
-module 'svc': key 'svc.port' (from config/application.yaml):
+module 'svc': key 'svc.port' (from .env):
   expected an integer, found 'eighty'
 module 'svc': key 'svc.name': missing required setting;
-  set it in config/application.yaml or as environment variable SVC_NAME
-module 'svc': key 'svc.mode' (from config/application.yaml):
+  set it in .env (local and test only) or as environment variable SVC_NAME
+module 'svc': key 'svc.mode' (from .env.local):
   expected one of FAST, SLOW_START, found 'medium'
 ```
 
@@ -863,24 +1039,35 @@ module 'svc': key 'svc.mode' (from config/application.yaml):
 |---|---|---|---|
 | `*fw.StartupError` | `StartupException` | `StartupError` in a `Result` | `seroni_core::StartupError` |
 
-Problems include bad values, missing required settings, unknown or duplicate keys, two keys on one variable, invalid YAML and removed keys. The messages are the same in every language, so an operator reads one text whichever language a service is written in.
+Problems include bad values, missing required settings, a malformed line in a file, an unknown name under a declared component, a secret in `.env`, `APP_ENV` in a file, duplicate keys, two keys on one variable, a leftover YAML file and removed keys. The messages are the same in every language, so an operator reads one text whichever language a service is written in.
 
-**One difference.** Go, TypeScript and Rust refuse a YAML file with a duplicate key; the Java reader keeps the last value. Keep each key once per file.
+## Command: `.env.example`
+
+Every service has a `config-schema` command that lists its settings. With `--env` it writes every declared setting as a commented `.env` line: the description, type, default and legacy names in the comment, and secrets left empty and marked. Its output is the `.env.example` you commit.
+
+```sh
+go run . config-schema --env > .env.example
+```
+
+The file is never read. Copy the lines you need to `.env` (values for a developer's machine) or `.env.local` (secrets and personal overrides).
 
 ## Common mistakes
 
 | Mistake | What goes wrong | Instead |
 |---|---|---|
-| A misspelt key under your own component | Ignored: the default applies | [Claim the component](#removed-keys-and-claimed-components) |
-| A connection from the environment alone | `DATABASE_INSTANCES_REPORTING_URL` does nothing unless a file names `reporting` | Name the instance in a file |
+| A misspelt name under your own component | Start-up fails, listing the closest declared names | [Claim the component](#removed-keys-and-claimed-components) |
+| A second database that no code names | `DATABASE_INSTANCES_REPORTING_URL` fails as unknown | Name the instance in code ([Named instances](#named-instances)) |
 | Two keys, one variable | `mail.host-name` and `mail.host.name` both read `MAIL_HOST_NAME` | Rename one |
-| `secrets.local.yaml` outside development | Read only when `APP_ENV` is `local` or `test`: a required secret is missing | Environment variables |
+| A secret in `.env` | Start-up fails | `.env.local`, or the environment |
+| `.env` or `.env.local` in a deployment | Ignored, with one `WARN`: a required setting is missing | Environment variables |
+| `#` in an unquoted value | The line fails | Quote the value: `COLOUR="#fff"` |
+| A leftover `application.yaml` | Start-up fails in every environment | [Migrating from YAML](#migrating-from-yaml) |
 | Expecting a change without a restart | Values are read once | A run-time value is [not configuration](#when-a-value-belongs-in-configuration-and-when-not) |
 | Leftover keys after an upgrade | Deleting one loses its behaviour | Follow the message: [Migrating](#migrating-older-configuration) |
 
 ## Testing
 
-Give the application its own environment map, so a test never reads the real one. `APP_ENV=test` also lets `secrets.local.yaml` be read. Point the directory at test files for your own YAML:
+Give the application its own environment map, so a test never reads the real one. `APP_ENV=test` lets `.env` and `.env.local` be read, from the configuration directory. Point the directory at test files for your own values:
 
 <LangTabs>
 <TabItem label="Go">
@@ -911,7 +1098,7 @@ AppOptions options =
 const app = App.declare({
   name: "mail-svc",
   env: memoryEnvironment({ APP_ENV: "test", MAIL_HOST: "smtp.test" }),
-  fs: memoryFileSystem({ "config/application.yaml": "mail:\n  timeout: 1s\n" }),
+  fs: memoryFileSystem({ ".env": "MAIL_TIMEOUT=1s\n" }),
 });
 ```
 
@@ -930,4 +1117,4 @@ let app = AppBuilder::new(AppName::of("mail-svc"))
 </TabItem>
 </LangTabs>
 
-The specifications are [Core](/framework/specs/core/), [Config and code](/framework/specs/config-and-code/) and [Database and Redis](/framework/specs/database-and-redis/).
+The specifications are [Core](/framework/specs/core/), [Config and code](/framework/specs/config-and-code/), [Environment files](/framework/specs/env-files/) and [Database and Redis](/framework/specs/database-and-redis/).

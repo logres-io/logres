@@ -152,7 +152,7 @@ os.Exit(a.Launch(
 | `app/` | Declaration, the one build function, roles, tests through HTTP and deliveries |
 | `<aggregate>/` | Record, events, commands, use cases, repository, receiver, API, pages, admin |
 | `sql/`, `internal/dbq/`, `.fw/schema/` | Checked queries and their generated code (`sqlc`) |
-| `config/` | Settings; `secrets.local.example.yaml` lists the secret keys |
+| `.env`, `.env.example` | `.env` holds the settings for a developer's machine; `.env.example` lists every setting and is written by `config-schema --env`. Secrets go in `.env.local` (git-ignored) |
 | `web/openapi.json` | The API document, compared in a test |
 
 Also: `templ` + Datastar pages, `i18n/en.json`, embedded-PG tests, a GitHub Actions workflow and
@@ -181,7 +181,7 @@ and `seroni-sql-maven-plugin`.
 | `src/main/sql/` | Checked SQL, generated into `src/main/java-generated/` |
 | `src/main/resources/db/migration/` | Flyway-style SQL migrations |
 | `src/test/java/` | `ApplicationTest.java` against embedded PostgreSQL 18 |
-| `config/` | `application.yaml`, `application-local.yaml`, `secrets.local.example.yaml` |
+| `.env`, `.env.example` | The settings for a developer's machine, and the list of every setting (`config-schema --env`). Secrets go in `.env.local` (git-ignored) |
 | `web/openapi.json` | The OpenAPI document, checked by `OpenApiTesting.assertCommitted` |
 
 `Application.java` reads top to bottom, and declares everything before anything starts:
@@ -238,7 +238,7 @@ upgrade, change the version in every URL at once.
 | `src/<plural>/` | Domain, use cases, repository, the timer's receiver, API, admin, pages |
 | `migrations/` | SQL migrations (`V0001__...`) |
 | `test/` | Service, domain, page and SQL tests against PostgreSQL 18 |
-| `config/` | `application.yaml`, `application-local.yaml`, `secrets.local.example.yaml` |
+| `.env`, `.env.example` | The settings for a developer's machine, and the list of every setting (`config-schema --env`). Secrets go in `.env.local` (git-ignored) |
 | `web/openapi.json` | The OpenAPI document, compared in a test |
 
 </TabItem>
@@ -398,7 +398,7 @@ logres init --framework --code work-orders --name "Work Orders" \
 |---|---|
 | The application, its service account and a public login client | the platform, with callback `http://localhost:8092/auth/callback` |
 | A database of the application's own | `logres`'s PostgreSQL (pass `--no-app-db` to use your own) |
-| Every value the service needs | the git-ignored `config/secrets.local.yaml` |
+| Every value the service needs | the git-ignored `.env.local` |
 
 It needs a `logres` newer than 0.37.0.
 
@@ -451,7 +451,7 @@ make sql-check
 </TabItem>
 </LangTabs>
 
-`config/application-local.yaml` switches the platform on for `make run`. `sync` sends the event
+`make run` switches the platform on (`LOGRES_ENABLED=true`; `.env` has it `false`, so builds and tests need no platform). `sync` sends the event
 types and roles, so run it once the platform is up; then give yourself a role on the console.
 
 ## On a platform environment

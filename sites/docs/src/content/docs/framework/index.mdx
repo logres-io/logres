@@ -328,7 +328,7 @@ these, with different values? If yes, it is code: lock stores, secret stores, HT
 limiters and background loops are named and built in code, so the application has the same shape in
 every environment. If it is one setting of the service or of a connection (a database URL, a pool
 size, a drain time), it is configuration, declared with a default and checked at start-up, and every
-value can be overridden by an environment variable. See [Configuration](/framework/core/config/).
+value can be overridden by an environment variable. A developer's machine reads `.env` and `.env.local`; a deployment sets environment variables. See [Configuration](/framework/core/config/).
 
 **Platform or framework.** The platform takes only what must be shared or controlled centrally; the
 rest belongs to the application, and the framework makes it direct to write. The section
@@ -427,7 +427,7 @@ What is left over is a short list of drivers, each confined to the package that 
   push's Redis log).
 - **The AWS SDK**, only in the S3 object store (`s3store`).
 - **ProtonMail's `go-crypto`**, only in the OpenPGP file-signing verifier (`filesign/pgp`).
-- **A YAML parser** for configuration, **`golang.org/x/sync`** for bounded concurrency, and **go-jet** for optional dynamic list queries (static checked SQL uses `sqlc`).
+- **A YAML parser** for the module list (`modules.yaml`), **`golang.org/x/sync`** for bounded concurrency, and **go-jet** for optional dynamic list queries (static checked SQL uses `sqlc`).
 - Build and test tooling: an **embedded PostgreSQL** for tests, `lib/pq` for the SQL generator and
   `golang.org/x/tools` for the framework's static checks.
 

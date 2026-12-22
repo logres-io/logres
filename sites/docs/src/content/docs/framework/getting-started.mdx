@@ -32,7 +32,7 @@ sources:
   - "fw:ts/packages/locks/src/lock-store.ts"
   - "fw:ts/packages/redis/src/index.ts"
   - "fw:go/fw/launch.go, app.go"
-  - "fw:go/config/load.go, sections.go"
+  - "fw:go/config/load.go"
   - "fw:go/database/database.go, migrations.go"
   - "fw:seroni-core/src/main/java/io/logres/seroni/core/App.java, Boot.java, Running.java, StartupException.java"
   - "fw:seroni-data/src/main/java/io/logres/seroni/database/Databases.java"
@@ -150,7 +150,7 @@ when you import it. The core module requires directly:
 | Requirement | For |
 |---|---|
 | pgx v5, go-redis v9 | PostgreSQL and Redis |
-| a YAML library (`go.yaml.in/yaml/v3`), `golang.org/x/sync` | configuration, concurrency helpers |
+| a YAML library (`go.yaml.in/yaml/v3`), `golang.org/x/sync` | the `modules.yaml` reader, concurrency helpers |
 | AWS SDK v2 (S3) | the S3 object store |
 | go-jet | optional dynamic list queries (static [checked SQL](/framework/core/checked-sql/) uses `sqlc`) |
 | ProtonMail go-crypto | OpenPGP [file signing](/framework/core/file-signing/) |
@@ -748,38 +748,30 @@ leaves out the Redis declare and connect calls, the Redis store, and the `redis`
 
 ### The configuration it reads
 
-Go, Java and Rust read `config/application.yaml` from the working directory; TypeScript reads the
-same file and keys. For example, the minimum for a development database, plus the Redis the demo
-needs:
+All four languages read `.env` and `.env.local` from the working directory, when `APP_ENV` is `local` or `test`. For example, the minimum for a development database, plus the Redis the demo needs. The application names its instances in code (`database.Declare(app)` and `redisfw.Declare(app)` declare one called `main` each), and `.env` gives their values:
 
-```yaml title="config/application.yaml"
-database:
-  default: main
-  instances:
-    main:
-      url: jdbc:postgresql://localhost:5432/app
-      username: app
-      pool: { max: 10, min-idle: 1, connect-timeout: 5s }
-      migrate: true
+```sh title=".env"
+DATABASE_INSTANCES_MAIN_URL=jdbc:postgresql://localhost:5432/app
+DATABASE_INSTANCES_MAIN_USERNAME=app
+DATABASE_INSTANCES_MAIN_POOL_MAX=10
+DATABASE_INSTANCES_MAIN_POOL_MIN_IDLE=1
+DATABASE_INSTANCES_MAIN_POOL_CONNECT_TIMEOUT=5s
+DATABASE_INSTANCES_MAIN_MIGRATE=true
 
-redis:
-  default: default
-  instances:
-    default: { url: "redis://localhost:6379/0", timeout: 2s }
+REDIS_INSTANCES_MAIN_URL=redis://localhost:6379/0
+REDIS_INSTANCES_MAIN_TIMEOUT=2s
 ```
 
-All languages use the same JDBC-style URL. `migrate: true` runs your migrations on that instance at
-start-up. The file holds what is the same in every environment, and each deployment overrides the
-rest, so one build runs everywhere:
+All languages use the same JDBC-style URL. `MIGRATE=true` runs your migrations on that instance at start-up. The files hold what a developer's machine needs, and each deployment sets the same names as environment variables, so one build runs everywhere:
 
 | Source | Use it for |
 |---|---|
-| `config/application.yaml` | Values that are the same in every environment. Change the directory with `fw.WithConfigDir` (Go), `AppOptions.builder().configDirectory(...)` (Java), `AppBuilder::config_dir(...)` (Rust) or `configDir` in `App.declare` (TypeScript) |
-| Environment variable named after the path | Per-deployment values, such as `DATABASE_INSTANCES_MAIN_URL` or `REDIS_INSTANCES_DEFAULT_URL` |
-| `DATABASE_INSTANCES_MAIN_PASSWORD` | The password, kept out of the file |
-| `config/secrets.local.yaml` (uncommitted) | The same password, read only when `APP_ENV` is `local` or `test` |
+| Application defaults, in code | Values that are the same in every environment ([Configuration](/framework/core/config/#application-defaults-in-code)) |
+| `.env` | Values for a developer's machine and the tests. Committed; no secrets. Change the directory with `fw.WithConfigDir` (Go), `AppOptions.builder().configDirectory(...)` (Java), `AppBuilder::config_dir(...)` (Rust) or `configDir` in `App.declare` (TypeScript) |
+| `.env.local` (uncommitted) | Secrets such as `DATABASE_INSTANCES_MAIN_PASSWORD`, and your personal overrides |
+| Environment variable named after the path | Per-deployment values, such as `DATABASE_INSTANCES_MAIN_URL` or `REDIS_INSTANCES_MAIN_URL`. They beat every file, and a deployment reads no file at all |
 
-For example, point a deployment at its own database without touching the file:
+For example, point a deployment at its own database without touching a file:
 
 ```sh
 export DATABASE_INSTANCES_MAIN_URL=jdbc:postgresql://db.internal:5432/app
@@ -790,8 +782,8 @@ The full rules and order are on [Configuration](/framework/core/config/).
 
 ## Run it
 
-Start your PostgreSQL and Redis, put the configuration above in `config/application.yaml`, and
-start the application from the directory that holds `config/`. For example, to run the framework's
+Start your PostgreSQL and Redis, put the configuration above in `.env`, and
+start the application from the directory that holds `.env`. For example, to run the framework's
 own demo from a sibling checkout:
 
 <LangTabs>
@@ -821,7 +813,7 @@ The Java demo also prints a `health: up [...]` line with the names of its health
 <TabItem label="TypeScript">
 
 ```sh
-# from your package, next to config/
+# from your package, next to .env
 bun src/main.ts
 ```
 
@@ -857,8 +849,8 @@ shared and tested in all of them):
 ```text
 Application failed to start: 1 problem
   - module 'fc': key 'logres.client-secret': missing required setting;
-    set it in config/application.yaml, config/secrets.local.yaml (local and
-    test only) or as environment variable LOGRES_CLIENT_SECRET
+    set it in .env.local (local and test only) or as environment variable
+    LOGRES_CLIENT_SECRET
 ```
 
 The last line is one line in the real output, wrapped here. Each line names the module that declared the setting, the key and, when it has one, the source the
@@ -866,10 +858,9 @@ value came from. Fix every line, then start again. The ones you will meet first:
 
 | You see | What it means | What to do |
 |---|---|---|
-| `missing required setting; set it in ... or as environment variable ...` | A setting with no default has no value | Set it in the file, or as the environment variable the message names. Secrets belong in the environment or `config/secrets.local.yaml` |
-| `unknown key in section '...'` or `unknown key for ... instance '...'` | A key under a section the framework owns is misspelt or does not exist | Correct the spelling; unknown keys are never ignored, so a typo cannot silently leave a default in place |
-| `missing; several instances are configured (...) so one must be named as the default` | Several database or Redis instances, and no `default:` | Add `default: <name>` to the section |
-| `names instance '...', which is not configured` | `default:` names an instance that is not under `instances` | Correct the name |
+| `missing required setting; set it in ... or as environment variable ...` | A setting with no default has no value | Set it in `.env` or as the environment variable the message names. Secrets belong in the environment or `.env.local` |
+| `unknown setting; the closest declared names are ...` or `not a setting; no setting is declared under ...` | A name in `.env` or `.env.local`, under a component the framework or a module owns (`DATABASE_`, `HTTP_`, `LOGRES_`), is misspelt or does not exist | Correct the spelling; such names are never ignored, so a typo cannot silently leave a default in place |
+| `<file> is no longer read: move its values to .env, ...` | A leftover `application.yaml`, `application-<env>.yaml` or `secrets.local.yaml` | Run `seroni config from-yaml`, then delete the files ([Configuration](/framework/core/config/#migrating-from-yaml)) |
 | `moved to code: ...` | A key that used to be configuration, such as a leftover `locks` section, is now built in code | Remove the key and write what the message names in code (see [Configuration](/framework/core/config/)) |
 | `cannot connect to database instance 'main': ...` | The database is not reachable with the configured URL, user and password | Check `DATABASE_INSTANCES_MAIN_URL`, the password, and that PostgreSQL is running. In Java, a timeout adds the `pool.connect-timeout` and `pool.login-timeout` it waited for |
 | `changed after it was applied (...); applied migrations must never be edited, add a new version` | A migration file was edited after it ran on this database | Put the file back and add the change as a new migration with a higher version |
@@ -941,5 +932,5 @@ Go's `seronivet` and `nilaway` are wired into `make check` by `seroni new`.
 |---|---|
 | [`seroni new`](/framework/new-service/) | A whole service with an aggregate, an API, the platform, tests, CI and the agent skills, ready to run |
 | [Modules and lifecycle](/framework/core/modules-and-lifecycle/), [Configuration](/framework/core/config/) | What you just wrote, explained |
-| `examples/locks-demo` and `examples/orders-demo` | Complete services to read: `locks-demo` has the three lock stores and a `config/application.yaml`; `orders-demo` has an aggregate with lines, three use cases, optimistic locking, checked SQL and a test against PostgreSQL. In the framework repository: Java under `java/examples/`, Go under `go/examples/` or `go/logres/examples/`, TypeScript at `ts/examples/orders-demo`, Rust under `rust/examples/` |
+| `examples/locks-demo` and `examples/orders-demo` | Complete services to read: `locks-demo` has the three lock stores and its `.env`; `orders-demo` has an aggregate with lines, three use cases, optimistic locking, checked SQL and a test against PostgreSQL. In the framework repository: Java under `java/examples/`, Go under `go/examples/` or `go/logres/examples/`, TypeScript at `ts/examples/orders-demo`, Rust under `rust/examples/` |
 | [Your first service on the framework](/start/first-service/), [orders tutorial](/framework/tutorials/orders/) | A use case, a typed operation and a receiver, then the whole path |

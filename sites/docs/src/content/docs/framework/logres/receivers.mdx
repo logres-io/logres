@@ -788,16 +788,14 @@ async fn authorize(
 
 ## Settings
 
-Keys live under `logres.receivers.` and can come from the environment ([Configuration](/framework/core/config/)). Most applications set only the secret. For example:
+Keys live under `logres.receivers.` and can come from `.env` files and the environment ([Configuration](/framework/core/config/)). Most applications set only the secret. For example:
 
-```yaml title="config/application.yaml"
-logres:
-  application: orders
-  receivers:
-    path: /fc
-    dispatch-timeout: 25s
-    # secrets belong in the environment:
-    # LOGRES_RECEIVERS_SIGNING_SECRET
+```sh title=".env"
+LOGRES_APPLICATION=orders
+LOGRES_RECEIVERS_PATH=/fc
+LOGRES_RECEIVERS_DISPATCH_TIMEOUT=25s
+# secrets belong in .env.local or the environment:
+# LOGRES_RECEIVERS_SIGNING_SECRET
 ```
 
 Durations are `30s`, `10m` and so on.
@@ -835,13 +833,9 @@ after the first run is cancelled. If you raise a subscription's `timeoutSeconds`
 
 Dispatch jobs are signed by the service account of the subscription (or its connection), scheduled jobs by the application's. They may be different accounts with different secrets. For example, when they differ:
 
-```yaml title="config/application.yaml"
-logres:
-  receivers:
-    dispatch:
-      signing-secret: ${DISPATCH_SECRET}
-    scheduled-jobs:
-      signing-secret: ${JOBS_SECRET}
+```sh title=".env.local, or the deployment's environment"
+LOGRES_RECEIVERS_DISPATCH_SIGNING_SECRET=...
+LOGRES_RECEIVERS_SCHEDULED_JOBS_SIGNING_SECRET=...
 ```
 
 | Rule | Detail |
@@ -1232,13 +1226,11 @@ When the job tracks completion the outcome is reported to the platform; when it 
 
 An application that uses the module only for its service-account token, the definition sync or the health check (an ingestor, say) registers no handlers. A receiver with no handler answers `404 NOT_FOUND`, the same body as an unknown route, before the signature is looked at, and needs no secret. To remove the routes entirely:
 
-```yaml title="config/application.yaml"
-logres:
-  receivers:
-    enabled: false # or LOGRES_RECEIVERS_ENABLED=false
+```sh title=".env, or the deployment's environment"
+LOGRES_RECEIVERS_ENABLED=false
 ```
 
-| With `enabled: false` | Detail |
+| With `LOGRES_RECEIVERS_ENABLED=false` | Detail |
 |---|---|
 | Routes | **Nothing is mounted**; every method on `/fc/...` is `404`, even if a module registers handlers. |
 | Warning | Start-up logs a WARN naming those handlers, since the platform can then never deliver to them. |

@@ -2567,7 +2567,7 @@
 			"importPath": "seroni.logres.io/go/config",
 			"name": "config",
 			"dir": "go/config",
-			"synopsis": "Package config is the framework's configuration (core contract section 4): settings declared in code with a type, an optional default and whether they are required; values from the declaration's default, config/application.yaml, config/application-{env}.yaml, config/secrets.local.yaml (only when APP_ENV is local or test) and environment variables, in that order; every problem reported at once; and instance sections (core contract section 2) whose keys are declared too, so they are checked when the application is configured.",
+			"synopsis": "Package config is the framework's configuration (core contract section 4, amended by the env-files contract): settings declared in code with a type, an optional default and whether they are required; values from the declaration's default, the application's defaults given in code, .env and .env.local (only when APP_ENV is local or test) and environment variables, in that order; and every problem reported at once.",
 			"symbols": [
 				{
 					"id": "Between",
@@ -2583,7 +2583,11 @@
 				},
 				{
 					"id": "Load",
-					"line": "func Load(src Sources, settings []Declared, sections []Section, rules KeyRules) (*Values, []Problem)"
+					"line": "func Load(src Sources, settings []Declared, rules KeyRules) (*Values, []Problem)"
+				},
+				{
+					"id": "WriteEnvExample",
+					"line": "func WriteEnvExample(w io.Writer, settings []Declared) error"
 				},
 				{
 					"id": "ComponentClaim",
@@ -2624,14 +2628,6 @@
 					"id": "Handle.Setting",
 					"line": "func (h Handle[T]) Setting() Setting[T]",
 					"depth": 1
-				},
-				{
-					"id": "Instance",
-					"line": "type Instance struct"
-				},
-				{
-					"id": "Instances",
-					"line": "type Instances struct"
 				},
 				{
 					"id": "KeyRules",
@@ -2714,10 +2710,6 @@
 					"depth": 1
 				},
 				{
-					"id": "Section",
-					"line": "type Section struct"
-				},
-				{
 					"id": "Setting",
 					"line": "type Setting[T any] struct"
 				},
@@ -2782,11 +2774,6 @@
 					"depth": 1
 				},
 				{
-					"id": "Setting.Get",
-					"line": "func (s Setting[T]) Get(in Instance) T",
-					"depth": 1
-				},
-				{
 					"id": "Setting.Key",
 					"line": "func (s Setting[T]) Key() string",
 					"depth": 1
@@ -2794,11 +2781,6 @@
 				{
 					"id": "Setting.LegacyKeys",
 					"line": "func (s Setting[T]) LegacyKeys() []string",
-					"depth": 1
-				},
-				{
-					"id": "Setting.Lookup",
-					"line": "func (s Setting[T]) Lookup(in Instance) (T, bool)",
 					"depth": 1
 				},
 				{
@@ -2871,11 +2853,6 @@
 					"depth": 1
 				},
 				{
-					"id": "Values.Instances",
-					"line": "func (v *Values) Instances(path string) Instances",
-					"depth": 1
-				},
-				{
 					"id": "Values.LegacyKeyUses",
 					"line": "func (v *Values) LegacyKeyUses() []LegacyKeyUse",
 					"depth": 1
@@ -2883,6 +2860,11 @@
 				{
 					"id": "Values.Statuses",
 					"line": "func (v *Values) Statuses() []SettingStatus",
+					"depth": 1
+				},
+				{
+					"id": "Values.Warnings",
+					"line": "func (v *Values) Warnings() []string",
 					"depth": 1
 				}
 			]
@@ -3026,6 +3008,11 @@
 				{
 					"id": "DeclareOption",
 					"line": "type DeclareOption func(*Declared)"
+				},
+				{
+					"id": "Instances",
+					"line": "func Instances(names ...string) DeclareOption",
+					"depth": 1
 				},
 				{
 					"id": "WithPool",
@@ -5779,11 +5766,6 @@
 					"depth": 1
 				},
 				{
-					"id": "Boot.Instances",
-					"line": "func (b *Boot) Instances(h InstancesHandle) config.Instances",
-					"depth": 1
-				},
-				{
 					"id": "Boot.Logger",
 					"line": "func (b *Boot) Logger(module string) *slog.Logger",
 					"depth": 1
@@ -6233,11 +6215,6 @@
 					"depth": 1
 				},
 				{
-					"id": "Declarer.Instances",
-					"line": "func (d *Declarer) Instances(path, capability string, keys ...config.Decl) InstancesHandle",
-					"depth": 1
-				},
-				{
 					"id": "Declarer.Migrations",
 					"line": "func (d *Declarer) Migrations(files fs.FS)",
 					"depth": 1
@@ -6386,10 +6363,6 @@
 					"depth": 1
 				},
 				{
-					"id": "InstancesHandle",
-					"line": "type InstancesHandle struct"
-				},
-				{
 					"id": "LogFormat",
 					"line": "type LogFormat string"
 				},
@@ -6457,6 +6430,11 @@
 				{
 					"id": "WithConfigDir",
 					"line": "func WithConfigDir(dir string) Option",
+					"depth": 1
+				},
+				{
+					"id": "WithDefaults",
+					"line": "func WithDefaults(defaults map[string]string) Option",
 					"depth": 1
 				},
 				{
@@ -17114,12 +17092,21 @@
 					"depth": 1
 				},
 				{
+					"id": "DeclareOption",
+					"line": "type DeclareOption func(*Declared)"
+				},
+				{
+					"id": "Instances",
+					"line": "func Instances(names ...string) DeclareOption",
+					"depth": 1
+				},
+				{
 					"id": "Declared",
 					"line": "type Declared struct"
 				},
 				{
 					"id": "Declare",
-					"line": "func Declare(app *fw.App) *Declared",
+					"line": "func Declare(app *fw.App, opts ...DeclareOption) *Declared",
 					"depth": 1
 				}
 			]

@@ -325,19 +325,17 @@ as `error.type`, and the log line of the failure, which carries the same trace i
 ## Setting it up
 
 Tracing is part of the core: there is no module to add. The settings live under `tracing` and come
-from configuration files and the environment ([Configuration](/framework/core/config/)). For
+from `.env` files and the environment ([Configuration](/framework/core/config/)). For
 example, send spans to a collector, keeping one trace in five:
 
-```yaml title="config/application.yaml"
-tracing:
-  exporter: otlp
-  otlp:
-    endpoint: http://collector.acme.example:4318
-  sample-ratio: 0.2
-  slow-threshold: 1s
+```sh title=".env"
+TRACING_EXPORTER=otlp
+TRACING_OTLP_ENDPOINT=http://collector.acme.example:4318
+TRACING_SAMPLE_RATIO=0.2
+TRACING_SLOW_THRESHOLD=1s
 ```
 
-```sh title="Environment, which wins over the file"
+```sh title=".env.local, or the environment, which wins over the files"
 TRACING_OTLP_HEADERS="X-Collector-Key=k1"   # a secret: never in a committed file
 ```
 
@@ -561,11 +559,10 @@ flags.TracingCapture // key "tracing-capture", a BOOL, off, operators only
 A trace times the steps of one request. To see where the whole process spends CPU or memory, the HTTP
 server can serve Go's runtime profiles. For example:
 
-```yaml title="config/application.yaml"
-http:
-  profiling:
-    enabled: true
-    # bearer-token is a secret: HTTP_PROFILING_BEARER_TOKEN in the environment
+```sh title=".env"
+HTTP_PROFILING_ENABLED=true
+# the bearer token is a secret: set HTTP_PROFILING_BEARER_TOKEN
+# in .env.local or the environment
 ```
 
 ```sh

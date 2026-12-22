@@ -498,11 +498,10 @@ boot.health().add("mail", Criticality::Informational, || async {
 
 Make a check critical only when the replica cannot serve requests without that dependency, such as the database every request uses. Make it informational when requests still work without it. The framework's `flowcatalyst` and `outbox` checks are informational, since the platform is not on the request path, <Why title="Why not critical">A platform outage must not take every replica out of rotation at once. A critical check on a dependency you can live without turns its outage into yours.</Why> Configuration overrides a module's choice by name, per deployment:
 
-```yaml title="config/application.yaml"
-app:
-  health:
-    critical: [flowcatalyst]          # the platform decides readiness again
-    informational: ["database:reporting"]
+```sh title=".env, or the deployment's environment"
+# the platform decides readiness again
+APP_HEALTH_CRITICAL=flowcatalyst
+APP_HEALTH_INFORMATIONAL=database:reporting
 ```
 
 | Rule | Detail |
@@ -735,7 +734,7 @@ try (Running<Locks> app = LocksDemo.start(opts)) {
 ```ts title="packages/core/test/core.test.ts"
 const app = App.declare({
   name: "demo",
-  fs: memoryFileSystem({ "config/application.yaml": "svc:\n  port: 9090\n" }),
+  fs: memoryFileSystem({ ".env": "SVC_PORT=9090\n" }),
   env: memoryEnvironment({}),
   clock: new FakeClock(1_760_000_000_000),
 });
