@@ -248,6 +248,30 @@ type Repository struct{ pool *pgxpool.Pool }
 // NewRepository wires a repo.
 func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
+const maxUserAgentLen = 1000
+
+// storable is s as a text column takes it: valid UTF-8 without NUL, at most
+// limit characters. An attempt is made of what a caller sent, and the sign-in
+// backoff counts the rows: one that could not be stored would let failures go
+// uncounted.
+func storable(s string, limit int) string {
+	s = strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "\uFFFD")
+	for i := range s {
+		if limit == 0 {
+			return s[:i]
+		}
+		limit--
+	}
+	return s
+}
+
+func storablePtr(s *string, limit int) *string {
+	if s == nil {
+		return nil
+	}
+	return new(storable(*s, limit))
+}
+
 // Record persists a single attempt. Called by the auth subdomain on every login.
 func (r *Repository) Record(ctx context.Context, a *LoginAttempt) error {
 	var oauthClientID, redirectURI *string
@@ -259,7 +283,11 @@ func (r *Repository) Record(ctx context.Context, a *LoginAttempt) error {
 	}
 	var idpClaims []byte
 	if len(a.IdPClaims) > 0 {
-		b, err := json.Marshal(a.IdPClaims)
+		claims := make(map[string]string, len(a.IdPClaims))
+		for k, v := range a.IdPClaims {
+			claims[k] = storable(v, maxIdPClaimLen)
+		}
+		b, err := json.Marshal(claims)
 		if err != nil {
 			return fmt.Errorf("marshal idp claims: %w", err)
 		}
@@ -271,9 +299,9 @@ func (r *Repository) Record(ctx context.Context, a *LoginAttempt) error {
 		      ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri,
 		      requested_identifier, idp_claims)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)`,
-		a.ID, string(a.AttemptType), string(a.Outcome), a.FailureReason,
-		a.Identifier, a.PrincipalID, a.IPAddress, a.UserAgent, a.AttemptedAt,
-		oauthClientID, redirectURI, a.RequestedIdentifier, idpClaims)
+		a.ID, string(a.AttemptType), string(a.Outcome), storablePtr(a.FailureReason, 100),
+		storablePtr(a.Identifier, 255), a.PrincipalID, storablePtr(a.IPAddress, 45), storablePtr(a.UserAgent, maxUserAgentLen), a.AttemptedAt,
+		storablePtr(oauthClientID, maxOAuthClientIDLen), storablePtr(redirectURI, maxRedirectURILen), storablePtr(a.RequestedIdentifier, 320), idpClaims)
 	return err
 }
 

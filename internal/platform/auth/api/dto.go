@@ -403,17 +403,19 @@ func (r UpdateAuthConfigRequest) toCommand(id string) operations.UpdateAuthConfi
 
 // AuthConfigResponse mirrors auth.ClientAuthConfig.
 type AuthConfigResponse struct {
-	ID                  string          `json:"id"`
-	EmailDomain         string          `json:"emailDomain"`
-	ConfigType          string          `json:"configType"`
-	PrimaryClientID     *string         `json:"primaryClientId,omitempty"`
-	AdditionalClientIDs []string        `json:"additionalClientIds"`
-	GrantedClientIDs    []string        `json:"grantedClientIds"`
-	AuthProvider        string          `json:"authProvider"`
-	OIDCIssuerURL       *string         `json:"oidcIssuerUrl,omitempty"`
-	OIDCClientID        *string         `json:"oidcClientId,omitempty"`
-	OIDCMultiTenant     bool            `json:"oidcMultiTenant"`
-	OIDCIssuerPattern   *string         `json:"oidcIssuerPattern,omitempty"`
+	ID                  string   `json:"id"`
+	EmailDomain         string   `json:"emailDomain"`
+	ConfigType          string   `json:"configType"`
+	PrimaryClientID     *string  `json:"primaryClientId,omitempty"`
+	AdditionalClientIDs []string `json:"additionalClientIds"`
+	GrantedClientIDs    []string `json:"grantedClientIds"`
+	AuthProvider        string   `json:"authProvider"`
+	OIDCIssuerURL       *string  `json:"oidcIssuerUrl,omitempty"`
+	OIDCClientID        *string  `json:"oidcClientId,omitempty"`
+	OIDCMultiTenant     bool     `json:"oidcMultiTenant"`
+	OIDCIssuerPattern   *string  `json:"oidcIssuerPattern,omitempty"`
+	// Never filled: a stored secret is not read back, not even encrypted. The
+	// field stays for clients built against it.
 	OIDCClientSecretRef *string         `json:"oidcClientSecretRef,omitempty"`
 	CreatedAt           httpcompat.Time `json:"createdAt"`
 	UpdatedAt           httpcompat.Time `json:"updatedAt"`
@@ -440,7 +442,6 @@ func authConfigFromEntity(c *auth.ClientAuthConfig) AuthConfigResponse {
 		OIDCClientID:        c.OIDCClientID,
 		OIDCMultiTenant:     c.OIDCMultiTenant,
 		OIDCIssuerPattern:   c.OIDCIssuerPattern,
-		OIDCClientSecretRef: c.OIDCClientSecretRef,
 		CreatedAt:           jsontime.New(c.CreatedAt),
 		UpdatedAt:           jsontime.New(c.UpdatedAt),
 	}

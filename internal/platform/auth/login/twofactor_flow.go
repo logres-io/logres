@@ -722,5 +722,7 @@ func recordLoginAttempt(ctx context.Context, repo *loginattempt.Repository, outc
 	if cc := loginattempt.ClientContextFrom(ctx); cc.OAuthClientID != "" || cc.RedirectURI != "" {
 		a.SetClientContext(cc.OAuthClientID, cc.RedirectURI)
 	}
-	_ = repo.Record(ctx, a)
+	if err := repo.Record(ctx, a); err != nil {
+		slog.WarnContext(ctx, "login attempt not recorded; the sign-in backoff does not count it", "outcome", string(outcome), "err", err)
+	}
 }

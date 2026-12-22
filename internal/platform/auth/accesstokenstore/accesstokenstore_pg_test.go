@@ -4,6 +4,7 @@ package accesstokenstore
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -105,4 +106,64 @@ func TestCreateLookupRevokeAndFamilyCascade(t *testing.T) {
 	require.GreaterOrEqual(t, swept, int64(1))
 	_, err = s.Lookup(ctx, fam2)
 	require.NoError(t, err)
+}
+
+// Ending a principal's tokens ends every one of them, whatever client or family
+// it came from, on this replica and on the others, and nobody else's.
+func TestRevokeByPrincipalEndsOnlyThatPrincipalsTokensOnEveryReplica(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	pool := testpg.Pool(t)
+	s := NewWithCache(pool, authcache.New(time.Minute, nil))
+	replicaCache := authcache.New(time.Minute, nil)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		replicaCache.Run(ctx, pool)
+	}()
+	defer func() { cancel(); <-done }()
+	select {
+	case <-replicaCache.Listening():
+	case <-time.After(30 * time.Second):
+		t.Fatal("timed out waiting for the replica's LISTEN")
+	}
+	replica := NewWithCache(pool, replicaCache)
+
+	gone, other := newPrincipal(t), newPrincipal(t)
+	mint := func(pid, client, family string) string {
+		raw, _, err := s.Create(ctx, CreateParams{PrincipalID: pid, OAuthClientID: client, TokenFamily: family, TTL: time.Hour})
+		require.NoError(t, err)
+		return raw
+	}
+	revoked := []string{mint(gone, "fcdev-cli", "fam_rbp_1"), mint(gone, "fcdev-cli", "fam_rbp_2"), mint(gone, "", "")}
+	kept := mint(other, "fcdev-cli", "fam_rbp_3")
+	for _, store := range []*Store{s, replica} { // both caches hold every token
+		for _, raw := range append([]string{kept}, revoked...) {
+			_, err := store.Lookup(ctx, raw)
+			require.NoError(t, err)
+		}
+	}
+
+	// No principal named: nothing is revoked, rather than everything.
+	n, err := s.RevokeByPrincipal(ctx, "")
+	require.NoError(t, err)
+	require.Zero(t, n)
+
+	n, err = s.RevokeByPrincipal(ctx, gone)
+	require.NoError(t, err)
+	require.EqualValues(t, len(revoked), n)
+	for _, raw := range revoked {
+		_, err := s.Lookup(ctx, raw)
+		require.ErrorIs(t, err, ErrNotFound, "here, at once")
+		_, err = New(pool).Lookup(ctx, raw)
+		require.ErrorIs(t, err, ErrNotFound, "in the database")
+		require.Eventually(t, func() bool {
+			_, err := replica.Lookup(ctx, raw)
+			return errors.Is(err, ErrNotFound)
+		}, 20*time.Second, 20*time.Millisecond, "on a replica that had it cached")
+	}
+	for _, store := range []*Store{s, replica, New(pool)} {
+		got, err := store.Lookup(ctx, kept)
+		require.NoError(t, err, "another principal's token is untouched")
+		require.Equal(t, other, got.PrincipalID)
+	}
 }

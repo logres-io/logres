@@ -366,11 +366,13 @@ func intersect(a, allowed []string) []string {
 
 func userAgentLabel(r *http.Request) *string {
 	ua := strings.TrimSpace(r.UserAgent())
-	if ua == "" {
-		return nil
-	}
 	if len(ua) > 250 {
 		ua = ua[:250]
+	}
+	// The column takes valid UTF-8 only; the cut may have split a character.
+	ua = strings.ToValidUTF8(ua, "")
+	if ua == "" {
+		return nil
 	}
 	return &ua
 }

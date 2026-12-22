@@ -36,6 +36,7 @@ import (
 )
 
 type forceChangeRig struct {
+	cfg        Config
 	router     http.Handler
 	principals *principal.Repository
 	mfaSvc     *mfa.Service
@@ -67,17 +68,19 @@ func newForceChangeRig(t *testing.T) *forceChangeRig {
 	encSvc, err := encryption.New(rawKey)
 	require.NoError(t, err)
 	mfaSvc := mfa.NewService(mfaRepo, encSvc, email.LogService{}, mfa.DefaultConfig())
-	ep := New(Config{
+	cfg := Config{
 		Principals:        principals,
 		IdentityProviders: idps,
 		Mappings:          mappings,
 		Provider:          authProv,
 		MFA:               mfaSvc,
 		MFATokens:         tokIssuer,
-	})
+	}
+	ep := New(cfg)
 	r := chi.NewRouter()
 	ep.RegisterPublicRoutes(r)
 	return &forceChangeRig{
+		cfg:        cfg,
 		router:     r,
 		principals: principals,
 		mfaSvc:     mfaSvc,

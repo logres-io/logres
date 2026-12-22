@@ -45,7 +45,7 @@ func (r *Repository) FindByID(ctx context.Context, id string) (*EmailDomainMappi
 
 // FindByEmailDomain loads by the unique email domain.
 func (r *Repository) FindByEmailDomain(ctx context.Context, domain string) (*EmailDomainMapping, error) {
-	res, err := r.q.EmailDomainMappingFindByDomain(ctx, domain)
+	res, err := r.q.EmailDomainMappingFindByDomain(ctx, strings.ToLower(domain))
 	row, err := repocommon.One(res, err, "edm repo")
 	if row == nil || err != nil {
 		return nil, err
