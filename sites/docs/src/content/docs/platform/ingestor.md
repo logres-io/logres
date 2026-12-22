@@ -264,6 +264,7 @@ also needs `platform:function-runner`, and the platform routes `jvm` deliveries 
 | `FLOWCATALYST_CLIENT_ID`, `FLOWCATALYST_CLIENT_SECRET` | required | The runtime's service account |
 | `INGEST_RUNTIME_ID` | `runtime-<hostname>` | This runtime's name; never shared by two live processes |
 | `INGEST_POLL_INTERVAL` | `PT1M` | Poll and report cadence |
+| `INGEST_TRUSTED_PROXIES` | none | Proxies in front of `/ingest/` (CIDR prefixes). Set it behind a load balancer: failed logins are counted per caller address, and without it every caller has the load balancer's |
 | `INGEST_CAMEL_ROUTES_ENABLED` | `false` | Run `camel-route` ingestions |
 | `INGEST_KAMELETS_REQUIRED_PERMISSION` | unset | Optional default platform permission required to author `kamelet-*` ingestions |
 | `INGEST_EXTENSIONS_DIR`, `INGEST_EXTENSIONS_MANIFEST` | unset | Extension jars and/or standalone `*.kamelet.yaml` source Kamelets |

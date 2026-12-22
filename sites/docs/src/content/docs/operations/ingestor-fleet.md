@@ -70,6 +70,7 @@ key can be overridden by an environment variable named after its path. The ones 
 | `FLOWCATALYST_CLIENT_ID`, `FLOWCATALYST_CLIENT_SECRET` | | The service account's credentials. Required |
 | `INGEST_RUNTIME_ID` | `runtime-<hostname>` | Unique per running process. A second live process with the same id is refused (`409 RUNTIME_ID_IN_USE`). The id also belongs to the service account that first registered it: see below |
 | `INGEST_POLL_INTERVAL` | `PT1M` | How often the runtime polls and reports |
+| `INGEST_TRUSTED_PROXIES` | none | The load balancer's address ranges, so that one caller's failed logins do not hold up the others |
 | `INGEST_INGESTION_ENABLED`, `INGEST_FUNCTIONS_ENABLED` | `true`, `true` | The two roles; see below |
 | `INGEST_FUNCTIONS_POOL` | `default` | The function pool this process serves |
 | `INGEST_EXTENSIONS_DIR`, `INGEST_EXTENSIONS_MANIFEST` | image: `/opt/ingestor/extensions`; unset | Extension jars and/or standalone `*.kamelet.yaml` source Kamelets; see below |

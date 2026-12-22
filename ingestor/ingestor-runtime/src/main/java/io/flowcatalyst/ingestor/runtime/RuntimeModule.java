@@ -155,6 +155,20 @@ public final class RuntimeModule {
           .describedAs(
               "The port of the functions' public entry: requests on it are routed by Host and path prefix to the pool's public routes (claimed domains), and nothing else is served there. 0 turns it off. Keep the main port, which serves /fn/, private.");
 
+  /** The proxies whose X-Forwarded-For the ingest endpoint believes. */
+  public static final Setting<List<String>> TRUSTED_PROXIES =
+      Setting.stringList("ingest.trusted-proxies")
+          .withDefault(List.of())
+          .describedAs(
+              "CIDR prefixes of the proxies in front of /ingest/: the address whose failed logins are counted follows X-Forwarded-For back through them. Empty: the connection's peer, so behind a load balancer one caller's failures hold up every caller of that ingestion.");
+
+  /** How long a payload waits for its detached signature. */
+  public static final Setting<Duration> SIGNATURE_WAIT =
+      Setting.duration("ingest.signature-wait")
+          .withDefault(IngestionRoute.DEFAULT_SIGNATURE_WAIT)
+          .describedAs(
+              "How long an SFTP, S3 or local file with no detached signature file yet is left in place before it is rejected; 0s rejects it at once.");
+
   /** The proxies whose X-Forwarded-For the public entry believes. */
   public static final Setting<List<String>> FUNCTIONS_TRUSTED_PROXIES =
       Setting.stringList("ingest.functions-trusted-proxies")
@@ -250,6 +264,15 @@ public final class RuntimeModule {
     return id.length() > 100 ? id.substring(0, 100) : id;
   }
 
+  /** The proxies {@code setting} names; an entry that is not an address or prefix fails start-up. */
+  static TrustedProxies trustedProxies(Config config, Setting<List<String>> setting) {
+    try {
+      return TrustedProxies.parse(config.get(setting));
+    } catch (IllegalArgumentException e) {
+      throw new IllegalStateException(setting.key() + ": " + e.getMessage(), e);
+    }
+  }
+
   /**
    * Declares all {@code ingest.*} settings on {@code app}.
    *
@@ -263,6 +286,8 @@ public final class RuntimeModule {
     Declarer d = app.module(ID);
     d.declare(RUNTIME_ID);
     d.declare(POLL_INTERVAL);
+    d.declare(TRUSTED_PROXIES);
+    d.declare(SIGNATURE_WAIT);
     d.declare(AWS_ENDPOINT);
     d.declare(ADVERTISED_URL);
     d.declare(EXTENSIONS_DIR);
@@ -385,12 +410,7 @@ public final class RuntimeModule {
       throw new IllegalStateException(
           "ingest.functions-public-port must be between 0 and 65535, was " + publicPort);
     }
-    TrustedProxies trustedProxies;
-    try {
-      trustedProxies = TrustedProxies.parse(config.get(FUNCTIONS_TRUSTED_PROXIES));
-    } catch (IllegalArgumentException e) {
-      throw new IllegalStateException("ingest.functions-trusted-proxies: " + e.getMessage(), e);
-    }
+    TrustedProxies trustedProxies = trustedProxies(config, FUNCTIONS_TRUSTED_PROXIES);
     ServiceClient control =
         clients.register(
             ServiceOptions.builder(FUNCTIONS_CLIENT, config.get(FlowCatalyst.BASE_URL))
@@ -522,6 +542,8 @@ public final class RuntimeModule {
     ExchangeCounters counters = new ExchangeCounters(boot.clock());
     SourceHealth health = new SourceHealth();
 
+    TrustedProxies ingestProxies = trustedProxies(config, TRUSTED_PROXIES);
+    Duration signatureWait = config.get(SIGNATURE_WAIT);
     DefaultCamelContext camel = new DefaultCamelContext();
     Kamelets.configureBeforeStart(camel, extensions);
     // A route stopped is given this long to finish its exchange in flight, then cut off; a
@@ -535,7 +557,9 @@ public final class RuntimeModule {
     Reconciler reconciler =
         new Reconciler(
             camel,
-            ingestion -> new IngestionRoute(ingestion, endpoints, sink, counters, health, traces, Pacing.system(), platformApi),
+            ingestion ->
+                new IngestionRoute(ingestion, endpoints, sink, counters, health, traces, Pacing.system(), platformApi)
+                    .signatureWaiting(signatureWait),
             health,
             secrets::forget);
     TestRunner testRunner =
@@ -557,7 +581,7 @@ public final class RuntimeModule {
 
     PlatformTokens tokens = platformTokens(boot);
     HttpIngest http =
-        new HttpIngest(reconciler, secrets, limiter, template, tokens, boot.monotonicClock());
+        new HttpIngest(reconciler, secrets, limiter, template, tokens, boot.monotonicClock()).trusting(ingestProxies);
     Routes own = routes.forModule(ID);
     own.post(HttpIngest.PATTERN, http::handle);
     own.post(HttpIngest.PATTERN_WITH_APPLICATION, http::handleWithApplication);

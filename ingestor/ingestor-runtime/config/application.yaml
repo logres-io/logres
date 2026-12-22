@@ -16,6 +16,11 @@ http:
 ingest:
   # runtime-id: defaults to runtime-<hostname>
   poll-interval: 1m
+  # How long a file with no detached signature file yet is left in place before it is rejected.
+  signature-wait: 15m
+  # The proxies in front of /ingest/ (CIDR prefixes). Behind a load balancer, name its addresses: failed logins
+  # are counted per caller, and without this every caller looks like the load balancer.
+  # trusted-proxies: [10.0.0.0/8]
   # extensions-dir: /opt/ingestor/extensions
   camel-routes-enabled: false
   # Only for a local stand-in for AWS, or an S3-compatible store. Leave unset for AWS itself.

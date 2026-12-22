@@ -110,7 +110,8 @@ HTTP ingestions are posted to the runtime: `POST /ingest/{client}/{code}` (the c
 platform id), or `POST /ingest/{application}/{client}/{code}` when two applications have an ingestion of the
 same code for the client (the short form answers `409` then). Failed logins are limited: an address that fails
 20 times in a minute against one ingestion is answered `429` (with `Retry-After`) without its credentials being
-checked until its wait is over; other addresses and other ingestions are not held up.
+checked until its wait is over; other addresses and other ingestions are not held up. Behind a load balancer set
+`INGEST_TRUSTED_PROXIES`, or every caller has the load balancer's address.
 
 The listener checks, in order: the login (bearer, basic or a FlowCatalyst token), the ingestion's `rateLimit`, the
 source's `accept` (`415` for a media type it does not take; `400` for an empty body, or one that is not the JSON,
@@ -233,7 +234,8 @@ Every value is a key in `config/application.yaml` and an environment variable na
 | `INGEST_RUNTIME_ID` | `ingest.runtime-id` | `runtime-<hostname>` | names this runtime; two running runtimes must never share one. `[A-Za-z0-9._:-]`, at most 100. A second live process under the same id is refused by the platform (`409 RUNTIME_ID_IN_USE`): it renews no lease, logs an ERROR every round, fails readiness, and keeps polling until the other is gone |
 | `INGEST_EXTENSIONS_DIR` | `ingest.extensions-dir` | unset | a directory of extension jars and/or standalone `*.kamelet.yaml` source Kamelets, loaded at start in addition to those on the class path |
 | `INGEST_EXTENSIONS_MANIFEST` | `ingest.extensions-manifest` | unset | `s3://<bucket>/<key>` of a manifest pinning extension jars and/or `*.kamelet.yaml` files (same bucket, SHA-256 checked) to load at start; exclusive with files in `INGEST_EXTENSIONS_DIR`. See [docs/extensions.md](docs/extensions.md) and [docs/kamelets.md](docs/kamelets.md) |
-| `INGEST_SIGNATURE_WAIT` | (environment only) | `PT15M` | how long an SFTP, S3 or local file with no detached signature file yet is left in place before it is rejected (ISO-8601; `PT0S` rejects at once). See "Detached signature files" |
+| `INGEST_TRUSTED_PROXIES` | `ingest.trusted-proxies` | empty | comma-separated CIDR prefixes (or addresses) of the proxies in front of `/ingest/`: the address whose failed logins are counted follows `X-Forwarded-For` back through them. Empty: the connection's peer, so behind a load balancer one caller's failures hold up every caller of that ingestion (the runtime warns once). An entry that is not an address or prefix fails start-up |
+| `INGEST_SIGNATURE_WAIT` | `ingest.signature-wait` | `PT15M` | how long an SFTP, S3 or local file with no detached signature file yet is left in place before it is rejected (`15m` or ISO-8601; `0s` rejects at once; a value that is no duration fails start-up). See "Detached signature files" |
 | `INGEST_CAMEL_ROUTES_ENABLED` | `ingest.camel-routes-enabled` | `false` | report and run the `camel-route` kind |
 | `INGEST_KAMELETS_REQUIRED_PERMISSION` | `ingest.kamelets-required-permission` | unset | optional default platform permission required to create or change Kamelet source ingestions (unset: same RBAC as Java extensions; individual Kamelets can override via `flowcatalyst.io/required-permission`) |
 | `INGEST_POLL_INTERVAL` | `ingest.poll-interval` | `PT1M` | how often to poll and report. The platform's lease is 3 minutes |

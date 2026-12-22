@@ -12,6 +12,7 @@ import io.flowcatalyst.ingestor.contract.RateLimit;
 import io.flowcatalyst.ingestor.contract.SecretRef;
 import io.flowcatalyst.ingestor.contract.Source;
 import io.flowcatalyst.ingestor.contract.Split;
+import io.flowcatalyst.ingestor.functions.http.TrustedProxies;
 import io.logres.seroni.auth.PlatformTokens;
 import io.logres.seroni.auth.TestOidcProvider;
 import io.logres.seroni.http.Routes;
@@ -93,7 +94,8 @@ class HttpIngestTest {
         new Reconciler(camel, i -> new IngestionRoute(i, new CamelSourceEndpoints(SourceHarness.secrets(Map.of()), new MemoryState(), null), sink, counters));
     Secrets secrets = SourceHarness.secrets(Map.of("token", "s3cret", "password", "pw"));
     Routes routes = new Routes();
-    HttpIngest ingest = new HttpIngest(reconciler, secrets, HttpIngest.limiter(nanos::get), producer, PlatformTokens.createAllowingPlainHttp(platform.issuer(), Duration.ofSeconds(5), InstantSource.system()));
+    HttpIngest ingest = new HttpIngest(reconciler, secrets, HttpIngest.limiter(nanos::get), producer, PlatformTokens.createAllowingPlainHttp(platform.issuer(), Duration.ofSeconds(5), InstantSource.system()))
+        .trusting(TrustedProxies.parse(List.of("10.0.0.0/8")));
     routes.post(HttpIngest.PATTERN, ingest::handle);
     routes.post(HttpIngest.PATTERN_WITH_APPLICATION, ingest::handleWithApplication);
     http = TestClient.of(routes);
@@ -210,6 +212,36 @@ class HttpIngestTest {
     // Waiting, even with the right credentials; another ingestion is not held up.
     assertThat(post("orders", "Bearer s3cret").status()).isEqualTo(429);
     assertThat(post("stock", "Bearer s3cret").status()).isEqualTo(202);
+  }
+
+  private int from(String peer, String forwarded, String credentials) {
+    return http.post("/ingest/acme/orders")
+        .remoteAddress(peer)
+        .header("X-Forwarded-For", forwarded)
+        .header("Authorization", credentials)
+        .body("[{\"id\":1}]")
+        .send()
+        .status();
+  }
+
+  @Test
+  void behindATrustedProxyOneCallersFailedLoginsDoNotHoldUpTheOthers() {
+    for (int i = 0; i <= HttpIngest.AUTH_FAILURES.burst(); i++) {
+      // The entries to the left are the caller's own words: changing them does not make it someone else.
+      from("10.0.0.5", "198.51.100." + i + ", 203.0.113.9", "Bearer wrong");
+    }
+    assertThat(from("10.0.0.5", "203.0.113.9", "Bearer s3cret")).isEqualTo(429);
+    assertThat(from("10.0.0.6", "203.0.113.9", "Bearer s3cret")).as("through another proxy").isEqualTo(429);
+    assertThat(from("10.0.0.5", "203.0.113.10", "Bearer s3cret")).isEqualTo(202);
+  }
+
+  @Test
+  void aCallerThatIsNoProxyCannotSayItIsSomeoneElse() {
+    for (int i = 0; i <= HttpIngest.AUTH_FAILURES.burst(); i++) {
+      from("203.0.113.9", "198.51.100." + i, "Bearer wrong");
+    }
+    assertThat(from("203.0.113.9", "198.51.100.200", "Bearer s3cret")).isEqualTo(429);
+    assertThat(from("203.0.113.10", "203.0.113.9", "Bearer s3cret")).isEqualTo(202);
   }
 
   @Test

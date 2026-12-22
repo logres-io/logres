@@ -6,6 +6,7 @@ import io.flowcatalyst.ingestor.contract.RateLimit;
 import io.flowcatalyst.ingestor.contract.SecretRef;
 import io.flowcatalyst.ingestor.contract.Source;
 import io.flowcatalyst.ingestor.extension.FailureLog;
+import io.flowcatalyst.ingestor.functions.http.TrustedProxies;
 import io.flowcatalyst.ingestor.contract.Split;
 import io.logres.seroni.auth.PlatformTokens;
 import io.logres.seroni.auth.Principal;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.xml.XMLConstants;
@@ -123,6 +125,8 @@ final class HttpIngest {
   private final MonotonicClock clock;
   private final Map<String, Long> blockedUntil = new ConcurrentHashMap<>();
   private final FailureLog failures;
+  private final AtomicBoolean warnedOfProxy = new AtomicBoolean();
+  private TrustedProxies proxies = TrustedProxies.NONE;
 
   HttpIngest(Reconciler reconciler, Secrets secrets, RateLimiter limiter, ProducerTemplate producer, PlatformTokens tokens) {
     this(reconciler, secrets, limiter, producer, tokens, System::nanoTime);
@@ -148,6 +152,32 @@ final class HttpIngest {
     this.limiter = limiter;
     this.producer = producer;
     this.clock = clock;
+  }
+
+  /** Sets the proxies whose {@code X-Forwarded-For} says who the caller is ({@code ingest.trusted-proxies}). */
+  HttpIngest trusting(TrustedProxies trusted) {
+    this.proxies = trusted;
+    return this;
+  }
+
+  /** The address failed logins are counted against: the caller's, as the trusted proxies saw it, else the connection's peer. */
+  private String address(Request request) {
+    String peer = request.remoteAddress();
+    if (peer == null) {
+      return "?";
+    }
+    List<String> forwarded = request.headers("X-Forwarded-For");
+    if (forwarded.isEmpty()) {
+      return peer;
+    }
+    if (!proxies.trusts(peer) && warnedOfProxy.compareAndSet(false, true)) {
+      LOG.warn(
+          "a request from {} carried X-Forwarded-For, but {} does not name that address: failed logins are counted against it."
+              + " If it is a load balancer, one caller's failures hold up every caller; name it in the setting",
+          peer,
+          RuntimeModule.TRUSTED_PROXIES.key());
+    }
+    return proxies.clientAddress(peer, forwarded);
   }
 
   /**
@@ -187,7 +217,7 @@ final class HttpIngest {
       return HttpErrors.notFound("no such ingestion");
     }
     Ingestion ingestion = found.getFirst();
-    String caller = ingestion.id() + "|" + (request.remoteAddress() == null ? "?" : request.remoteAddress());
+    String caller = ingestion.id() + "|" + address(request);
     Response blocked = blocked(caller);
     if (blocked != null) {
       return blocked;

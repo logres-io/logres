@@ -527,15 +527,6 @@ class SignatureVerificationTest {
     assertThat(batches).isEmpty();
   }
 
-  @Test
-  void theSignatureWaitIsReadAsAnIsoDurationAndAnythingElseIsTheDefault() {
-    assertThat(IngestionRoute.signatureWait("PT2M")).isEqualTo(Duration.ofMinutes(2));
-    assertThat(IngestionRoute.signatureWait("PT0S")).isZero();
-    assertThat(IngestionRoute.signatureWait(null)).isEqualTo(IngestionRoute.DEFAULT_SIGNATURE_WAIT);
-    assertThat(IngestionRoute.signatureWait("15")).isEqualTo(IngestionRoute.DEFAULT_SIGNATURE_WAIT);
-    assertThat(IngestionRoute.signatureWait("-PT1M")).isEqualTo(IngestionRoute.DEFAULT_SIGNATURE_WAIT);
-  }
-
   /** The signature file is moved by the runtime once the source has moved its payload. */
   @Test
   void aSignatureFileFollowsItsPayloadOnlyOnceThePayloadHasMoved() throws Exception {

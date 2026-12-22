@@ -28,7 +28,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -123,13 +122,7 @@ final class IngestionRoute extends RouteBuilder {
   /** Maximum detached signature envelope/sidecar size buffered in memory (512 KiB). */
   static final int MAX_SIGNATURE_BYTES = 512 * 1024;
 
-  /**
-   * The environment variable saying how long a file or object is left in place for its detached
-   * signature file to arrive, as an ISO-8601 duration; {@code PT0S} rejects it at once.
-   */
-  static final String SIGNATURE_WAIT = "INGEST_SIGNATURE_WAIT";
-
-  /** How long that is when {@link #SIGNATURE_WAIT} is not set. */
+  /** How long a file or object is left in place for its detached signature file to arrive, unless set otherwise. */
   static final Duration DEFAULT_SIGNATURE_WAIT = Duration.ofMinutes(15);
 
   /** How long a payload not seen again is remembered past its wait. */
@@ -253,7 +246,7 @@ final class IngestionRoute extends RouteBuilder {
   private @Nullable ReportingPollStrategy polls;
   /** When an SQS message received again and again was last reported to the platform. */
   private volatile Instant receivesReported = Instant.MIN;
-  private Duration signatureWait = signatureWait(System.getenv(SIGNATURE_WAIT));
+  private Duration signatureWait = DEFAULT_SIGNATURE_WAIT;
   /** When each payload still waiting for its detached signature was first found without one. */
   private final Map<String, Instant> awaited = new ConcurrentHashMap<>();
 
@@ -313,24 +306,7 @@ final class IngestionRoute extends RouteBuilder {
     this.signatureVerifier = signatureVerifier;
   }
 
-  /** The wait a value of {@link #SIGNATURE_WAIT} asks for: the default when unset or unreadable. */
-  static Duration signatureWait(@Nullable String value) {
-    if (value == null || value.isBlank()) {
-      return DEFAULT_SIGNATURE_WAIT;
-    }
-    try {
-      Duration wait = Duration.parse(value.strip());
-      if (!wait.isNegative()) {
-        return wait;
-      }
-    } catch (DateTimeParseException e) {
-      // Said below.
-    }
-    LOG.warn("{} is not an ISO-8601 duration such as PT15M; {} is used", SIGNATURE_WAIT, DEFAULT_SIGNATURE_WAIT);
-    return DEFAULT_SIGNATURE_WAIT;
-  }
-
-  /** Sets the wait for a detached signature file, in place of the environment's. */
+  /** Sets the wait for a detached signature file ({@code ingest.signature-wait}). */
   IngestionRoute signatureWaiting(Duration wait) {
     this.signatureWait = wait;
     return this;
@@ -549,7 +525,7 @@ final class IngestionRoute extends RouteBuilder {
   /**
    * The detached signature beside the payload, or null when the source has no such files. One that
    * is missing or empty is waited for: the payload is left in place until it has been without one
-   * for {@link #signatureWait}, and is then rejected.
+   * for {@code signatureWait}, and is then rejected.
    */
   private byte @Nullable [] sidecar(Exchange exchange, SignatureVerification sv) throws Exception {
     String key = awaitedKey(exchange);
