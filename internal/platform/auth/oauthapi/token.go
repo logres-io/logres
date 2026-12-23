@@ -1367,6 +1367,12 @@ var oidcReservedScopes = map[string]struct{}{
 	"openid": {}, "profile": {}, "email": {}, "address": {}, "phone": {}, "offline_access": {},
 }
 
+// allScopes asks for every permission the principal holds. An unscoped token
+// leaves them out (see mintClientCredentialsToken), so a caller whose receiver
+// reads permissions from scope alone asks for them by name or with this. The
+// caller accepts the size: a super-admin's list passes a 16 KB header limit.
+const allScopes = "*"
+
 // grantedScope computes the permission set to embed in a minted access token's
 // "scope" claim: the principal's full permission ceiling (flattened from its
 // roles), optionally narrowed to the intersection with the requested
@@ -1384,6 +1390,8 @@ var oidcReservedScopes = map[string]struct{}{
 //     permissions only; anchor tier is reach across clients, not authority).
 //     explicit reports whether any permission scopes were requested, so
 //     callers can reject an empty intersection with invalid_scope.
+//   - "*" requested → the full ceiling, reported as explicit so that it is
+//     written to the token.
 //
 // Returns (nil, false, nil) when scope support is unwired (FlattenPermissions
 // nil): callers then mint with no scope claim (legacy behaviour, permissions
@@ -1405,6 +1413,9 @@ func (s *State) grantedScope(ctx context.Context, p *principal.Principal, reques
 	}
 	if len(reqPerms) == 0 {
 		return ceiling, false, nil
+	}
+	if slices.Contains(reqPerms, allScopes) {
+		return ceiling, true, nil
 	}
 	granted = make([]string, 0, len(reqPerms))
 	for _, r := range reqPerms {
