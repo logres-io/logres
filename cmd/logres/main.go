@@ -14,10 +14,14 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/logres-io/logres/internal/logging"
 	routerapi "github.com/logres-io/logres/internal/router/api"
@@ -42,8 +46,8 @@ Invoking ` + "`logres`" + ` with no subcommand is identical to ` + "`logres star
 		// No-arg invocation runs start.
 		RunE: runStart,
 		// Runtime failures (port in use, DB unreachable) shouldn't trigger
-		// cobra's "did you mean…" help dump — that noise hides the real
-		// slog.Error line. We log + exit ourselves in main.
+		// cobra's usage dump — that noise hides the real error. We report it
+		// (reportFailure) and exit ourselves in main.
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		// `logres --version` prints the same string as `logres version` (users
@@ -85,7 +89,18 @@ Invoking ` + "`logres`" + ` with no subcommand is identical to ` + "`logres star
 				os.Exit(code)
 			}
 		}
-		slog.Error("fcdev exited with error", "err", err)
+		reportFailure(os.Stderr, term.IsTerminal(int(os.Stderr.Fd())), err)
 		os.Exit(code)
 	}
+}
+
+// reportFailure says why the command failed: as plain text to a person at a
+// terminal, and as a structured log line otherwise, where a log collector may
+// be reading a long-running command such as the outbox poller.
+func reportFailure(w io.Writer, terminal bool, err error) {
+	if terminal {
+		fmt.Fprintf(w, "Error: %s\n", strings.TrimSpace(err.Error()))
+		return
+	}
+	slog.Error("logres exited with error", "err", err)
 }
