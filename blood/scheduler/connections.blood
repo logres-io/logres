@@ -8,6 +8,8 @@ pub shareable service Connections {
     fn take() -> Borrowed fails { pg.Error }
     /// Gives a connection back, or closes it when it cannot be used again.
     fn give(move conn: pg.Conn)
+    /// Closes a connection that broke. Every one taken is given back or closed.
+    fn close(move conn: pg.Conn)
     /// Closes the idle connections: after one broke, the others are likely dead too.
     fn drop_idle()
 }
@@ -16,16 +18,30 @@ pub shareable service Connections {
 /// would read the whole backlog. The time limit is what the database enforces on every statement.
 priv const SESSION: str = "SET plan_cache_mode = force_custom_plan; SET enable_sort = off; SET timezone = 'UTC'; SET datestyle = 'ISO'; SET statement_timeout = '30s'; SET idle_in_transaction_session_timeout = '60s'"
 
-pub layer Connections.Live(move config: pg.Config): Connections
+pub layer Connections.Live(move config: pg.Config, most: u64): Connections
     needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } {
     let idle: Shared<Mutex<Vec<pg.Conn>>> = Shared.new_mutex<Vec<pg.Conn>>([])
     defer close_all(move idle)
+    let places: std.sync.Semaphore = std.sync.Semaphore.new(most)
 
     fn take() -> Borrowed fails { pg.Error } {
+        if !places.acquire_timeout(1, std.time.seconds(60)) { fail pg.Error.Config("no database connection came free") }
         if pop_idle(idle) is .Some(conn) { return Borrowed { conn, reused: true } }
-        Borrowed { conn: open(config)?, reused: false }
+        let opened = try open(config)
+        match move opened {
+            .Ok(conn) => Borrowed { conn, reused: false }
+            .Err(e) => {
+                places.release(1)
+                fail e.clone()
+            }
+        }
+    }
+    fn close(move conn: pg.Conn) {
+        pg.Conn.close(move conn)
+        places.release(1)
     }
     fn give(move conn: pg.Conn) {
+        defer places.release(1)
         if conn.is_closed() || !(conn.tx_status() is .Idle) {
             pg.Conn.close(move conn)
             return
@@ -129,13 +145,13 @@ pub fn run(s: Statement) -> (Vec<Row>, u64) needs { Connections, std.sys.Net, st
                 Connections.give(move conn)
                 fail e.clone()
             }
-            pg.Conn.close(move conn)
+            Connections.close(move conn)
             Connections.drop_idle()
             if !reused { fail e.clone() }
             let again = Connections.take()?
             let Borrowed { conn: fresh, .. } = move again
             let second = try run_on(mut fresh, s)
-            if second is .Err(e2) && is_connection_error(e2) { pg.Conn.close(move fresh) } else { Connections.give(move fresh) }
+            if second is .Err(e2) && is_connection_error(e2) { Connections.close(move fresh) } else { Connections.give(move fresh) }
             second?
         }
     }

@@ -30,15 +30,21 @@ pub fn Directory.pool_code(d: Directory, job: Claim) -> str {
     if client.is_empty() { "$PLATFORM$DEFAULT_POOL" } else { "$client$DEFAULT_POOL" }
 }
 
-/// `{prefix}-{tenant}-{priority}`. None when the client's identifier is only spaces: such a job has no
-/// queue, and its batch must not be sent.
-pub fn Directory.destination(d: Directory, job: Claim, prefix: str) -> Option<str> {
+/// SQS allows no longer queue name, `.fifo` included.
+priv const LONGEST_SQS_NAME: u64 = 80
+
+/// `{prefix}-{tenant}-{priority}`, with `.fifo` for SQS. None when the job has no queue: its client's
+/// identifier is only spaces, or the name is too long for SQS.
+pub fn Directory.destination(d: Directory, job: Claim, prefix: str, sqs: bool) -> Option<str> {
     let client = d.clients.get_cloned(job.client) ?? ""
     let tenant = if client.is_empty() { PLATFORM.clone() } else { client }
     if tenant.trim().is_empty() { return .None }
     let safe = tenant.replace("_", "-").replace(".", "-").replace(" ", "-")
     let priority = d.priority(job)
-    if prefix.trim().is_empty() { .Some("$safe-$priority") } else { .Some("$prefix-$safe-$priority") }
+    let name = if prefix.trim().is_empty() { "$safe-$priority" } else { "$prefix-$safe-$priority" }
+    if !sqs { return .Some(name) }
+    name.push(".fifo")
+    if name.len() > LONGEST_SQS_NAME { .None } else { .Some(name) }
 }
 
 /// The job's own queue wins over its subscription's.

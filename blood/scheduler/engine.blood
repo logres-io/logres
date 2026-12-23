@@ -22,6 +22,11 @@ pub struct Settings {
     pub park_above: u64 = 10_000,
     pub queue_prefix: str = "",
     pub endpoint: str = "",
+    /// Whether the queue is SQS, where names end in `.fifo` and a job without a queue does not stop others.
+    pub sqs: bool = false,
+    pub metrics_port: u64 = 9090,
+    /// Most database connections in use at once.
+    pub db_connections: u64 = 12,
 }
 
 /// What the tasks wait on.
@@ -36,6 +41,7 @@ pub struct Gates {
     pub lease_until: Atomic<u64>,
     /// One for the poller and one for each lane that has ended.
     pub ended: std.sync.Semaphore,
+    pub stats: Stats,
 }
 
 pub fn Gates.new(s: Settings) -> Gates {
@@ -46,6 +52,7 @@ pub fn Gates.new(s: Settings) -> Gates {
         stop: std.sync.Semaphore.new(0),
         lease_until: Atomic.new<u64>(0),
         ended: std.sync.Semaphore.new(0),
+        stats: Stats.new(s.limits.lanes),
     }
 }
 
@@ -107,6 +114,7 @@ pub fn poller(core: Shared<Mutex<Core>>, g: Gates, s: Settings) needs { Store, s
 pub fn claim_once(core: Shared<Mutex<Core>>, g: Gates, s: Settings, mut memory: Memory) -> ClaimResult needs { Store, std.sys.Clock, std.Log } {
     let want = g.acquire(std.num.min(s.batch, s.buffer))
     if want == 0 { return ClaimResult {} }
+    let began = std.sys.Clock.now()
     let done = try claim_into_lanes(core, g, s, mut memory, want)
     let result = match done {
         .Ok(r) => r
@@ -115,6 +123,9 @@ pub fn claim_once(core: Shared<Mutex<Core>>, g: Gates, s: Settings, mut memory: 
             ClaimResult { want, failed: true }
         }
     }
+    g.stats.polls.add(std.sys.Clock.now() - began)
+    if result.failed { let _ = g.stats.poll_errors.fetch_add(1, .Relaxed) } else { g.stats.last_poll.store(std.sys.Clock.wall().ns / 1_000_000_000, .Relaxed) }
+    if result.claimed >= want { let _ = g.stats.full_batches.fetch_add(1, .Relaxed) }
     if want > result.submitted { g.permits.release(want - result.submitted) }
     result
 }
@@ -124,8 +135,12 @@ priv fn claim_into_lanes(core: Shared<Mutex<Core>>, g: Gates, s: Settings, mut m
     // Leadership may have gone while waiting for room.
     if !g.is_leader() { return ClaimResult {} }
     memory.refresh(s.cache_ttl_ns)?
-    let ticket = begin(core, std.sys.Clock.now())
+    g.stats.held_subscriptions.store(memory.holds.subscriptions.len(), .Relaxed)
+    g.stats.held_connections.store(memory.holds.connections.len(), .Relaxed)
+    let began = std.sys.Clock.now()
+    let ticket = begin(core, began)
     let rows = Store.claim(want, memory.holds, ticket.held_groups, ticket.in_flight)?
+    g.stats.claims.add(std.sys.Clock.now() - began)
     let claimed = rows.len()
     let fresh = keep_fresh(core, move rows)
     if fresh.is_empty() { return ClaimResult { want, claimed } }
@@ -134,7 +149,7 @@ priv fn claim_into_lanes(core: Shared<Mutex<Core>>, g: Gates, s: Settings, mut m
     let jobs: Vec<Job> = []
     for claim in move fresh {
         let pool_code = memory.directory.pool_code(claim)
-        let destination = memory.directory.destination(claim, s.queue_prefix) ?? ""
+        let destination = memory.directory.destination(claim, s.queue_prefix, s.sqs) ?? ""
         jobs.push(Job { claim: move claim, pool_code, destination })
     }
     let sent = submit(core, ticket, move jobs, holders, std.sys.Clock.now())
@@ -181,7 +196,7 @@ pub fn lane(core: Shared<Mutex<Core>>, g: Gates, s: Settings, signer: Signer, i:
         let size = batch.size()
         if size == 0 { continue }
         if size > 1 { let _ = g.lanes[i].try_acquire(size - 1) }
-        let outcome = send(batch, s, signer)
+        let outcome = send(batch, g, s, signer, i)
         settle(core, batch, outcome, std.sys.Clock.now())
         g.permits.release(size)
     }
@@ -190,13 +205,22 @@ pub fn lane(core: Shared<Mutex<Core>>, g: Gates, s: Settings, signer: Signer, i:
 
 /// Publishes a batch and marks what was published QUEUED. A crash between the two publishes the jobs
 /// again later: delivery is at least once.
-priv fn send(batch: Batch, s: Settings, signer: Signer) -> Outcome needs { Store, Broker, std.Log } {
+priv fn send(batch: Batch, g: Gates, s: Settings, signer: Signer, lane_no: u64) -> Outcome needs { Store, Broker, std.sys.Clock, std.Log } {
     if batch.live.is_empty() { return Outcome {} }
     let messages: Vec<Outgoing> = []
+    let unroutable: Vec<str> = []
+    let stopped: Map<str, bool> = Map.new()
     for job in batch.live {
         if job.destination.is_empty() {
-            std.Log.warn("a job's client has a blank identifier, so there is no queue for its batch", [.Str("job", job.claim.id)])
-            return Outcome { unpublished: [j.claim.id.clone() for j in batch.live] }
+            std.Log.warn("there is no queue for a job: its client's identifier is blank or too long", [.Str("job", job.claim.id)])
+            if !s.sqs { return Outcome { unpublished: [j.claim.id.clone() for j in batch.live] } }
+            if !job.claim.group.is_empty() { stopped.insert(job.claim.group.clone(), true) }
+            unroutable.push(job.claim.id.clone())
+            continue
+        }
+        if stopped.contains(job.claim.group) {
+            unroutable.push(job.claim.id.clone())
+            continue
         }
         messages.push(Outgoing {
             job_id: job.claim.id.clone(),
@@ -205,11 +229,15 @@ priv fn send(batch: Batch, s: Settings, signer: Signer) -> Outcome needs { Store
             body: message(job, signer, s.endpoint),
         })
     }
+    if messages.is_empty() { return Outcome { unpublished: unroutable } }
+    let began = std.sys.Clock.now()
     let result = Broker.publish(messages)
+    g.stats.publishes[lane_no].add(std.sys.Clock.now() - began)
     if !result.unpublished.is_empty() {
         std.Log.warn("publishing failed; the jobs stay PENDING", [.Uint("unpublished", result.unpublished.len()), .Uint("of", messages.len()), .Str("why", result.why)])
     }
     let missing: Map<str, bool> = Map.new()
+    for id in unroutable { result.unpublished.push(id.clone()) }
     for id in result.unpublished { missing.insert(id.clone(), true) }
     let published: Vec<Claim> = []
     for job in batch.live { if !missing.contains(job.claim.id) { published.push(job.claim.clone()) } }
@@ -236,4 +264,5 @@ priv fn take(core: Shared<Mutex<Core>>, i: u64, now: u64) -> Batch { Shared.with
 priv fn settle(core: Shared<Mutex<Core>>, b: Batch, o: Outcome, now: u64) { Shared.with_mutex(core) { mut c => c.settle(b, o, now) } }
 priv fn take_lane_failed(core: Shared<Mutex<Core>>) -> bool { Shared.with_mutex(core) { mut c => c.take_lane_failed() } }
 pub fn counters(core: Shared<Mutex<Core>>) -> Counters { Shared.with_mutex(core) { mut c => c.counters } }
+pub fn held_groups(core: Shared<Mutex<Core>>) -> u64 { Shared.with_mutex(core) { mut c => c.held_count() } }
 pub fn in_flight(core: Shared<Mutex<Core>>) -> u64 { Shared.with_mutex(core) { mut c => c.in_flight_count() } }

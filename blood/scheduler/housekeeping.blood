@@ -11,16 +11,23 @@ pub fn stale_loop(g: Gates, s: Settings) needs { Connections, std.sys.Net, std.s
         if g.is_stopping() || !g.is_leader() { continue }
         let done = try recover_stale(s, std.sys.Clock.wall().ns / 1000)
         match done {
-            .Ok(n) => { if n > 0 { std.Log.info("stale jobs returned to PENDING", [.Uint("jobs", n)]) } }
+            .Ok(n) => {
+                let _ = g.stats.stale_queued.fetch_add(n.queued, .Relaxed)
+                let _ = g.stats.stale_processing.fetch_add(n.processing, .Relaxed)
+                if n.queued + n.processing > 0 { std.Log.info("stale jobs returned to PENDING", [.Uint("queued", n.queued), .Uint("processing", n.processing)]) }
+            }
             .Err(e) => std.Log.warn("stale recovery failed", [.Str("why", describe(e))])
         }
     }
 }
 
-pub fn recover_stale(s: Settings, now: i64) -> u64 needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+@derive(Copy, Eq, Show)
+pub struct Recovered { pub queued: u64, pub processing: u64 }
+
+pub fn recover_stale(s: Settings, now: i64) -> Recovered needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
     let queued = changed_by(Statement.new(STALE_QUEUED_SQL).bind_time(now - s.stale_queued_s * 1_000_000))?
     let processing = changed_by(Statement.new(STALE_PROCESSING_SQL).bind(STALE_REASON).bind_time(now - s.stale_processing_s * 1_000_000))?
-    queued + processing
+    Recovered { queued, processing }
 }
 
 /// Logs how much waits and what the engine did.
@@ -32,6 +39,9 @@ pub fn report_loop(core: Shared<Mutex<Core>>, g: Gates, s: Settings) needs { Con
             std.Log.warn("reading the backlog failed", [.Str("why", describe(e))])
             continue
         } }
+        g.stats.pending.store(waits.pending, .Relaxed)
+        g.stats.oldest_s.store(waits.oldest_s, .Relaxed)
+        g.stats.parked.store(waits.parked, .Relaxed)
         let c = counters(core)
         std.Log.info("dispatch scheduler", [
             .Int("pending", waits.pending), .Int("oldest_s", waits.oldest_s), .Int("parked", waits.parked), .Uint("in_flight", in_flight(core)),

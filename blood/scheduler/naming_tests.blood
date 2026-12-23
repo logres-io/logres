@@ -25,17 +25,17 @@ test "pool codes" {
 
 test "queue names" {
     let d = test_directory()
-    assert d.destination(Claim { id: "j", client: "c1" }, "np") == .Some("np-acme-co-za-x-DEFAULT")
-    assert d.destination(Claim { id: "j" }, " ") == .Some("platform-DEFAULT")
-    assert d.destination(Claim { id: "j", client: "c3" }, "") == .None
+    assert d.destination(Claim { id: "j", client: "c1" }, "np", false) == .Some("np-acme-co-za-x-DEFAULT")
+    assert d.destination(Claim { id: "j" }, " ", false) == .Some("platform-DEFAULT")
+    assert d.destination(Claim { id: "j", client: "c3" }, "", false) == .None
 }
 
 test "a job's own queue wins over its subscription's" {
     let d = test_directory()
-    assert d.destination(Claim { id: "j", subscription: "s1" }, "") == .Some("platform-HIGH_PRIORITY")
-    assert d.destination(Claim { id: "j", subscription: "s1", queue: " default " }, "") == .Some("platform-DEFAULT")
-    assert d.destination(Claim { id: "j", queue: "high_priority" }, "") == .Some("platform-HIGH_PRIORITY")
-    assert d.destination(Claim { id: "j", subscription: "s1", queue: "other" }, "") == .Some("platform-HIGH_PRIORITY")
+    assert d.destination(Claim { id: "j", subscription: "s1" }, "", false) == .Some("platform-HIGH_PRIORITY")
+    assert d.destination(Claim { id: "j", subscription: "s1", queue: " default " }, "", false) == .Some("platform-DEFAULT")
+    assert d.destination(Claim { id: "j", queue: "high_priority" }, "", false) == .Some("platform-HIGH_PRIORITY")
+    assert d.destination(Claim { id: "j", subscription: "s1", queue: "other" }, "", false) == .Some("platform-HIGH_PRIORITY")
 }
 
 // The expected texts were made by the Go scheduler from the same key and jobs.
@@ -47,4 +47,15 @@ test "the message and its token are the Go scheduler's, byte for byte" {
     assert message(full, signer, ENDPOINT) == "$start\u{2028}\",\"dispatchMode\":\"BLOCK_ON_ERROR\"}"
     let bare = Job { claim: Claim { id: "j2" } }
     assert message(bare, signer, ENDPOINT) == r#"{"id":"j2","authToken":"7728854f3f7ac6f2153eea60ffe59e5abc748bfc374961f749c7fff2b229de18","mediationType":"HTTP","mediationTarget":"http://localhost:8080/api/dispatch/process","dispatchMode":"NEXT_ON_ERROR"}"#
+}
+
+test "an SQS queue ends in .fifo and has at most 80 characters" {
+    let d = Directory.new()
+    d.clients.insert("c", "acme")
+    d.clients.insert("long", "x".repeat(70))
+    let job = Claim { id: "J", created_at: 0, group: "", sequence: 0, subscription: "", pool: "", client: "c", mode: .Immediate, queue: "", updated_at: 0 }
+    assert d.destination(job, "np", true) == .Some("np-acme-DEFAULT.fifo")
+    job.client = "long"
+    assert d.destination(job, "np", true) == .None
+    assert d.destination(job, "np", false) is .Some(_)
 }

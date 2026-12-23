@@ -24,21 +24,39 @@ priv fn start() needs {
     let key = std.crypto.SipKey.random() catch { _ => fail NotStarted { why: "no random numbers" } }
     let signals = std.sys.Signals.open([.Int, .Term]) catch { _ => fail NotStarted { why: "cannot watch for signals" } }
     defer close_signals(move signals)
-    provide { Connections.Live(move database), Store.Postgres, Broker.Postgres } {
-        create_queue_tables() catch { e => fail NotStarted { why: "cannot prepare the queue tables: ${describe(e)}" } }
-        std.Log.info("the scheduler runs", [.Uint("lanes", settings.limits.lanes), .Uint("batch", settings.batch), .Uint("buffer", settings.buffer)])
-        let core = Shared.new_mutex<Core>(Core.new(settings.limits, key))
-        let gates = Gates.new(settings)
-        scope {
-            let work = fork { all_tasks(core, gates, settings, signer, election) }
-            wait_for_signal(signals)
-            std.Log.info("stopping: batches in hand are finished, the rest stays PENDING")
-            gates.shut()
-            std.tasks.Task.join_ok(move work)
+    if settings.sqs {
+        let sqs = read_sqs()?
+        // Private addresses: an SQS endpoint inside the network has one, and so does the container agent.
+        let client = http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 128 }
+        provide { http.DnsLookup, http.Client.Reactor(client), Connections.Live(move database, settings.db_connections), Store.Postgres, Broker.Sqs(move sqs) } {
+            run_until_signal(settings, signer, election, key, signals)
         }
-        Shared.release_mutex(move core)
-        std.Log.info("the scheduler has stopped")
+    } else {
+    provide { Connections.Live(move database, settings.db_connections), Store.Postgres, Broker.Postgres } {
+        create_queue_tables() catch { e => fail NotStarted { why: "cannot prepare the queue tables: ${describe(e)}" } }
+        run_until_signal(settings, signer, election, key, signals)
     }
+    }
+}
+
+priv fn run_until_signal(settings: Settings, signer: Signer, election: Election, key: std.crypto.SipKey, signals: std.sys.SignalWatcher) needs {
+    Store, Broker, Connections, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Signals,
+    std.tasks.Tasks, std.Log
+} {
+    std.Log.info("the scheduler runs", [
+        .Str("queue", if settings.sqs { "sqs" } else { "postgres" }), .Uint("lanes", settings.limits.lanes), .Uint("batch", settings.batch), .Uint("buffer", settings.buffer),
+    ])
+    let core = Shared.new_mutex<Core>(Core.new(settings.limits, key))
+    let gates = Gates.new(settings)
+    scope {
+        let work = fork { all_tasks(core, gates, settings, signer, election) }
+        wait_for_signal(signals)
+        std.Log.info("stopping: batches in hand are finished, the rest stays PENDING")
+        gates.shut()
+        std.tasks.Task.join_ok(move work)
+    }
+    Shared.release_mutex(move core)
+    std.Log.info("the scheduler has stopped")
 }
 
 priv fn close_signals(move w: std.sys.SignalWatcher) needs { std.sys.Signals } { w.close() ?? () }
@@ -49,11 +67,11 @@ priv fn wait_for_signal(w: std.sys.SignalWatcher) needs { std.sys.Signals } {
     }
 }
 
-/// Every loop in a task of its own: five with fixed work, then the lanes.
+/// Every loop in a task of its own: six with fixed work, then the lanes.
 priv fn all_tasks(core: Shared<Mutex<Core>>, g: Gates, s: Settings, signer: Signer, e: Election) needs {
     Store, Broker, Connections, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks, std.Log
 } {
-    let n = s.limits.lanes + 5
+    let n = s.limits.lanes + 6
     std.tasks.for_n_unordered(n, n) { i => one_task(core, g, s, signer, e, i) }
 }
 
@@ -66,6 +84,7 @@ priv fn one_task(core: Shared<Mutex<Core>>, g: Gates, s: Settings, signer: Signe
         2 => stale_loop(g, s)
         3 => report_loop(core, g, s)
         4 => parker_loop(g, s)
-        _ => lane(core, g, s, signer, i - 5)
+        5 => stats_loop(core, g, s)
+        _ => lane(core, g, s, signer, i - 6)
     }
 }

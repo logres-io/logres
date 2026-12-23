@@ -15,7 +15,7 @@ test "the new name of a setting wins over the old one" {
 test "it does not start without a key, or for a queue it cannot use" {
     provide { std.sys.Env.Test } {
         assert (try read_signer()) is .Err(_)
-        std.sys.Env.Test.set("FC_DISPATCH_QUEUE_TYPE", "sqs")
+        std.sys.Env.Test.set("FC_DISPATCH_QUEUE_TYPE", "nats")
         assert (try read_settings()) is .Err(_)
     }
 }
@@ -23,4 +23,29 @@ test "it does not start without a key, or for a queue it cannot use" {
 test "a lease ends before the lock does" {
     assert lease_ns(30_000) == 28_000_000_000
     assert lease_ns(5000) == 4_500_000_000
+}
+
+test "the SQS account and region come from the queue URL" {
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("LOGRES_DISPATCH_QUEUE_TYPE", "SQS")
+        assert (try read_settings()) is .Err(_)
+        std.sys.Env.Test.set("LOGRES_DISPATCH_QUEUE_PREFIX", "np")
+        assert read_settings()?.sqs
+        assert (try read_sqs()) is .Err(_)
+        std.sys.Env.Test.set("LOGRES_DISPATCH_QUEUE_URL", "https://sqs.eu-west-1.amazonaws.com/123456789012/any")
+        std.sys.Env.Test.set("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "/v2/credentials/x")
+        let s = read_sqs()?
+        assert s.queue_url("np-acme-DEFAULT.fifo") == "https://sqs.eu-west-1.amazonaws.com/123456789012/np-acme-DEFAULT.fifo"
+        assert s.host == "sqs.eu-west-1.amazonaws.com"
+        assert s.source is .Container { url: "http://169.254.170.2/v2/credentials/x" }
+    }
+}
+
+test "the database can be given in parts" {
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("DB_HOST", "db.test:6000")
+        std.sys.Env.Test.set("DB_PASSWORD", "p@ss/word")
+        let c = read_database()?
+        assert c.host == "db.test" && c.port == 6000 && c.password == "p@ss/word" && c.database == "flowcatalyst"
+    }
 }

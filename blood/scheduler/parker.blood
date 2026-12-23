@@ -80,7 +80,7 @@ priv fn move_jobs(from: Option<Walk>, at_least: u64, limit: u64, park: bool) -> 
     let borrowed = Connections.take()?
     let Borrowed { conn, .. } = move borrowed
     let result = try move_in_transaction(mut conn, from, at_least, limit, park)
-    if result is .Err(e) && is_connection_error(e) { pg.Conn.close(move conn) } else { Connections.give(move conn) }
+    if result is .Err(e) && is_connection_error(e) { Connections.close(move conn) } else { Connections.give(move conn) }
     result?
 }
 
