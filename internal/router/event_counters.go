@@ -26,7 +26,7 @@ const (
 	RejectStopped
 	// RejectReleased: handed back because the target was unavailable (or
 	// the retry budget was spent), including the untried siblings of a
-	// released head.
+	// released head and members polled while their group was handed back.
 	RejectReleased
 	// RejectBlocked: an untried sibling ACKed away behind a head that failed
 	// terminally under BLOCK_ON_ERROR.

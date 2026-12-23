@@ -49,7 +49,7 @@ func TestPoolEnqueueAppendsToBackEnqueueFrontPrepends(t *testing.T) {
 	p.enqueue("g1", common.QueuedMessage{Message: common.Message{ID: "m1"}})
 	p.enqueue("g1", common.QueuedMessage{Message: common.Message{ID: "m2"}})
 	// A retry re-inserts at the front so it is attempted before m1/m2.
-	p.enqueueFront("g1", common.QueuedMessage{Message: common.Message{ID: "retry"}})
+	p.enqueueFront("g1", common.QueuedMessage{Message: common.Message{ID: "retry"}}, false)
 
 	g1 := p.groupQs["g1"]
 	got := make([]string, 0, len(g1.msgs))

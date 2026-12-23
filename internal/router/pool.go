@@ -102,6 +102,11 @@ type Pool struct {
 	// keep a group in order itself. Guarded by mu.
 	handbacks handbackGate
 
+	// returns holds the ordered groups being handed back, or handed back
+	// lately, to a broker whose polls overlap that (pool_returns.go). Guarded
+	// by mu.
+	returns groupReturns
+
 	// now is the clock the admission schedule and the hand-back gate read.
 	// nil (every pool outside a test that sets it) is time.Now; see clock.
 	now func() time.Time

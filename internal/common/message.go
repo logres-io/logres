@@ -160,6 +160,11 @@ type QueuedMessage struct {
 	// retry so it can recognise a re-dispatch (skip re-tracking) and grow the
 	// backoff. Internal-only; never crosses the wire.
 	Attempts uint
+	// PolledAt is when the poll that claimed this copy began. Set only by a
+	// backend whose poll can hand out a later member of a group while an
+	// earlier one is being handed back (Postgres; see Pool.beginReturn). Zero
+	// for the others. Internal-only; never crosses the wire.
+	PolledAt time.Time
 }
 
 // InFlightMessage tracks a message currently being processed.

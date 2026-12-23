@@ -107,7 +107,12 @@ func (p *Pool) submit(ctx context.Context, m common.QueuedMessage) {
 		return
 	}
 
-	if !p.enqueue(group, m) {
+	switch p.enqueue(group, m) {
+	case enqueueOK:
+	case enqueueGroupReturned:
+		p.returnBehindGroup(ctx, group, []common.QueuedMessage{m})
+		return
+	case enqueueStopped:
 		// Raced with Stop: the buffer is flushed and nothing will drain it.
 		p.events.reject(RejectStopped, 1)
 		p.nackMsg(ctx, m, new(uint32(10)), "pool stopped")
@@ -162,7 +167,12 @@ func (p *Pool) submitRun(ctx context.Context, group string, run []common.QueuedM
 	if len(admit) == 0 {
 		return
 	}
-	if !p.enqueue(group, admit...) {
+	switch p.enqueue(group, admit...) {
+	case enqueueOK:
+	case enqueueGroupReturned:
+		p.returnBehindGroup(ctx, group, admit)
+		return
+	case enqueueStopped:
 		// Raced with Stop: the buffer is flushed and nothing will drain it.
 		p.events.reject(RejectStopped, len(admit))
 		for _, m := range admit {
@@ -173,26 +183,41 @@ func (p *Pool) submitRun(ctx context.Context, group string, run []common.QueuedM
 	p.tryDrainGroup(ctx, group)
 }
 
-// enqueue appends newly-arrived messages, in order, to the BACK of their
-// group's FIFO, all under one hold of p.mu so a drainer sees all of them or
-// none. Returns false without buffering when the pool has stopped. That is
-// checked under p.mu so it can't race Stop's buffer flush and strand a
-// message (with a live tracker entry) in an abandoned buffer.
+// enqueueResult is what enqueue did with the messages.
+type enqueueResult int
+
+const (
+	enqueueOK            enqueueResult = iota // buffered
+	enqueueStopped                            // the pool has stopped; nothing was buffered
+	enqueueGroupReturned                      // the group was handed back while they were polled; nothing was buffered
+)
+
+// enqueue appends newly-arrived messages of one poll, in order, to the BACK of
+// their group's FIFO, all under one hold of p.mu so a drainer sees all of them
+// or none. Nothing is buffered when the pool has stopped, or when the poll
+// overlapped a hand-back of the group (pool_returns.go). Both are checked under
+// p.mu: the first so it can't race Stop's buffer flush and strand a message
+// (with a live tracker entry) in an abandoned buffer, the second so a release
+// cannot take the group between the check and the append.
 //
 // queueSize is raised under the same hold of p.mu as the append (see
 // countBufferedLocked), and capacityChanged runs after it is let go.
-func (p *Pool) enqueue(group string, msgs ...common.QueuedMessage) bool {
+func (p *Pool) enqueue(group string, msgs ...common.QueuedMessage) enqueueResult {
 	p.mu.Lock()
 	if p.stopped.Load() {
 		p.mu.Unlock()
-		return false
+		return enqueueStopped
+	}
+	if len(msgs) > 0 && p.returns.overlaps(group, msgs[0].PolledAt) {
+		p.mu.Unlock()
+		return enqueueGroupReturned
 	}
 	gq := p.groupLocked(group)
 	gq.msgs = append(gq.msgs, msgs...)
 	p.countBufferedLocked(len(msgs))
 	p.mu.Unlock()
 	p.capacityChanged()
-	return true
+	return enqueueOK
 }
 
 // groupLocked returns the group's entry, making it if there is none. Caller
@@ -209,8 +234,10 @@ func (p *Pool) groupLocked(group string) *groupQueue {
 // enqueueFront puts a message back at the HEAD of its group's FIFO so that a
 // retry is the NEXT message attempted — never overtaken by a later message in
 // the same group. Used only by the ordered drainer on a retryable failure or
-// a cancellation park. Same stopped-pool and counting contract as enqueue.
-func (p *Pool) enqueueFront(group string, m common.QueuedMessage) bool {
+// a cancellation park. Returns false without buffering when the pool has
+// stopped. counted says that queueSize still counts m (it never got a slot),
+// so it is not counted again.
+func (p *Pool) enqueueFront(group string, m common.QueuedMessage, counted bool) bool {
 	p.mu.Lock()
 	if p.stopped.Load() {
 		p.mu.Unlock()
@@ -222,7 +249,9 @@ func (p *Pool) enqueueFront(group string, m common.QueuedMessage) bool {
 		p.groupQs[group] = gq
 	}
 	gq.msgs = append([]common.QueuedMessage{m}, gq.msgs...)
-	p.countBufferedLocked(1)
+	if !counted {
+		p.countBufferedLocked(1)
+	}
 	p.mu.Unlock()
 	p.capacityChanged()
 	return true
@@ -299,6 +328,11 @@ func (p *Pool) drainGroup(ctx context.Context, group string) {
 	// (acked, nacked or put back in the buffer). Read only by the panic
 	// boundary below.
 	var inHand *common.QueuedMessage
+	// counted is whether queueSize still counts the message in hand: until it
+	// has a concurrency slot. Every group's drainer waits for its slot with a
+	// message in hand, so counting it down at the pop let a pool take in one
+	// message for each group it had, however many, and never read as full.
+	counted := false
 	// owned is the group's entry this drainer was started for. While the
 	// drainer runs the entry stays in groupQs (only the drainer itself, or
 	// Stop, removes an entry with working set), so it is the same pointer on
@@ -323,6 +357,11 @@ func (p *Pool) drainGroup(ctx context.Context, group string) {
 			}
 			logRecovered("pool.drainGroup", r, attrs...)
 			delay := siblingNackDelay(nil)
+			done := p.beginReturn(group, delay)
+			defer done()
+			if counted {
+				p.queueDec()
+			}
 			if inHand != nil {
 				p.nackSafely(ctx, *inHand, delay, "drainer panicked")
 			}
@@ -350,9 +389,7 @@ func (p *Pool) drainGroup(ctx context.Context, group string) {
 		msg, _ := gq.pop()
 		p.mu.Unlock()
 		inHand = &msg
-		// Pop happens under p.mu before any await, so queueSize stays
-		// consistent with what's actually buffered in groupQs.
-		p.queueDec()
+		counted = true
 
 		// Acquire a concurrency slot, or give the message up on cancellation.
 		if err := p.sem.acquire(ctx); err != nil {
@@ -363,11 +400,13 @@ func (p *Pool) drainGroup(ctx context.Context, group string) {
 			// buffered message (Manager.route kicks tryDrainGroup on the
 			// redelivery-dedup path). If the pool stopped meanwhile the buffer
 			// is gone; release the in-hand message to the broker instead.
-			if !p.enqueueFront(group, msg) {
+			if !p.enqueueFront(group, msg, true) {
+				counted = false
+				p.queueDec()
 				p.nackMsg(ctx, msg, new(uint32(10)), "pool stopped during drain")
 				return
 			}
-			inHand = nil // back in the buffer
+			inHand, counted = nil, false // back in the buffer
 			p.clearWorking(group)
 			return
 		}
@@ -378,6 +417,8 @@ func (p *Pool) drainGroup(ctx context.Context, group string) {
 		d := func() Disposition {
 			slot := &slotRelease{p: p}
 			defer slot.release()
+			counted = false // cleared first: queueDec runs the capacity callback, which may panic
+			p.queueDec()    // now active, not queued
 			return p.processOneReleasing(ctx, msg, slot)
 		}()
 		if d.Action == BrokerAck {
@@ -424,7 +465,7 @@ func (p *Pool) drainGroup(ctx context.Context, group string) {
 			// until it succeeds — the intended ordered-delivery (head-of-line)
 			// semantic. The in-flight tracker entry is kept across the retry.
 			msg.Attempts++
-			if !p.enqueueFront(group, msg) {
+			if !p.enqueueFront(group, msg, false) {
 				// Pool stopped while retrying: buffer gone, nothing will drain
 				// it. Release the message to the broker for fresh redelivery.
 				p.nackMsg(ctx, msg, new(uint32(10)), "pool stopped during retry")
@@ -471,8 +512,11 @@ func (p *Pool) drainGroup(ctx context.Context, group string) {
 // hand-back gate, and the siblings' delays are spaced after the head's (see
 // takeGroupForRelease).
 func (p *Pool) releaseGroup(ctx context.Context, group string, gq *groupQueue, inHand common.QueuedMessage, delay *uint32, reason string) {
+	siblingDelay := siblingNackDelay(delay)
+	done := p.beginReturn(group, siblingDelay)
+	defer done()
 	p.nackMsg(ctx, inHand, delay, reason)
-	buffered, delays := p.takeGroupForRelease(group, gq, &inHand, delay, siblingNackDelay(delay))
+	buffered, delays := p.takeGroupForRelease(group, gq, &inHand, delay, siblingDelay)
 	released := p.releaseBuffered(ctx, group, buffered, delays, reason)
 	p.events.reject(RejectReleased, 1+released)
 	// delay_seconds is how long the broker was asked to hold the head back —
@@ -717,6 +761,7 @@ func (p *Pool) ReleaseParkedGroups(ctx context.Context, minAge time.Duration) in
 		group  string
 		msgs   []common.QueuedMessage
 		delays []*uint32
+		done   func()
 	}
 	now := time.Now()
 	p.mu.Lock()
@@ -735,7 +780,7 @@ func (p *Pool) ReleaseParkedGroups(ctx context.Context, minAge time.Duration) in
 			if gq.gated {
 				delays = p.recordReleaseLocked(group, nil, nil, gq.msgs, siblingNackDelay(nil))
 			}
-			parked = append(parked, parkedGroup{group: group, msgs: gq.msgs, delays: delays})
+			parked = append(parked, parkedGroup{group: group, msgs: gq.msgs, delays: delays, done: p.beginReturnLocked(group, siblingNackDelay(nil))})
 			gq.msgs = nil
 			delete(p.groupQs, group) // deleting the current key during range is allowed
 		}
@@ -743,11 +788,16 @@ func (p *Pool) ReleaseParkedGroups(ctx context.Context, minAge time.Duration) in
 	// The reaper's tick is also what clears the hand-back gate of a pool
 	// that sees no more traffic for its groups.
 	p.handbacks.sweep(p.clock())
+	p.returns.sweep(p.clock())
 	p.mu.Unlock()
 
 	released := 0
 	for _, g := range parked {
-		if n := p.releaseBuffered(ctx, g.group, g.msgs, g.delays, "group parked with no drainer"); n > 0 {
+		n := func() int {
+			defer g.done()
+			return p.releaseBuffered(ctx, g.group, g.msgs, g.delays, "group parked with no drainer")
+		}()
+		if n > 0 {
 			p.events.reject(RejectReleased, n)
 			slog.Warn("released a parked message group to the broker; nothing had resumed it",
 				"group", g.group, "pool", p.cfg.Code, "released", n, "parked_for", minAge)

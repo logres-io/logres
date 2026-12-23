@@ -191,7 +191,9 @@ func (q *Queue) Poll(ctx context.Context, maxMessages uint32) ([]common.QueuedMe
 	if visibility <= 0 {
 		visibility = 30 * time.Second
 	}
-	now := time.Now().Unix()
+	// Read before the claim runs: whatever was committed by now, the claim sees.
+	polledAt := time.Now()
+	now := polledAt.Unix()
 	newVisibleAt := now + int64(visibility.Seconds())
 	receipt := uuid.NewString()
 
@@ -280,6 +282,7 @@ UPDATE queue_messages t
 			ReceiptHandle:   receipt + ":" + id,
 			BrokerMessageID: id,
 			QueueIdentifier: q.cfg.Name,
+			PolledAt:        polledAt,
 		})
 	}
 	if err := rows.Err(); err != nil {
