@@ -80,7 +80,7 @@ claim that puts it in one of two classes:
 
 | `token_use` | Issued to | Carries | Accepted by the API |
 |---|---|---|---|
-| `api` | The client-credentials grant (service accounts, developer credentials); interactive logins through an OAuth client flagged `apiAccess` | `tier`, `clients`, `roles`, `applications`, granted permissions in `scope` | Yes |
+| `api` | The client-credentials grant (service accounts, developer credentials); interactive logins through an OAuth client flagged `apiAccess` | `tier`, `clients`, `roles`, `applications`, and in `scope` the permissions the request asked for | Yes |
 | `identity` | Interactive logins through any other OAuth client | Who the person is; empty authority claims | **No**, refused by the API |
 
 The API's check is an allowlist: only `api` (or the absent marker of a console session or a legacy
@@ -121,16 +121,28 @@ applications, however broad the person's own access is.
 | `applications` | `["*"]` for every application, otherwise `id:code` pairs ([applications](/concepts/applications/)) |
 | `all_applications` | The older boolean form of `"*"` in `applications`. Deprecated, still emitted |
 | `roles` | The principal's role names |
-| `scope` | The **granted permissions**, space-separated |
+| `scope` | The **permissions that were asked for and granted**, space-separated. Absent when the request named none |
 | `type` | `USER` or `SERVICE` |
 | `azp` | The OAuth client the token was minted through, when there is one |
 
-`scope` is a real OAuth scope: a list of permission codes. By default it is the principal's whole
-permission ceiling, flattened from its roles. A caller can ask for less by sending `scope` on the
-token request; it receives the intersection with its ceiling, never more. Permissions it does not hold
+`scope` is a real OAuth scope: a list of permission codes. A caller names the permissions it wants in
+`scope` on the token request and receives those its roles allow, never more. Permissions it does not hold
 are dropped. If a client-credentials request asks only for permissions the principal does not hold, the
 answer is `invalid_scope`. The OpenID scopes (`openid`, `profile`, `email`, `offline_access` and so on)
 are not permissions and are not counted.
+
+**Without a `scope` on the request, the token names no permissions.** It carries the principal's roles,
+and the platform API works out the permissions from those, so calls to the platform behave the same
+either way. The list is left out because all the permissions of a powerful role make a token
+too long for some load balancers. Three kinds of token still list permissions without being asked:
+
+- an `apiAccess` login through a client tied to applications, narrowed to those applications;
+- a token for one application's protected resource, narrowed to that application;
+- a token that an administrator mints for a service account, with everything its roles allow.
+
+**An application that receives a token** must allow for this. If it reads permissions from `scope`
+alone, a caller that named none can do nothing there. Either the caller asks for the permissions by name,
+or the application maps the token's `roles` to permissions.
 
 **Why narrow.** A job that only publishes events can hold a token that only publishes events. If that
 token leaks, the damage is bounded by what was asked for, not by everything the service account may

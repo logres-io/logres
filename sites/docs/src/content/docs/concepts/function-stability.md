@@ -120,7 +120,8 @@ These hold on every runner, for every runtime:
   every delivery rather than falling back.
 - **The caller.** One of `webhook`, `anonymous` or `principal`. A principal carries `id`, `type`,
   `tier`, `clients`, `clientCodes`, `roles`, `applications`, `allApplications` and `permissions`
-  (the access token's `scope`). Only API access tokens are accepted, and the `Authorization`
+  (the access token's `scope`: empty unless the caller asked for permissions when it requested the
+  token). Only API access tokens are accepted, and the `Authorization`
   header is removed before the function sees the request.
 - **Declarations.** Only declared config keys, secrets, databases, hosts, event types and dispatch
   targets are reachable. Promotion is refused while a declared value is missing.

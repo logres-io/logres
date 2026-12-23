@@ -521,7 +521,7 @@ Send + Sync>`) whose default returns `p.scopes.clone()`, so sessions get no perm
 |---|---|
 | The default fails closed: a signed-in person can do nothing that needs a permission until you map your roles | A missing mapping must never grant |
 | The mapping runs on every request; permissions are not stored in the session | A changed mapping takes effect at once for everyone already signed in |
-| Browser users need `ByRole` for your roles. Keep the scopes mapper next to it (`.and(...)`) when services also call with bearer tokens | A service token carries its granted permissions in `scope`, not roles |
+| Browser users need `ByRole` for your roles. Keep the scopes mapper next to it (`.and(...)`) when services also call with bearer tokens | A service token carries permissions in `scope` when the service named them in its token request. Requested without any, it carries only roles, and the scopes mapper then grants nothing |
 | In Go, a permission string the `Context` cannot hold (blank, or with an empty segment) is left out and logged at WARN | |
 
 ### Which client

@@ -178,6 +178,10 @@ JWT shape:
 - Claims include `sub`, `iat`, `exp`, `iss`, `scope`, `clients` (array),
   `roles` (array), `applications` (array), `email`. Exact field names — no
   `client_ids` vs `clients` substitutions.
+- `scope` holds permissions only when the token request named them. A `client_credentials` token
+  requested without permission scopes, and an unscoped login through an `apiAccess` client that has no
+  applications, omit the claim; the platform derives the permissions from `roles`. (The full list of a
+  super-admin passed a load balancer's 16 KB header limit.)
 
 **Token spelling.** Every signed token the platform verifies (session cookies and bearer access
 tokens, field access tokens, MFA and enrolment tokens, DPoP proofs, and the access tokens the function

@@ -142,7 +142,8 @@ drop someone's real database.
 
 - **Clients created after start.** The router reads its configuration (which client queues to
   consume) at start and every 5 minutes. After creating a client, reload it
-  (`POST /router/config/reload` as the administrator) or jobs for that client wait `QUEUED`.
+  (`POST /router/config/reload` as the administrator; with a session cookie, also send
+  `Sec-Fetch-Site: same-origin`, or the answer is `403 CROSS_ORIGIN_REQUEST`) or jobs for that client wait `QUEUED`.
 - **Signing.** Deliveries are signed by the service account the connection, or the job code's
   application, resolves to. A job whose code belongs to an application without a service account is
   delivered unsigned, and a verifying receiver refuses it.

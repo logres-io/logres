@@ -164,7 +164,8 @@ account is authorized by its role and its `applications` claim.
 ## Checking permissions in an application
 
 An application gets a person's roles from the id_token, and a caller's granted permissions from an
-API access token's `scope` claim (or from `/api/me`). The SDKs check permissions with the same
+API access token's `scope` claim (or from `/api/me`). The claim holds only the permissions that the
+caller asked for when it requested the token; a token requested without any carries roles alone. The SDKs check permissions with the same
 wildcard matching the platform uses, for example in Laravel:
 
 ```php

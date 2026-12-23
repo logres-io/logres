@@ -89,7 +89,8 @@ the application's, not the platform's. Do not point it at `e2e_camel`.
 ## Checking a delivery
 
 The runtime's jobs appear in the admin SPA (`http://localhost:18080`, Dispatch Jobs) and through
-`GET /api/dispatch-jobs/{id}` (with the admin's session cookie from `POST /auth/login`). `verify` shows the whole path: it
+`GET /api/dispatch-jobs/{id}` (with the admin's session cookie from `POST /auth/login`). `verify` also checks that the
+runtime's token has its role and is granted the dispatch permission when it asks for it, and shows the whole path: it
 creates a job as the runtime, runs a throwaway receiver on `127.0.0.1:18099`, and waits for
 `COMPLETED` with a signed delivery.
 
@@ -124,7 +125,8 @@ signing key and app key. Listeners: 18080 and 19090 only; the function runner (8
 
 - **New clients and pools after start-up**: the router reads its configuration (which client
   queues to consume) at start and every 300 s. `up` reloads it after seeding; after creating a
-  client yourself, `POST /router/config/reload` as the admin, or wait up to 5 minutes, or jobs
+  client yourself, `POST /router/config/reload` as the admin (with the session cookie, send
+  `Sec-Fetch-Site: same-origin` too, or the answer is `403 CROSS_ORIGIN_REQUEST`), or wait up to 5 minutes, or jobs
   for that client sit `QUEUED`.
 - **Signing**: deliveries are signed by the target code's application's service account. Only
   `ingestor` has one here, so jobs with other applications' codes are delivered unsigned (the
@@ -136,9 +138,3 @@ signing key and app key. Listeners: 18080 and 19090 only; the function runner (8
 - `verify` leaves its completed test jobs (`ingestor:e2e:check:ping`) in the database. The set-up
   session also left one `FAILED` job, `orders:sales:order:import` (a check that the runtime may
   create jobs for another application; its target did not exist).
-
-## Currently running
-
-Started 2026-10-14 by the e2e set-up session (shared mode): pid `27814`, API `18080`, metrics
-`19090`, database `e2e_camel` on `127.0.0.1:15432`. `verify`: 16/16 passed. Check with
-`make e2e-platform CMD=status`; this note goes stale once it is stopped or restarted.

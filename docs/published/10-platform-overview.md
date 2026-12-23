@@ -29,8 +29,8 @@ and customer-portal identities.
 - **Clients** (`clt_…`) are the tenants — the businesses on the platform.
 - Every principal has a **tier**: `ANCHOR` (platform staff/operators —
   cross-tenant), `PARTNER` (spans a set of clients), or `CLIENT` (confined
-  to one client). Tier travels in tokens as `tier`; granted permissions
-  travel as `scope`.
+  to one client). Tier travels in tokens as `tier`; the permissions a
+  token request asked for travel as `scope`.
 - **Applications** (`app_…`) are the integration units — the systems that
   publish and consume events. Clients are entitled to applications through
   client configs; users and service accounts are confined to the
