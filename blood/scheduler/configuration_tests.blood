@@ -1,0 +1,26 @@
+namespace logres.scheduler
+
+test "the new name of a setting wins over the old one" {
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("FC_SCHEDULER_BATCH_SIZE", "7")
+        std.sys.Env.Test.set("FC_SCHEDULER_DISPATCHERS", "0")
+        assert read_settings()?.batch == 7
+        assert read_settings()?.limits.lanes == 10
+        std.sys.Env.Test.set("LOGRES_SCHEDULER_BATCH_SIZE", "9")
+        assert read_settings()?.batch == 9
+        assert read_settings()?.endpoint == "http://localhost:8080/api/dispatch/process"
+    }
+}
+
+test "it does not start without a key, or for a queue it cannot use" {
+    provide { std.sys.Env.Test } {
+        assert (try read_signer()) is .Err(_)
+        std.sys.Env.Test.set("FC_DISPATCH_QUEUE_TYPE", "sqs")
+        assert (try read_settings()) is .Err(_)
+    }
+}
+
+test "a lease ends before the lock does" {
+    assert lease_ns(30_000) == 28_000_000_000
+    assert lease_ns(5000) == 4_500_000_000
+}

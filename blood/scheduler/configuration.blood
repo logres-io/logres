@@ -1,0 +1,70 @@
+/// Settings from the environment, under the names the Go server uses.
+namespace logres.scheduler
+
+/// A reason the scheduler must not start.
+@derive(Eq, Show)
+pub struct NotStarted { pub why: str }
+
+/// A setting by its old name. `LOGRES_` in place of `FC_` or `FLOWCATALYST_` comes first; empty is unset.
+pub fn setting(name: str) -> Option<str> needs { std.sys.Env } {
+    for old in ["FC_", "FLOWCATALYST_"] {
+        if !name.starts_with(old) { continue }
+        let rest = name[old.len()..]
+        if std.sys.Env.var_non_empty("LOGRES_$rest") is .Some(v) { return .Some(v.clone()) }
+    }
+    std.sys.Env.var_non_empty(name)
+}
+
+priv fn first_setting(names: [str]) -> Option<str> needs { std.sys.Env } {
+    for n in names { if setting(n) is .Some(v) { return .Some(v.clone()) } }
+    .None
+}
+
+/// 0 and an unset one both mean the default.
+priv fn positive(name: str, default: u64) -> u64 needs { std.sys.Env } fails { NotStarted } {
+    let .Some(text) = setting(name) else { return default }
+    let n = std.num.parse_i64(text) catch { _ => fail NotStarted { why: "$name is not a whole number" } }
+    if n <= 0 { default } else { n.to_u64() }
+}
+
+pub fn read_settings() -> Settings needs { std.sys.Env } fails { NotStarted } {
+    let queue = first_setting(["FC_DISPATCH_QUEUE_TYPE", "DISPATCH_QUEUE_TYPE"]) ?? "postgres"
+    if queue.trim().ascii_lower_str() != "postgres" { fail NotStarted { why: "only the postgres queue is supported, not '$queue'" } }
+    let port = setting("FC_API_PORT") ?? "8080"
+    let s = Settings {
+        batch: positive("FC_SCHEDULER_BATCH_SIZE", 500)?,
+        buffer: positive("FC_SCHEDULER_BUFFER_CAPACITY", 1000)?,
+        limits: Limits { lanes: positive("FC_SCHEDULER_DISPATCHERS", 10)? },
+        stale_scan_s: positive("FC_SCHEDULER_STALE_SCAN_SECONDS", 60)?.to_i64(),
+        queue_prefix: setting("FC_DISPATCH_QUEUE_PREFIX") ?? "",
+        endpoint: first_setting(["FC_DISPATCH_PROCESSING_ENDPOINT", "DISPATCH_SCHEDULER_PROCESSING_ENDPOINT"]) ?? "http://localhost:$port/api/dispatch/process",
+    }
+    if s.limits.lanes > 200 || s.buffer > 1_000_000 { fail NotStarted { why: "too many dispatchers or too large a buffer" } }
+    s
+}
+
+pub fn read_signer() -> Signer needs { std.sys.Env } fails { NotStarted } {
+    let key = (setting("FLOWCATALYST_APP_KEY") ?? "").trim()
+    if key.is_empty() { fail NotStarted { why: "LOGRES_APP_KEY is not set: without it no delivery could be verified" } }
+    Signer.from_app_key(key)
+}
+
+pub fn read_database() -> pg.Config needs { std.sys.Env } fails { NotStarted } {
+    let url = first_setting(["FC_DATABASE_URL", "DATABASE_URL"]) ?? fail NotStarted { why: "LOGRES_DATABASE_URL is not set" }
+    // The error could repeat the URL, which has the password in it.
+    let config = pg.Config.from_url(url) catch { _ => fail NotStarted { why: "LOGRES_DATABASE_URL is not a PostgreSQL URL" } }
+    config.application_name = "logres-scheduler-blood"
+    config
+}
+
+pub fn read_election() -> Election needs { std.sys.Env, std.sys.Random } fails { NotStarted } {
+    let on = (first_setting(["FC_STANDBY_ENABLED", "STANDBY_ENABLED"]) ?? "false").trim().ascii_lower_str()
+    if on != "true" && on != "1" { return Election {} }
+    let key = setting("FC_STANDBY_LOCK_KEY") ?? "fc:server:leader"
+    let id = std.Uuid.v4() catch { _ => fail NotStarted { why: "no random numbers for an instance id" } }
+    Election {
+        redis_url: first_setting(["FC_STANDBY_REDIS_URL", "REDIS_URL"]) ?? "redis://127.0.0.1:6379",
+        key: "$key:scheduler",
+        instance: "$id",
+    }
+}

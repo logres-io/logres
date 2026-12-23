@@ -1,0 +1,145 @@
+/// PostgreSQL connections, each used by one task at a time and kept for the next.
+namespace logres.scheduler
+
+/// `reused` tells a connection that may have died while idle from one that was just opened.
+pub linear struct Borrowed { pub conn: pg.Conn, pub reused: bool }
+
+pub shareable service Connections {
+    fn take() -> Borrowed fails { pg.Error }
+    /// Gives a connection back, or closes it when it cannot be used again.
+    fn give(move conn: pg.Conn)
+    /// Closes the idle connections: after one broke, the others are likely dead too.
+    fn drop_idle()
+}
+
+/// The claim must not be planned once for all parameter values, and must walk its index in order: a sort
+/// would read the whole backlog. The time limit is what the database enforces on every statement.
+priv const SESSION: str = "SET plan_cache_mode = force_custom_plan; SET enable_sort = off; SET timezone = 'UTC'; SET datestyle = 'ISO'; SET statement_timeout = '30s'; SET idle_in_transaction_session_timeout = '60s'"
+
+pub layer Connections.Live(move config: pg.Config): Connections
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } {
+    let idle: Shared<Mutex<Vec<pg.Conn>>> = Shared.new_mutex<Vec<pg.Conn>>([])
+    defer close_all(move idle)
+
+    fn take() -> Borrowed fails { pg.Error } {
+        if pop_idle(idle) is .Some(conn) { return Borrowed { conn, reused: true } }
+        Borrowed { conn: open(config)?, reused: false }
+    }
+    fn give(move conn: pg.Conn) {
+        if conn.is_closed() || !(conn.tx_status() is .Idle) {
+            pg.Conn.close(move conn)
+            return
+        }
+        Shared.with_mutex(idle) { mut list => list.push(move conn) }
+    }
+    fn drop_idle() {
+        while pop_idle(idle) is .Some(conn) { pg.Conn.close(move conn) }
+    }
+}
+
+priv fn pop_idle(idle: Shared<Mutex<Vec<pg.Conn>>>) -> Option<pg.Conn> {
+    Shared.with_mutex(idle) { mut list => (try list.pop_linear()).ok() }
+}
+
+priv fn close_all(move idle: Shared<Mutex<Vec<pg.Conn>>>) needs { std.sys.Net, std.sys.Poll } {
+    while pop_idle(idle) is .Some(conn) { pg.Conn.close(move conn) }
+    Shared.release_mutex_with(move idle) { move list => list.drain_with { move c => pg.Conn.close(move c) } }
+}
+
+pub fn open(config: pg.Config) -> pg.Conn
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } fails { pg.Error } {
+    let conn = pg.connect_with_stream(config, dial(config)?)?
+    errdefer { pg.Conn.close(move conn) }
+    let _ = conn.simple_query(SESSION)?
+    conn
+}
+
+/// Connects with TCP keepalive on: the driver has no read timeout, so without it a server that vanished
+/// without a word would block the task for good. This way the kernel ends the connection in about a minute.
+priv fn dial(config: pg.Config) -> pg.TcpTransport needs { std.sys.Net, std.sys.Dns, std.os.Libc } fails { pg.Error } {
+    let addresses: Vec<str> = []
+    if (try std.sys.Ipv4Addr.parse(config.host)) is .Ok(_) {
+        addresses.push(config.host.clone())
+    } else {
+        addresses = std.sys.Dns.resolve(config.host) catch { e => fail pg.Error.Io("cannot resolve ${config.host}: $e") }
+    }
+    let ms = config.connect_timeout_ms.to_i64()
+    let timeout = std.os.Timespec { sec: ms / 1000, nsec: ms % 1000 * 1_000_000 }
+    let why = "${config.host} has no IPv4 address"
+    for text in addresses {
+        // The driver speaks IPv4 only, so an IPv6 address is passed over.
+        let .Ok(ip) = (try std.sys.Ipv4Addr.parse(text)) else { continue }
+        match move (try std.sys.Net.connect(std.sys.SocketAddr.v4(ip, config.port), .Some(timeout))) {
+            .Ok(fd) => {
+                keep_alive(fd.borrow().raw_fd())
+                return pg.TcpTransport.new(move fd)
+            }
+            .Err(e) => why = "cannot connect to ${config.host}:${config.port}: $e"
+        }
+    }
+    fail pg.Error.Io(why)
+}
+
+priv fn keep_alive(fd: i32) needs { std.os.Libc } {
+    if std.os.target() is .MacOs {
+        set_option(fd, 0xffff, 0x0008, 1)
+        set_option(fd, 6, 0x10, 30)
+        set_option(fd, 6, 0x101, 10)
+        set_option(fd, 6, 0x102, 3)
+    } else {
+        set_option(fd, 1, 9, 1)
+        set_option(fd, 6, 4, 30)
+        set_option(fd, 6, 5, 10)
+        set_option(fd, 6, 6, 3)
+        // TCP_USER_TIMEOUT: also when what was sent is never acknowledged.
+        set_option(fd, 6, 18, 60_000)
+    }
+}
+
+/// Best effort: a connection without the option still works.
+priv fn set_option(fd: i32, level: i32, name: i32, value: i32) needs { std.os.Libc } {
+    let _ = std.os.Libc.setsockopt(fd, level, name, std.os.SockOpt { value }, 4) ?? 0
+}
+
+/// Whether the connection, and not the statement, is what failed.
+pub fn is_connection_error(e: pg.Error) -> bool {
+    match e {
+        .Io(_) => true
+        .Closed => true
+        .Protocol(_) => true
+        .Tls(_) => true
+        .Server(s) => s.severity == "FATAL" || s.code.starts_with("08") || s.code.starts_with("57P")
+        _ => false
+    }
+}
+
+/// Runs a statement on a connection of its own. When a connection turns out to have died while idle, it
+/// tries once more on a new one, so every statement given to it must be harmless to run twice.
+pub fn run(s: Statement) -> (Vec<Row>, u64) needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let borrowed = Connections.take()?
+    let Borrowed { conn, reused } = move borrowed
+    let first = try run_on(mut conn, s)
+    match move first {
+        .Ok(result) => {
+            Connections.give(move conn)
+            result
+        }
+        .Err(e) => {
+            if !is_connection_error(e) {
+                Connections.give(move conn)
+                fail e.clone()
+            }
+            pg.Conn.close(move conn)
+            Connections.drop_idle()
+            if !reused { fail e.clone() }
+            let again = Connections.take()?
+            let Borrowed { conn: fresh, .. } = move again
+            let second = try run_on(mut fresh, s)
+            if second is .Err(e2) && is_connection_error(e2) { pg.Conn.close(move fresh) } else { Connections.give(move fresh) }
+            second?
+        }
+    }
+}
+
+pub fn rows_of(s: Statement) -> Vec<Row> needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } { run(s)?.0 }
+pub fn changed_by(s: Statement) -> u64 needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } { run(s)?.1 }

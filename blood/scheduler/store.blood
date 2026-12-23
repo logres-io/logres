@@ -1,0 +1,183 @@
+/// What the engine needs from outside: the job table and the queue.
+namespace logres.scheduler
+
+/// Why the store could not do something. Every such failure means: wait a little and try again.
+@derive(Eq, Show)
+pub struct StoreError { pub why: str }
+
+/// Targets whose jobs must wait.
+pub struct Holds { pub subscriptions: Vec<str> = [], pub connections: Vec<str> = [], pub pools: Vec<str> = [] }
+
+/// A message for one queue.
+pub struct Outgoing { pub job_id: str, pub queue: str, pub group: str, pub body: str }
+
+/// The job ids the broker did not take, and why.
+pub struct Published { pub unpublished: Vec<str> = [], pub why: str = "" }
+
+pub shareable service Store {
+    fn holds() -> Holds fails { StoreError }
+    fn directory() -> Directory fails { StoreError }
+    /// Up to `limit` due PENDING jobs in delivery order. Writes nothing.
+    fn claim(limit: u64, holds: Holds, groups: Vec<str>, in_flight: Vec<str>) -> Vec<Claim> fails { StoreError }
+    /// For each group that has one in front of its last candidate, the earliest job that holds it.
+    fn holders(last: Vec<GroupPosition>) -> Vec<GroupPosition> fails { StoreError }
+    /// Marks published jobs QUEUED unless their row has changed. Returns how many it marked.
+    fn mark_queued(jobs: Vec<Claim>) -> u64 fails { StoreError }
+}
+
+pub shareable service Broker {
+    /// Sends the messages of one lane's batch, in order. Of a group, either a front part is sent or
+    /// nothing: never a later message without an earlier one.
+    fn publish(messages: Vec<Outgoing>) -> Published
+}
+
+priv const HELD_SUBSCRIPTIONS: str = r"SELECT s.id FROM msg_subscriptions s
+  LEFT JOIN msg_connections c ON c.id = s.connection_id
+ WHERE s.status <> 'ACTIVE' OR c.status <> 'ACTIVE'
+UNION
+SELECT subscription_id FROM msg_subscription_replays WHERE status IN ('PENDING', 'RUNNING')"
+
+pub layer Store.Postgres: Store needs { Connections, std.sys.Net, std.sys.Poll } {
+    fn holds() -> Holds fails { StoreError } {
+        Holds {
+            subscriptions: ids_of(HELD_SUBSCRIPTIONS)?,
+            connections: ids_of("SELECT id FROM msg_connections WHERE status <> 'ACTIVE'")?,
+            pools: ids_of("SELECT id FROM msg_dispatch_pools WHERE status IN ('SUSPENDED', 'ARCHIVED')")?,
+        }
+    }
+
+    fn directory() -> Directory fails { StoreError } {
+        read_directory() catch { e => fail store_error(e) }
+    }
+
+    fn claim(limit: u64, holds: Holds, groups: Vec<str>, in_flight: Vec<str>) -> Vec<Claim> fails { StoreError } {
+        read_claim(limit, holds, groups, in_flight) catch { e => fail store_error(e) }
+    }
+
+    fn holders(last: Vec<GroupPosition>) -> Vec<GroupPosition> fails { StoreError } {
+        read_holders(last) catch { e => fail store_error(e) }
+    }
+
+    fn mark_queued(jobs: Vec<Claim>) -> u64 fails { StoreError } {
+        let s = Statement.new(MARK_QUEUED_SQL).bind_texts([j.id.clone() for j in jobs])
+            .bind_times([j.created_at for j in jobs]).bind_times([j.updated_at for j in jobs])
+        changed_by(s) catch { e => fail store_error(e) }
+    }
+}
+
+priv fn store_error(e: pg.Error) -> StoreError { StoreError { why: describe(e) } }
+
+/// The driver's error as one line. A server error's text can hold row values, so only its code and
+/// message are used, not its detail.
+pub fn describe(e: pg.Error) -> str {
+    match e {
+        .Server(s) => "${s.code} ${s.message}"
+        .Io(t) => t.clone()
+        .Protocol(t) => t.clone()
+        .Codec(t) => t.clone()
+        .Tls(t) => t.clone()
+        .Auth(t) => t.clone()
+        .Config(t) => t.clone()
+        .Unsupported(t) => t.clone()
+        .Closed => "the connection is closed"
+    }
+}
+
+priv fn ids_of(sql: str) -> Vec<str> needs { Connections, std.sys.Net, std.sys.Poll } fails { StoreError } {
+    let rows = rows_of(Statement.new(sql)) catch { e => fail store_error(e) }
+    [r.text_or_empty(0) for r in rows]
+}
+
+priv fn read_directory() -> Directory needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let d = Directory.new()
+    for r in rows_of(Statement.new("SELECT id, code, client_identifier FROM msg_dispatch_pools"))? {
+        d.add_pool(r.text(0)?, r.text(1)?, r.text_or_empty(2))
+    }
+    for r in rows_of(Statement.new("SELECT id, identifier FROM tnt_clients"))? { d.clients.insert(r.text(0)?, r.text(1)?) }
+    for r in rows_of(Statement.new("SELECT id, queue FROM msg_subscriptions WHERE queue IS NOT NULL"))? {
+        if is_high_priority(r.text(1)?) { d.high_priority.insert(r.text(0)?, true) }
+    }
+    d
+}
+
+priv fn read_claim(limit: u64, holds: Holds, groups: Vec<str>, in_flight: Vec<str>) -> Vec<Claim>
+    needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let s = Statement.new(CLAIM_SQL).bind_i64(limit.to_i64()).bind_texts(holds.subscriptions).bind_texts(groups)
+        .bind_texts(in_flight).bind_texts(holds.connections).bind_texts(holds.pools)
+    let out: Vec<Claim> = []
+    for r in rows_of(s)? {
+        out.push(Claim {
+            id: r.text(0)?,
+            created_at: r.time(1)?,
+            group: r.text_or_empty(2),
+            sequence: r.int(3)?,
+            subscription: r.text_or_empty(5),
+            pool: r.text_or_empty(6),
+            client: r.text_or_empty(7),
+            mode: Mode.parse(r.text_or_empty(8)),
+            queue: r.text_or_empty(9),
+            updated_at: r.time(10)?,
+        })
+    }
+    out.sort_by { a, b => delivery_order(a, b) }
+    out
+}
+
+/// The database sorts text by its collation; positions are compared by bytes everywhere else.
+pub fn delivery_order(a: Claim, b: Claim) -> Ordering {
+    if a.group != b.group {
+        if a.group.is_empty() { return .Greater }
+        if b.group.is_empty() { return .Less }
+        return a.group.cmp(b.group)
+    }
+    let x = a.position()
+    let y = b.position()
+    if x.before(y) { return .Less }
+    if y.before(x) { .Greater } else { .Equal }
+}
+
+priv fn read_holders(last: Vec<GroupPosition>) -> Vec<GroupPosition>
+    needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let s = Statement.new(HOLDERS_SQL).bind_texts(["FAILED", "ERROR"]).bind_texts([g.group.clone() for g in last])
+        .bind_ints([g.at.sequence for g in last]).bind_times([g.at.created_at for g in last]).bind_texts([g.at.id.clone() for g in last])
+    let out: Vec<GroupPosition> = []
+    for r in rows_of(s)? {
+        out.push(GroupPosition { group: r.text(0)?, at: Position { sequence: r.int(1)?, created_at: r.time(2)?, id: r.text(3)? } })
+    }
+    out
+}
+
+/// The queue in a PostgreSQL table, which the router polls. A batch is one INSERT: all of it or nothing.
+pub layer Broker.Postgres: Broker needs { Connections, std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let last_order: Shared<Mutex<i64>> = Shared.new_mutex<i64>(0)
+
+    fn publish(messages: Vec<Outgoing>) -> Published {
+        let now = std.sys.Clock.wall().ns / 1000
+        let first = Shared.with_mutex(last_order) { mut last => reserve(mut last, now, messages.len()) }
+        let s = Statement.new(ENQUEUE_SQL).bind_texts([m.job_id.clone() for m in messages])
+            .bind_texts([m.queue.clone() for m in messages]).bind_texts_or_null([m.group.clone() for m in messages])
+            .bind_texts([m.body.clone() for m in messages]).bind_i64(now / 1_000_000)
+            .bind_ints([first + i.to_i64() for i in 0..messages.len()])
+        let sent = try changed_by(s)
+        if sent is .Err(e) {
+            return Published { unpublished: [m.job_id.clone() for m in messages], why: describe(e) }
+        }
+        Published {}
+    }
+}
+
+/// `n` numbers that only go up, though the clock may stand still or go back: the router reads a group's
+/// messages in this order.
+pub fn reserve(mut last: i64, now: i64, n: u64) -> i64 {
+    let first = std.num.max(now, last + 1)
+    last = first + n.to_i64() - 1
+    first
+}
+
+pub fn create_queue_tables() needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let borrowed = Connections.take()?
+    let Borrowed { conn, .. } = move borrowed
+    let made = try conn.simple_query(QUEUE_SCHEMA_SQL)
+    Connections.give(move conn)
+    let _ = made?
+}

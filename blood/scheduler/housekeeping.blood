@@ -1,0 +1,65 @@
+/// The slow loops beside the engine. Each runs on the leader only and tries again at its next turn when
+/// something failed.
+namespace logres.scheduler
+
+priv const STALE_REASON: str = "stale recovery: PROCESSING with no outcome recorded; returned to PENDING"
+
+/// Returns jobs to PENDING that were QUEUED or PROCESSING for so long that nobody can be working on them.
+pub fn stale_loop(g: Gates, s: Settings) needs { Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    while !g.is_stopping() {
+        g.pause(s.stale_scan_s * 1000)
+        if g.is_stopping() || !g.is_leader() { continue }
+        let done = try recover_stale(s, std.sys.Clock.wall().ns / 1000)
+        match done {
+            .Ok(n) => { if n > 0 { std.Log.info("stale jobs returned to PENDING", [.Uint("jobs", n)]) } }
+            .Err(e) => std.Log.warn("stale recovery failed", [.Str("why", describe(e))])
+        }
+    }
+}
+
+pub fn recover_stale(s: Settings, now: i64) -> u64 needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let queued = changed_by(Statement.new(STALE_QUEUED_SQL).bind_time(now - s.stale_queued_s * 1_000_000))?
+    let processing = changed_by(Statement.new(STALE_PROCESSING_SQL).bind(STALE_REASON).bind_time(now - s.stale_processing_s * 1_000_000))?
+    queued + processing
+}
+
+/// Logs how much waits and what the engine did.
+pub fn report_loop(core: Shared<Mutex<Core>>, g: Gates, s: Settings) needs { Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    while !g.is_stopping() {
+        g.pause(s.backlog_s * 1000)
+        if g.is_stopping() || !g.is_leader() { continue }
+        let waits = read_backlog(std.sys.Clock.wall().ns / 1000) catch { e => {
+            std.Log.warn("reading the backlog failed", [.Str("why", describe(e))])
+            continue
+        } }
+        let c = counters(core)
+        std.Log.info("dispatch scheduler", [
+            .Int("pending", waits.pending), .Int("oldest_s", waits.oldest_s), .Int("parked", waits.parked), .Uint("in_flight", in_flight(core)),
+            .Uint("claimed", c.claimed), .Uint("published", c.published), .Uint("unpublished", c.unpublished), .Uint("held", c.held),
+            .Uint("withheld", c.withheld), .Uint("dropped", c.dropped), .Uint("already_in_flight", c.already_in_flight), .Uint("not_marked", c.not_marked),
+        ])
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct Backlog { pub pending: i64, pub oldest_s: i64, pub parked: i64 }
+
+/// The counts stop at 100,001.
+pub fn read_backlog(now: i64) -> Backlog needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let pending = first_int(BACKLOG_SQL)?
+    let oldest = rows_of(Statement.new(OLDEST_WAITING_SQL))?
+    // A producer's clock may be ahead of ours.
+    let oldest_s: i64 = if oldest.is_empty() { 0 } else { std.num.max(now - oldest[0].time(0)?, 0) / 1_000_000 }
+    Backlog { pending, oldest_s, parked: first_int(PARKED_COUNT_SQL)? }
+}
+
+priv fn first_int(sql: str) -> i64 needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let rows = rows_of(Statement.new(sql))?
+    if rows.is_empty() { fail pg.Error.Codec("no row") }
+    rows[0].int(0)?
+}
+priv fn first_flag(sql: str) -> bool needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let rows = rows_of(Statement.new(sql))?
+    if rows.is_empty() { fail pg.Error.Codec("no row") }
+    rows[0].flag(0)?
+}

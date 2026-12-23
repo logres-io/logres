@@ -1,0 +1,77 @@
+/// SQL with its parameters, and rows read as text.
+namespace logres.scheduler
+
+pub struct Statement { pub sql: str, pub params: Vec<Option<str>> = [] }
+
+pub fn Statement.new(sql: str) -> Statement { Statement { sql: sql.clone() } }
+
+pub fn Statement.bind(move s: Statement, value: str) -> Statement {
+    s.params.push(.Some(value.clone()))
+    s
+}
+pub fn Statement.bind_i64(move s: Statement, value: i64) -> Statement { s.bind("$value") }
+pub fn Statement.bind_bool(move s: Statement, value: bool) -> Statement { s.bind("$value") }
+pub fn Statement.bind_time(move s: Statement, micros: i64) -> Statement { s.bind(time_text(micros)) }
+pub fn Statement.bind_texts(move s: Statement, items: Vec<str>) -> Statement { s.bind(pg.TextArray.new(items.clone()).to_text()) }
+pub fn Statement.bind_ints(move s: Statement, items: Vec<i64>) -> Statement { s.bind(pg.IntArray.new(items.clone()).to_text()) }
+pub fn Statement.bind_times(move s: Statement, items: Vec<i64>) -> Statement { s.bind_texts([time_text(t) for t in items]) }
+
+/// An array where an empty text is NULL.
+pub fn Statement.bind_texts_or_null(move s: Statement, items: Vec<str>) -> Statement {
+    let out = "{"
+    for i in 0..items.len() {
+        if i > 0 { out.push(",") }
+        if items[i].is_empty() {
+            out.push("NULL")
+        } else {
+            let one = pg.TextArray.new([items[i].clone()]).to_text()
+            out.push(one[1..one.len() - 1])
+        }
+    }
+    out.push("}")
+    s.bind(out)
+}
+
+pub fn time_text(micros: i64) -> str { pg.Timestamptz.from_micros(micros).to_text() }
+
+pub struct Row { pub cells: Vec<Option<str>> }
+
+pub fn Row.text(r: Row, column: u64) -> str fails { pg.Error } {
+    if column >= r.cells.len() { fail pg.Error.Codec("the row has no column $column") }
+    r.cells[column].clone() ?? fail pg.Error.Codec("column $column is NULL")
+}
+/// Empty for NULL.
+pub fn Row.text_or_empty(r: Row, column: u64) -> str { r.text(column) ?? "" }
+pub fn Row.int(r: Row, column: u64) -> i64 fails { pg.Error } {
+    let text = r.text(column)?
+    std.num.parse_i64(text) catch { _ => fail pg.Error.Codec("column $column is not a number: $text") }
+}
+pub fn Row.flag(r: Row, column: u64) -> bool fails { pg.Error } { r.text(column)? == "t" }
+/// Microseconds since 1970.
+pub fn Row.time(r: Row, column: u64) -> i64 fails { pg.Error } { pg.Timestamptz.parse(r.text(column)?)?.micros }
+
+priv fn pg_params(s: Statement) -> Vec<pg.Param> {
+    let out: Vec<pg.Param> = []
+    for p in s.params {
+        if p is .Some(text) { out.push(pg.Param.text(text)) } else { out.push(pg.Param.null()) }
+    }
+    out
+}
+
+/// The rows of a statement on one connection, and how many it changed.
+pub fn run_on(mut db: pg.Conn, s: Statement) -> (Vec<Row>, u64) needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let result = db.query(s.sql, pg_params(s), std.hash.fnv1a(s.sql), .Auto)?
+    let rows: Vec<Row> = []
+    for source in result.rows {
+        let cells: Vec<Option<str>> = []
+        for cell in source {
+            if cell is .Some(bytes) {
+                cells.push(.Some(std.text.from_utf8_slice(bytes) catch { _ => fail pg.Error.Codec("a column is not UTF-8 text") }))
+            } else {
+                cells.push(.None)
+            }
+        }
+        rows.push(Row { cells })
+    }
+    (rows, std.num.max(result.rows_affected, 0).to_u64())
+}

@@ -1,0 +1,14 @@
+/// The dispatch scheduler: claims PENDING dispatch jobs and publishes them to the queue, in order.
+Package {
+    name: "logres.scheduler"
+    version: "0.1.0"
+    entry: "logres.scheduler.main"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio, .Tty]
+    // TCP keepalive on the database connections.
+    ffi: .Some { value: Ffi { symbols: ["setsockopt"] } }
+    deps: [
+        Dep { name: "pg", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "redis", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "log", source: .Blood, caps: [.Clock, .Env, .Fs, .Stdio] }
+    ]
+}

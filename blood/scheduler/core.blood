@@ -1,0 +1,369 @@
+/// The ordering state of the scheduler: which jobs are in flight, which message groups had a failure,
+/// and what each lane has to send. Everything here is a plain function on that state, with no I/O, so a
+/// test can run the steps in any order it likes.
+///
+/// The rule it keeps: within a message group, a job's first publish never comes before the first publish
+/// of a job in front of it.
+///
+/// A claim is three steps with a database read between each: `begin`, `keep_fresh`, `submit`.
+/// A lane is two with the broker between them: `take`, `settle`. The caller holds one lock for the
+/// length of a step, and none during I/O.
+namespace logres.scheduler
+
+/// A job's place in its message group. Times are microseconds since 1970.
+@derive(Eq, Show)
+pub struct Position { pub sequence: i64, pub created_at: i64, pub id: str }
+
+/// Later than every job: for the bucket of ungrouped jobs, whose positions say nothing about each other.
+pub fn Position.last() -> Position {
+    Position { sequence: 2147483647, created_at: 253370764800000000, id: "~" }
+}
+
+pub fn Position.before(a: Position, b: Position) -> bool {
+    if a.sequence != b.sequence { return a.sequence < b.sequence }
+    if a.created_at != b.created_at { return a.created_at < b.created_at }
+    a.id < b.id
+}
+
+@derive(Copy, Eq, Show)
+pub enum Mode { Immediate, NextOnError, BlockOnError }
+
+/// The stored text of a mode. An empty or unknown one is NEXT_ON_ERROR.
+pub fn Mode.parse(text: str) -> Mode {
+    if text == "IMMEDIATE" { return .Immediate }
+    if text == "BLOCK_ON_ERROR" { return .BlockOnError }
+    .NextOnError
+}
+
+pub fn Mode.name(m: Mode) -> str {
+    match m {
+        .Immediate => "IMMEDIATE"
+        .NextOnError => "NEXT_ON_ERROR"
+        .BlockOnError => "BLOCK_ON_ERROR"
+    }
+}
+
+/// One PENDING row the claim read. Text that is NULL in the database is empty here.
+@derive(Eq, Show)
+pub struct Claim {
+    pub id: str,
+    pub group: str = "",
+    pub sequence: i64 = 0,
+    pub created_at: i64 = 0,
+    /// The version of the row: marking the job QUEUED fails when it has changed since.
+    pub updated_at: i64 = 0,
+    pub mode: Mode = .NextOnError,
+    pub subscription: str = "",
+    pub pool: str = "",
+    pub client: str = "",
+    pub queue: str = "",
+}
+
+pub fn Claim.position(c: Claim) -> Position {
+    Position { sequence: c.sequence, created_at: c.created_at, id: c.id.clone() }
+}
+
+/// A claimed job on its way through a lane, with where it goes already decided.
+@derive(Eq, Show)
+pub struct Job {
+    pub claim: Claim,
+    pub pool_code: str = "",
+    pub destination: str = "",
+    pub generation: u64 = 0,
+}
+
+/// A group's job that holds it, or the last candidate of a group, by position.
+@derive(Eq, Show)
+pub struct GroupPosition { pub group: str, pub at: Position }
+
+/// The bucket name the ungrouped jobs share when holders are looked up.
+pub const UNGROUPED: str = "default"
+
+@derive(Copy)
+pub struct Limits {
+    pub lanes: u64 = 10,
+    pub lane_batch: u64 = 100,
+    pub held_ttl_ns: u64 = 5_000_000_000,
+    pub held_cap: u64 = 10_000,
+    pub poison_ttl_ns: u64 = 600_000_000_000,
+}
+
+/// What happened since the start. Every field only grows.
+@derive(Copy, Eq, Show)
+pub struct Counters {
+    pub claimed: u64 = 0,
+    pub published: u64 = 0,
+    pub unpublished: u64 = 0,
+    /// Read by the claim although in flight.
+    pub already_in_flight: u64 = 0,
+    /// Behind a group's holder, so not sent.
+    pub held: u64 = 0,
+    /// Behind an in-flight job whose group failed, so not sent.
+    pub withheld: u64 = 0,
+    /// Already in a lane when an earlier job of the group failed, so not sent.
+    pub dropped: u64 = 0,
+    /// Published, but the row had moved on and was not marked QUEUED.
+    pub not_marked: u64 = 0,
+}
+
+priv struct InFlight { group: str, generation: u64 }
+@derive(Copy)
+priv struct Poison { generation: u64, at: u64 }
+@derive(Copy)
+priv struct HeldUntil { until: u64 }
+
+priv struct Lane { waiting: std.VecDeque<Job> }
+
+pub struct Core {
+    priv limits: Limits,
+    /// Group names come from applications, so the maps hash them with a secret key.
+    priv hash_key: std.crypto.SipKey,
+    priv generation: u64 = 0,
+    /// Id to generation and group of every job between a claim's `submit` and its lane's `settle`.
+    priv in_flight: std.SecureMap<str, InFlight>,
+    /// A group with a failed publish: jobs up to that generation must not be sent any more.
+    priv poison: std.SecureMap<str, Poison>,
+    priv poison_swept_at: u64 = 0,
+    /// Groups a holder was found for, left out of claims for a while so they do not fill the batch.
+    priv held: std.SecureMap<str, HeldUntil>,
+    priv lanes: Vec<Lane>,
+    priv next_lane: u64 = 0,
+    priv lane_failed: bool = false,
+    pub counters: Counters = Counters {},
+}
+
+pub fn Core.new(limits: Limits, key: std.crypto.SipKey) -> Core requires limits.lanes > 0 && limits.lane_batch > 0 {
+    let lanes: Vec<Lane> = []
+    for _ in 0..limits.lanes { lanes.push(Lane { waiting: std.VecDeque.new() }) }
+    Core {
+        limits,
+        hash_key: key,
+        in_flight: std.SecureMap.with_key(key),
+        poison: std.SecureMap.with_key(key),
+        held: std.SecureMap.with_key(key),
+        lanes,
+    }
+}
+
+/// What a claim must leave out, and what it saw in flight when it began.
+pub struct Ticket {
+    pub generation: u64,
+    pub in_flight: Vec<str>,
+    pub held_groups: Vec<str>,
+    /// For each group in flight, the oldest generation of it.
+    priv oldest: std.SecureMap<str, u64>,
+}
+
+/// Starts a claim. The generation, the in-flight ids and the read that follows are in this order on
+/// purpose: a job that leaves the in-flight set later, because its publish failed, poisons its group at
+/// this generation or a newer one, and so stops whatever this claim read behind it.
+pub fn Core.begin(mut c: Core, now: u64) -> Ticket {
+    c.generation += 1
+    let held_groups: Vec<str> = []
+    c.held.retain { _, h => h.until > now }
+    for g in c.held.keys_view() { held_groups.push(g.clone()) }
+    let oldest: std.SecureMap<str, u64> = std.SecureMap.with_key(c.hash_key)
+    let ids: Vec<str> = []
+    for id in c.in_flight.keys_view() {
+        ids.push(id.clone())
+    }
+    for entry in c.in_flight.values_view() {
+        if entry.group.is_empty() { continue }
+        let seen = oldest.get_cloned(entry.group) ?? entry.generation
+        oldest.insert(entry.group.clone(), std.num.min(seen, entry.generation))
+    }
+    Ticket { generation: c.generation, in_flight: ids, held_groups, oldest }
+}
+
+/// The claimed rows that are not in flight, each id once.
+pub fn Core.keep_fresh(mut c: Core, move rows: Vec<Claim>) -> Vec<Claim> {
+    c.counters.claimed += rows.len()
+    let seen: std.SecureMap<str, bool> = std.SecureMap.with_key(c.hash_key)
+    let fresh: Vec<Claim> = []
+    for row in move rows {
+        if c.in_flight.contains(row.id) || seen.contains(row.id) {
+            c.counters.already_in_flight += 1
+            continue
+        }
+        seen.insert(row.id.clone(), true)
+        fresh.push(move row)
+    }
+    fresh
+}
+
+/// The last BLOCK_ON_ERROR job of each group in the claim: only a holder in front of it matters. Rows
+/// come in delivery order.
+pub fn last_candidates(rows: [Claim]) -> Vec<GroupPosition> {
+    let out: Vec<GroupPosition> = []
+    let index: Map<str, u64> = Map.new()
+    for row in rows {
+        if row.mode != .BlockOnError { continue }
+        let group = bucket(row.group)
+        let at = if row.group.is_empty() { Position.last() } else { row.position() }
+        if index.get_cloned(group) is .Some(i) {
+            out[i].at = move at
+        } else {
+            index.insert(group.clone(), out.len())
+            out.push(GroupPosition { group, at })
+        }
+    }
+    out
+}
+
+priv fn bucket(group: str) -> str { if group.is_empty() { UNGROUPED.clone() } else { group.clone() } }
+
+/// What a claim put into the lanes.
+pub struct Submitted {
+    /// How many jobs each lane got.
+    pub per_lane: Vec<u64>,
+    pub total: u64,
+    pub held: u64,
+}
+
+/// Sends the claimed jobs to their lanes, except the ones that must wait: behind a holder of their group,
+/// or behind a job this claim saw in flight whose publish has failed since.
+pub fn Core.submit(mut c: Core, ticket: Ticket, move jobs: Vec<Job>, holders: [GroupPosition], now: u64) -> Submitted {
+    let per_lane: Vec<u64> = []
+    for _ in 0..c.lanes.len() { per_lane.push(0) }
+    let result = Submitted { per_lane, total: 0, held: 0 }
+    for job in move jobs {
+        let group = job.claim.group.clone()
+        if job.claim.mode == .BlockOnError && is_held(job.claim, holders) {
+            result.held += 1
+            if !group.is_empty() { c.hold(group, now) }
+            continue
+        }
+        if !group.is_empty() && c.is_doomed(ticket, group) {
+            c.counters.withheld += 1
+            continue
+        }
+        let lane = c.lane_for(group)
+        job.generation = ticket.generation
+        c.in_flight.insert(job.claim.id.clone(), InFlight { group: move group, generation: ticket.generation })
+        c.lanes[lane].waiting.push_back(move job)
+        result.per_lane[lane] += 1
+        result.total += 1
+    }
+    c.counters.held += result.held
+    result
+}
+
+priv fn is_held(row: Claim, holders: [GroupPosition]) -> bool {
+    let group = bucket(row.group)
+    for h in holders {
+        if h.group == group { return h.at.before(row.position()) }
+    }
+    false
+}
+
+/// Whether the claim saw a job of this group in flight that a failure has doomed since. That job was left
+/// out of the claim, so nothing behind it may go.
+priv fn Core.is_doomed(c: Core, ticket: Ticket, group: str) -> bool {
+    let .Some(p) = c.poison.get_cloned(group) else { return false }
+    let .Some(oldest) = ticket.oldest.get_cloned(group) else { return false }
+    oldest <= p.generation
+}
+
+/// A group always has the same lane, so its jobs are sent one batch after another. Ungrouped jobs take
+/// turns.
+pub fn Core.lane_for(mut c: Core, group: str) -> u64 {
+    if group.is_empty() {
+        c.next_lane = (c.next_lane + 1) % c.lanes.len()
+        return c.next_lane
+    }
+    std.hash.fnv1a32(group).to_u64() % c.lanes.len()
+}
+
+/// Remembers that a group is held. Over the cap, the oldest is forgotten: it is only claimed again sooner.
+pub fn Core.hold(mut c: Core, group: str, now: u64) {
+    c.held.insert(group.clone(), HeldUntil { until: now + c.limits.held_ttl_ns })
+    while c.held.len() > c.limits.held_cap {
+        let oldest: u64 = 0
+        let values = c.held.values_view()
+        for i in 1..values.len() { if values[i].until < values[oldest].until { oldest = i } }
+        let gone = c.held.keys_view()[oldest].clone()
+        let _ = c.held.remove(gone)
+    }
+}
+
+/// Jobs a lane works on together. `live` are to be published; `dropped` are not, but still count as
+/// in flight until `settle`.
+pub struct Batch { pub live: Vec<Job>, pub dropped: Vec<Job> }
+
+pub fn Batch.size(b: Batch) -> u64 { b.live.len() + b.dropped.len() }
+
+/// The next batch of a lane. A job claimed no later than its group's failure is dropped, and so is the
+/// rest of its group in this batch; the first one claimed after the failure clears the mark.
+pub fn Core.take(mut c: Core, lane: u64, now: u64) -> Batch {
+    c.sweep_poison(now)
+    let batch = Batch { live: [], dropped: [] }
+    let dropped_groups: Vec<str> = []
+    while batch.size() < c.limits.lane_batch {
+        let .Some(job) = c.lanes[lane].waiting.pop_front() else { break }
+        let group = job.claim.group.clone()
+        if !group.is_empty() {
+            if c.poison.get_cloned(group) is .Some(p) {
+                if job.generation <= p.generation || dropped_groups.contains(group) {
+                    if !dropped_groups.contains(group) { dropped_groups.push(move group) }
+                    c.counters.dropped += 1
+                    batch.dropped.push(move job)
+                    continue
+                }
+                let _ = c.poison.remove(group)
+            }
+        }
+        batch.live.push(move job)
+    }
+    batch
+}
+
+/// How a batch went. `unpublished` are ids; `mark_failed` means the published rows may still be PENDING.
+pub struct Outcome { pub unpublished: Vec<str> = [], pub mark_failed: bool = false, pub not_marked: u64 = 0 }
+
+/// Finishes a batch: its jobs leave the in-flight set and the groups with an unpublished job are poisoned
+/// at the newest generation there is, in one step, so that no claim can begin in between.
+pub fn Core.settle(mut c: Core, batch: Batch, outcome: Outcome, now: u64) {
+    c.forget(batch.live)
+    c.forget(batch.dropped)
+    let failed: std.SecureMap<str, bool> = std.SecureMap.with_key(c.hash_key)
+    for id in outcome.unpublished { failed.insert(id.clone(), true) }
+    for job in batch.live {
+        if !failed.contains(job.claim.id) {
+            c.counters.published += 1
+            continue
+        }
+        c.counters.unpublished += 1
+        if job.claim.group.is_empty() { continue }
+        c.poison.insert(job.claim.group.clone(), Poison { generation: c.generation, at: now })
+    }
+    c.counters.not_marked += outcome.not_marked
+    if !failed.is_empty() || outcome.mark_failed { c.lane_failed = true }
+}
+
+/// Only the entry of the same claim is removed: a newer claim may have taken the job again.
+priv fn Core.forget(mut c: Core, jobs: [Job]) {
+    for job in jobs {
+        let ours = if c.in_flight.get_view(job.claim.id) is .Some(entry) { entry.generation == job.generation } else { false }
+        if !ours { continue }
+        let _ = c.in_flight.remove(job.claim.id)
+    }
+}
+
+/// A mark nobody clears belongs to a group with no more jobs. Looked at once a minute.
+priv fn Core.sweep_poison(mut c: Core, now: u64) {
+    if c.poison.is_empty() || now < c.poison_swept_at + 60_000_000_000 { return }
+    c.poison_swept_at = now
+    let ttl = c.limits.poison_ttl_ns
+    c.poison.retain { _, p => p.at + ttl >= now }
+}
+
+/// Whether a lane had a failure since the last call. The poller then waits before it claims again.
+pub fn Core.take_lane_failed(mut c: Core) -> bool {
+    let failed = c.lane_failed
+    c.lane_failed = false
+    failed
+}
+
+pub fn Core.in_flight_count(c: Core) -> u64 { c.in_flight.len() }
+pub fn Core.held_count(c: Core) -> u64 { c.held.len() }
+pub fn Core.waiting(c: Core, lane: u64) -> u64 { c.lanes[lane].waiting.len() }

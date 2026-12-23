@@ -1,0 +1,187 @@
+/// The statements of the Go platform's `internal/platform/dispatchjob` package, word for word: the
+/// indexes are made for them, and the delivery side checks holders by the same rule. When one changes
+/// there, change it here.
+namespace logres.scheduler
+
+/// The rows a claim may take, in delivery order. $1 limit; ids and groups to leave out: $2 subscriptions, $3 groups, $4 in flight, $5 connections, $6 pools. No array may be NULL.
+pub const CLAIM_SQL: str = r"SELECT id, created_at, message_group, sequence, scheduled_for, subscription_id,
+       dispatch_pool_id, client_id, mode, queue, updated_at
+  FROM msg_dispatch_jobs j
+ WHERE status = 'PENDING'
+   AND parked = FALSE
+   AND (scheduled_for IS NULL OR scheduled_for <= NOW())
+   AND (subscription_id IS NULL OR subscription_id <> ALL($2::text[]))
+   AND (message_group IS NULL OR message_group <> ALL($3::text[]))
+   AND id <> ALL($4::text[])
+   AND (connection_id IS NULL OR connection_id <> ALL($5::text[]))
+   AND (dispatch_pool_id IS NULL OR dispatch_pool_id <> ALL($6::text[]))
+   AND (NOT EXISTS (SELECT 1 FROM msg_parked_targets)
+        OR message_group IS NULL
+        OR NOT EXISTS (
+            SELECT 1 FROM msg_dispatch_jobs p
+             WHERE p.status = 'PENDING' AND p.parked = TRUE AND p.message_group = j.message_group
+               AND (p.sequence, p.created_at, p.id) < (j.sequence, j.created_at, j.id)
+               AND (p.subscription_id IS NULL OR p.subscription_id <> ALL($2::text[]))
+               AND (p.connection_id IS NULL OR p.connection_id <> ALL($5::text[]))
+               AND (p.dispatch_pool_id IS NULL OR p.dispatch_pool_id <> ALL($6::text[]))))
+ ORDER BY message_group NULLS LAST, sequence, created_at, id
+ LIMIT $1"
+
+/// For each group, the earliest job that holds it. $1 statuses, $2 groups, $3 to $5 the position of the group's last candidate.
+pub const HOLDERS_SQL: str = r"SELECT DISTINCT ON (message_group) message_group, sequence, created_at, id FROM (
+    SELECT message_group, sequence, created_at, id
+      FROM msg_dispatch_jobs
+     WHERE status = ANY($1::text[]) AND parked = ANY('{f,t}') AND message_group = ANY($2::text[])
+    UNION ALL
+    SELECT h.message_group, h.sequence, h.created_at, h.id
+      FROM unnest($2::text[], $3::int[], $4::timestamptz[], $5::text[]) AS g(grp, seq, ca, jid)
+     CROSS JOIN LATERAL (
+          SELECT message_group, sequence, created_at, id
+            FROM msg_dispatch_jobs
+           WHERE status = 'PENDING' AND parked = FALSE AND message_group = g.grp AND scheduled_for > NOW()
+             AND (sequence, created_at, id) < (g.seq, g.ca, g.jid)
+           ORDER BY sequence, created_at, id
+           LIMIT 1) h
+) h2
+ORDER BY message_group, sequence, created_at, id"
+
+/// PENDING to QUEUED for the rows whose version is still the claimed one. $1 ids, $2 created_at, $3 updated_at.
+pub const MARK_QUEUED_SQL: str = r"WITH pk AS (
+    SELECT p.id, p.created_at, c.v
+      FROM unnest($1::text[], $2::timestamptz[], $3::timestamptz[]) AS c(id, created_at, v)
+     CROSS JOIN LATERAL (
+          SELECT id, created_at, updated_at, status FROM msg_dispatch_jobs
+           WHERE id = c.id AND created_at = c.created_at
+           OFFSET 0) p
+     WHERE p.updated_at = c.v AND p.status = 'PENDING'
+) UPDATE msg_dispatch_jobs j SET status = 'QUEUED', parked = FALSE, queued_at = NOW(), updated_at = NOW() FROM pk WHERE j.id = pk.id AND j.created_at = pk.created_at AND j.updated_at = (SELECT k.v FROM pk k WHERE k.id = j.id AND k.created_at = j.created_at LIMIT 1) AND j.status || '' = 'PENDING'"
+
+/// $1 cutoff.
+pub const STALE_QUEUED_SQL: str = r"UPDATE msg_dispatch_jobs j SET status = 'PENDING', parked = FALSE, updated_at = NOW() WHERE j.updated_at < $1 AND j.status = 'QUEUED'"
+
+/// $1 reason, $2 cutoff.
+pub const STALE_PROCESSING_SQL: str = r"UPDATE msg_dispatch_jobs j SET status = 'PENDING', parked = FALSE, last_error = $1, updated_at = NOW() WHERE j.updated_at < $2 AND j.status = 'PROCESSING'"
+
+/// Stops counting at 100,001.
+pub const BACKLOG_SQL: str = r"SELECT count(*) FROM (SELECT 1 FROM msg_dispatch_jobs WHERE status = 'PENDING' LIMIT 100001) s"
+
+pub const OLDEST_WAITING_SQL: str = r"SELECT created_at FROM msg_dispatch_jobs
+ WHERE status = 'PENDING' AND parked = FALSE AND (scheduled_for IS NULL OR scheduled_for <= NOW())
+ ORDER BY message_group NULLS LAST, sequence, created_at, id
+ LIMIT 1"
+
+/// One process parks or releases at a time.
+pub const PARK_LOCK_SQL: str = r"SELECT pg_try_advisory_xact_lock(0x6663504b, 0)"
+
+pub const ANYTHING_HELD_SQL: str = r"SELECT EXISTS (SELECT 1 FROM msg_subscriptions WHERE status <> 'ACTIVE')
+    OR EXISTS (SELECT 1 FROM msg_connections WHERE status <> 'ACTIVE')
+    OR EXISTS (SELECT 1 FROM msg_dispatch_pools WHERE status <> 'ACTIVE')"
+
+/// Held jobs not parked yet. The caller adds where to go on from, and the order.
+pub const PARKABLE_SQL: str = r"SELECT j.message_group, j.sequence, j.created_at, j.id FROM msg_dispatch_jobs j
+ WHERE j.status = 'PENDING' AND j.parked = FALSE AND (j.subscription_id = ANY(ARRAY(
+           SELECT s.id::text FROM msg_subscriptions s LEFT JOIN msg_connections c ON c.id = s.connection_id
+            WHERE s.status <> 'ACTIVE' OR c.status <> 'ACTIVE'))
+       OR j.connection_id = ANY(ARRAY(SELECT id::text FROM msg_connections WHERE status <> 'ACTIVE'))
+       OR j.dispatch_pool_id = ANY(ARRAY(SELECT id::text FROM msg_dispatch_pools WHERE status <> 'ACTIVE')))"
+
+/// Parked jobs nothing holds any more.
+pub const RELEASABLE_SQL: str = r"SELECT j.message_group, j.sequence, j.created_at, j.id FROM msg_dispatch_jobs j
+ WHERE j.status = 'PENDING' AND j.parked = TRUE AND NOT COALESCE((j.subscription_id = ANY(ARRAY(
+           SELECT s.id::text FROM msg_subscriptions s LEFT JOIN msg_connections c ON c.id = s.connection_id
+            WHERE s.status <> 'ACTIVE' OR c.status <> 'ACTIVE'))
+       OR j.connection_id = ANY(ARRAY(SELECT id::text FROM msg_connections WHERE status <> 'ACTIVE'))
+       OR j.dispatch_pool_id = ANY(ARRAY(SELECT id::text FROM msg_dispatch_pools WHERE status <> 'ACTIVE'))), FALSE)"
+
+pub const IN_DELIVERY_ORDER_SQL: str = r" ORDER BY j.message_group NULLS LAST, j.sequence, j.created_at, j.id LIMIT $1"
+
+/// $1 ids, $2 and $3 the earliest and latest created_at, $4 parked.
+pub const SET_PARKED_SQL: str = r"UPDATE msg_dispatch_jobs j SET parked = $4
+ WHERE j.id = ANY($1::text[]) AND j.created_at >= $2 AND j.created_at <= $3
+   AND j.status || '' = 'PENDING'"
+
+pub const RECORD_TARGETS_SQL: str = r"INSERT INTO msg_parked_targets (subscription_id, connection_id, dispatch_pool_id)
+SELECT DISTINCT COALESCE(j.subscription_id, ''), COALESCE(j.connection_id, ''), COALESCE(j.dispatch_pool_id, '')
+  FROM msg_dispatch_jobs j
+ WHERE j.id = ANY($1::text[]) AND j.created_at >= $2 AND j.created_at <= $3
+ON CONFLICT DO NOTHING"
+
+pub const RELEASED_TARGET_SQL: str = r"SELECT EXISTS (SELECT 1 FROM msg_parked_targets j WHERE NOT (j.subscription_id = ANY(ARRAY(
+           SELECT s.id::text FROM msg_subscriptions s LEFT JOIN msg_connections c ON c.id = s.connection_id
+            WHERE s.status <> 'ACTIVE' OR c.status <> 'ACTIVE'))
+       OR j.connection_id = ANY(ARRAY(SELECT id::text FROM msg_connections WHERE status <> 'ACTIVE'))
+       OR j.dispatch_pool_id = ANY(ARRAY(SELECT id::text FROM msg_dispatch_pools WHERE status <> 'ACTIVE'))))
+    OR (NOT EXISTS (SELECT 1 FROM msg_parked_targets)
+        AND EXISTS (SELECT 1 FROM msg_dispatch_jobs WHERE status = 'PENDING' AND parked = TRUE))"
+
+pub const FORGET_RELEASED_SQL: str = r"DELETE FROM msg_parked_targets j WHERE NOT (j.subscription_id = ANY(ARRAY(
+           SELECT s.id::text FROM msg_subscriptions s LEFT JOIN msg_connections c ON c.id = s.connection_id
+            WHERE s.status <> 'ACTIVE' OR c.status <> 'ACTIVE'))
+       OR j.connection_id = ANY(ARRAY(SELECT id::text FROM msg_connections WHERE status <> 'ACTIVE'))
+       OR j.dispatch_pool_id = ANY(ARRAY(SELECT id::text FROM msg_dispatch_pools WHERE status <> 'ACTIVE')))"
+
+pub const PARKED_COUNT_SQL: str = r"SELECT count(*) FROM (SELECT 1 FROM msg_dispatch_jobs WHERE status = 'PENDING' AND parked = TRUE LIMIT 100001) s"
+
+/// The queue's tables, as the Go platform makes them.
+pub const QUEUE_SCHEMA_SQL: str = r"CREATE TABLE IF NOT EXISTS queue_messages (
+    id               TEXT NOT NULL,
+    queue_name       TEXT NOT NULL,
+    message_group_id TEXT,
+    receipt_handle   TEXT,
+    visible_at       BIGINT NOT NULL,
+    payload          TEXT NOT NULL,
+    created_at       BIGINT NOT NULL,
+    receive_count    INTEGER DEFAULT 0,
+    PRIMARY KEY (queue_name, id)
+);
+CREATE INDEX IF NOT EXISTS idx_queue_visible
+    ON queue_messages (queue_name, visible_at, message_group_id);
+
+-- Quarantine for rows whose payload cannot be parsed. Without it a single
+-- malformed row stops its queue forever: the claim commits before the payload
+-- is parsed, so the failure leaves the row claimed, it becomes visible again,
+-- is re-claimed, and fails identically on every subsequent poll.
+--
+-- The name is shared with the other implementation of this queue on purpose.
+-- Two names would mean two places for an operator to look, and switching
+-- implementations either way would silently move where quarantined rows land —
+-- making everything written before the switch invisible to the tooling that
+-- runs after it. That is a migration hazard, not a naming preference.
+CREATE TABLE IF NOT EXISTS queue_messages_failed (
+    id               TEXT NOT NULL,
+    queue_name       TEXT NOT NULL,
+    message_group_id TEXT,
+    payload          TEXT NOT NULL,
+    error_message    TEXT NOT NULL,
+    receive_count    INTEGER,
+    created_at       BIGINT NOT NULL,
+    failed_at        BIGINT NOT NULL,
+    PRIMARY KEY (queue_name, id)
+);
+
+-- Carry over anything quarantined under the previous name, so an upgrade does
+-- not strand the rows an operator is most likely to be looking for. Cheap and
+-- self-limiting: the old table exists only where it was already created, and
+-- once drained it is dropped.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables
+                WHERE table_name = 'queue_message_errors') THEN
+        INSERT INTO queue_messages_failed
+            (id, queue_name, message_group_id, payload, error_message,
+             receive_count, created_at, failed_at)
+        SELECT id, queue_name, message_group_id, payload, error,
+               receive_count, created_at, failed_at
+          FROM queue_message_errors
+        ON CONFLICT (queue_name, id) DO NOTHING;
+        DROP TABLE queue_message_errors;
+    END IF;
+END $$;"
+
+/// $1 ids, $2 queue names, $3 groups, $4 payloads, $5 visible_at in seconds, $6 created_at in microseconds.
+pub const ENQUEUE_SQL: str = r"INSERT INTO queue_messages
+    (id, queue_name, message_group_id, visible_at, payload, created_at)
+SELECT u.id, u.queue_name, u.message_group_id, $5::bigint, u.payload, u.created_at
+  FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $6::bigint[])
+    AS u(id, queue_name, message_group_id, payload, created_at)
+ON CONFLICT (queue_name, id) DO NOTHING"
