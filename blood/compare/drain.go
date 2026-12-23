@@ -70,8 +70,10 @@ func drainQueue(ctx context.Context, client *sqs.Client, url, prefix string) ([]
 	var out []drained
 	name := strings.TrimPrefix(url[strings.LastIndex(url, "/")+1:], prefix)
 	for {
-		r, err := client.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{QueueUrl: aws.String(url), MaxNumberOfMessages: 10,
-			MessageSystemAttributeNames: []sqstypes.MessageSystemAttributeName{sqstypes.MessageSystemAttributeNameMessageGroupId, sqstypes.MessageSystemAttributeNameMessageDeduplicationId}})
+		r, err := client.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
+			QueueUrl: aws.String(url), MaxNumberOfMessages: 10,
+			MessageSystemAttributeNames: []sqstypes.MessageSystemAttributeName{sqstypes.MessageSystemAttributeNameMessageGroupId, sqstypes.MessageSystemAttributeNameMessageDeduplicationId},
+		})
 		if err != nil {
 			return nil, err
 		}

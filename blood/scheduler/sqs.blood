@@ -6,7 +6,7 @@ priv const PER_REQUEST: u64 = 10
 priv const REQUESTS_AT_ONCE: u64 = 8
 priv const ATTEMPTS: u64 = 3
 
-pub struct SqsSettings { pub zone: str, pub account: str, pub endpoint: str, pub host: str, pub source: AwsSource }
+pub struct SqsSettings { pub zone: str, pub account: str, pub endpoint: str, pub host: str, pub source: logres.AwsSource }
 
 pub fn SqsSettings.queue_url(s: SqsSettings, name: str) -> str { "https://sqs.${s.zone}.amazonaws.com/${s.account}/$name" }
 
@@ -135,8 +135,8 @@ pub fn read_answer(result: Result<http.ClientResponse, http.ClientError>) -> Ans
                 let .Ok(v) = parsed else { return .Refused { why: "SQS gave an answer that is not JSON" } }
                 return read_taken(v)
             }
-            let kind = if parsed is .Ok(v) { text_member(v, "__type") } else { "" }
-            let detail = if parsed is .Ok(v) { text_member(v, "message") } else { "" }
+            let kind = if parsed is .Ok(v) { logres.text_member(v, "__type") } else { "" }
+            let detail = if parsed is .Ok(v) { logres.text_member(v, "message") } else { "" }
             if kind.contains("QueueDoesNotExist") || kind.contains("NonExistentQueue") { return .NoQueue }
             let why = "SQS answered ${r.status} $kind $detail"
             if r.status >= 500 || r.status == 429 || kind.contains("Throttl") { .Again { why } } else { .Refused { why } }
@@ -150,20 +150,20 @@ priv fn read_taken(v: std.json.Value) -> Answer {
     if std.json.Value.get_view(v, "Failed") is .Some(list) {
         for i in 0..list.len() {
             let .Some(f) = std.json.Value.at_view(list, i) else { continue }
-            refused.push(text_member(f, "Id"))
-            why = "SQS refused a message: ${text_member(f, "Code")} ${text_member(f, "Message")}"
+            refused.push(logres.text_member(f, "Id"))
+            why = "SQS refused a message: ${logres.text_member(f, "Code")} ${logres.text_member(f, "Message")}"
         }
     }
     .Taken { refused, why }
 }
 
 pub layer Broker.Sqs(move s: SqsSettings): Broker needs { http.Client, std.sys.Clock, std.sys.Random, std.Log } {
-    let keys: Shared<Mutex<AwsKeys>> = Shared.new_mutex<AwsKeys>(AwsKeys { id: "", secret: "" })
+    let keys: Shared<Mutex<logres.AwsKeys>> = Shared.new_mutex<logres.AwsKeys>(logres.AwsKeys { id: "", secret: "" })
 
     fn publish(messages: Vec<Outgoing>) -> Published { publish_waves(s, keys, messages) }
 }
 
-priv fn publish_waves(s: SqsSettings, keys: Shared<Mutex<AwsKeys>>, messages: Vec<Outgoing>) -> Published
+priv fn publish_waves(s: SqsSettings, keys: Shared<Mutex<logres.AwsKeys>>, messages: Vec<Outgoing>) -> Published
     needs { http.Client, std.sys.Clock, std.sys.Random, std.Log } {
     let out = Published {}
     let id = try std.Uuid.v4()
@@ -180,7 +180,7 @@ priv fn publish_waves(s: SqsSettings, keys: Shared<Mutex<AwsKeys>>, messages: Ve
 }
 
 /// Sends a wave until each request is answered for good, or has been tried three times.
-priv fn send_wave(s: SqsSettings, keys: Shared<Mutex<AwsKeys>>, move chunks: Vec<Chunk>, nonce: str, mut failed: Map<str, bool>, mut out: Published)
+priv fn send_wave(s: SqsSettings, keys: Shared<Mutex<logres.AwsKeys>>, move chunks: Vec<Chunk>, nonce: str, mut failed: Map<str, bool>, mut out: Published)
     needs { http.Client, std.sys.Clock, std.Log } {
     let waiting = move chunks
     let made: Map<str, bool> = Map.new()
@@ -236,7 +236,7 @@ priv fn give_up(c: Chunk, why: str, mut failed: Map<str, bool>, mut out: Publish
 }
 
 /// Another process may have made it a moment ago, which is as good.
-priv fn make_queue(s: SqsSettings, keys: Shared<Mutex<AwsKeys>>, name: str) needs { http.Client, std.sys.Clock, std.Log } fails { StoreError } {
+priv fn make_queue(s: SqsSettings, keys: Shared<Mutex<logres.AwsKeys>>, name: str) needs { http.Client, std.sys.Clock, std.Log } fails { StoreError } {
     let w = std.json.Writer.new()
     w.object { mut o =>
         o.field_str("QueueName", name)
@@ -255,36 +255,16 @@ priv fn make_queue(s: SqsSettings, keys: Shared<Mutex<AwsKeys>>, name: str) need
     }
 }
 
-priv fn call_all(s: SqsSettings, keys: Shared<Mutex<AwsKeys>>, calls: Vec<(str, str)>) -> Vec<Result<http.ClientResponse, http.ClientError>>
+priv fn call_all(s: SqsSettings, keys: Shared<Mutex<logres.AwsKeys>>, calls: Vec<(str, str)>) -> Vec<Result<http.ClientResponse, http.ClientError>>
     needs { http.Client, std.sys.Clock } fails { StoreError } {
     let now = std.sys.Clock.wall().ns
-    let k = current_keys(s, keys, now)?
+    let k = logres.current_keys(s.source, keys, now) catch { e => fail StoreError { why: e.why } }
     let requests: Vec<http.ClientRequest> = []
     for c in calls {
-        let call = AwsCall { service: "sqs", zone: s.zone.clone(), host: s.host.clone(), target: "AmazonSQS.${c.0}", body: c.1.clone() }
+        let call = logres.AwsCall { service: "sqs", zone: s.zone.clone(), host: s.host.clone(), target: "AmazonSQS.${c.0}", body: c.1.clone() }
         let r = http.ClientRequest.post("${s.endpoint}/").with_bytes_body(std.slice.to_vec<u8>(c.1))
-        for h in sign_call(call, k, now) { r = r.with_header(h.0, h.1) catch { _ => fail StoreError { why: "the AWS keys cannot be sent in a header" } } }
+        for h in logres.sign_call(call, k, now) { r = r.with_header(h.0, h.1) catch { _ => fail StoreError { why: "the AWS keys cannot be sent in a header" } } }
         requests.push(r.with_timeout(http.ClientTimeout { connect_ms: 3000, headers_ms: 8000, total_ms: 8000, idle_ms: 8000 }))
     }
     http.Client.execute_all(requests, REQUESTS_AT_ONCE)
 }
-
-/// Two lanes may fetch new keys at the same time, which does no harm.
-priv fn current_keys(s: SqsSettings, keys: Shared<Mutex<AwsKeys>>, now: i64) -> AwsKeys needs { http.Client } fails { StoreError } {
-    let known = Shared.with_mutex(keys) { mut k => copy_keys(k) }
-    if known.is_fresh(now) { return known }
-    let fetched = try fetch_keys(s.source)
-    match move fetched {
-        .Ok(k) => {
-            Shared.with_mutex(keys) { mut kept => kept = copy_keys(k) }
-            k
-        }
-        .Err(e) => {
-            // The old ones work until they end.
-            if known.id.is_empty() || (known.expires is .Some(at) && now >= at) { fail e.clone() }
-            known
-        }
-    }
-}
-
-priv fn copy_keys(k: AwsKeys) -> AwsKeys { AwsKeys { id: k.id.clone(), secret: k.secret.clone(), token: k.token.clone(), expires: k.expires } }

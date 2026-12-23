@@ -37,10 +37,8 @@ pub struct Gates {
     pub lanes: Vec<std.sync.Semaphore>,
     pub stopping: Atomic<bool>,
     priv stop: std.sync.Semaphore,
-    /// Until when this process is the leader, on the monotonic clock.
-    pub lease_until: Atomic<u64>,
-    /// One for the poller and one for each lane that has ended.
-    pub ended: std.sync.Semaphore,
+    /// The poller and the lanes are its workers.
+    pub lease: logres.Lease,
     pub stats: Stats,
 }
 
@@ -50,13 +48,12 @@ pub fn Gates.new(s: Settings) -> Gates {
         lanes: [std.sync.Semaphore.new(0) for _ in 0..s.limits.lanes],
         stopping: Atomic.new<bool>(false),
         stop: std.sync.Semaphore.new(0),
-        lease_until: Atomic.new<u64>(0),
-        ended: std.sync.Semaphore.new(0),
+        lease: logres.Lease.new(),
         stats: Stats.new(s.limits.lanes),
     }
 }
 
-pub fn Gates.is_leader(g: Gates) -> bool needs { std.sys.Clock } { std.sys.Clock.now() < g.lease_until.load(.SeqCst) }
+pub fn Gates.is_leader(g: Gates) -> bool needs { std.sys.Clock } { g.lease.is_held() }
 pub fn Gates.is_stopping(g: Gates) -> bool { g.stopping.load(.SeqCst) }
 
 /// Ends every wait. Batches already in hand are finished; jobs still waiting stay PENDING.
@@ -107,7 +104,7 @@ pub fn poller(core: Shared<Mutex<Core>>, g: Gates, s: Settings) needs { Store, s
         let lane_failed = take_lane_failed(core)
         if r.failed || lane_failed || r.claimed < r.want || r.submitted == 0 { g.pause(s.poll_interval_ms) }
     }
-    g.ended.release(1)
+    g.lease.ended.release(1)
 }
 
 /// One claim, for as many jobs as there is room for.
@@ -200,7 +197,7 @@ pub fn lane(core: Shared<Mutex<Core>>, g: Gates, s: Settings, signer: Signer, i:
         settle(core, batch, outcome, std.sys.Clock.now())
         g.permits.release(size)
     }
-    g.ended.release(1)
+    g.lease.ended.release(1)
 }
 
 /// Publishes a batch and marks what was published QUEUED. A crash between the two publishes the jobs

@@ -6,10 +6,10 @@ priv const SIGNED_AT: i64 = 1_798_047_005_000_000_000
 priv fn test_signature(token: str) -> str {
     let quote = "\""
     let body = "{${quote}QueueUrl${quote}:${quote}https://sqs.eu-west-1.amazonaws.com/123456789012/np-acme-DEFAULT.fifo${quote},${quote}Entries${quote}:[]}"
-    let call = AwsCall { service: "sqs", zone: "eu-west-1", host: "sqs.eu-west-1.amazonaws.com", target: "AmazonSQS.SendMessageBatch", body }
-    let keys = AwsKeys { id: "AKIDEXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", token: token.clone() }
+    let call = logres.AwsCall { service: "sqs", zone: "eu-west-1", host: "sqs.eu-west-1.amazonaws.com", target: "AmazonSQS.SendMessageBatch", body }
+    let keys = logres.AwsKeys { id: "AKIDEXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", token: token.clone() }
     let out = ""
-    for h in sign_call(call, keys, SIGNED_AT) { if h.0 == "Authorization" { out = h.1.clone() } }
+    for h in logres.sign_call(call, keys, SIGNED_AT) { if h.0 == "Authorization" { out = h.1.clone() } }
     out
 }
 
@@ -20,11 +20,11 @@ test "a request is signed as the AWS SDK signs it" {
 }
 
 test "container keys are renewed before they end" {
-    let k = parse_keys("{\"AccessKeyId\":\"a\",\"SecretAccessKey\":\"b\",\"Token\":\"c\",\"Expiration\":\"2026-12-23T17:40:05Z\"}")?
+    let k = logres.parse_keys("{\"AccessKeyId\":\"a\",\"SecretAccessKey\":\"b\",\"Token\":\"c\",\"Expiration\":\"2026-12-23T17:40:05Z\"}")?
     assert k.token == "c"
     assert k.is_fresh(SIGNED_AT)
     assert !k.is_fresh(SIGNED_AT + 300_000_000_000)
-    assert (try parse_keys("{}")) is .Err(_)
+    assert (try logres.parse_keys("{}")) is .Err(_)
 }
 
 priv fn out_to(id: str, queue: str, group: str) -> Outgoing { Outgoing { job_id: id.clone(), queue: queue.clone(), group: group.clone(), body: "{}" } }
@@ -77,7 +77,7 @@ test "every message goes once, in order within its group, over queues too" {
 }
 
 priv fn stub_settings() -> SqsSettings {
-    SqsSettings { zone: "eu-west-1", account: "1", endpoint: "http://sqs.test", host: "sqs.test", source: .Fixed { keys: AwsKeys { id: "a", secret: "b" } } }
+    SqsSettings { zone: "eu-west-1", account: "1", endpoint: "http://sqs.test", host: "sqs.test", source: .Fixed { keys: logres.AwsKeys { id: "a", secret: "b" } } }
 }
 
 test "what SQS refuses stops its group and nothing else" {

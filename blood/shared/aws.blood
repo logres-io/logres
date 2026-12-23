@@ -1,5 +1,8 @@
 /// Requests to AWS: where the keys come from, and signature version 4.
-namespace logres.scheduler
+namespace logres
+
+/// Why something could not be done, in words.
+pub struct Failure { pub why: str }
 
 /// A key pair, and when it stops working.
 pub struct AwsKeys { pub id: str, pub secret: str, pub token: str = "", pub expires: Option<i64> = .None }
@@ -12,25 +15,25 @@ pub enum AwsSource {
 }
 
 /// Fetches keys. The answer has secrets in it, so no error repeats it.
-pub fn fetch_keys(source: AwsSource) -> AwsKeys needs { http.Client } fails { StoreError } {
+pub fn fetch_keys(source: AwsSource) -> AwsKeys needs { http.Client } fails { Failure } {
     match source {
         .Fixed { keys } => AwsKeys { id: keys.id.clone(), secret: keys.secret.clone(), token: keys.token.clone() }
         .Container { url } => {
             let answer = http.Client.get(url) catch { e => {
                 let why = e.describe()
-                fail StoreError { why: "cannot read the AWS keys: $why" }
+                fail Failure { why: "cannot read the AWS keys: $why" }
             } }
-            if answer.status != 200 { fail StoreError { why: "cannot read the AWS keys: status ${answer.status}" } }
+            if answer.status != 200 { fail Failure { why: "cannot read the AWS keys: status ${answer.status}" } }
             parse_keys(answer.bytes())?
         }
     }
 }
 
-pub fn parse_keys(body: [u8]) -> AwsKeys fails { StoreError } {
-    let v = std.json.Value.parse_bytes(body) catch { _ => fail StoreError { why: "the AWS keys are not JSON" } }
+pub fn parse_keys(body: [u8]) -> AwsKeys fails { Failure } {
+    let v = std.json.Value.parse_bytes(body) catch { _ => fail Failure { why: "the AWS keys are not JSON" } }
     let id = text_member(v, "AccessKeyId")
     let secret = text_member(v, "SecretAccessKey")
-    if id.is_empty() || secret.is_empty() { fail StoreError { why: "the AWS keys are incomplete" } }
+    if id.is_empty() || secret.is_empty() { fail Failure { why: "the AWS keys are incomplete" } }
     let expires: Option<i64> = .None
     if (try std.time.parse_rfc3339(text_member(v, "Expiration"))) is .Ok(t) { expires = .Some(t.ns) }
     AwsKeys { id, secret, token: text_member(v, "Token"), expires }
@@ -84,3 +87,23 @@ priv fn amz_time(now: i64) -> str {
     let whole = std.time.Timestamp { ns: now / 1_000_000_000 * 1_000_000_000 }
     std.time.format_rfc3339(whole).replace("-", "").replace(":", "")
 }
+
+/// The keys kept in `keys`, or new ones. Two tasks may fetch new keys at the same time, which does no harm.
+pub fn current_keys(source: AwsSource, keys: Shared<Mutex<AwsKeys>>, now: i64) -> AwsKeys needs { http.Client } fails { Failure } {
+    let known = Shared.with_mutex(keys) { mut k => copy_keys(k) }
+    if known.is_fresh(now) { return known }
+    let fetched = try fetch_keys(source)
+    match move fetched {
+        .Ok(k) => {
+            Shared.with_mutex(keys) { mut kept => kept = copy_keys(k) }
+            k
+        }
+        .Err(e) => {
+            // The old ones work until they end.
+            if known.id.is_empty() || (known.expires is .Some(at) && now >= at) { fail e.clone() }
+            known
+        }
+    }
+}
+
+priv fn copy_keys(k: AwsKeys) -> AwsKeys { AwsKeys { id: k.id.clone(), secret: k.secret.clone(), token: k.token.clone(), expires: k.expires } }

@@ -1,0 +1,97 @@
+/// Numbers a monitor reads, and a small server for them.
+namespace logres
+
+/// A counter. An atomic of its own type: an element of a list cannot be used as an atomic in place.
+pub struct Cell { n: Atomic<u64> }
+pub fn Cell.new() -> Cell { Cell { n: Atomic.new<u64>(0) } }
+pub fn Cell.set(c: Cell, to: u64) { c.n.store(to, .Relaxed) }
+pub fn Cell.add(c: Cell, by: u64) { let _ = c.n.fetch_add(by, .Relaxed) }
+pub fn Cell.get(c: Cell) -> u64 { c.n.load(.Relaxed) }
+
+/// How long something took, counted in ranges.
+pub struct Histogram { priv upto_us: Vec<u64>, priv counts: Vec<Cell>, priv sum_us: Atomic<u64> }
+
+pub fn Histogram.new(upto_us: Vec<u64>) -> Histogram {
+    let n = upto_us.len() + 1
+    Histogram { upto_us: upto_us.clone(), counts: [Cell { n: Atomic.new<u64>(0) } for _ in 0..n], sum_us: Atomic.new<u64>(0) }
+}
+
+pub fn Histogram.add(h: Histogram, ns: u64) {
+    let us = ns / 1000
+    let i: u64 = 0
+    while i < h.upto_us.len() && us > h.upto_us[i] { i = i + 1 }
+    h.counts[i].add(1)
+    let _ = h.sum_us.fetch_add(us, .Relaxed)
+}
+
+pub fn Histogram.write(h: Histogram, name: str, label: str, mut out: str) {
+    let open = if label.is_empty() { "" } else { "$label," }
+    let braces = if label.is_empty() { "" } else { "{$label}" }
+    let total: u64 = 0
+    for i in 0..h.counts.len() {
+        total = total + h.counts[i].get()
+        let upto = if i < h.upto_us.len() { seconds(h.upto_us[i]) } else { "+Inf" }
+        out.push("${name}_bucket{${open}le=\"$upto\"} $total\n")
+    }
+    out.push("${name}_sum$braces ${seconds(h.sum_us.load(.Relaxed))}\n${name}_count$braces $total\n")
+}
+
+/// Microseconds as seconds, without the zeros at the end.
+pub fn seconds(us: u64) -> str {
+    let rest = us % 1_000_000
+    if rest == 0 { return "${us / 1_000_000}" }
+    let digits = "${rest + 1_000_000}"
+    let end = digits.len()
+    while digits[end - 1..end] == "0" { end = end - 1 }
+    "${us / 1_000_000}.${digits[1..end]}"
+}
+
+/// Answers `GET` for the paths that `page` knows, one request at a time, until `stopping`. A program works
+/// without it.
+pub fn serve_pages(port: u64, stopping: Atomic<bool>, page: |str| -> Option<str> from {}) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    let done = try serve(port, stopping, page)
+    if done is .Err(e) {
+        let why = "$e"
+        std.Log.warn("the metrics are not served", [.Uint("port", port), .Str("why", why)])
+    }
+}
+
+priv fn serve(port: u64, stopping: Atomic<bool>, page: |str| -> Option<str> from {}) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    let listener = http.listen(port.to_u16())?
+    defer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.set_nonblocking(listener, true)?
+    while !stopping.load(.SeqCst) {
+        if !wait_readable(listener, 500)? { continue }
+        match move (try std.sys.Net.accept_nonblocking(listener)) {
+            .Ok(conn) => {
+                // A client that went away or sent nothing gets no answer.
+                answer(conn, page) ?? ()
+                std.sys.Net.close_quiet(move conn)
+            }
+            // The client went away again.
+            .Err(_) => std.sys.Clock.sleep(std.time.millis(50))
+        }
+    }
+}
+
+priv fn answer(conn: std.os.Fd, page: |str| -> Option<str> from {}) needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    if !wait_readable(conn, 2000)? { return }
+    let request = std.bytes.Bytes.new()
+    let _ = std.sys.Net.recv_upto(conn, mut request, 4096)?
+    let head = std.text.from_utf8_lossy(request.view_of())
+    let path = ""
+    if head.starts_with("GET ") && (try head[4..].split_once(" ")) is .Ok(p) { path = p.before.clone() }
+    let found = page(path)
+    let status = if found is .Some(_) { "200 OK" } else { "404 Not Found" }
+    let body = found ?? "not found\n"
+    std.sys.Net.set_nonblocking(conn, false)?
+    std.sys.Net.send(conn, "HTTP/1.1 $status\r\nContent-Type: text/plain; version=0.0.4; charset=utf-8\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body")?
+}
+
+priv fn wait_readable(fd: std.os.Fd, ms: u64) -> bool needs { std.sys.Poll } fails { std.sys.IoError } {
+    let p = std.sys.Poll.open()?
+    defer { std.sys.Poll.close(mut p) ?? () }
+    std.sys.Poll.register_fd(mut p, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+    let events: Vec<std.sys.PollEvent> = []
+    std.sys.Poll.wait(mut p, mut events, .Some(ms * 1_000_000))? > 0
+}

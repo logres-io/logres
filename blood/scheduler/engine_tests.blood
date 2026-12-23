@@ -123,7 +123,7 @@ priv fn small() -> Settings { Settings { poll_interval_ms: 2, batch: 8, buffer: 
 priv fn run_for(s: Settings, ms: i64, leader: bool) -> u64 needs { Store, Broker, MemTable, std.tasks.Tasks, std.sys.Clock, std.Log } {
     let core = Shared.new_mutex<Core>(Core.new(s.limits, test_key()))
     let gates = Gates.new(s)
-    if leader { gates.lease_until.store(std.u64.MAX, .SeqCst) }
+    if leader { gates.lease.until.store(std.u64.MAX, .SeqCst) }
     let signer = Signer.from_app_key("test-app-key")
     scope {
         let work = fork { std.tasks.for_n_unordered(s.limits.lanes + 1, s.limits.lanes + 1) { i => if i == 0 { poller(core, gates, s) } else { lane(core, gates, s, signer, i - 1) } } }

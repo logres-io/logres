@@ -1,0 +1,340 @@
+/// The loop that owns the core and all calls. It asks the core what to do, does it without waiting, and tells
+/// the core what came of it.
+namespace logres.router
+
+priv const LONGEST_WAIT: u64 = 500_000_000
+/// Batches for one queue on their way at once. What comes meanwhile fills the next batch.
+priv const DATABASE_BATCHES: u64 = 2
+priv const DATABASE_BATCH: u64 = 500
+priv const SQS_BATCHES: u64 = 24
+priv const BATCH_TRIES: u64 = 3
+priv const DEPTH_EVERY: u64 = 60_000_000_000
+priv const PAGE_EVERY: u64 = 2_000_000_000
+/// How long the last deletions and returns may take at the end.
+priv const LAST_CALLS: u64 = 15_000_000_000
+
+/// What is to be told to one queue.
+pub struct Lane {
+    priv acks: Vec<AckItem> = [],
+    priv returns: Vec<ReturnItem> = [],
+    priv ack_batches: u64 = 0,
+    priv return_batches: u64 = 0,
+    /// After a failure, not before this.
+    priv again_at: u64 = 0,
+    pub pending: u64 = 0,
+    pub in_flight: u64 = 0,
+}
+
+priv fn Lane.is_quiet(l: Lane) -> bool { l.acks.is_empty() && l.returns.is_empty() && l.ack_batches == 0 && l.return_batches == 0 }
+
+pub struct Loop {
+    pub core: Core,
+    pub lanes: Vec<Lane> = [],
+    priv keys: logres.AwsKeys = logres.AwsKeys { id: "", secret: "" },
+    priv depth_at: u64 = 0,
+    priv page_at: u64 = 0,
+    priv fresh_log: Map<str, u64>,
+}
+
+/// Runs until `gate` closes and everything in hand is finished or given back.
+pub fn run_loop(mut calls: Calls, d: Desk, post: Post, s: Settings, gate: Gate, page: Shared<Mutex<str>>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { logres.Failure } {
+    let key = std.crypto.SipKey.random() catch { _ => fail logres.Failure { why: "no random numbers" } }
+    let start = std.sys.Clock.now()
+    let l = Loop { core: Core.new(s.rules, key, start, start), fresh_log: Map.new<str, u64>() }
+    let drain_until: Option<u64> = .None
+    let gave_back = false
+    while true {
+        let now = std.sys.Clock.now()
+        gate.beat.store(now, .Relaxed)
+        l.take_news(mut calls, post, d, now)
+        let ended = calls.take_ended()
+        for e in move ended { l.on_ended(move e, d, now) }
+        l.core.tick(now)
+        l.obey(mut calls, d, s, now)
+        l.flush(mut calls, d, s, now)
+        l.ask_depths(mut calls, d, s, now)
+        if now >= l.page_at {
+            l.page_at = now + PAGE_EVERY
+            let text = stats_text(l)
+            Shared.with_mutex(page) { mut p => p = text.clone() }
+        }
+        if drain_until is .None && !gate.is_open() {
+            drain_until = .Some(now + s.drain_s * 1_000_000_000)
+            std.Log.info("no more polls; what is in hand is finished", [.Uint("messages", l.core.in_hand)])
+            l.core.stop()
+        }
+        if drain_until is .Some(until) {
+            if !gave_back && (l.core.in_hand == 0 || now >= until) {
+                if l.core.in_hand > 0 { std.Log.warn("not all was finished in time; the rest is given back", [.Uint("messages", l.core.in_hand)]) }
+                gave_back = true
+                l.core.give_all_back()
+                l.obey(mut calls, d, s, now)
+                l.flush(mut calls, d, s, now)
+            }
+            if gave_back && (l.is_quiet() || now >= until + LAST_CALLS) { return }
+        }
+        let wake = std.num.min(l.next_due(now), now + LONGEST_WAIT)
+        calls.wait(if wake > now { wake - now } else { 0 }) catch { e => {
+            let why = "$e"
+            fail logres.Failure { why: "cannot wait for the network: $why" }
+        } }
+    }
+}
+
+priv fn Loop.is_quiet(l: Loop) -> bool {
+    for i in 0..l.lanes.len() {
+        // A poll that is still out may bring messages that must go back.
+        if !l.lanes[i].is_quiet() || !l.core.queues[i].polls.is_empty() { return false }
+    }
+    true
+}
+
+priv fn Loop.next_due(l: Loop, now: u64) -> u64 {
+    let due = l.core.next_due(now)
+    for i in 0..l.lanes.len() {
+        let waits = !l.lanes[i].acks.is_empty() || !l.lanes[i].returns.is_empty()
+        if waits && l.lanes[i].again_at > now { due = std.num.min(due, l.lanes[i].again_at) }
+    }
+    due
+}
+
+priv fn Loop.take_news(mut l: Loop, mut calls: Calls, post: Post, d: Desk, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+    let news: Vec<News> = []
+    let _ = post.news.drain(mut news)
+    for n in move news {
+        match move n {
+            .Polled { queue, poll, messages } => l.core.polled(queue, poll, move messages, now)
+            .PollFailed { queue, poll, why } => l.poll_failed(queue, poll, why, now)
+            .Missing { queue, poll } => l.core.queue_missing(queue, poll, now)
+            .Acked { queue, done } => {
+                l.lanes[queue].ack_batches = l.lanes[queue].ack_batches - 1
+                for x in done { l.core.settled(x.0, x.1, now) }
+            }
+            .Returned { queue, groups } => {
+                l.lanes[queue].return_batches = l.lanes[queue].return_batches - 1
+                for g in groups { l.core.returned(g) }
+            }
+            .Depth { queue, pending, in_flight } => {
+                l.lanes[queue].pending = pending
+                l.lanes[queue].in_flight = in_flight
+            }
+            .Configured { document } => {
+                l.core.configure(document.pools, document.queues, now)
+                while l.lanes.len() < l.core.queues.len() { l.lanes.push(Lane {}) }
+                l.depth_at = now
+            }
+            .Addresses { host, found } => calls.addresses(host, found, now)
+            .Keys { keys } => l.keys = move keys
+        }
+    }
+}
+
+/// Asks every queue how much waits there, once a minute.
+priv fn Loop.ask_depths(mut l: Loop, mut calls: Calls, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+    if now < l.depth_at || l.core.stopping { return }
+    l.depth_at = now + DEPTH_EVERY
+    for i in 0..l.core.queues.len() {
+        if l.core.queues[i].removed { continue }
+        let config = l.core.queues[i].config.clone()
+        if config.kind is .Postgres {
+            let _ = d.jobs.send(Job.Depth { queue: i, config })
+        } else if !l.keys.id.is_empty() {
+            l.ask_sqs(mut calls, d, s, What.Depth { queue: i }, config, "GetQueueAttributes", depth_body(config), now)
+        }
+    }
+}
+
+priv fn Loop.poll_failed(mut l: Loop, queue: u64, poll: u64, why: str, now: u64) needs { std.Log } {
+    // Once in half a minute for each queue: a broker that is down fails every second.
+    let name = l.core.queues[queue].config.name.clone()
+    if (l.fresh_log.get_cloned(name) ?? 0) <= now {
+        l.fresh_log.insert(name.clone(), now + 30_000_000_000)
+        std.Log.warn("a poll failed", [.Str("queue", name), .Str("why", why)])
+    }
+    l.core.poll_failed(queue, poll, now)
+}
+
+/// Does what the core asked for. A call that cannot even start is answered at once, which can ask for more.
+priv fn Loop.obey(mut l: Loop, mut calls: Calls, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+    while true {
+        let steps = l.core.take_steps()
+        if steps.is_empty() { return }
+        for step in move steps { l.do_step(mut calls, move step, d, s, now) }
+    }
+}
+
+priv fn Loop.do_step(mut l: Loop, mut calls: Calls, move step: Step, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+    match move step {
+        .Poll { queue, poll } => {
+            let config = l.core.queues[queue].config.clone()
+            if config.kind is .Postgres {
+                let _ = d.jobs.send(Job.Poll { queue, poll, config })
+                return
+            }
+            if l.keys.id.is_empty() {
+                l.poll_failed(queue, poll, "there are no AWS keys yet", now)
+                return
+            }
+            l.ask_sqs(mut calls, d, s, What.Receive { queue, poll }, config, "ReceiveMessage", receive_body(config), now)
+        }
+        .Deliver { slot, stamp, target, token, secret, body } => {
+            let made = try delivery(target, token, secret, body, std.sys.Clock.wall().ns)
+            match move made {
+                .Ok(r) => { if calls.start(What.Deliver { slot, stamp }, move r, now) is .Some(host) { let _ = d.hosts.send(host) } }
+                .Err(_) => l.core.delivered(slot, stamp, Outcome { verdict: .ErrorConnection, delay_s: 30, why: "the token does not fit in a header" }, now)
+            }
+        }
+        .Ack { queue, slot, receipt, .. } => l.lanes[queue].acks.push(AckItem { slot: .Some(slot), receipt })
+        .Drop { queue, receipt, .. } => l.lanes[queue].acks.push(AckItem { slot: .None, receipt })
+        .Return { queue, group, receipt, delay_s, .. } => l.lanes[queue].returns.push(ReturnItem { group, receipt, delay_s })
+        .Report { reason, jobs } => { let _ = d.reports.send(Report { reason, jobs }) }
+        .Note { warn, text, id, pool, group } => {
+            let fields: Vec<std.log.Field> = []
+            if !id.is_empty() { fields.push(.Str("id", id)) }
+            if !pool.is_empty() { fields.push(.Str("pool", pool)) }
+            if !group.is_empty() { fields.push(.Str("group", group)) }
+            if warn { std.Log.warn(text, fields) } else { std.Log.info(text, fields) }
+        }
+    }
+}
+
+priv fn Loop.ask_sqs(mut l: Loop, mut calls: Calls, d: Desk, s: Settings, move what: What, config: QueueConfig, action: str, body: str, now: u64)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+    let made = try sqs_call(config, s.sqs_endpoint, action, body, l.keys, std.sys.Clock.wall().ns)
+    match move made {
+        .Ok(r) => { if calls.start(move what, move r, now) is .Some(host) { let _ = d.hosts.send(host) } }
+        .Err(_) => l.on_ended((move what, Ended.NoAnswer { why: "the AWS keys do not fit in a header" }), d, now)
+    }
+}
+
+/// Sends what the queues are to be told, in batches.
+priv fn Loop.flush(mut l: Loop, mut calls: Calls, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+    for i in 0..l.lanes.len() {
+        if l.lanes[i].again_at > now || (l.lanes[i].acks.is_empty() && l.lanes[i].returns.is_empty()) { continue }
+        let config = l.core.queues[i].config.clone()
+        let sqs = config.kind is .Sqs
+        let (most, size) = if sqs { (SQS_BATCHES, PER_CALL) } else { (DATABASE_BATCHES, DATABASE_BATCH) }
+        while !l.lanes[i].acks.is_empty() && l.lanes[i].ack_batches < most {
+            let items = first_of<AckItem>(mut l.lanes[i].acks, size)
+            l.lanes[i].ack_batches = l.lanes[i].ack_batches + 1
+            if sqs {
+                let body = delete_body(config, items)
+                l.ask_sqs(mut calls, d, s, What.Delete { queue: i, items: move items }, config, "DeleteMessageBatch", body, now)
+            } else {
+                let _ = d.jobs.send(Job.Acks { queue: i, config: config.clone(), items: move items })
+            }
+        }
+        while !l.lanes[i].returns.is_empty() && l.lanes[i].return_batches < most {
+            let items = first_of<ReturnItem>(mut l.lanes[i].returns, size)
+            l.lanes[i].return_batches = l.lanes[i].return_batches + 1
+            if sqs {
+                let body = return_body(config, items)
+                l.ask_sqs(mut calls, d, s, What.Return { queue: i, items: move items }, config, "ChangeMessageVisibilityBatch", body, now)
+            } else {
+                let _ = d.jobs.send(Job.Returns { queue: i, config: config.clone(), items: move items })
+            }
+        }
+    }
+}
+
+/// Takes the first `n` out of a list.
+priv fn first_of<T: std.Storable>(mut list: Vec<T>, n: u64) -> Vec<T> {
+    let all = std.mem.replace(mut list, [])
+    let out: Vec<T> = []
+    for x in move all { if out.len() < n { out.push(move x) } else { list.push(move x) } }
+    out
+}
+
+/// A call ended: tells the core what it means.
+priv fn Loop.on_ended(mut l: Loop, move e: (What, Ended), d: Desk, now: u64) needs { std.sys.Clock, std.Log } {
+    let (what, ended) = move e
+    match move what {
+        .Deliver { slot, stamp } => {
+            let outcome = match ended {
+                .Answer { status, retry_after, body } => read_answer(status, retry_after, body, std.sys.Clock.wall().ns)
+                .NoAnswer { why } => Outcome { verdict: .ErrorConnection, delay_s: 30, why }
+                .BadUrl { why } => Outcome { verdict: .ErrorConfig, unsent: true, why }
+            }
+            l.core.delivered(slot, stamp, outcome, now)
+        }
+        .Receive { queue, poll } => match sqs_result(ended) {
+            .Good { body } => {
+                let got = read_received(body)
+                for receipt in got.unreadable {
+                    std.Log.warn("an unreadable message is deleted", [.Str("queue", l.core.queues[queue].config.name)])
+                    l.lanes[queue].acks.push(AckItem { slot: .None, receipt: receipt.clone() })
+                }
+                l.core.polled(queue, poll, got.messages, now)
+            }
+            .NoQueue => l.core.queue_missing(queue, poll, now)
+            .Again { why } => l.poll_failed(queue, poll, why, now)
+            .Refused { why } => l.poll_failed(queue, poll, why, now)
+        }
+        .Delete { queue, items } => {
+            l.lanes[queue].ack_batches = l.lanes[queue].ack_batches - 1
+            let result = sqs_result(ended)
+            let refused = if result is .Good { body } { read_refused(body) } else { Map.new<u64, bool>() }
+            let place: u64 = 0
+            for item in move items {
+                let at = place
+                place = place + 1
+                if result is .Good { .. } && !refused.contains(at) {
+                    if item.slot is .Some(slot) { l.core.settled(slot, true, now) }
+                    continue
+                }
+                let retry = result is .Again { .. } || (refused.get_cloned(at) ?? false)
+                item.tries = item.tries + 1
+                if retry && item.tries < BATCH_TRIES {
+                    l.lanes[queue].again_at = now + 200_000_000 * item.tries
+                    l.lanes[queue].acks.push(move item)
+                } else if item.slot is .Some(slot) {
+                    l.core.settled(slot, false, now)
+                }
+            }
+            l.log_sqs(queue, "messages could not be deleted", result, now)
+        }
+        .Return { queue, items } => {
+            l.lanes[queue].return_batches = l.lanes[queue].return_batches - 1
+            let result = sqs_result(ended)
+            let refused = if result is .Good { body } { read_refused(body) } else { Map.new<u64, bool>() }
+            let place: u64 = 0
+            for item in move items {
+                let at = place
+                place = place + 1
+                let retry = result is .Again { .. } || (refused.get_cloned(at) ?? false)
+                item.tries = item.tries + 1
+                if retry && item.tries < BATCH_TRIES {
+                    l.lanes[queue].again_at = now + 200_000_000 * item.tries
+                    l.lanes[queue].returns.push(move item)
+                } else if item.group is .Some(g) {
+                    l.core.returned(g)
+                }
+            }
+            l.log_sqs(queue, "messages could not be given back", result, now)
+        }
+        .Depth { queue } => {
+            if sqs_result(ended) is .Good { body } {
+                let (pending, in_flight) = read_depth(body)
+                l.lanes[queue].pending = pending
+                l.lanes[queue].in_flight = in_flight
+            }
+        }
+    }
+}
+
+priv fn Loop.log_sqs(mut l: Loop, queue: u64, text: str, result: SqsAnswer, now: u64) needs { std.Log } {
+    let why = match result { .Good { .. } => return, .NoQueue => "the queue does not exist", .Again { why } => why.clone(), .Refused { why } => why.clone() }
+    let key = "$text $queue"
+    if (l.fresh_log.get_cloned(key) ?? 0) > now { return }
+    l.fresh_log.insert(key, now + 30_000_000_000)
+    std.Log.warn(text, [.Str("queue", l.core.queues[queue].config.name), .Str("why", why)])
+}
+
+priv fn sqs_result(e: Ended) -> SqsAnswer {
+    match e {
+        .Answer { status, body, .. } => read_sqs(status, body)
+        .NoAnswer { why } => .Again { why: why.clone() }
+        .BadUrl { why } => .Refused { why: why.clone() }
+    }
+}

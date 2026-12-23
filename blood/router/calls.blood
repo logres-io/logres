@@ -1,0 +1,241 @@
+/// The calls that are on their way: to targets, and to SQS. The loop owns them all; nothing here waits.
+namespace logres.router
+
+priv const CONNECT_MS: u64 = 30_000
+/// How long a target may take. Targets rely on it.
+priv const DELIVERY_MS: u64 = 900_000
+priv const AWS_MS: u64 = 25_000
+/// More than this of an answer is not read.
+priv const MOST_BODY: u64 = 1_048_576
+priv const READ: u64 = 65_536
+priv const ADDRESS_NS: u64 = 30_000_000_000
+
+pub enum What {
+    Deliver { slot: u64, stamp: u64 },
+    Receive { queue: u64, poll: u64 },
+    Delete { queue: u64, items: Vec<AckItem> },
+    Return { queue: u64, items: Vec<ReturnItem> },
+    Depth { queue: u64 },
+}
+
+/// How a call ended.
+pub enum Ended {
+    Answer { status: u16, retry_after: Option<str>, body: Vec<u8> },
+    NoAnswer { why: str },
+    /// It was never sent, because it cannot be.
+    BadUrl { why: str },
+}
+
+priv struct Call { gen: u32, what: What, status: u16 = 0, retry_after: Option<str> = .None, body: Vec<u8> = [] }
+priv struct Parked { what: What, request: http.ClientRequest }
+priv struct Known { found: Vec<str>, until: u64 }
+
+pub linear struct Calls {
+    priv client: http.ClientReactorCore,
+    priv config: http.ClientReactorConfig,
+    /// By the reactor's slot.
+    priv calls: Vec<Option<Call>>,
+    priv handles: Vec<Option<http.BodyHandle>>,
+    /// Addresses of hosts, and the calls that wait for them.
+    priv known: Map<str, Known>,
+    priv parked: Map<str, Vec<Parked>>,
+    priv roots: Option<tls.TrustStore>,
+    /// What ended since the loop last asked.
+    priv ended: Vec<(What, Ended)>,
+}
+
+pub fn Calls.open() -> Calls needs { std.sys.Poll, std.sys.TlsRoots, std.Log } fails { std.sys.IoError } {
+    let config = http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 512, max_idle_total: 4096, idle_pool_timeout_ms: 60_000 }
+    let roots = try tls.TrustStore.system()
+    if roots is .Err(e) {
+        let why = "$e"
+        std.Log.warn("no trusted certificates: calls over https will fail", [.Str("why", why)])
+    }
+    Calls {
+        client: http.ClientReactorCore.open(config)?, config, calls: [], handles: Vec.new_linear<Option<http.BodyHandle>>(),
+        known: Map.new<str, Known>(), parked: Map.new<str, Vec<Parked>>(), roots: roots.ok(), ended: [],
+    }
+}
+
+pub fn Calls.waker(mut c: Calls) -> std.sys.Waker fails { std.sys.IoError } { c.client.waker(std.sys.WAKE_TOKEN)? }
+
+pub fn Calls.shutdown(move c: Calls) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    let now = std.sys.Clock.now()
+    let Calls { client, handles, .. } = move c
+    handles.drain_with { move h => if move h is .Some(open) { let _ = client.submit_close(move open, true, now) } }
+    client.shutdown()
+}
+
+/// The host of a URL without its port, or "".
+pub fn host_of(url: str) -> str {
+    let .Ok(p) = (try origin_of(url).split_once("://")) else { return "" }
+    if p.after.starts_with("[") { return p.after.clone() }
+    if (try p.after.split_once(":")) is .Ok(q) { q.before.clone() } else { p.after.clone() }
+}
+
+/// Starts a call. When the host's addresses are not known it waits for them, and the host is returned if
+/// nobody has asked for it yet.
+pub fn Calls.start(mut c: Calls, move what: What, move request: http.ClientRequest, now: u64) -> Option<str>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    let host = host_of(request.url)
+    if host.is_empty() {
+        c.ended.push((move what, Ended.BadUrl { why: "the URL has no host" }))
+        return .None
+    }
+    if http.parse_ip(host) is .Some(_) {
+        c.launch(move what, move request, [host], now)
+        return .None
+    }
+    if c.known.get_view(host) is .Some(k) && now < k.until {
+        let found = k.found.clone()
+        c.launch(move what, move request, found, now)
+        return .None
+    }
+    let waiting = c.parked.remove(host) ?? []
+    let first = waiting.is_empty()
+    waiting.push(Parked { what: move what, request: move request })
+    c.parked.insert(host.clone(), move waiting)
+    if first { .Some(host) } else { .None }
+}
+
+/// The addresses of a host came, or none.
+pub fn Calls.addresses(mut c: Calls, host: str, found: Vec<str>, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    if !found.is_empty() { c.known.insert(host.clone(), Known { found: found.clone(), until: now + ADDRESS_NS }) }
+    let waiting = c.parked.remove(host) ?? []
+    for p in move waiting {
+        let Parked { what, request } = move p
+        if found.is_empty() {
+            c.ended.push((move what, Ended.NoAnswer { why: "no address for $host" }))
+        } else {
+            c.launch(move what, move request, found, now)
+        }
+    }
+}
+
+priv fn Calls.launch(mut c: Calls, move what: What, move request: http.ClientRequest, addresses: Vec<str>, now: u64)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    let roots: Option<tls.TrustStore> = if request.url.ascii_lower_str().starts_with("https:") { c.roots.clone() } else { .None }
+    let prepared = try c.config.prepare_request(move request, move roots, addresses)
+    match move prepared {
+        .Err(e) => {
+            let why = e.describe()
+            let bad = e is .Request { kind: .InvalidUrl { .. }, .. }
+            c.ended.push((move what, if bad { Ended.BadUrl { why } } else { Ended.NoAnswer { why } }))
+        }
+        .Ok(p) => {
+            let ticket = c.client.submit_open(move p, now)
+            if ticket.gen == 0 {
+                c.ended.push((move what, Ended.NoAnswer { why: "too many calls at once" }))
+                return
+            }
+            let at = ticket.slot.to_u64()
+            while c.calls.len() <= at {
+                c.calls.push(.None)
+                c.handles.push(Option.None)
+            }
+            c.calls[at] = .Some(Call { gen: ticket.gen, what: move what })
+        }
+    }
+}
+
+/// Waits until something happens, but no longer than `most`, and moves every call on.
+pub fn Calls.wait(mut c: Calls, most: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
+    let _ = c.client.poll_once(.Some(if c.client.has_events() || !c.ended.is_empty() { 0 } else { most }))?
+    let now = std.sys.Clock.now()
+    // Reading can give the next event at once.
+    while c.client.has_events() {
+        let events = c.client.take_events()
+        events.drain_with { move e => c.on_event(move e, now) }
+    }
+}
+
+pub fn Calls.take_ended(mut c: Calls) -> Vec<(What, Ended)> { std.mem.replace(mut c.ended, []) }
+pub fn Calls.is_idle(c: Calls) -> bool { c.client.active_count() == 0 && c.parked.is_empty() }
+
+priv fn Calls.is_current(c: Calls, slot: u32, gen: u32) -> bool {
+    let at = slot.to_u64()
+    at < c.calls.len() && c.calls[at] is .Some(call) && call.gen == gen
+}
+
+priv fn Calls.on_event(mut c: Calls, move e: http.ReactorEvent, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    match move e {
+        .Opened { slot, gen, response } => {
+            let (status, headers, handle) = response.into_parts()
+            if !c.is_current(slot, gen) {
+                let _ = c.client.submit_close(move handle, true, now)
+                return
+            }
+            let at = slot.to_u64()
+            // The slot's last body was closed before it was used again.
+            if std.mem.replace(mut c.handles[at], Option.Some(move handle)) is .Some(old) { let _ = c.client.submit_close(move old, true, now) }
+            let .Some(call) = std.mem.replace(mut c.calls[at], Option.None) else { return }
+            call.status = status
+            call.retry_after = headers.get("Retry-After")
+            c.calls[at] = .Some(move call)
+            c.read_on(at, now)
+        }
+        .OpenFailed { slot, gen, err, .. } => { if c.is_current(slot, gen) { c.finish(slot.to_u64(), .Some(err.describe()), true, now) } }
+        .ReadDone { slot, gen, chunk } => {
+            if !c.is_current(slot, gen) { return }
+            let at = slot.to_u64()
+            let .Some(call) = std.mem.replace(mut c.calls[at], Option.None) else { return }
+            call.body.append_copy(chunk.data)
+            let long = call.body.len() >= MOST_BODY
+            c.calls[at] = .Some(move call)
+            if chunk.done || long { c.finish(at, .None, !chunk.done, now) } else { c.read_on(at, now) }
+        }
+        .ReadFailed { slot, gen, err } => { if c.is_current(slot, gen) { c.finish(slot.to_u64(), .Some(err.describe()), true, now) } }
+        .Closed { .. } => ()
+    }
+}
+
+priv fn Calls.read_on(mut c: Calls, at: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    let why: Option<str> = .None
+    if c.handles[at] is .Some(h) {
+        let asked = c.client.submit_read(h, READ, now)
+        if asked is .Err(e) { why = .Some(e.describe()) }
+    }
+    if why is .Some(_) { c.finish(at, why, true, now) }
+}
+
+priv fn Calls.finish(mut c: Calls, at: u64, why: Option<str>, abort: bool, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    if std.mem.replace(mut c.handles[at], Option.None) is .Some(h) { let _ = c.client.submit_close(move h, abort, now) }
+    let .Some(call) = std.mem.replace(mut c.calls[at], Option.None) else { return }
+    let Call { what, status, retry_after, body, .. } = move call
+    // A target that answered with a good status has the message, even when the rest of the answer is lost.
+    let broken = why is .Some(_)
+    let text = if why is .Some(w) { w.clone() } else { "no answer" }
+    let ended = if status == 0 { Ended.NoAnswer { why: text } } else { Ended.Answer { status, retry_after, body: if broken { [] } else { body } } }
+    c.ended.push((move what, move ended))
+}
+
+/// The call that delivers a message.
+pub fn delivery(target: str, token: str, secret: str, body: str, now: i64) -> http.ClientRequest fails { http.InvalidHeader } {
+    let r = http.ClientRequest.post(target).with_bytes_body(std.slice.to_vec<u8>(body))
+        .with_header("Content-Type", "application/json")?.with_header("Accept", "application/json")?
+    if !secret.is_empty() {
+        let time = stamp_of(now)
+        let signature = std.enc.hex_32(std.crypto.hmac_sha256(secret, "$time$body"))
+        r = r.with_header("X-Logres-Signature", signature)?.with_header("X-Logres-Timestamp", time)?
+            .with_header("X-FLOWCATALYST-SIGNATURE", signature)?.with_header("X-FLOWCATALYST-TIMESTAMP", time)?
+    }
+    if !token.is_empty() { r = r.with_header("Authorization", "Bearer $token")? }
+    r.with_max_response_bytes(MOST_BODY).with_timeout(http.ClientTimeout { connect_ms: CONNECT_MS, headers_ms: DELIVERY_MS, total_ms: DELIVERY_MS, idle_ms: DELIVERY_MS })
+}
+
+/// 2026-12-23T17:30:05.042Z: always three digits, as the receivers expect.
+pub fn stamp_of(now: i64) -> str {
+    let ms = now / 1_000_000
+    let whole = std.time.format_rfc3339(std.time.Timestamp { ns: ms / 1000 * 1_000_000_000 })
+    let digits = "${ms % 1000 + 1000}"
+    "${whole[0..19]}.${digits[1..4]}Z"
+}
+
+/// A signed call to SQS.
+pub fn sqs_call(q: QueueConfig, endpoint: str, action: str, body: str, keys: logres.AwsKeys, now: i64) -> http.ClientRequest fails { http.InvalidHeader } {
+    let place = sqs_place(q.uri, endpoint)
+    let call = logres.AwsCall { service: "sqs", zone: place.zone, host: place.host, target: "AmazonSQS.$action", body: body.clone() }
+    let r = http.ClientRequest.post(place.url).with_bytes_body(std.slice.to_vec<u8>(body))
+    for h in logres.sign_call(call, keys, now) { r = r.with_header(h.0, h.1)? }
+    r.with_max_response_bytes(16_777_216).with_timeout(http.ClientTimeout { connect_ms: 5000, headers_ms: AWS_MS, total_ms: AWS_MS, idle_ms: AWS_MS })
+}

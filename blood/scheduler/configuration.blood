@@ -1,123 +1,49 @@
 /// Settings from the environment, under the names the Go server uses.
 namespace logres.scheduler
 
-/// A reason the scheduler must not start.
-@derive(Eq, Show)
-pub struct NotStarted { pub why: str }
-
-/// A setting by its old name. `LOGRES_` in place of `FC_` or `FLOWCATALYST_` comes first; empty is unset.
-pub fn setting(name: str) -> Option<str> needs { std.sys.Env } {
-    for old in ["FC_", "FLOWCATALYST_"] {
-        if !name.starts_with(old) { continue }
-        let rest = name[old.len()..]
-        if std.sys.Env.var_non_empty("LOGRES_$rest") is .Some(v) { return .Some(v.clone()) }
-    }
-    std.sys.Env.var_non_empty(name)
-}
-
-priv fn first_setting(names: [str]) -> Option<str> needs { std.sys.Env } {
-    for n in names { if setting(n) is .Some(v) { return .Some(v.clone()) } }
-    .None
-}
-
-/// 0 and an unset one both mean the default.
-priv fn positive(name: str, default: u64) -> u64 needs { std.sys.Env } fails { NotStarted } {
-    let .Some(text) = setting(name) else { return default }
-    let n = std.num.parse_i64(text) catch { _ => fail NotStarted { why: "$name is not a whole number" } }
-    if n <= 0 { default } else { n.to_u64() }
-}
-
-pub fn read_settings() -> Settings needs { std.sys.Env } fails { NotStarted } {
-    let queue = first_setting(["FC_DISPATCH_QUEUE_TYPE", "DISPATCH_QUEUE_TYPE"]) ?? "postgres"
+pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStarted } {
+    let queue = logres.first_setting(["FC_DISPATCH_QUEUE_TYPE", "DISPATCH_QUEUE_TYPE"]) ?? "postgres"
     let kind = queue.trim().ascii_lower_str()
-    if kind != "postgres" && kind != "sqs" { fail NotStarted { why: "only a postgres or an sqs queue is supported, not '$queue'" } }
-    let port = setting("FC_API_PORT") ?? "8080"
+    if kind != "postgres" && kind != "sqs" { fail logres.NotStarted { why: "only a postgres or an sqs queue is supported, not '$queue'" } }
+    let port = logres.setting("FC_API_PORT") ?? "8080"
     let s = Settings {
-        batch: positive("FC_SCHEDULER_BATCH_SIZE", 500)?,
-        buffer: positive("FC_SCHEDULER_BUFFER_CAPACITY", 1000)?,
-        limits: Limits { lanes: positive("FC_SCHEDULER_DISPATCHERS", 10)? },
-        stale_scan_s: positive("FC_SCHEDULER_STALE_SCAN_SECONDS", 60)?.to_i64(),
-        queue_prefix: setting("FC_DISPATCH_QUEUE_PREFIX") ?? "",
-        endpoint: first_setting(["FC_DISPATCH_PROCESSING_ENDPOINT", "DISPATCH_SCHEDULER_PROCESSING_ENDPOINT"]) ?? "http://localhost:$port/api/dispatch/process",
+        batch: logres.positive("FC_SCHEDULER_BATCH_SIZE", 500)?,
+        buffer: logres.positive("FC_SCHEDULER_BUFFER_CAPACITY", 1000)?,
+        limits: Limits { lanes: logres.positive("FC_SCHEDULER_DISPATCHERS", 10)? },
+        stale_scan_s: logres.positive("FC_SCHEDULER_STALE_SCAN_SECONDS", 60)?.to_i64(),
+        queue_prefix: logres.setting("FC_DISPATCH_QUEUE_PREFIX") ?? "",
+        endpoint: logres.first_setting(["FC_DISPATCH_PROCESSING_ENDPOINT", "DISPATCH_SCHEDULER_PROCESSING_ENDPOINT"]) ?? "http://localhost:$port/api/dispatch/process",
         sqs: kind == "sqs",
-        metrics_port: positive("FC_METRICS_PORT", 9090)?,
-        db_connections: positive("FC_SCHEDULER_DB_MAX_CONNECTIONS", positive("FC_SCHEDULER_DISPATCHERS", 10)? + 2)?,
+        metrics_port: logres.positive("FC_METRICS_PORT", 9090)?,
+        db_connections: logres.positive("FC_SCHEDULER_DB_MAX_CONNECTIONS", logres.positive("FC_SCHEDULER_DISPATCHERS", 10)? + 2)?,
     }
-    if s.limits.lanes > 200 || s.buffer > 1_000_000 { fail NotStarted { why: "too many dispatchers or too large a buffer" } }
-    if s.metrics_port > 65535 { fail NotStarted { why: "LOGRES_METRICS_PORT is not a port" } }
-    if s.sqs && s.queue_prefix.trim().is_empty() { fail NotStarted { why: "LOGRES_DISPATCH_QUEUE_PREFIX is not set: SQS queues need it" } }
+    if s.limits.lanes > 200 || s.buffer > 1_000_000 { fail logres.NotStarted { why: "too many dispatchers or too large a buffer" } }
+    if s.metrics_port > 65535 { fail logres.NotStarted { why: "LOGRES_METRICS_PORT is not a port" } }
+    if s.sqs && s.queue_prefix.trim().is_empty() { fail logres.NotStarted { why: "LOGRES_DISPATCH_QUEUE_PREFIX is not set: SQS queues need it" } }
     s
 }
 
 /// The region and the account are in the queue URL: https://sqs.{zone}.amazonaws.com/{account}/...
-pub fn read_sqs() -> SqsSettings needs { std.sys.Env } fails { NotStarted } {
-    let url = first_setting(["FC_DISPATCH_QUEUE_URL", "DISPATCH_QUEUE_URL"]) ?? ""
+pub fn read_sqs() -> SqsSettings needs { std.sys.Env } fails { logres.NotStarted } {
+    let url = logres.first_setting(["FC_DISPATCH_QUEUE_URL", "DISPATCH_QUEUE_URL"]) ?? ""
     let rest = if (try url.split_once("://")) is .Ok(p) { p.after.clone() } else { "" }
     let (host, path) = if (try rest.split_once("/")) is .Ok(p) { (p.before.clone(), p.after.clone()) } else { (rest.clone(), "") }
     let account = ""
     for part in path.split("/") { if account.is_empty() { account = part.trim().clone() } }
-    let zone = (first_setting(["FC_DISPATCH_QUEUE_REGION", "DISPATCH_QUEUE_REGION"]) ?? "").trim().clone()
+    let zone = (logres.first_setting(["FC_DISPATCH_QUEUE_REGION", "DISPATCH_QUEUE_REGION"]) ?? "").trim().clone()
     if zone.is_empty() {
         let labels: Vec<str> = [l.clone() for l in host.split(".")]
         if labels.len() >= 4 && labels[0].starts_with("sqs") && labels[2] == "amazonaws" { zone = labels[1].clone() }
     }
-    if account.is_empty() || zone.is_empty() { fail NotStarted { why: "LOGRES_DISPATCH_QUEUE_URL has no account, or there is no region" } }
+    if account.is_empty() || zone.is_empty() { fail logres.NotStarted { why: "LOGRES_DISPATCH_QUEUE_URL has no account, or there is no region" } }
     // Only a test sets another endpoint.
-    let endpoint = first_setting(["AWS_ENDPOINT_URL_SQS", "AWS_ENDPOINT_URL"]) ?? "https://sqs.$zone.amazonaws.com"
-    let own_host = if (try endpoint.split_once("://")) is .Ok(p) { p.after.clone() } else { fail NotStarted { why: "AWS_ENDPOINT_URL_SQS is not a URL" } }
-    SqsSettings { zone, account, endpoint, host: own_host, source: read_aws_source()? }
+    let endpoint = logres.first_setting(["AWS_ENDPOINT_URL_SQS", "AWS_ENDPOINT_URL"]) ?? "https://sqs.$zone.amazonaws.com"
+    let own_host = if (try endpoint.split_once("://")) is .Ok(p) { p.after.clone() } else { fail logres.NotStarted { why: "AWS_ENDPOINT_URL_SQS is not a URL" } }
+    SqsSettings { zone, account, endpoint, host: own_host, source: logres.read_aws_source()? }
 }
 
-/// Keys in the environment, else the container's role. Profiles and instance roles are not read.
-priv fn read_aws_source() -> AwsSource needs { std.sys.Env } fails { NotStarted } {
-    let id = std.sys.Env.var_non_empty("AWS_ACCESS_KEY_ID") ?? ""
-    let secret = std.sys.Env.var_non_empty("AWS_SECRET_ACCESS_KEY") ?? ""
-    if !id.is_empty() && !secret.is_empty() {
-        return .Fixed { keys: AwsKeys { id, secret, token: std.sys.Env.var_non_empty("AWS_SESSION_TOKEN") ?? "" } }
-    }
-    let path = std.sys.Env.var_non_empty("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI")
-        ?? fail NotStarted { why: "no AWS keys: neither AWS_ACCESS_KEY_ID nor a container role is there" }
-    .Container { url: "http://169.254.170.2$path" }
-}
-
-pub fn read_signer() -> Signer needs { std.sys.Env } fails { NotStarted } {
-    let key = (setting("FLOWCATALYST_APP_KEY") ?? "").trim()
-    if key.is_empty() { fail NotStarted { why: "LOGRES_APP_KEY is not set: without it no delivery could be verified" } }
+pub fn read_signer() -> Signer needs { std.sys.Env } fails { logres.NotStarted } {
+    let key = (logres.setting("FLOWCATALYST_APP_KEY") ?? "").trim()
+    if key.is_empty() { fail logres.NotStarted { why: "LOGRES_APP_KEY is not set: without it no delivery could be verified" } }
     Signer.from_app_key(key)
-}
-
-pub fn read_database() -> pg.Config needs { std.sys.Env } fails { NotStarted } {
-    let given = first_setting(["FC_DATABASE_URL", "DATABASE_URL"])
-    if given is .None && std.sys.Env.var_non_empty("DB_HOST") is .Some(host) { return database_from_parts(host)? }
-    let url = given ?? fail NotStarted { why: "neither LOGRES_DATABASE_URL nor DB_HOST is set" }
-    // The error could repeat the URL, which has the password in it.
-    let config = pg.Config.from_url(url) catch { _ => fail NotStarted { why: "LOGRES_DATABASE_URL is not a PostgreSQL URL" } }
-    config.application_name = "logres-scheduler-blood"
-    config
-}
-
-priv fn database_from_parts(host: str) -> pg.Config needs { std.sys.Env } fails { NotStarted } {
-    let (name, port_text) = if (try host.split_once(":")) is .Ok(p) { (p.before.clone(), p.after.clone()) } else { (host.clone(), setting("DB_PORT") ?? "5432") }
-    let port = std.num.parse_i64(port_text) catch { _ => fail NotStarted { why: "the database port is not a number" } }
-    if port < 1 || port > 65535 { fail NotStarted { why: "the database port is not a port" } }
-    pg.Config {
-        host: name,
-        port: port.to_u16(),
-        user: setting("DB_USERNAME") ?? "postgres",
-        password: std.sys.Env.var_non_empty("DB_PASSWORD") ?? "",
-        database: setting("DB_NAME") ?? "flowcatalyst",
-        application_name: "logres-scheduler-blood",
-    }
-}
-
-pub fn read_election() -> Election needs { std.sys.Env, std.sys.Random } fails { NotStarted } {
-    let on = (first_setting(["FC_STANDBY_ENABLED", "STANDBY_ENABLED"]) ?? "false").trim().ascii_lower_str()
-    if on != "true" && on != "1" { return Election {} }
-    let key = setting("FC_STANDBY_LOCK_KEY") ?? "fc:server:leader"
-    let id = std.Uuid.v4() catch { _ => fail NotStarted { why: "no random numbers for an instance id" } }
-    Election {
-        redis_url: first_setting(["FC_STANDBY_REDIS_URL", "REDIS_URL"]) ?? "redis://127.0.0.1:6379",
-        key: "$key:scheduler",
-        instance: "$id",
-    }
 }

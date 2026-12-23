@@ -1,0 +1,240 @@
+/// The queue in PostgreSQL: a few tasks that ask for messages, delete them and give them back.
+namespace logres.router
+
+/// A message to delete. `slot` is empty for a copy nobody waits for.
+pub struct AckItem { pub slot: Option<u64>, pub receipt: str, pub tries: u64 = 0 }
+pub struct ReturnItem { pub group: Option<u64>, pub receipt: str, pub delay_s: u64, pub tries: u64 = 0 }
+
+pub enum Job {
+    Poll { queue: u64, poll: u64, config: QueueConfig },
+    Acks { queue: u64, config: QueueConfig, items: Vec<AckItem> },
+    Returns { queue: u64, config: QueueConfig, items: Vec<ReturnItem> },
+    Depth { queue: u64, config: QueueConfig },
+}
+
+/// What the other tasks tell the loop.
+pub enum News {
+    Polled { queue: u64, poll: u64, messages: Vec<Message> },
+    PollFailed { queue: u64, poll: u64, why: str },
+    Missing { queue: u64, poll: u64 },
+    /// Which slots were deleted, and which not.
+    Acked { queue: u64, done: Vec<(u64, bool)> },
+    Returned { queue: u64, groups: Vec<u64> },
+    Depth { queue: u64, pending: u64, in_flight: u64 },
+    Configured { document: Document },
+    /// None found: the name is unknown, or could not be asked for.
+    Addresses { host: str, found: Vec<str> },
+    Keys { keys: logres.AwsKeys },
+}
+
+/// Where the loop gets its news. It sleeps in the reactor, so it is woken for each.
+pub struct Post { pub news: std.sync.Channel<News>, pub waker: std.sys.Waker }
+
+pub fn Post.release(move p: Post) {
+    let Post { news, waker } = move p
+    news.release()
+    waker.release()
+}
+
+pub fn Post.tell(p: Post, move n: News) {
+    // Refused only when the loop has ended, and then nobody asks any more.
+    let _ = p.news.send(move n)
+    p.waker.wake()
+}
+
+// The same as the Go router's: a group waits behind its first visible message, and behind one that was given
+// back with a delay, but not behind one that is being delivered.
+priv const CLAIM: str = "
+WITH claimed AS (
+  SELECT m.id FROM queue_messages m
+   WHERE m.queue_name = $1 AND m.visible_at <= $2::bigint
+     AND NOT EXISTS (
+       SELECT 1 FROM queue_messages e
+        WHERE e.queue_name = m.queue_name
+          AND COALESCE(e.message_group_id, e.id) = COALESCE(m.message_group_id, m.id)
+          AND (e.visible_at <= $2::bigint OR e.receipt_handle IS NULL)
+          AND (e.created_at < m.created_at OR (e.created_at = m.created_at AND e.id < m.id)))
+   ORDER BY m.created_at, m.id
+   LIMIT $3::bigint
+   FOR UPDATE SKIP LOCKED
+), taken AS (
+  UPDATE queue_messages t
+     SET receipt_handle = $4 || ':' || t.id, visible_at = $5::bigint, receive_count = t.receive_count + 1
+    FROM claimed
+   WHERE t.queue_name = $1 AND t.id = claimed.id
+  RETURNING t.id, t.payload, t.created_at
+)
+SELECT id, payload FROM taken ORDER BY created_at, id"
+
+// After a poll whose answer was lost: whatever it took is visible again.
+priv const UNCLAIM: str = "
+UPDATE queue_messages SET receipt_handle = NULL, visible_at = $3::bigint
+ WHERE queue_name = $1 AND visible_at = $4::bigint AND starts_with(receipt_handle, $2 || ':')"
+
+priv const DELETE: str = "
+DELETE FROM queue_messages t USING unnest($2::text[], $3::text[]) AS r(id, receipt)
+ WHERE t.queue_name = $1 AND t.id = r.id AND t.receipt_handle = r.receipt
+RETURNING t.receipt_handle"
+
+priv const RETURN: str = "
+UPDATE queue_messages t SET receipt_handle = NULL, visible_at = r.at
+  FROM unnest($2::text[], $3::text[], $4::bigint[]) AS r(id, receipt, at)
+ WHERE t.queue_name = $1 AND t.id = r.id AND t.receipt_handle = r.receipt"
+
+priv const QUARANTINE: str = "
+WITH moved AS (
+  DELETE FROM queue_messages WHERE queue_name = $1 AND id = $2
+  RETURNING id, queue_name, message_group_id, payload, receive_count, created_at)
+INSERT INTO queue_messages_failed
+    (id, queue_name, message_group_id, payload, error_message, receive_count, created_at, failed_at)
+SELECT id, queue_name, message_group_id, payload, $3, receive_count,
+       CASE WHEN created_at > 100000000000 THEN created_at / 1000000 ELSE created_at END, $4::bigint
+  FROM moved
+ON CONFLICT (queue_name, id) DO UPDATE SET
+    payload = EXCLUDED.payload, error_message = EXCLUDED.error_message,
+    receive_count = EXCLUDED.receive_count, failed_at = EXCLUDED.failed_at"
+
+priv const DEPTH: str = "
+SELECT count(*) FILTER (WHERE receipt_handle IS NULL AND visible_at <= $2::bigint), count(*) FILTER (WHERE receipt_handle IS NOT NULL)
+  FROM queue_messages WHERE queue_name = $1"
+
+/// The connection of one task, kept for the next job at the same database.
+priv linear struct Kept { uri: str, conns: Vec<pg.Conn> }
+
+priv fn Kept.close(move k: Kept) needs { std.sys.Net, std.sys.Poll } {
+    let Kept { conns, .. } = move k
+    conns.drain_with { move c => pg.Conn.close(move c) }
+}
+
+priv fn Kept.drop_conn(mut k: Kept) needs { std.sys.Net, std.sys.Poll } {
+    while (try k.conns.pop_linear()).ok() is .Some(c) { pg.Conn.close(move c) }
+}
+
+/// Runs a statement. When the kept connection turns out to be dead it tries once more on a new one, unless
+/// `once` says that the statement must not run twice.
+priv fn Kept.run(mut k: Kept, uri: str, s: logres.Statement, once: bool) -> (Vec<logres.Row>, u64)
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } fails { pg.Error } {
+    if k.uri != uri {
+        k.drop_conn()
+        k.uri = uri.clone()
+    }
+    let reused = k.conns.len_linear() > 0
+    let first = try k.run_kept(uri, s)
+    if first is .Err(e) && reused && !once && logres.is_connection_error(e) { return k.run_kept(uri, s)? }
+    first?
+}
+
+priv fn Kept.run_kept(mut k: Kept, uri: str, s: logres.Statement) -> (Vec<logres.Row>, u64)
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } fails { pg.Error } {
+    if k.conns.len_linear() == 0 {
+        // The error could repeat the URL, which has the password in it.
+        let config = pg.Config.from_url(uri) catch { _ => fail pg.Error.Config("the address of the queue is not a PostgreSQL URL") }
+        config.application_name = "logres-router-blood"
+        k.conns.push(logres.open(config)?)
+    }
+    let result = try logres.run_on(mut k.conns[0], s)
+    if result is .Err(e) && logres.is_connection_error(e) { k.drop_conn() }
+    result?
+}
+
+/// Does jobs until the channel is closed and empty.
+pub fn database_worker(jobs: std.sync.Channel<Job>, post: Post)
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.Log } {
+    let kept = Kept { uri: "", conns: Vec.new_linear<pg.Conn>() }
+    while (try jobs.recv()).ok() is .Some(job) { do_job(mut kept, move job, post) }
+    kept.close()
+}
+
+priv fn do_job(mut k: Kept, move job: Job, post: Post)
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.Log } {
+    match move job {
+        .Poll { queue, poll, config } => post.tell(do_poll(mut k, queue, poll, config))
+        .Acks { queue, config, items } => {
+            let gone: Map<str, bool> = Map.new()
+            let ids: Vec<str> = [row_of(i.receipt) for i in items]
+            let receipts: Vec<str> = [i.receipt.clone() for i in items]
+            let s = logres.Statement.new(DELETE).bind(config.name).bind_texts(ids).bind_texts(receipts)
+            let done = try insist(mut k, config.uri, s)
+            match done {
+                .Ok(result) => for r in result.0 { gone.insert(r.text(0) ?? "", true) }
+                .Err(e) => std.Log.warn("messages could not be deleted", [.Str("queue", config.name), .Uint("messages", items.len()), .Str("why", logres.describe(e))])
+            }
+            let out: Vec<(u64, bool)> = []
+            for i in items { if i.slot is .Some(slot) { out.push((slot, gone.contains(i.receipt))) } }
+            post.tell(News.Acked { queue, done: out })
+        }
+        .Returns { queue, config, items } => {
+            let now = std.sys.Clock.wall().ns / 1_000_000_000
+            let ids: Vec<str> = [row_of(i.receipt) for i in items]
+            let receipts: Vec<str> = [i.receipt.clone() for i in items]
+            let s = logres.Statement.new(RETURN).bind(config.name).bind_texts(ids).bind_texts(receipts).bind_ints([now + i.delay_s.to_i64() for i in items])
+            let done = try insist(mut k, config.uri, s)
+            if done is .Err(e) { std.Log.warn("messages could not be given back; they come again when their time is up", [.Str("queue", config.name), .Uint("messages", items.len()), .Str("why", logres.describe(e))]) }
+            let groups: Vec<u64> = []
+            for i in items { if i.group is .Some(g) { groups.push(g) } }
+            post.tell(News.Returned { queue, groups })
+        }
+        .Depth { queue, config } => {
+            let now = std.sys.Clock.wall().ns / 1_000_000_000
+            let read = try k.run(config.uri, logres.Statement.new(DEPTH).bind(config.name).bind_i64(now), false)
+            if read is .Ok(r) && r.0.len() == 1 {
+                post.tell(News.Depth { queue, pending: (r.0[0].int(0) ?? 0).to_u64(), in_flight: (r.0[0].int(1) ?? 0).to_u64() })
+            }
+        }
+    }
+}
+
+/// Deleting and giving back are worth a few seconds of trying.
+priv fn insist(mut k: Kept, uri: str, s: logres.Statement) -> (Vec<logres.Row>, u64)
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } fails { pg.Error } {
+    for i in 1i64..5 {
+        let done = try k.run(uri, s, false)
+        if done is .Err(e) && logres.is_connection_error(e) {
+            std.sys.Clock.sleep(std.time.millis(300 * i))
+            continue
+        }
+        return done?
+    }
+    k.run(uri, s, false)?
+}
+
+priv fn do_poll(mut k: Kept, queue: u64, poll: u64, config: QueueConfig) -> News
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.Log } {
+    let id = try std.Uuid.v4()
+    let .Ok(uuid) = id else { return News.PollFailed { queue, poll, why: "no random numbers" } }
+    let receipt = "$uuid"
+    let now = std.sys.Clock.wall().ns / 1_000_000_000
+    let until = now + config.visibility_s.to_i64()
+    let s = logres.Statement.new(CLAIM).bind(config.name).bind_i64(now).bind_i64(PER_POLL.to_i64()).bind(receipt).bind_i64(until)
+    let found = try k.run(config.uri, s, true)
+    match found {
+        .Err(e) => {
+            if e is .Server(why) && why.code == "42P01" { return News.Missing { queue, poll } }
+            if logres.is_connection_error(e) {
+                let back = logres.Statement.new(UNCLAIM).bind(config.name).bind(receipt).bind_i64(now).bind_i64(until)
+                let undone = try insist(mut k, config.uri, back)
+                if undone is .Err(e2) { std.Log.warn("what a failed poll took comes again when its time is up", [.Str("queue", config.name), .Str("why", logres.describe(e2))]) }
+            }
+            News.PollFailed { queue, poll, why: logres.describe(e) }
+        }
+        .Ok(result) => {
+            let messages: Vec<Message> = []
+            for row in result.0 {
+                let id = row.text(0) ?? ""
+                let parsed = try parse_message(row.text(1) ?? "", id, "$receipt:$id")
+                match move parsed {
+                    .Ok(m) => messages.push(move m)
+                    .Err(e) => {
+                        std.Log.warn("an unreadable message goes to queue_messages_failed", [.Str("queue", config.name), .Str("id", id), .Str("why", e.why)])
+                        let moved = try k.run(config.uri, logres.Statement.new(QUARANTINE).bind(config.name).bind(id).bind(e.why).bind_i64(now), false)
+                        if moved is .Err(e2) { std.Log.warn("it could not be moved", [.Str("id", id), .Str("why", logres.describe(e2))]) }
+                    }
+                }
+            }
+            News.Polled { queue, poll, messages }
+        }
+    }
+}
+
+/// A receipt is a UUID, a colon and the row's id.
+priv fn row_of(receipt: str) -> str { if receipt.len() > 37 { receipt[37..].clone() } else { "" } }

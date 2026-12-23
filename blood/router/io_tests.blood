@@ -1,0 +1,64 @@
+/// What goes over the wire, and what is read from it.
+namespace logres.router
+
+test "a delivery is signed as the receivers check it" {
+    // 2026-12-23T17:30:05.042Z
+    let now: i64 = 1_798_047_005_042_999_999
+    assert stamp_of(now) == "2026-12-23T17:30:05.042Z"
+    assert stamp_of(1_798_047_005_000_000_000) == "2026-12-23T17:30:05.000Z"
+    let r = delivery("https://a.test/x", "tok", "s3cret", "{\"messageId\":\"j1\"}", now)?
+    // Made with another implementation of HMAC.
+    let signature = "8ce000732f6fff894c4c378685a07ca81dedd4dec60cd71e318a373761b5dda6"
+    assert r.headers.get("X-Logres-Signature") == .Some(signature.clone()) && r.headers.get("X-FLOWCATALYST-SIGNATURE") == .Some(signature)
+    assert r.headers.get("X-Logres-Timestamp") == .Some("2026-12-23T17:30:05.042Z") && r.headers.get("Authorization") == .Some("Bearer tok")
+    let plain = delivery("https://a.test/x", "", "", "{}", now)?
+    assert !plain.headers.contains("X-Logres-Signature") && !plain.headers.contains("Authorization")
+    // A token cannot smuggle in a header.
+    assert (try delivery("https://a.test/x", "a\r\nX: y", "", "{}", now)) is .Err(_)
+}
+
+test "the configuration is read under its new and its old names" {
+    let doc = parse_document("{\"processingPools\":[{\"code\":\"A\",\"concurrency\":5,\"rateLimitPerMinute\":null},{\"code\":\"\"}],\"queues\":[{\"queueName\":\"x\",\"queueUri\":\"https://sqs.eu-west-1.amazonaws.com/1/q.fifo\",\"connections\":0},{\"name\":\"p\",\"uri\":\"postgres://u:p@h/d\",\"visibilityTimeout\":60},{\"name\":\"n\",\"uri\":\"nats://h\"}]}")?
+    assert doc.pools == [PoolConfig { code: "A", concurrency: 5, per_minute: 0 }] && doc.ignored == ["n"]
+    assert doc.queues[0] == QueueConfig { name: "q.fifo", uri: "https://sqs.eu-west-1.amazonaws.com/1/q.fifo", kind: .Sqs, connections: 1, visibility_s: 120 }
+    assert doc.queues[1] == QueueConfig { name: "p", uri: "postgres://u:p@h/d", kind: .Postgres, connections: 1, visibility_s: 60 }
+    assert (try parse_document("<html>")) is .Err(_)
+    let second = Document { pools: [PoolConfig { code: "A", concurrency: 9 }, PoolConfig { code: "B" }] }
+    let both = merge([doc.clone(), second])
+    assert both.pools.len() == 2 && both.pools[0].concurrency == 5 && both.queues.len() == 2
+}
+
+test "credentials go to their platform only" {
+    let own = origin_of("https://platform.test/")
+    assert origin_of("HTTPS://Platform.test/api/config?x") == own
+    for other in ["https://platform.test.evil.test/", "http://platform.test/", "https://platform.test:8443/", "https://platform.test@evil.test/", "platform.test"] { assert origin_of(other) != own }
+    assert host_of("http://a.test:8080/x?y") == "a.test" && host_of("http://a.test?y") == "a.test" && host_of("x") == ""
+}
+
+test "only SQS addresses are taken for SQS" {
+    assert queue_kind("https://sqs.eu-west-1.amazonaws.com/1/q") == .Some(.Sqs) && queue_kind("postgresql://h/d") == .Some(.Postgres)
+    for other in ["https://example.test/sqs.eu-west-1.amazonaws.com", "https://example.test/", "sqs.eu-west-1.amazonaws.com/1/q", ""] { assert queue_kind(other) is .None }
+    let place = sqs_place("https://sqs.eu-west-1.amazonaws.com/1/q", "")
+    assert place.zone == "eu-west-1" && place.host == "sqs.eu-west-1.amazonaws.com" && place.url == "https://sqs.eu-west-1.amazonaws.com/"
+}
+
+test "SQS calls and answers" {
+    let q = QueueConfig { name: "q", uri: "U", kind: .Sqs, visibility_s: 60 }
+    assert receive_body(q) == "{\"QueueUrl\":\"U\",\"MaxNumberOfMessages\":10,\"VisibilityTimeout\":60,\"WaitTimeSeconds\":20}"
+    assert return_body(q, [ReturnItem { group: .None, receipt: "r", delay_s: 100_000 }]) == "{\"QueueUrl\":\"U\",\"Entries\":[{\"Id\":\"0\",\"ReceiptHandle\":\"r\",\"VisibilityTimeout\":42300}]}"
+    let .Good { body } = read_sqs(200, "{\"Successful\":[{\"Id\":\"0\"}],\"Failed\":[{\"Id\":\"1\",\"SenderFault\":true},{\"Id\":\"2\",\"SenderFault\":false}]}") else { assert false; return }
+    let refused = read_refused(body)
+    assert !refused.contains(0) && refused.get_cloned(1) == .Some(false) && refused.get_cloned(2) == .Some(true)
+    assert read_sqs(400, "{\"__type\":\"com.amazonaws.sqs#QueueDoesNotExist\"}") is .NoQueue
+    assert read_sqs(503, "") is .Again { .. } && read_sqs(400, "{\"__type\":\"x#InvalidClientTokenId\"}") is .Refused { .. }
+    let .Good { body: empty } = read_sqs(200, "{}") else { assert false; return }
+    assert read_received(empty).messages.is_empty()
+    let .Good { body: two } = read_sqs(200, "{\"Messages\":[{\"MessageId\":\"b\",\"ReceiptHandle\":\"r1\",\"Body\":\"{\\\"id\\\":\\\"j\\\"}\"},{\"MessageId\":\"c\",\"ReceiptHandle\":\"r2\",\"Body\":\"x\"}]}") else { assert false; return }
+    let got = read_received(two)
+    assert got.messages.len() == 1 && got.messages[0].id == "j" && got.messages[0].broker_id == "b" && got.unreadable == ["r2"]
+}
+
+test "a report names each job with its token" {
+    let r = Report { reason: "x", jobs: [("a", "1"), ("b", "2")] }
+    assert report_body(r, 0, 2) == "{\"reason\":\"x\",\"jobs\":[{\"id\":\"a\",\"token\":\"1\"},{\"id\":\"b\",\"token\":\"2\"}]}"
+}

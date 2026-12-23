@@ -1,0 +1,140 @@
+/// What a queue holds, and what became of a delivery.
+namespace logres.router
+
+@derive(Copy, Eq, Show)
+pub enum Mode { Immediate, NextOnError, BlockOnError }
+
+pub struct Message {
+    pub id: str,
+    pub pool: str = "",
+    pub group: str = "",
+    pub mode: Mode = Mode.Immediate,
+    pub target: str = "",
+    /// How to deliver it. Only `HTTP` is known.
+    pub kind: str = "HTTP",
+    pub token: str = "",
+    pub secret: str = "",
+    /// The members `streamPayload` had, as JSON, or "".
+    pub stream: str = "",
+    /// What this copy of the message is called at the broker.
+    pub broker_id: str = "",
+    /// What proves to the broker that this copy is ours.
+    pub receipt: str = "",
+    /// Why the message lacks something it needs, or "".
+    pub malformed: str = "",
+}
+
+pub fn Message.is_ordered(m: Message) -> bool { !(m.mode is .Immediate) && !m.group.is_empty() }
+
+/// Reads a message. Names of members match in any case, as they do in the Go router.
+pub fn parse_message(body: str, broker_id: str, receipt: str) -> Message fails { logres.Failure } {
+    let v = std.json.Value.parse(body) catch { _ => fail logres.Failure { why: "the message is not JSON" } }
+    if !v.is_object() { fail logres.Failure { why: "the message is not a JSON object" } }
+    let mode_text = member_text(v, "dispatchMode")
+    let mode = match mode_text { "NEXT_ON_ERROR" => Mode.NextOnError, "BLOCK_ON_ERROR" => Mode.BlockOnError, _ => Mode.Immediate }
+    let pool = member_text(v, "poolCode")
+    let group = member_text(v, "messageGroupId")
+    let malformed = if pool.is_empty() { "empty pool_code" } else if mode_text.is_empty() { "empty dispatch_mode" } else if !(mode is .Immediate) && group.is_empty() { "ordered dispatch_mode with no message_group_id" } else { "" }
+    let stream = ""
+    if member_of(v, "streamPayload") is .Some(s) && !s.is_null() { stream = s.encode() }
+    Message {
+        id: member_text(v, "id"), pool, group, mode,
+        target: member_text(v, "mediationTarget"),
+        kind: member_text(v, "mediationType"),
+        token: member_text(v, "authToken"),
+        secret: member_text(v, "signingSecret"),
+        stream, malformed,
+        broker_id: broker_id.clone(), receipt: receipt.clone(),
+    }
+}
+
+priv fn member_of(v: std.json.Value, name: str) -> Option<std.json.Value> {
+    if std.json.Value.get_view(v, name) is .Some(found) { return .Some(found.to_owned()) }
+    let std.json.Value.Object { keys, values } = v else { return .None }
+    for i in 0..keys.len() { if std.text.eq_ignore_ascii_case(keys[i], name) { return .Some(values[i].clone()) } }
+    .None
+}
+
+priv fn member_text(v: std.json.Value, name: str) -> str {
+    let .Some(m) = member_of(v, name) else { return "" }
+    m.as_str() ?? ""
+}
+
+/// The body of the call to the target.
+pub fn Message.payload(m: Message) -> str {
+    let w = std.json.Writer.new()
+    w.object { mut o =>
+        o.field_str("messageId", m.id)
+        // It was read from JSON, so it is JSON.
+        if !m.stream.is_empty() { o.field_raw("streamPayload", m.stream) ?? () }
+    }
+    w.finish()
+}
+
+@derive(Copy, Eq, Show)
+pub enum Verdict {
+    Success,
+    /// The target, or the message, is wrong: trying again would not help.
+    ErrorConfig,
+    ErrorProcess,
+    ErrorConnection,
+    RateLimited,
+    CircuitOpen,
+    /// The target asked to have it again later.
+    Deferred,
+}
+
+@derive(Eq, Show)
+pub struct Outcome {
+    pub verdict: Verdict,
+    pub delay_s: u64 = 0,
+    pub flush: bool = false,
+    /// Whether no request was made, so that it says nothing about the target.
+    pub unsent: bool = false,
+    pub why: str = "",
+}
+
+/// What an answer means. `now` is wall time in nanoseconds.
+pub fn read_answer(status: u16, retry_after: Option<str>, body: [u8], now: i64) -> Outcome {
+    if status >= 200 && status < 300 { return read_success(body, now) }
+    match status {
+        429 => {
+            let seconds: u64 = 30
+            if retry_after is .Some(text) {
+                let n: Option<i64> = try std.num.parse_i64(text.trim())
+                if n is .Some(given) { seconds = std.num.max(given, 0).to_u64() }
+            }
+            Outcome { verdict: .RateLimited, delay_s: seconds, why: "HTTP 429" }
+        }
+        502 | 503 | 504 => Outcome { verdict: .ErrorProcess, delay_s: 30, why: "HTTP $status" }
+        _ => if status < 300 { Outcome { verdict: .ErrorProcess, delay_s: 30, why: "HTTP $status: unexpected" } } else { Outcome { verdict: .ErrorConfig, why: "HTTP $status" } }
+    }
+}
+
+/// `{"ack":false}` asks for the message again, after `notBefore` or else `delaySeconds`. `{"flushGroup":true}`
+/// asks not to be sent the rest of the group for a while. Anything else is a plain success.
+priv fn read_success(body: [u8], now: i64) -> Outcome {
+    let parsed = try std.json.Value.parse_bytes(body)
+    let .Ok(v) = parsed else { return Outcome { verdict: .Success } }
+    let delay: u64 = 0
+    if v.get_view("delaySeconds") is .Some(d) { delay = std.num.min(d.as_u64() ?? 0, 2_147_483_647) }
+    if v.get_view("ack") is .Some(a) && a.as_bool() == .Some(false) {
+        if (try std.time.parse_rfc3339(logres.text_member(v, "notBefore").trim())) is .Ok(t) {
+            let wait = (t.ns - now + 999_999_999) / 1_000_000_000
+            delay = std.num.min(std.num.max(wait, 1), 2_147_483_647).to_u64()
+        }
+        return Outcome { verdict: .Deferred, delay_s: delay }
+    }
+    let flush = v.get_view("flushGroup") is .Some(f) && f.as_bool() == .Some(true)
+    Outcome { verdict: .Success, flush, delay_s: if flush { delay } else { 0 } }
+}
+
+/// The URL without its query and fragment: what the breaker goes by. None when it cannot be called.
+pub fn breaker_key(target: str) -> Option<str> {
+    let end = target.len()
+    for mark in ["?", "#"] { if (try target.split_once(mark)) is .Ok(p) { end = std.num.min(end, p.before.len()) } }
+    let key = target[0..end].clone()
+    let lower = key.ascii_lower_str()
+    let host = if lower.starts_with("http://") { key[7..].clone() } else if lower.starts_with("https://") { key[8..].clone() } else { return .None }
+    if host.is_empty() || host.starts_with("/") || host.starts_with(":") { .None } else { .Some(key) }
+}

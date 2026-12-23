@@ -1,5 +1,5 @@
 /// One leader among several processes, by a lock in Redis. Any doubt means: not the leader.
-namespace logres.scheduler
+namespace logres
 
 pub struct Election {
     /// Empty when there is only this process.
@@ -10,7 +10,7 @@ pub struct Election {
     pub heartbeat_ms: u64 = 10_000,
 }
 
-// The same scripts and key as the Go scheduler's, so the two never lead at the same time.
+// The same scripts and keys as the Go server's, so the two never lead at the same time.
 priv const ACQUIRE_OR_RENEW: str = r#"
 local cur = redis.call("GET", KEYS[1])
 if not cur then
@@ -29,14 +29,25 @@ end
 return 0
 "#
 
+/// Whether this process leads, for the tasks that ask.
+pub struct Lease {
+    /// On the monotonic clock.
+    pub until: Atomic<u64>,
+    /// One for each worker that has ended.
+    pub ended: std.sync.Semaphore,
+}
+
+pub fn Lease.new() -> Lease { Lease { until: Atomic.new<u64>(0), ended: std.sync.Semaphore.new(0) } }
+pub fn Lease.is_held(l: Lease) -> bool needs { std.sys.Clock } { std.sys.Clock.now() < l.until.load(.SeqCst) }
+
 /// How long after it was asked for a lock counts, on our clock: a little less than on the server's.
 pub fn lease_ns(ttl_ms: u64) -> u64 { (ttl_ms - std.num.min(2000, ttl_ms / 10)) * 1_000_000 }
 
-/// Keeps the lease until the poller and the lanes have ended, and only then gives the lock away.
-pub fn election_loop(g: Gates, e: Election, workers: u64)
+/// Keeps the lease until all workers have ended, and only then gives the lock away.
+pub fn election_loop(g: Lease, e: Election, workers: u64)
     needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.Log } {
     if e.redis_url.is_empty() {
-        g.lease_until.store(std.u64.MAX, .SeqCst)
+        g.until.store(std.u64.MAX, .SeqCst)
         g.ended.acquire(workers)
         return
     }
@@ -49,12 +60,12 @@ pub fn election_loop(g: Gates, e: Election, workers: u64)
             std.Log.warn("the leader lock could not be renewed; not leading", [.Str("why", why)])
             false
         } }
-        g.lease_until.store(if mine { asked_at + lease_ns(e.ttl_ms) } else { 0 }, .SeqCst)
+        g.until.store(if mine { asked_at + lease_ns(e.ttl_ms) } else { 0 }, .SeqCst)
         if mine != was_leader { std.Log.info(if mine { "now the leader" } else { "not the leader" }, [.Str("instance", e.instance)]) }
         was_leader = mine
         ended = g.ended.acquire_timeout(workers, std.time.millis(e.heartbeat_ms.to_i64()))
     }
-    g.lease_until.store(0, .SeqCst)
+    g.until.store(0, .SeqCst)
     if was_leader { let _ = ask(e, RELEASE_IF_MINE, false) ?? false }
 }
 

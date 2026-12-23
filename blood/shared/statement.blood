@@ -1,5 +1,5 @@
 /// SQL with its parameters, and rows read as text.
-namespace logres.scheduler
+namespace logres
 
 pub struct Statement { pub sql: str, pub params: Vec<Option<str>> = [] }
 

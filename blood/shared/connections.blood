@@ -1,8 +1,13 @@
 /// PostgreSQL connections, each used by one task at a time and kept for the next.
-namespace logres.scheduler
+namespace logres
 
 /// `reused` tells a connection that may have died while idle from one that was just opened.
 pub linear struct Borrowed { pub conn: pg.Conn, pub reused: bool }
+
+pub fn Borrowed.into_conn(move b: Borrowed) -> pg.Conn {
+    let Borrowed { conn, .. } = move b
+    conn
+}
 
 pub shareable service Connections {
     fn take() -> Borrowed fails { pg.Error }
@@ -159,3 +164,19 @@ pub fn run(s: Statement) -> (Vec<Row>, u64) needs { Connections, std.sys.Net, st
 
 pub fn rows_of(s: Statement) -> Vec<Row> needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } { run(s)?.0 }
 pub fn changed_by(s: Statement) -> u64 needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } { run(s)?.1 }
+
+/// The driver's error as one line. A server error's text can hold row values, so only its code and
+/// message are used, not its detail.
+pub fn describe(e: pg.Error) -> str {
+    match e {
+        .Server(s) => "${s.code} ${s.message}"
+        .Io(t) => t.clone()
+        .Protocol(t) => t.clone()
+        .Codec(t) => t.clone()
+        .Tls(t) => t.clone()
+        .Auth(t) => t.clone()
+        .Config(t) => t.clone()
+        .Unsupported(t) => t.clone()
+        .Closed => "the connection is closed"
+    }
+}

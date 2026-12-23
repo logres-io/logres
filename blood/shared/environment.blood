@@ -1,0 +1,78 @@
+/// Settings from the environment, under the names the Go server uses.
+namespace logres
+
+/// A reason the program must not start.
+@derive(Eq, Show)
+pub struct NotStarted { pub why: str }
+
+/// A setting by its old name. `LOGRES_` in place of `FC_` or `FLOWCATALYST_` comes first; empty is unset.
+pub fn setting(name: str) -> Option<str> needs { std.sys.Env } {
+    for old in ["FC_", "FLOWCATALYST_"] {
+        if !name.starts_with(old) { continue }
+        let rest = name[old.len()..]
+        if std.sys.Env.var_non_empty("LOGRES_$rest") is .Some(v) { return .Some(v.clone()) }
+    }
+    std.sys.Env.var_non_empty(name)
+}
+
+pub fn first_setting(names: [str]) -> Option<str> needs { std.sys.Env } {
+    for n in names { if setting(n) is .Some(v) { return .Some(v.clone()) } }
+    .None
+}
+
+/// 0 and an unset one both mean the default.
+pub fn positive(name: str, default: u64) -> u64 needs { std.sys.Env } fails { NotStarted } {
+    let .Some(text) = setting(name) else { return default }
+    let n = std.num.parse_i64(text) catch { _ => fail NotStarted { why: "$name is not a whole number" } }
+    if n <= 0 { default } else { n.to_u64() }
+}
+
+/// Keys in the environment, else the container's role. Profiles and instance roles are not read.
+pub fn read_aws_source() -> AwsSource needs { std.sys.Env } fails { NotStarted } {
+    let id = std.sys.Env.var_non_empty("AWS_ACCESS_KEY_ID") ?? ""
+    let secret = std.sys.Env.var_non_empty("AWS_SECRET_ACCESS_KEY") ?? ""
+    if !id.is_empty() && !secret.is_empty() {
+        return .Fixed { keys: AwsKeys { id, secret, token: std.sys.Env.var_non_empty("AWS_SESSION_TOKEN") ?? "" } }
+    }
+    let path = std.sys.Env.var_non_empty("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI")
+        ?? fail NotStarted { why: "no AWS keys: neither AWS_ACCESS_KEY_ID nor a container role is there" }
+    .Container { url: "http://169.254.170.2$path" }
+}
+
+/// `program` is the name the database shows for the connections.
+pub fn read_database(program: str) -> pg.Config needs { std.sys.Env } fails { NotStarted } {
+    let given = first_setting(["FC_DATABASE_URL", "DATABASE_URL"])
+    if given is .None && std.sys.Env.var_non_empty("DB_HOST") is .Some(host) { return database_from_parts(host, program)? }
+    let url = given ?? fail NotStarted { why: "neither LOGRES_DATABASE_URL nor DB_HOST is set" }
+    // The error could repeat the URL, which has the password in it.
+    let config = pg.Config.from_url(url) catch { _ => fail NotStarted { why: "LOGRES_DATABASE_URL is not a PostgreSQL URL" } }
+    config.application_name = program.clone()
+    config
+}
+
+priv fn database_from_parts(host: str, program: str) -> pg.Config needs { std.sys.Env } fails { NotStarted } {
+    let (name, port_text) = if (try host.split_once(":")) is .Ok(p) { (p.before.clone(), p.after.clone()) } else { (host.clone(), setting("DB_PORT") ?? "5432") }
+    let port = std.num.parse_i64(port_text) catch { _ => fail NotStarted { why: "the database port is not a number" } }
+    if port < 1 || port > 65535 { fail NotStarted { why: "the database port is not a port" } }
+    pg.Config {
+        host: name,
+        port: port.to_u16(),
+        user: setting("DB_USERNAME") ?? "postgres",
+        password: std.sys.Env.var_non_empty("DB_PASSWORD") ?? "",
+        database: setting("DB_NAME") ?? "flowcatalyst",
+        application_name: program.clone(),
+    }
+}
+
+/// `suffix` follows the name of the lock, so that each program has its own.
+pub fn read_election(suffix: str) -> Election needs { std.sys.Env, std.sys.Random } fails { NotStarted } {
+    let on = (first_setting(["FC_STANDBY_ENABLED", "STANDBY_ENABLED"]) ?? "false").trim().ascii_lower_str()
+    if on != "true" && on != "1" { return Election {} }
+    let key = setting("FC_STANDBY_LOCK_KEY") ?? "fc:server:leader"
+    let id = std.Uuid.v4() catch { _ => fail NotStarted { why: "no random numbers for an instance id" } }
+    Election {
+        redis_url: first_setting(["FC_STANDBY_REDIS_URL", "REDIS_URL"]) ?? "redis://127.0.0.1:6379",
+        key: "$key$suffix",
+        instance: "$id",
+    }
+}

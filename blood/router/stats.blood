@@ -1,0 +1,82 @@
+/// The numbers a monitor reads, under the names the Go router gives them.
+namespace logres.router
+
+/// Whether the loop may take messages, and whether it is alive.
+pub struct Gate { pub stopping: Atomic<bool>, pub lease: logres.Lease, pub beat: Atomic<u64> }
+
+pub fn Gate.new() -> Gate { Gate { stopping: Atomic.new<bool>(false), lease: logres.Lease.new(), beat: Atomic.new<u64>(0) } }
+pub fn Gate.is_open(g: Gate) -> bool needs { std.sys.Clock } { !g.stopping.load(.SeqCst) && g.lease.is_held() }
+
+/// A label's value, with what would end it escaped.
+priv fn quoted(text: str) -> str { text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") }
+
+priv fn head(mut out: str, kind: str, name: str) { out.push("# TYPE $name $kind\n") }
+
+pub fn stats_text(l: Loop) -> str {
+    let out = ""
+    let c = l.core
+    head(mut out, "gauge", "fc_pool_queue_size")
+    for i in 0..c.pools.len() { if !c.pools[i].free { out.push("fc_pool_queue_size{pool=\"${quoted(c.pools[i].code)}\"} ${c.pools[i].queued}\n") } }
+    head(mut out, "gauge", "fc_pool_active_workers")
+    for i in 0..c.pools.len() { if !c.pools[i].free { out.push("fc_pool_active_workers{pool=\"${quoted(c.pools[i].code)}\"} ${c.pools[i].active}\n") } }
+    head(mut out, "gauge", "fc_pool_message_groups")
+    for i in 0..c.pools.len() { if !c.pools[i].free { out.push("fc_pool_message_groups{pool=\"${quoted(c.pools[i].code)}\"} ${c.pools[i].group_count()}\n") } }
+    head(mut out, "counter", "fc_messages_submitted_total")
+    for i in 0..c.pools.len() { if !c.pools[i].free { out.push("fc_messages_submitted_total{pool=\"${quoted(c.pools[i].code)}\"} ${c.pools[i].counts.submitted}\n") } }
+    head(mut out, "counter", "fc_messages_processed_total")
+    for i in 0..c.pools.len() {
+        if c.pools[i].free { continue }
+        let pool = quoted(c.pools[i].code)
+        let n = c.pools[i].counts
+        let results: Vec<(str, u64)> = [("SUCCESS", n.success), ("ERROR_CONFIG", n.config), ("ERROR_PROCESS", n.process), ("ERROR_CONNECTION", n.connection), ("RATE_LIMITED", n.rate_limited), ("CIRCUIT_OPEN", n.circuit_open), ("DEFERRED", n.deferred)]
+        for r in results { if r.1 > 0 { out.push("fc_messages_processed_total{pool=\"$pool\",success=\"${r.0 == "SUCCESS"}\",result=\"${r.0}\"} ${r.1}\n") } }
+    }
+    head(mut out, "counter", "fc_messages_rejected_total")
+    for i in 0..c.pools.len() {
+        if c.pools[i].free { continue }
+        let pool = quoted(c.pools[i].code)
+        let n = c.pools[i].counts
+        let reasons: Vec<(str, u64)> = [("capacity", n.at_capacity), ("released", n.released), ("blocked", n.blocked), ("suppressed", n.suppressed)]
+        for r in reasons { if r.1 > 0 { out.push("fc_messages_rejected_total{pool=\"$pool\",reason=\"${r.0}\"} ${r.1}\n") } }
+    }
+    head(mut out, "counter", "fc_rate_limit_exceeded_total")
+    for i in 0..c.pools.len() { if !c.pools[i].free { out.push("fc_rate_limit_exceeded_total{pool=\"${quoted(c.pools[i].code)}\"} ${c.pools[i].counts.held_by_rate}\n") } }
+    head(mut out, "histogram", "fc_mediation_duration_seconds")
+    for i in 0..c.pools.len() { if !c.pools[i].free { c.pools[i].durations.write("fc_mediation_duration_seconds", "pool=\"${quoted(c.pools[i].code)}\"", mut out) } }
+    head(mut out, "gauge", "fc_in_pipeline_messages")
+    out.push("fc_in_pipeline_messages ${c.in_hand}\n")
+    queue_text(l, mut out)
+    head(mut out, "gauge", "fc_circuit_breaker_open")
+    for i in 0..c.breakers.len() { out.push("fc_circuit_breaker_open{target=\"${quoted(c.breakers[i].target)}\"} ${if c.breakers[i].state is .Open { 1u64 } else { 0u64 }}\n") }
+    head(mut out, "counter", "fc_circuit_breaker_calls_total")
+    for i in 0..c.breakers.len() {
+        let target = quoted(c.breakers[i].target)
+        out.push("fc_circuit_breaker_calls_total{target=\"$target\",outcome=\"success\"} ${c.breakers[i].successes}\n")
+        out.push("fc_circuit_breaker_calls_total{target=\"$target\",outcome=\"failure\"} ${c.breakers[i].failures}\n")
+    }
+    out
+}
+
+priv fn queue_text(l: Loop, mut out: str) {
+    let pending = ""
+    let in_flight = ""
+    let received = ""
+    let outcomes = ""
+    let polls = ""
+    let errors = ""
+    for i in 0..l.lanes.len() {
+        if l.core.queues[i].removed { continue }
+        let name = quoted(l.core.queues[i].config.name)
+        pending.push("fc_queue_pending_messages{queue=\"$name\"} ${l.lanes[i].pending}\n")
+        in_flight.push("fc_queue_in_flight_messages{queue=\"$name\"} ${l.lanes[i].in_flight}\n")
+        received.push("fc_consumer_messages_received_total{consumer=\"$name\"} ${l.core.queues[i].polled}\n")
+        outcomes.push("fc_queue_messages_total{queue=\"$name\",outcome=\"acked\"} ${l.core.queues[i].acked}\n")
+        outcomes.push("fc_queue_messages_total{queue=\"$name\",outcome=\"nacked\"} ${l.core.queues[i].nacked}\n")
+        outcomes.push("fc_queue_messages_total{queue=\"$name\",outcome=\"deferred\"} ${l.core.queues[i].deferred}\n")
+        polls.push("fc_consumer_polls_total{queue=\"$name\"} ${l.core.queues[i].poll_count}\n")
+        if l.core.queues[i].poll_errors > 0 { errors.push("fc_consumer_errors_total{queue=\"$name\",type=\"poll\"} ${l.core.queues[i].poll_errors}\n") }
+    }
+    out.push("# TYPE fc_queue_pending_messages gauge\n$pending# TYPE fc_queue_in_flight_messages gauge\n$in_flight")
+    out.push("# TYPE fc_consumer_messages_received_total counter\n$received# TYPE fc_queue_messages_total counter\n$outcomes")
+    out.push("# TYPE fc_consumer_polls_total counter\n$polls# TYPE fc_consumer_errors_total counter\n$errors")
+}

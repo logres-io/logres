@@ -13,6 +13,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/url"
 	"os"
 	"os/exec"
@@ -149,9 +150,7 @@ func runGo(ctx context.Context, dsn, sqs string, wait time.Duration) error {
 	if err != nil {
 		return err
 	}
-	for k, v := range scheduler.PoolRuntimeParams {
-		pc.ConnConfig.RuntimeParams[k] = v
-	}
+	maps.Copy(pc.ConnConfig.RuntimeParams, scheduler.PoolRuntimeParams)
 	pool, err := pgxpool.NewWithConfig(ctx, pc)
 	if err != nil {
 		return err
@@ -201,7 +200,7 @@ func runBlood(dsn, binary, queuePrefix string, sqs bool, wait time.Duration) err
 	go func() { exited <- cmd.Wait() }()
 	select {
 	case err := <-exited:
-		return fmt.Errorf("the Blood scheduler ended by itself: %v", err)
+		return fmt.Errorf("the Blood scheduler ended by itself: %w", err)
 	case <-time.After(wait):
 	}
 	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
