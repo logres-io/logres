@@ -140,7 +140,7 @@ const appRes = compileApp({ routes, resolver: authResolver, spa, metrics, logger
 if (!appRes.ok) throw appRes.error;
 compiledApp = appRes.value;
 
-// Bun uses Bun.serve; Node.js uses uWebSockets.js, falling back to node:http.
+// Bun uses Bun.serve; Node.js uses uWebSockets.js, and does not start without it.
 const adapter = createServerAdapter();
 const serverRes = await adapter.listen(compiledApp.handler, {
   host: "0.0.0.0",
@@ -200,6 +200,21 @@ Routes cannot change once serving starts, and every start-up problem is reported
 | Java | `seroni-http` on Vert.x 5 (Netty event loops, virtual threads). It pulls in only `seroni-core`, Vert.x and Jackson; a Maven Enforcer rule (`http-only-classpath`) fails the build if the write path, `seroni-data`, HikariCP or the PostgreSQL driver appears in any scope, so an application that uses the write path declares `seroni-data` itself |
 | TypeScript | `@seroni/http` with `@seroni/runtime` on `Bun.serve`, `uWebSockets.js` or `node:http` |
 | Rust | `seroni-http` on `hyper`, `axum::body::Body` and `tokio` |
+
+:::note[uWebSockets.js on Node.js]
+After release 0.7.0, a TypeScript service on Node.js does not start when `uWebSockets.js` cannot be
+loaded; the error says why. Up to 0.7.0 it served with `node:http` instead, which is slower, and only
+its log said so. To use `node:http` on purpose, call `createServerAdapter({ preferNodeHttp: true })`. A program
+compiled by Perry always uses it.
+
+The package comes from GitHub, not from the npm registry, so some package managers need a setting:
+
+| Package manager | What to do |
+| --- | --- |
+| Bun, npm 11 | Nothing, unless optional dependencies are switched off |
+| npm 12 | Add `"uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.72.0"` to the application's own `optionalDependencies`, and `allow-git=root` to its `.npmrc`. Without both, npm leaves it out and reports no error |
+| pnpm 12 | Add `blockExoticSubdeps: false` to `pnpm-workspace.yaml`. Without it, the install fails |
+:::
 
 The server has no Servlet API, no TLS (terminate in front), no HTTP/2 and no response compression. Sessions,
 the SPA and OpenAPI are [their own pages](/framework/web/sessions-and-login/).
@@ -1717,7 +1732,7 @@ const res = await serveCluster({
 | One worker (the default when `HTTP_WORKERS` is unset) | `serveCluster` and `runCluster` run `worker` (and `background`) on the current thread, with no child processes or IPC |
 | `HTTP_WORKERS=auto\|N` | `resolveWorkerCountFromEnv()` / `parseWorkerSpec()` read `"auto"` or a positive integer. `"auto"` calls `detectAvailableCores()`: `os.availableParallelism()`, capped on Linux by the container's cgroup CPU quota (v2 `/sys/fs/cgroup/cpu.max` via `parseCgroupCpuMax`, then v1 `cpu.cfs_quota_us` / `cpu.cfs_period_us`), as `Math.max(1, Math.min(parallelism, Math.ceil(quota / period)))` |
 | Bun sockets | `N` child processes through `Bun.spawn`, `reusePort: true` (`SO_REUSEPORT`) on `Bun.serve`. `buildBunSpawnCommand()` and `isBunStandaloneBinary()` handle `bun run` and compiled `bun build --compile --bytecode` executables |
-| Node.js sockets | `N` workers through `node:cluster`: `uWebSockets.js` (`SO_REUSEPORT` via `LIBUS_LISTEN_DEFAULT`) or the `node:http` fallback (a shared listening socket over IPC) |
+| Node.js sockets | `N` workers through `node:cluster`: `uWebSockets.js` (`SO_REUSEPORT` via `LIBUS_LISTEN_DEFAULT`) or, when the application chooses it, `node:http` (a shared listening socket over IPC) |
 | `splitPoolSize(totalPoolMax, workers)` (or `ctx.splitPoolSize(totalPoolMax)`) | `totalPoolMax` when `workers <= 1`, else `Math.max(2, Math.floor(totalPoolMax / workers))`, so `N` workers do not multiply PostgreSQL connections by `N` |
 | Worker metadata | Each HTTP worker gets `SERONI_WORKER_ROLE=http`, `SERONI_HTTP_WORKER_ID=1..N` and `SERONI_HTTP_WORKER_COUNT=N` (read with `getClusterWorkerInfo()`) |
 | `background` in multi-worker mode | Runs once: in a dedicated child process (`backgroundIsolation: "process"`, the default, with `SERONI_WORKER_ROLE=background`) or in the primary (`"primary"`) |
