@@ -2,7 +2,8 @@
   "meta": {
     "runDate": "2026-12-15",
     "host": "GCP c4a-standard-16-lssd (Google Axion ARMv9 Neoverse V2, 16 physical cores, Local NVMe SSD, Ubuntu 24.04 ARM64) · App pinned to 1, 2, or 4 physical cores · wrk on CPUs 4–7 · PostgreSQL 18.7 (synchronous_commit=on, Local NVMe) on CPUs 8–12",
-    "load": "wrk -t4 -c64 -d8s --latency after 10s warmup · HTTP_WORKERS=auto (SO_REUSEPORT) on TS · GOGC=400 GOMEMLIMIT=256MiB on Go · 0 errors across every reported run"
+    "load": "wrk -t4 -c64 -d8s --latency after 10s warmup · HTTP_WORKERS=auto (SO_REUSEPORT) on TS · GOGC=400 GOMEMLIMIT=256MiB on Go · 0 errors across every reported run",
+    "typescriptRunDate": "2026-12-24"
   },
   "defaultArch": "arm64",
   "archs": [
@@ -328,58 +329,58 @@
           "name": "Seroni TS (Bun AOT, multi-core SO_REUSEPORT)",
           "short": "Seroni TS Bun AOT",
           "family": "seroni-ts-bun",
-          "badge": "Bun 1.4 AOT",
+          "badge": "Bun 1.5 AOT",
           "group": "seroni",
-          "startupMs": 66,
-          "idleMb": 7,
-          "peakMb": 30,
+          "startupMs": 63,
+          "idleMb": 8,
+          "peakMb": 43,
           "metrics": {
             "text": {
-              "rps": 35222,
+              "rps": 38274,
               "cold": 0,
-              "p50": "1.77 ms",
-              "p99": "2.40 ms",
-              "memMb": 20,
+              "p50": "1.64 ms",
+              "p99": "2.18 ms",
+              "memMb": 21,
               "cores": 1
             },
             "json": {
-              "rps": 34792,
+              "rps": 38147,
               "cold": 0,
-              "p50": "1.79 ms",
-              "p99": "2.44 ms",
-              "memMb": 17,
-              "cores": 1
-            },
-            "echo": {
-              "rps": 34328,
-              "cold": 0,
-              "p50": "1.82 ms",
-              "p99": "2.48 ms",
+              "p50": "1.64 ms",
+              "p99": "2.13 ms",
               "memMb": 18,
               "cores": 1
             },
-            "post": {
-              "rps": 18244,
+            "echo": {
+              "rps": 37335,
               "cold": 0,
-              "p50": "3.48 ms",
-              "p99": "4.62 ms",
-              "memMb": 24,
+              "p50": "1.68 ms",
+              "p99": "2.23 ms",
+              "memMb": 19,
               "cores": 1
             },
-            "posts": {
-              "rps": 5055,
+            "post": {
+              "rps": 19010,
               "cold": 0,
-              "p50": "12.12 ms",
-              "p99": "23.38 ms",
+              "p50": "3.26 ms",
+              "p99": "4.44 ms",
               "memMb": 30,
               "cores": 1
             },
-            "comment": {
-              "rps": 6221,
+            "posts": {
+              "rps": 4296,
               "cold": 0,
-              "p50": "10.05 ms",
-              "p99": "13.30 ms",
-              "memMb": 29,
+              "p50": "14.96 ms",
+              "p99": "18.79 ms",
+              "memMb": 43,
+              "cores": 1
+            },
+            "comment": {
+              "rps": 6071,
+              "cold": 0,
+              "p50": "10.22 ms",
+              "p99": "14.79 ms",
+              "memMb": 43,
               "cores": 1
             }
           }
@@ -391,56 +392,56 @@
           "family": "seroni-ts-node",
           "badge": "Node 24 uWS",
           "group": "seroni",
-          "startupMs": 131,
-          "idleMb": 20,
-          "peakMb": 192,
+          "startupMs": 132,
+          "idleMb": 21,
+          "peakMb": 188,
           "metrics": {
             "text": {
-              "rps": 24976,
+              "rps": 19395,
               "cold": 0,
-              "p50": "2.52 ms",
-              "p99": "2.79 ms",
-              "memMb": 38,
+              "p50": "2.96 ms",
+              "p99": "11.78 ms",
+              "memMb": 171,
               "cores": 1
             },
             "json": {
-              "rps": 24737,
+              "rps": 18802,
               "cold": 0,
-              "p50": "2.56 ms",
-              "p99": "2.85 ms",
-              "memMb": 38,
+              "p50": "3.04 ms",
+              "p99": "12.60 ms",
+              "memMb": 171,
               "cores": 1
             },
             "echo": {
-              "rps": 24320,
+              "rps": 18960,
               "cold": 0,
-              "p50": "2.60 ms",
-              "p99": "2.87 ms",
-              "memMb": 38,
+              "p50": "3.04 ms",
+              "p99": "11.84 ms",
+              "memMb": 171,
               "cores": 1
             },
             "post": {
-              "rps": 8993,
+              "rps": 7837,
               "cold": 0,
-              "p50": "6.72 ms",
-              "p99": "16.36 ms",
-              "memMb": 167,
+              "p50": "7.58 ms",
+              "p99": "25.74 ms",
+              "memMb": 176,
               "cores": 1
             },
             "posts": {
-              "rps": 2586,
+              "rps": 2555,
               "cold": 0,
-              "p50": "22.44 ms",
-              "p99": "48.48 ms",
-              "memMb": 188,
+              "p50": "23.99 ms",
+              "p99": "40.55 ms",
+              "memMb": 182,
               "cores": 1
             },
             "comment": {
-              "rps": 2643,
+              "rps": 2460,
               "cold": 0,
-              "p50": "22.67 ms",
-              "p99": "40.96 ms",
-              "memMb": 192,
+              "p50": "24.18 ms",
+              "p99": "53.02 ms",
+              "memMb": 188,
               "cores": 1
             }
           }
@@ -696,59 +697,59 @@
           "name": "Seroni TS (Bun AOT, multi-core SO_REUSEPORT)",
           "short": "Seroni TS Bun AOT",
           "family": "seroni-ts-bun",
-          "badge": "Bun 1.4 AOT",
+          "badge": "Bun 1.5 AOT",
           "group": "seroni",
-          "startupMs": 64,
-          "idleMb": 19,
-          "peakMb": 62,
+          "startupMs": 73,
+          "idleMb": 25,
+          "peakMb": 80,
           "metrics": {
             "text": {
-              "rps": 69967,
+              "rps": 76884,
               "cold": 0,
-              "p50": "930 µs",
-              "p99": "1.58 ms",
-              "memMb": 47,
+              "p50": "860 µs",
+              "p99": "1.39 ms",
+              "memMb": 54,
               "cores": 2
             },
             "json": {
-              "rps": 69422,
+              "rps": 75391,
               "cold": 0,
-              "p50": "970 µs",
-              "p99": "1.63 ms",
+              "p50": "960 µs",
+              "p99": "1.48 ms",
               "memMb": 40,
               "cores": 2
             },
             "echo": {
-              "rps": 68323,
+              "rps": 74783,
               "cold": 0,
-              "p50": "910 µs",
-              "p99": "1.67 ms",
-              "memMb": 40,
+              "p50": "837 µs",
+              "p99": "1.40 ms",
+              "memMb": 44,
               "cores": 2
             },
             "post": {
-              "rps": 36579,
+              "rps": 37247,
               "cold": 0,
-              "p50": "1.69 ms",
-              "p99": "2.83 ms",
-              "memMb": 48,
+              "p50": "1.79 ms",
+              "p99": "2.82 ms",
+              "memMb": 56,
               "cores": 2
             },
             "posts": {
-              "rps": 10484,
+              "rps": 9031,
               "cold": 0,
-              "p50": "5.67 ms",
-              "p99": "13.02 ms",
-              "memMb": 62,
+              "p50": "7.08 ms",
+              "p99": "10.85 ms",
+              "memMb": 80,
               "cores": 2
             },
             "comment": {
-              "rps": 12346,
+              "rps": 7377,
               "cold": 0,
-              "p50": "5.09 ms",
-              "p99": "6.83 ms",
-              "memMb": 60,
-              "cores": 2
+              "p50": "8.22 ms",
+              "p99": "15.92 ms",
+              "memMb": 76,
+              "cores": 1.3
             }
           }
         },
@@ -759,56 +760,56 @@
           "family": "seroni-ts-node",
           "badge": "Node 24 uWS",
           "group": "seroni",
-          "startupMs": 175,
-          "idleMb": 58,
-          "peakMb": 377,
+          "startupMs": 199,
+          "idleMb": 61,
+          "peakMb": 384,
           "metrics": {
             "text": {
-              "rps": 50501,
+              "rps": 39117,
               "cold": 0,
-              "p50": "1.24 ms",
-              "p99": "1.45 ms",
-              "memMb": 78,
+              "p50": "1.56 ms",
+              "p99": "9.29 ms",
+              "memMb": 353,
               "cores": 2
             },
             "json": {
-              "rps": 49767,
+              "rps": 38780,
               "cold": 0,
-              "p50": "1.30 ms",
-              "p99": "1.60 ms",
-              "memMb": 78,
+              "p50": "1.57 ms",
+              "p99": "9.11 ms",
+              "memMb": 354,
               "cores": 2
             },
             "echo": {
-              "rps": 49058,
+              "rps": 38563,
               "cold": 0,
-              "p50": "1.32 ms",
-              "p99": "1.58 ms",
-              "memMb": 85,
+              "p50": "1.72 ms",
+              "p99": "9.41 ms",
+              "memMb": 355,
               "cores": 2
             },
             "post": {
-              "rps": 17105,
+              "rps": 14988,
               "cold": 0,
-              "p50": "3.50 ms",
-              "p99": "10.24 ms",
-              "memMb": 347,
+              "p50": "4.48 ms",
+              "p99": "14.79 ms",
+              "memMb": 363,
               "cores": 2
             },
             "posts": {
-              "rps": 5100,
+              "rps": 4976,
               "cold": 0,
-              "p50": "11.50 ms",
-              "p99": "31.39 ms",
-              "memMb": 370,
+              "p50": "13.34 ms",
+              "p99": "23.47 ms",
+              "memMb": 373,
               "cores": 2
             },
             "comment": {
-              "rps": 5092,
+              "rps": 4731,
               "cold": 0,
-              "p50": "12.28 ms",
-              "p99": "24.23 ms",
-              "memMb": 377,
+              "p50": "13.69 ms",
+              "p99": "30.22 ms",
+              "memMb": 384,
               "cores": 2
             }
           }
@@ -1064,59 +1065,59 @@
           "name": "Seroni TS (Bun AOT, multi-core SO_REUSEPORT)",
           "short": "Seroni TS Bun AOT",
           "family": "seroni-ts-bun",
-          "badge": "Bun 1.4 AOT",
+          "badge": "Bun 1.5 AOT",
           "group": "seroni",
-          "startupMs": 71,
-          "idleMb": 35,
-          "peakMb": 124,
+          "startupMs": 74,
+          "idleMb": 44,
+          "peakMb": 164,
           "metrics": {
             "text": {
-              "rps": 142871,
+              "rps": 155646,
               "cold": 0,
-              "p50": "416 µs",
-              "p99": "1.21 ms",
-              "memMb": 83,
+              "p50": "371 µs",
+              "p99": "1.12 ms",
+              "memMb": 94,
               "cores": 4
             },
             "json": {
-              "rps": 140922,
+              "rps": 154905,
               "cold": 0,
-              "p50": "428 µs",
-              "p99": "1.22 ms",
-              "memMb": 76,
+              "p50": "415 µs",
+              "p99": "1.07 ms",
+              "memMb": 80,
               "cores": 4
             },
             "echo": {
-              "rps": 139525,
+              "rps": 152055,
               "cold": 0,
-              "p50": "498 µs",
-              "p99": "1.29 ms",
-              "memMb": 77,
+              "p50": "431 µs",
+              "p99": "1.06 ms",
+              "memMb": 80,
               "cores": 4
             },
             "post": {
-              "rps": 73327,
+              "rps": 72779,
               "cold": 0,
-              "p50": "849 µs",
-              "p99": "1.95 ms",
-              "memMb": 90,
+              "p50": "880 µs",
+              "p99": "1.84 ms",
+              "memMb": 107,
               "cores": 4
             },
             "posts": {
-              "rps": 14584,
+              "rps": 12830,
               "cold": 0,
-              "p50": "4.13 ms",
-              "p99": "9.30 ms",
-              "memMb": 124,
-              "cores": 3.1
+              "p50": "5.10 ms",
+              "p99": "9.55 ms",
+              "memMb": 164,
+              "cores": 2.9
             },
             "comment": {
-              "rps": 15143,
+              "rps": 14308,
               "cold": 0,
-              "p50": "4.21 ms",
-              "p99": "18.31 ms",
-              "memMb": 110,
-              "cores": 2.8
+              "p50": "4.26 ms",
+              "p99": "18.73 ms",
+              "memMb": 136,
+              "cores": 2.5
             }
           }
         },
@@ -1127,57 +1128,57 @@
           "family": "seroni-ts-node",
           "badge": "Node 24 uWS",
           "group": "seroni",
-          "startupMs": 178,
-          "idleMb": 99,
-          "peakMb": 744,
+          "startupMs": 184,
+          "idleMb": 103,
+          "peakMb": 753,
           "metrics": {
             "text": {
-              "rps": 102981,
+              "rps": 78082,
               "cold": 0,
-              "p50": "678 µs",
-              "p99": "1.15 ms",
-              "memMb": 141,
+              "p50": "809 µs",
+              "p99": "8.09 ms",
+              "memMb": 681,
               "cores": 4
             },
             "json": {
-              "rps": 101667,
+              "rps": 77016,
               "cold": 0,
-              "p50": "600 µs",
-              "p99": "1.21 ms",
-              "memMb": 142,
+              "p50": "691 µs",
+              "p99": "8.04 ms",
+              "memMb": 682,
               "cores": 4
             },
             "echo": {
-              "rps": 100028,
+              "rps": 75450,
               "cold": 0,
-              "p50": "640 µs",
-              "p99": "1.27 ms",
-              "memMb": 142,
+              "p50": "839 µs",
+              "p99": "8.38 ms",
+              "memMb": 683,
               "cores": 4
             },
             "post": {
-              "rps": 31390,
+              "rps": 27075,
               "cold": 0,
-              "p50": "1.96 ms",
-              "p99": "7.51 ms",
-              "memMb": 677,
-              "cores": 3.9
+              "p50": "2.28 ms",
+              "p99": "12.21 ms",
+              "memMb": 706,
+              "cores": 4
             },
             "posts": {
-              "rps": 7502,
+              "rps": 7485,
               "cold": 0,
-              "p50": "8.21 ms",
-              "p99": "17.33 ms",
-              "memMb": 710,
+              "p50": "8.90 ms",
+              "p99": "14.65 ms",
+              "memMb": 725,
               "cores": 3.3
             },
             "comment": {
-              "rps": 7159,
+              "rps": 7144,
               "cold": 0,
-              "p50": "8.77 ms",
-              "p99": "18.20 ms",
-              "memMb": 744,
-              "cores": 3.2
+              "p50": "8.90 ms",
+              "p99": "19.59 ms",
+              "memMb": 753,
+              "cores": 3.3
             }
           }
         }
@@ -1434,59 +1435,59 @@
           "name": "Seroni TS (Bun AOT, multi-core SO_REUSEPORT)",
           "short": "Seroni TS Bun AOT",
           "family": "seroni-ts-bun",
-          "badge": "Bun 1.4 AOT",
+          "badge": "Bun 1.5 AOT",
           "group": "seroni",
-          "startupMs": 79,
-          "idleMb": 5,
-          "peakMb": 28,
+          "startupMs": 80,
+          "idleMb": 7,
+          "peakMb": 40,
           "metrics": {
             "text": {
-              "rps": 72404,
+              "rps": 73366,
               "cold": 0,
-              "p50": "860 µs",
-              "p99": "1.19 ms",
+              "p50": "846 µs",
+              "p99": "1.26 ms",
               "memMb": 19,
               "cores": 1
             },
             "json": {
-              "rps": 71822,
+              "rps": 72393,
               "cold": 0,
-              "p50": "870 µs",
-              "p99": "1.15 ms",
-              "memMb": 15,
+              "p50": "860 µs",
+              "p99": "1.28 ms",
+              "memMb": 16,
               "cores": 1
             },
             "echo": {
-              "rps": 71048,
+              "rps": 71268,
               "cold": 0,
-              "p50": "880 µs",
-              "p99": "1.16 ms",
+              "p50": "870 µs",
+              "p99": "1.30 ms",
               "memMb": 16,
               "cores": 1
             },
             "post": {
-              "rps": 30553,
+              "rps": 25103,
               "cold": 0,
-              "p50": "2.04 ms",
-              "p99": "2.83 ms",
-              "memMb": 20,
+              "p50": "2.50 ms",
+              "p99": "3.83 ms",
+              "memMb": 26,
               "cores": 1
             },
             "posts": {
-              "rps": 5398,
+              "rps": 4139,
               "cold": 0,
-              "p50": "11.26 ms",
-              "p99": "22.89 ms",
-              "memMb": 28,
+              "p50": "15.34 ms",
+              "p99": "19.66 ms",
+              "memMb": 40,
               "cores": 1
             },
             "comment": {
-              "rps": 7211,
+              "rps": 6498,
               "cold": 0,
-              "p50": "8.46 ms",
-              "p99": "14.54 ms",
-              "memMb": 26,
-              "cores": 0.9
+              "p50": "9.51 ms",
+              "p99": "14.82 ms",
+              "memMb": 38,
+              "cores": 1
             }
           }
         },
@@ -1497,56 +1498,56 @@
           "family": "seroni-ts-node",
           "badge": "Node 24 uWS",
           "group": "seroni",
-          "startupMs": 155,
-          "idleMb": 20,
-          "peakMb": 192,
+          "startupMs": 165,
+          "idleMb": 21,
+          "peakMb": 196,
           "metrics": {
             "text": {
-              "rps": 47130,
+              "rps": 30639,
               "cold": 0,
-              "p50": "1.32 ms",
-              "p99": "1.89 ms",
-              "memMb": 44,
+              "p50": "1.65 ms",
+              "p99": "12.81 ms",
+              "memMb": 183,
               "cores": 1
             },
             "json": {
-              "rps": 46846,
+              "rps": 29948,
               "cold": 0,
-              "p50": "1.34 ms",
-              "p99": "1.55 ms",
-              "memMb": 44,
+              "p50": "1.68 ms",
+              "p99": "13.18 ms",
+              "memMb": 183,
               "cores": 1
             },
             "echo": {
-              "rps": 45642,
+              "rps": 29626,
               "cold": 0,
-              "p50": "1.38 ms",
-              "p99": "1.62 ms",
-              "memMb": 44,
+              "p50": "1.70 ms",
+              "p99": "13.01 ms",
+              "memMb": 183,
               "cores": 1
             },
             "post": {
-              "rps": 9917,
+              "rps": 8033,
               "cold": 0,
-              "p50": "6.05 ms",
-              "p99": "15.99 ms",
-              "memMb": 171,
-              "cores": 1
-            },
-            "posts": {
-              "rps": 2255,
-              "cold": 0,
-              "p50": "25.92 ms",
-              "p99": "52.78 ms",
+              "p50": "7.17 ms",
+              "p99": "30.89 ms",
               "memMb": 188,
               "cores": 1
             },
-            "comment": {
-              "rps": 2376,
+            "posts": {
+              "rps": 2163,
               "cold": 0,
-              "p50": "25.34 ms",
-              "p99": "53.55 ms",
+              "p50": "28.25 ms",
+              "p99": "49.07 ms",
               "memMb": 192,
+              "cores": 1
+            },
+            "comment": {
+              "rps": 2156,
+              "cold": 0,
+              "p50": "27.59 ms",
+              "p99": "62.15 ms",
+              "memMb": 196,
               "cores": 1
             }
           }
@@ -1802,58 +1803,58 @@
           "name": "Seroni TS (Bun AOT, multi-core SO_REUSEPORT)",
           "short": "Seroni TS Bun AOT",
           "family": "seroni-ts-bun",
-          "badge": "Bun 1.4 AOT",
+          "badge": "Bun 1.5 AOT",
           "group": "seroni",
-          "startupMs": 87,
-          "idleMb": 15,
-          "peakMb": 57,
+          "startupMs": 91,
+          "idleMb": 19,
+          "peakMb": 81,
           "metrics": {
             "text": {
-              "rps": 148022,
+              "rps": 149094,
               "cold": 0,
-              "p50": "411 µs",
-              "p99": "850 µs",
-              "memMb": 36,
+              "p50": "403 µs",
+              "p99": "880 µs",
+              "memMb": 46,
               "cores": 2
             },
             "json": {
-              "rps": 146768,
+              "rps": 147475,
               "cold": 0,
-              "p50": "423 µs",
-              "p99": "890 µs",
-              "memMb": 34,
-              "cores": 2
-            },
-            "echo": {
-              "rps": 143901,
-              "cold": 0,
-              "p50": "422 µs",
-              "p99": "870 µs",
+              "p50": "430 µs",
+              "p99": "920 µs",
               "memMb": 35,
               "cores": 2
             },
-            "post": {
-              "rps": 53864,
+            "echo": {
+              "rps": 144362,
               "cold": 0,
-              "p50": "1.14 ms",
-              "p99": "1.89 ms",
-              "memMb": 40,
+              "p50": "417 µs",
+              "p99": "910 µs",
+              "memMb": 36,
+              "cores": 2
+            },
+            "post": {
+              "rps": 47193,
+              "cold": 0,
+              "p50": "1.36 ms",
+              "p99": "2.47 ms",
+              "memMb": 55,
               "cores": 2
             },
             "posts": {
-              "rps": 9162,
+              "rps": 7439,
               "cold": 0,
-              "p50": "6.48 ms",
-              "p99": "15.34 ms",
-              "memMb": 57,
+              "p50": "8.53 ms",
+              "p99": "13.65 ms",
+              "memMb": 81,
               "cores": 2
             },
             "comment": {
-              "rps": 11165,
+              "rps": 10290,
               "cold": 0,
-              "p50": "5.21 ms",
-              "p99": "10.92 ms",
-              "memMb": 54,
+              "p50": "5.70 ms",
+              "p99": "11.56 ms",
+              "memMb": 72,
               "cores": 1.8
             }
           }
@@ -1865,56 +1866,56 @@
           "family": "seroni-ts-node",
           "badge": "Node 24 uWS",
           "group": "seroni",
-          "startupMs": 230,
-          "idleMb": 58,
-          "peakMb": 374,
+          "startupMs": 240,
+          "idleMb": 60,
+          "peakMb": 395,
           "metrics": {
             "text": {
-              "rps": 94783,
+              "rps": 60167,
               "cold": 0,
-              "p50": "736 µs",
-              "p99": "1.49 ms",
-              "memMb": 78,
+              "p50": "811 µs",
+              "p99": "11.76 ms",
+              "memMb": 368,
               "cores": 2
             },
             "json": {
-              "rps": 93389,
+              "rps": 59166,
               "cold": 0,
-              "p50": "850 µs",
-              "p99": "1.10 ms",
-              "memMb": 92,
+              "p50": "960 µs",
+              "p99": "11.76 ms",
+              "memMb": 369,
               "cores": 2
             },
             "echo": {
-              "rps": 92941,
+              "rps": 57894,
               "cold": 0,
-              "p50": "656 µs",
-              "p99": "1.32 ms",
-              "memMb": 92,
-              "cores": 2
+              "p50": "821 µs",
+              "p99": "12.01 ms",
+              "memMb": 369,
+              "cores": 1.9
             },
             "post": {
-              "rps": 16002,
+              "rps": 13146,
               "cold": 0,
-              "p50": "3.74 ms",
-              "p99": "13.59 ms",
-              "memMb": 350,
+              "p50": "4.39 ms",
+              "p99": "19.93 ms",
+              "memMb": 380,
               "cores": 2
             },
             "posts": {
-              "rps": 3805,
+              "rps": 3698,
               "cold": 0,
-              "p50": "15.42 ms",
-              "p99": "42.10 ms",
-              "memMb": 363,
+              "p50": "17.19 ms",
+              "p99": "30.06 ms",
+              "memMb": 384,
               "cores": 2
             },
             "comment": {
-              "rps": 4210,
+              "rps": 3884,
               "cold": 0,
-              "p50": "14.35 ms",
-              "p99": "32.66 ms",
-              "memMb": 374,
+              "p50": "16.80 ms",
+              "p99": "39.85 ms",
+              "memMb": 395,
               "cores": 2
             }
           }
@@ -2170,59 +2171,59 @@
           "name": "Seroni TS (Bun AOT, multi-core SO_REUSEPORT)",
           "short": "Seroni TS Bun AOT",
           "family": "seroni-ts-bun",
-          "badge": "Bun 1.4 AOT",
+          "badge": "Bun 1.5 AOT",
           "group": "seroni",
-          "startupMs": 89,
-          "idleMb": 27,
-          "peakMb": 117,
+          "startupMs": 93,
+          "idleMb": 34,
+          "peakMb": 161,
           "metrics": {
             "text": {
-              "rps": 288254,
+              "rps": 289930,
               "cold": 0,
-              "p50": "199 µs",
-              "p99": "673 µs",
-              "memMb": 72,
+              "p50": "206 µs",
+              "p99": "1.00 ms",
+              "memMb": 90,
               "cores": 4
             },
             "json": {
-              "rps": 284718,
+              "rps": 288290,
               "cold": 0,
-              "p50": "218 µs",
-              "p99": "702 µs",
-              "memMb": 68,
+              "p50": "202 µs",
+              "p99": "882 µs",
+              "memMb": 70,
               "cores": 4
             },
             "echo": {
-              "rps": 280227,
+              "rps": 284041,
               "cold": 0,
-              "p50": "209 µs",
-              "p99": "672 µs",
-              "memMb": 69,
+              "p50": "208 µs",
+              "p99": "811 µs",
+              "memMb": 74,
               "cores": 4
             },
             "post": {
-              "rps": 112674,
+              "rps": 96827,
               "cold": 0,
-              "p50": "499 µs",
-              "p99": "1.61 ms",
-              "memMb": 79,
-              "cores": 4
+              "p50": "632 µs",
+              "p99": "2.45 ms",
+              "memMb": 102,
+              "cores": 3.9
             },
             "posts": {
-              "rps": 14645,
+              "rps": 12958,
               "cold": 0,
-              "p50": "4.08 ms",
-              "p99": "10.23 ms",
-              "memMb": 117,
-              "cores": 3.1
+              "p50": "4.74 ms",
+              "p99": "9.18 ms",
+              "memMb": 161,
+              "cores": 3.2
             },
             "comment": {
-              "rps": 12991,
+              "rps": 13082,
               "cold": 0,
-              "p50": "4.45 ms",
-              "p99": "15.40 ms",
-              "memMb": 99,
-              "cores": 2.1
+              "p50": "4.50 ms",
+              "p99": "14.01 ms",
+              "memMb": 121,
+              "cores": 2.3
             }
           }
         },
@@ -2233,57 +2234,57 @@
           "family": "seroni-ts-node",
           "badge": "Node 24 uWS",
           "group": "seroni",
-          "startupMs": 220,
-          "idleMb": 98,
-          "peakMb": 742,
+          "startupMs": 232,
+          "idleMb": 102,
+          "peakMb": 782,
           "metrics": {
             "text": {
-              "rps": 190381,
+              "rps": 115790,
               "cold": 0,
-              "p50": "326 µs",
-              "p99": "723 µs",
-              "memMb": 144,
-              "cores": 4
+              "p50": "413 µs",
+              "p99": "10.74 ms",
+              "memMb": 716,
+              "cores": 3.9
             },
             "json": {
-              "rps": 187222,
+              "rps": 113024,
               "cold": 0,
-              "p50": "318 µs",
-              "p99": "756 µs",
-              "memMb": 144,
-              "cores": 4
-            },
-            "echo": {
-              "rps": 183199,
-              "cold": 0,
-              "p50": "348 µs",
-              "p99": "742 µs",
-              "memMb": 145,
-              "cores": 4
-            },
-            "post": {
-              "rps": 35404,
-              "cold": 0,
-              "p50": "1.55 ms",
-              "p99": "8.20 ms",
-              "memMb": 681,
+              "p50": "422 µs",
+              "p99": "10.65 ms",
+              "memMb": 722,
               "cores": 3.8
             },
-            "posts": {
-              "rps": 6994,
+            "echo": {
+              "rps": 112815,
               "cold": 0,
-              "p50": "8.70 ms",
-              "p99": "20.36 ms",
-              "memMb": 714,
+              "p50": "418 µs",
+              "p99": "10.84 ms",
+              "memMb": 724,
+              "cores": 3.9
+            },
+            "post": {
+              "rps": 30157,
+              "cold": 0,
+              "p50": "1.73 ms",
+              "p99": "13.13 ms",
+              "memMb": 742,
+              "cores": 3.9
+            },
+            "posts": {
+              "rps": 6992,
+              "cold": 0,
+              "p50": "8.64 ms",
+              "p99": "16.97 ms",
+              "memMb": 758,
               "cores": 3.4
             },
             "comment": {
-              "rps": 6496,
+              "rps": 6327,
               "cold": 0,
-              "p50": "9.31 ms",
-              "p99": "20.21 ms",
-              "memMb": 742,
-              "cores": 2.9
+              "p50": "9.51 ms",
+              "p99": "21.77 ms",
+              "memMb": 782,
+              "cores": 3
             }
           }
         }
@@ -2541,58 +2542,58 @@
         "name": "Seroni TS (Bun AOT, multi-core SO_REUSEPORT)",
         "short": "Seroni TS Bun AOT",
         "family": "seroni-ts-bun",
-        "badge": "Bun 1.4 AOT",
+        "badge": "Bun 1.5 AOT",
         "group": "seroni",
-        "startupMs": 66,
-        "idleMb": 7,
-        "peakMb": 30,
+        "startupMs": 63,
+        "idleMb": 8,
+        "peakMb": 43,
         "metrics": {
           "text": {
-            "rps": 35222,
+            "rps": 38274,
             "cold": 0,
-            "p50": "1.77 ms",
-            "p99": "2.40 ms",
-            "memMb": 20,
+            "p50": "1.64 ms",
+            "p99": "2.18 ms",
+            "memMb": 21,
             "cores": 1
           },
           "json": {
-            "rps": 34792,
+            "rps": 38147,
             "cold": 0,
-            "p50": "1.79 ms",
-            "p99": "2.44 ms",
-            "memMb": 17,
-            "cores": 1
-          },
-          "echo": {
-            "rps": 34328,
-            "cold": 0,
-            "p50": "1.82 ms",
-            "p99": "2.48 ms",
+            "p50": "1.64 ms",
+            "p99": "2.13 ms",
             "memMb": 18,
             "cores": 1
           },
-          "post": {
-            "rps": 18244,
+          "echo": {
+            "rps": 37335,
             "cold": 0,
-            "p50": "3.48 ms",
-            "p99": "4.62 ms",
-            "memMb": 24,
+            "p50": "1.68 ms",
+            "p99": "2.23 ms",
+            "memMb": 19,
             "cores": 1
           },
-          "posts": {
-            "rps": 5055,
+          "post": {
+            "rps": 19010,
             "cold": 0,
-            "p50": "12.12 ms",
-            "p99": "23.38 ms",
+            "p50": "3.26 ms",
+            "p99": "4.44 ms",
             "memMb": 30,
             "cores": 1
           },
-          "comment": {
-            "rps": 6221,
+          "posts": {
+            "rps": 4296,
             "cold": 0,
-            "p50": "10.05 ms",
-            "p99": "13.30 ms",
-            "memMb": 29,
+            "p50": "14.96 ms",
+            "p99": "18.79 ms",
+            "memMb": 43,
+            "cores": 1
+          },
+          "comment": {
+            "rps": 6071,
+            "cold": 0,
+            "p50": "10.22 ms",
+            "p99": "14.79 ms",
+            "memMb": 43,
             "cores": 1
           }
         }
@@ -2604,56 +2605,56 @@
         "family": "seroni-ts-node",
         "badge": "Node 24 uWS",
         "group": "seroni",
-        "startupMs": 131,
-        "idleMb": 20,
-        "peakMb": 192,
+        "startupMs": 132,
+        "idleMb": 21,
+        "peakMb": 188,
         "metrics": {
           "text": {
-            "rps": 24976,
+            "rps": 19395,
             "cold": 0,
-            "p50": "2.52 ms",
-            "p99": "2.79 ms",
-            "memMb": 38,
+            "p50": "2.96 ms",
+            "p99": "11.78 ms",
+            "memMb": 171,
             "cores": 1
           },
           "json": {
-            "rps": 24737,
+            "rps": 18802,
             "cold": 0,
-            "p50": "2.56 ms",
-            "p99": "2.85 ms",
-            "memMb": 38,
+            "p50": "3.04 ms",
+            "p99": "12.60 ms",
+            "memMb": 171,
             "cores": 1
           },
           "echo": {
-            "rps": 24320,
+            "rps": 18960,
             "cold": 0,
-            "p50": "2.60 ms",
-            "p99": "2.87 ms",
-            "memMb": 38,
+            "p50": "3.04 ms",
+            "p99": "11.84 ms",
+            "memMb": 171,
             "cores": 1
           },
           "post": {
-            "rps": 8993,
+            "rps": 7837,
             "cold": 0,
-            "p50": "6.72 ms",
-            "p99": "16.36 ms",
-            "memMb": 167,
+            "p50": "7.58 ms",
+            "p99": "25.74 ms",
+            "memMb": 176,
             "cores": 1
           },
           "posts": {
-            "rps": 2586,
+            "rps": 2555,
             "cold": 0,
-            "p50": "22.44 ms",
-            "p99": "48.48 ms",
-            "memMb": 188,
+            "p50": "23.99 ms",
+            "p99": "40.55 ms",
+            "memMb": 182,
             "cores": 1
           },
           "comment": {
-            "rps": 2643,
+            "rps": 2460,
             "cold": 0,
-            "p50": "22.67 ms",
-            "p99": "40.96 ms",
-            "memMb": 192,
+            "p50": "24.18 ms",
+            "p99": "53.02 ms",
+            "memMb": 188,
             "cores": 1
           }
         }
@@ -2909,59 +2910,59 @@
         "name": "Seroni TS (Bun AOT, multi-core SO_REUSEPORT)",
         "short": "Seroni TS Bun AOT",
         "family": "seroni-ts-bun",
-        "badge": "Bun 1.4 AOT",
+        "badge": "Bun 1.5 AOT",
         "group": "seroni",
-        "startupMs": 64,
-        "idleMb": 19,
-        "peakMb": 62,
+        "startupMs": 73,
+        "idleMb": 25,
+        "peakMb": 80,
         "metrics": {
           "text": {
-            "rps": 69967,
+            "rps": 76884,
             "cold": 0,
-            "p50": "930 µs",
-            "p99": "1.58 ms",
-            "memMb": 47,
+            "p50": "860 µs",
+            "p99": "1.39 ms",
+            "memMb": 54,
             "cores": 2
           },
           "json": {
-            "rps": 69422,
+            "rps": 75391,
             "cold": 0,
-            "p50": "970 µs",
-            "p99": "1.63 ms",
+            "p50": "960 µs",
+            "p99": "1.48 ms",
             "memMb": 40,
             "cores": 2
           },
           "echo": {
-            "rps": 68323,
+            "rps": 74783,
             "cold": 0,
-            "p50": "910 µs",
-            "p99": "1.67 ms",
-            "memMb": 40,
+            "p50": "837 µs",
+            "p99": "1.40 ms",
+            "memMb": 44,
             "cores": 2
           },
           "post": {
-            "rps": 36579,
+            "rps": 37247,
             "cold": 0,
-            "p50": "1.69 ms",
-            "p99": "2.83 ms",
-            "memMb": 48,
+            "p50": "1.79 ms",
+            "p99": "2.82 ms",
+            "memMb": 56,
             "cores": 2
           },
           "posts": {
-            "rps": 10484,
+            "rps": 9031,
             "cold": 0,
-            "p50": "5.67 ms",
-            "p99": "13.02 ms",
-            "memMb": 62,
+            "p50": "7.08 ms",
+            "p99": "10.85 ms",
+            "memMb": 80,
             "cores": 2
           },
           "comment": {
-            "rps": 12346,
+            "rps": 7377,
             "cold": 0,
-            "p50": "5.09 ms",
-            "p99": "6.83 ms",
-            "memMb": 60,
-            "cores": 2
+            "p50": "8.22 ms",
+            "p99": "15.92 ms",
+            "memMb": 76,
+            "cores": 1.3
           }
         }
       },
@@ -2972,56 +2973,56 @@
         "family": "seroni-ts-node",
         "badge": "Node 24 uWS",
         "group": "seroni",
-        "startupMs": 175,
-        "idleMb": 58,
-        "peakMb": 377,
+        "startupMs": 199,
+        "idleMb": 61,
+        "peakMb": 384,
         "metrics": {
           "text": {
-            "rps": 50501,
+            "rps": 39117,
             "cold": 0,
-            "p50": "1.24 ms",
-            "p99": "1.45 ms",
-            "memMb": 78,
+            "p50": "1.56 ms",
+            "p99": "9.29 ms",
+            "memMb": 353,
             "cores": 2
           },
           "json": {
-            "rps": 49767,
+            "rps": 38780,
             "cold": 0,
-            "p50": "1.30 ms",
-            "p99": "1.60 ms",
-            "memMb": 78,
+            "p50": "1.57 ms",
+            "p99": "9.11 ms",
+            "memMb": 354,
             "cores": 2
           },
           "echo": {
-            "rps": 49058,
+            "rps": 38563,
             "cold": 0,
-            "p50": "1.32 ms",
-            "p99": "1.58 ms",
-            "memMb": 85,
+            "p50": "1.72 ms",
+            "p99": "9.41 ms",
+            "memMb": 355,
             "cores": 2
           },
           "post": {
-            "rps": 17105,
+            "rps": 14988,
             "cold": 0,
-            "p50": "3.50 ms",
-            "p99": "10.24 ms",
-            "memMb": 347,
+            "p50": "4.48 ms",
+            "p99": "14.79 ms",
+            "memMb": 363,
             "cores": 2
           },
           "posts": {
-            "rps": 5100,
+            "rps": 4976,
             "cold": 0,
-            "p50": "11.50 ms",
-            "p99": "31.39 ms",
-            "memMb": 370,
+            "p50": "13.34 ms",
+            "p99": "23.47 ms",
+            "memMb": 373,
             "cores": 2
           },
           "comment": {
-            "rps": 5092,
+            "rps": 4731,
             "cold": 0,
-            "p50": "12.28 ms",
-            "p99": "24.23 ms",
-            "memMb": 377,
+            "p50": "13.69 ms",
+            "p99": "30.22 ms",
+            "memMb": 384,
             "cores": 2
           }
         }
@@ -3277,59 +3278,59 @@
         "name": "Seroni TS (Bun AOT, multi-core SO_REUSEPORT)",
         "short": "Seroni TS Bun AOT",
         "family": "seroni-ts-bun",
-        "badge": "Bun 1.4 AOT",
+        "badge": "Bun 1.5 AOT",
         "group": "seroni",
-        "startupMs": 71,
-        "idleMb": 35,
-        "peakMb": 124,
+        "startupMs": 74,
+        "idleMb": 44,
+        "peakMb": 164,
         "metrics": {
           "text": {
-            "rps": 142871,
+            "rps": 155646,
             "cold": 0,
-            "p50": "416 µs",
-            "p99": "1.21 ms",
-            "memMb": 83,
+            "p50": "371 µs",
+            "p99": "1.12 ms",
+            "memMb": 94,
             "cores": 4
           },
           "json": {
-            "rps": 140922,
+            "rps": 154905,
             "cold": 0,
-            "p50": "428 µs",
-            "p99": "1.22 ms",
-            "memMb": 76,
+            "p50": "415 µs",
+            "p99": "1.07 ms",
+            "memMb": 80,
             "cores": 4
           },
           "echo": {
-            "rps": 139525,
+            "rps": 152055,
             "cold": 0,
-            "p50": "498 µs",
-            "p99": "1.29 ms",
-            "memMb": 77,
+            "p50": "431 µs",
+            "p99": "1.06 ms",
+            "memMb": 80,
             "cores": 4
           },
           "post": {
-            "rps": 73327,
+            "rps": 72779,
             "cold": 0,
-            "p50": "849 µs",
-            "p99": "1.95 ms",
-            "memMb": 90,
+            "p50": "880 µs",
+            "p99": "1.84 ms",
+            "memMb": 107,
             "cores": 4
           },
           "posts": {
-            "rps": 14584,
+            "rps": 12830,
             "cold": 0,
-            "p50": "4.13 ms",
-            "p99": "9.30 ms",
-            "memMb": 124,
-            "cores": 3.1
+            "p50": "5.10 ms",
+            "p99": "9.55 ms",
+            "memMb": 164,
+            "cores": 2.9
           },
           "comment": {
-            "rps": 15143,
+            "rps": 14308,
             "cold": 0,
-            "p50": "4.21 ms",
-            "p99": "18.31 ms",
-            "memMb": 110,
-            "cores": 2.8
+            "p50": "4.26 ms",
+            "p99": "18.73 ms",
+            "memMb": 136,
+            "cores": 2.5
           }
         }
       },
@@ -3340,57 +3341,57 @@
         "family": "seroni-ts-node",
         "badge": "Node 24 uWS",
         "group": "seroni",
-        "startupMs": 178,
-        "idleMb": 99,
-        "peakMb": 744,
+        "startupMs": 184,
+        "idleMb": 103,
+        "peakMb": 753,
         "metrics": {
           "text": {
-            "rps": 102981,
+            "rps": 78082,
             "cold": 0,
-            "p50": "678 µs",
-            "p99": "1.15 ms",
-            "memMb": 141,
+            "p50": "809 µs",
+            "p99": "8.09 ms",
+            "memMb": 681,
             "cores": 4
           },
           "json": {
-            "rps": 101667,
+            "rps": 77016,
             "cold": 0,
-            "p50": "600 µs",
-            "p99": "1.21 ms",
-            "memMb": 142,
+            "p50": "691 µs",
+            "p99": "8.04 ms",
+            "memMb": 682,
             "cores": 4
           },
           "echo": {
-            "rps": 100028,
+            "rps": 75450,
             "cold": 0,
-            "p50": "640 µs",
-            "p99": "1.27 ms",
-            "memMb": 142,
+            "p50": "839 µs",
+            "p99": "8.38 ms",
+            "memMb": 683,
             "cores": 4
           },
           "post": {
-            "rps": 31390,
+            "rps": 27075,
             "cold": 0,
-            "p50": "1.96 ms",
-            "p99": "7.51 ms",
-            "memMb": 677,
-            "cores": 3.9
+            "p50": "2.28 ms",
+            "p99": "12.21 ms",
+            "memMb": 706,
+            "cores": 4
           },
           "posts": {
-            "rps": 7502,
+            "rps": 7485,
             "cold": 0,
-            "p50": "8.21 ms",
-            "p99": "17.33 ms",
-            "memMb": 710,
+            "p50": "8.90 ms",
+            "p99": "14.65 ms",
+            "memMb": 725,
             "cores": 3.3
           },
           "comment": {
-            "rps": 7159,
+            "rps": 7144,
             "cold": 0,
-            "p50": "8.77 ms",
-            "p99": "18.20 ms",
-            "memMb": 744,
-            "cores": 3.2
+            "p50": "8.90 ms",
+            "p99": "19.59 ms",
+            "memMb": 753,
+            "cores": 3.3
           }
         }
       }
