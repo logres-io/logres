@@ -1,8 +1,13 @@
-# The dispatch scheduler, the message router and a Raft log in Blood (experiment)
+# Parts of the platform in Blood (experiment)
 
-Ports of `internal/platform/scheduler` and `internal/router` to [Blood](https://github.com/anomalyco/blood) 0.0.19,
-for the PostgreSQL and SQS queues. Each runs in place of its Go counterpart, with the same environment: start the Go
-server with `LOGRES_SCHEDULER_ENABLED=false` or `LOGRES_ROUTER_ENABLED=false`. Neither is deployed anywhere.
+**The Go platform is what runs and what is released.** This folder is a port that is only being worked on: programs in
+[Blood](https://github.com/anomalyco/blood) (0.0.22) that do what a part of the Go platform does. Nothing here is
+released or deployed, and nothing in Go depends on it. Each program can run in place of its Go counterpart, with the
+same environment, which is how the two are compared: start the Go server with `LOGRES_SCHEDULER_ENABLED=false` or
+`LOGRES_ROUTER_ENABLED=false`.
+
+When you change the Go code of a ported part, you need not change the port. The `blood` workflow then shows whether the
+two still do the same; it is not part of the platform's own CI.
 
 Blood's own documentation calls its TLS and cryptography early pre-alpha and unaudited, and says not to use them in
 production. Calls to https targets and to AWS, and connections to the database, depend on them.
@@ -93,10 +98,6 @@ is `scheduler`.
 ## Different from the Go router
 
 - Targets are called over HTTP/1.1. The Go router uses HTTP/2 where it can, and nothing else for plain `http://`.
-- A pool's capacity counts every message in hand. The Go one leaves out the first message of each group, so many small
-  groups can fill a pool without limit.
-- When messages of a group go back to a PostgreSQL queue, what else arrives for the group goes back too, until the queue
-  has them and every poll from before is in. In the Go router a later message can overtake them there.
 - After a poll of a PostgreSQL queue whose answer was lost, its messages are made visible again at once.
 - Without `LOGRES_CONFIG_URL` it polls nothing. A new configuration is found by asking, not by a nudge.
 - `LOGRES_ROUTER_DB_WORKERS` (8) sets how many tasks, each with a connection, serve the PostgreSQL queues.
@@ -110,7 +111,6 @@ A node takes `LOGRES_MSG_STORE` as the Go server does, and serves clients on `LO
 Different from the Go version:
 
 - What clients send at the same time is flushed once, and so is what a follower gets in one request. Go flushes every entry.
-- A follower agrees only as far as the request it got reached. In the Go version it can take over entries of a failed leader.
 - A leader that reaches no majority stops leading, instead of keeping clients waiting.
 - A node that cannot write ends. A file that is damaged before its end is refused.
 
