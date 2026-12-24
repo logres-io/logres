@@ -82,10 +82,12 @@ func TestPollOnce_NothingIsQueuedOrLockedDuringThePublish(t *testing.T) {
 	assert.Subset(t, capture.ids, []string{id1, id2})
 }
 
-// partialPublisher accepts only the first item of the batch.
-type partialPublisher struct{}
+// partialPublisher accepts only the first item of each batch, and records the
+// batches it was given.
+type partialPublisher struct{ batches [][]string }
 
-func (partialPublisher) Publish(_ context.Context, items []PublishItem) ([]string, error) {
+func (d *partialPublisher) Publish(_ context.Context, items []PublishItem) ([]string, error) {
+	d.batches = append(d.batches, jobIDs(items))
 	var unpublished []string
 	for i, it := range items {
 		if i > 0 {
@@ -107,10 +109,25 @@ func TestPollOnce_PartialPublishMarksOnlyThePublishedQueued(t *testing.T) {
 	)
 	seedJob(t, pool, id1, "PENDING", group, "")
 	seedJob(t, pool, id2, "PENDING", group, "")
-	dispatcher := NewMessageGroupDispatcher(pool, partialPublisher{}, NewDispatchAuthService("s"), "http://localhost/api/dispatch/process")
+	partial := &partialPublisher{}
+	dispatcher := NewMessageGroupDispatcher(pool, partial, NewDispatchAuthService("s"), "http://localhost/api/dispatch/process")
 	poller := NewPendingJobPoller(DefaultConfig(), pool, dispatcher, NewHoldCache(pool, time.Minute))
 
-	mustPoll(t, poller, ctx)
+	// Claim before the lanes run, so both jobs are waiting when the lane starts
+	// and it takes them as one batch. With the lanes already running (mustPoll)
+	// the lane can take the first job before the poller has sent the second, and
+	// then each is the first of its own batch and both are published.
+	res := poller.claimOnce(ctx)
+	require.NoError(t, res.err)
+	require.Equal(t, 2, res.submitted)
+	lctx, cancel := context.WithCancel(context.Background())
+	wg := poller.startLanes(lctx)
+	defer func() {
+		cancel()
+		wg.Wait()
+	}()
+	waitIdle(t, poller)
+	require.Equal(t, [][]string{{id1, id2}}, partial.batches, "one batch, in order")
 	assert.Equal(t, "QUEUED", jobStatus(t, pool, id1), "the published job is QUEUED")
 	assert.Equal(t, "PENDING", jobStatus(t, pool, id2), "the unpublished job stays PENDING")
 }
