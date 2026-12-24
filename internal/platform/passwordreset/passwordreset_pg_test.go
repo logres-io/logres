@@ -4,12 +4,15 @@ package passwordreset_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/passwordreset"
 	"github.com/logres-io/logres/internal/testpg"
 )
@@ -54,30 +57,45 @@ func TestFactorAttempts(t *testing.T) {
 	assert.Nil(t, found, "burned token must be gone")
 }
 
-// TestConsumeRoundTrip sanity-checks the single-use consume path with the
-// widened column set (purpose, reset_2fa, requires_factor, factor_attempts).
-func TestConsumeRoundTrip(t *testing.T) {
+// A claim uses the token up with the principal's other ones, only once and only
+// when its transaction commits.
+func TestClaim(t *testing.T) {
 	ctx := context.Background()
 	repo := passwordreset.NewRepository(testpg.Pool(t))
+	insert := func(pid, hash string, ttl time.Duration) *passwordreset.Token {
+		tok := passwordreset.New(pid, hash, time.Now().UTC().Add(ttl))
+		require.NoError(t, repo.Insert(ctx, tok))
+		return tok
+	}
+	exists := func(hash string) bool {
+		tok, err := repo.FindByTokenHash(ctx, hash)
+		require.NoError(t, err)
+		return tok != nil
+	}
+	claim := func(tok *passwordreset.Token) error {
+		return repo.InTx(ctx, func(tx pgx.Tx) error { return repo.Claim(ctx, tx, tok) })
+	}
 
-	const pid = "prn_resetconsume1"
-	tok := passwordreset.New(pid, "hash_resetconsume_test1", time.Now().UTC().Add(15*time.Minute))
-	tok.Reset2FA = true
-	tok.RequiresFactor = true
-	require.NoError(t, repo.Insert(ctx, tok))
+	tok := insert("prn_resetclaim001", "hash_claim_used", 15*time.Minute)
+	insert("prn_resetclaim001", "hash_claim_other", 15*time.Minute)
+	insert("prn_resetclaim002", "hash_claim_someone_else", 15*time.Minute)
 
-	got, err := repo.Consume(ctx, tok.TokenHash)
-	require.NoError(t, err)
-	require.NotNil(t, got)
-	assert.Equal(t, pid, got.PrincipalID)
-	assert.True(t, got.Reset2FA)
-	assert.True(t, got.RequiresFactor)
-	assert.Equal(t, 0, got.FactorAttempts)
+	// The write after the claim fails: the token stays usable.
+	boom := errors.New("write failed")
+	require.ErrorIs(t, repo.InTx(ctx, func(tx pgx.Tx) error {
+		require.NoError(t, repo.Claim(ctx, tx, tok))
+		return boom
+	}), boom)
+	assert.True(t, exists("hash_claim_used"), "a rollback keeps the token")
 
-	// Single use: a second consume finds nothing.
-	again, err := repo.Consume(ctx, tok.TokenHash)
-	require.NoError(t, err)
-	assert.Nil(t, again)
+	require.NoError(t, claim(tok))
+	assert.False(t, exists("hash_claim_used"))
+	assert.False(t, exists("hash_claim_other"), "the principal's other links die too")
+	assert.True(t, exists("hash_claim_someone_else"))
+	testpg.RequireUsecaseError(t, claim(tok), usecase.KindValidation, "INVALID_TOKEN")
+
+	expired := insert("prn_resetclaim003", "hash_claim_expired", -time.Minute)
+	testpg.RequireUsecaseError(t, claim(expired), usecase.KindValidation, "INVALID_TOKEN")
 }
 
 // TestFindByTokenHash_CorruptPurposeFailsLoudly is the X-06 read boundary: a

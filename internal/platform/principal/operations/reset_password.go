@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
 	"github.com/logres-io/logres/internal/platform/auth/passwordpolicy"
@@ -44,6 +47,32 @@ type ResetPasswordCommand struct {
 // single-use reset token). Baking an admin check in here would break the
 // self-service password-reset path, so authorization stays at each caller.
 func ResetPassword(repo *principal.Repository) usecaseop.Operation[ResetPasswordCommand, UserPasswordReset] {
+	return resetPassword(repo, repo)
+}
+
+// ResetPasswordClaiming is [ResetPassword] for a caller whose right to reset is
+// a single-use token: claim runs first in the transaction that writes the
+// password, and its error rolls everything back. Of several requests with the
+// same token, only the one whose claim succeeds changes the password, and a
+// refused password leaves the token usable.
+func ResetPasswordClaiming(repo *principal.Repository, claim func(ctx context.Context, tx pgx.Tx) error) usecaseop.Operation[ResetPasswordCommand, UserPasswordReset] {
+	return resetPassword(repo, claimingPersist{Repository: repo, claim: claim})
+}
+
+// claimingPersist runs claim before the principal's write, in its transaction.
+type claimingPersist struct {
+	*principal.Repository
+	claim func(ctx context.Context, tx pgx.Tx) error
+}
+
+func (c claimingPersist) Persist(ctx context.Context, p *principal.Principal, tx *usecasepgx.DbTx) error {
+	if err := c.claim(ctx, tx.Inner()); err != nil {
+		return err
+	}
+	return c.Repository.Persist(ctx, p, tx)
+}
+
+func resetPassword(repo *principal.Repository, persist usecasepgx.Persist[principal.Principal]) usecaseop.Operation[ResetPasswordCommand, UserPasswordReset] {
 	return usecaseop.Operation[ResetPasswordCommand, UserPasswordReset]{
 		Name: "ResetPassword",
 		Validate: func(_ context.Context, cmd ResetPasswordCommand) error {
@@ -129,7 +158,7 @@ func ResetPassword(repo *principal.Repository) usecaseop.Operation[ResetPassword
 				Metadata: usecase.NewEventMetadata(ec, UserPasswordResetType, Source, subjectFor(p.ID)),
 				UserID:   p.ID,
 			}
-			return usecaseop.Save(p, repo, event), nil
+			return usecaseop.Save(p, persist, event), nil
 		},
 	}
 }
