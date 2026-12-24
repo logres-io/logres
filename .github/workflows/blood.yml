@@ -10,6 +10,7 @@ on:
     paths: &paths
       - "blood/**"
       - "internal/msgstore/wal/raft/**"
+      - "cmd/logres/outbox*.go"
       - "internal/outbox/**"
       - "internal/platform/scheduler/**"
       - "internal/queue/postgres/**"
@@ -71,14 +72,19 @@ jobs:
           blood test --timeout 120
       - name: Build the programs, and the Go ones to compare with
         run: |
-          for name in scheduler router raft; do (cd blood && blood build "logres.$name.main" --release -o "build/$name"); done
+          for name in scheduler router outbox raft; do (cd blood && blood build "logres.$name.main" --release -o "build/$name"); done
           mkdir -p /tmp/go
-          go build -o /tmp/go/ ./cmd/logres-server ./blood/compare ./blood/compare/router ./blood/compare/raft/gonode
+          go build -o /tmp/go/ ./cmd/logres ./cmd/logres-server ./blood/compare ./blood/compare/router ./blood/compare/outbox ./blood/compare/raft/gonode
       - name: The schedulers do the same, on PostgreSQL
         run: /tmp/go/compare -url "$DATABASE" -blood blood/build/scheduler
       - name: The schedulers do the same, on an SQS stand-in
         run: /tmp/go/compare -url "$DATABASE" -blood blood/build/scheduler -sqs http://sqs:9324
       - name: The routers do the same
         run: /tmp/go/router -url "$DATABASE" -go /tmp/go/logres-server -blood blood/build/router
+      - name: The outbox pollers do the same, and take over from each other
+        run: |
+          /tmp/go/outbox -url "$DATABASE" -go /tmp/go/logres -blood blood/build/outbox -takeover &
+          /tmp/go/outbox -url "$DATABASE" -go /tmp/go/logres -blood blood/build/outbox
+          wait $!
       - name: Raft nodes of both keep what they confirmed while they are killed
         run: python3 blood/compare/raft/kill.py blood/build/raft /tmp/go/gonode blood/build/raft --seconds 25

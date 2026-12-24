@@ -30,6 +30,9 @@ priv fn Lane.is_quiet(l: Lane) -> bool { l.acks.is_empty() && l.returns.is_empty
 pub struct Loop {
     pub core: Core,
     pub lanes: Vec<Lane> = [],
+    /// What the calls on their way are for, by their number.
+    priv asked: Map<u64, What>,
+    priv last_call: u64 = 0,
     priv keys: logres.AwsKeys = logres.AwsKeys { id: "", secret: "" },
     priv depth_at: u64 = 0,
     priv page_at: u64 = 0,
@@ -37,11 +40,11 @@ pub struct Loop {
 }
 
 /// Runs until `gate` closes and everything in hand is finished or given back.
-pub fn run_loop(mut calls: Calls, d: Desk, post: Post, s: Settings, gate: Gate, page: Shared<Mutex<str>>)
+pub fn run_loop(mut calls: logres.Calls, d: Desk, post: Post, s: Settings, gate: Gate, page: Shared<Mutex<str>>)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { logres.Failure } {
     let key = std.crypto.SipKey.random() catch { _ => fail logres.Failure { why: "no random numbers" } }
     let start = std.sys.Clock.now()
-    let l = Loop { core: Core.new(s.rules, key, start, start), fresh_log: Map.new<str, u64>() }
+    let l = Loop { core: Core.new(s.rules, key, start, start), asked: Map.new<u64, What>(), fresh_log: Map.new<str, u64>() }
     let drain_until: Option<u64> = .None
     let gave_back = false
     while true {
@@ -49,7 +52,10 @@ pub fn run_loop(mut calls: Calls, d: Desk, post: Post, s: Settings, gate: Gate, 
         gate.beat.store(now, .Relaxed)
         l.take_news(mut calls, post, d, now)
         let ended = calls.take_ended()
-        for e in move ended { l.on_ended(move e, d, now) }
+        for e in move ended {
+            let (number, how) = move e
+            if l.asked.remove(number) is .Some(what) { l.on_ended((move what, move how), d, now) }
+        }
         l.core.tick(now)
         l.obey(mut calls, d, s, now)
         l.flush(mut calls, d, s, now)
@@ -99,7 +105,7 @@ priv fn Loop.next_due(l: Loop, now: u64) -> u64 {
     due
 }
 
-priv fn Loop.take_news(mut l: Loop, mut calls: Calls, post: Post, d: Desk, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+priv fn Loop.take_news(mut l: Loop, mut calls: logres.Calls, post: Post, d: Desk, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
     let news: Vec<News> = []
     let _ = post.news.drain(mut news)
     for n in move news {
@@ -130,8 +136,14 @@ priv fn Loop.take_news(mut l: Loop, mut calls: Calls, post: Post, d: Desk, now: 
     }
 }
 
+priv fn Loop.start(mut l: Loop, mut calls: logres.Calls, d: Desk, move what: What, move r: http.ClientRequest, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    l.last_call = l.last_call + 1
+    l.asked.insert(l.last_call, move what)
+    if calls.start(l.last_call, move r, now) is .Some(host) { let _ = d.hosts.send(host) }
+}
+
 /// Asks every queue how much waits there, once a minute.
-priv fn Loop.ask_depths(mut l: Loop, mut calls: Calls, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+priv fn Loop.ask_depths(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
     if now < l.depth_at || l.core.stopping { return }
     l.depth_at = now + DEPTH_EVERY
     for i in 0..l.core.queues.len() {
@@ -156,7 +168,7 @@ priv fn Loop.poll_failed(mut l: Loop, queue: u64, poll: u64, why: str, now: u64)
 }
 
 /// Does what the core asked for. A call that cannot even start is answered at once, which can ask for more.
-priv fn Loop.obey(mut l: Loop, mut calls: Calls, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+priv fn Loop.obey(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
     while true {
         let steps = l.core.take_steps()
         if steps.is_empty() { return }
@@ -164,7 +176,7 @@ priv fn Loop.obey(mut l: Loop, mut calls: Calls, d: Desk, s: Settings, now: u64)
     }
 }
 
-priv fn Loop.do_step(mut l: Loop, mut calls: Calls, move step: Step, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+priv fn Loop.do_step(mut l: Loop, mut calls: logres.Calls, move step: Step, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
     match move step {
         .Poll { queue, poll } => {
             let config = l.core.queues[queue].config.clone()
@@ -181,7 +193,7 @@ priv fn Loop.do_step(mut l: Loop, mut calls: Calls, move step: Step, d: Desk, s:
         .Deliver { slot, stamp, target, token, secret, body } => {
             let made = try delivery(target, token, secret, body, std.sys.Clock.wall().ns)
             match move made {
-                .Ok(r) => { if calls.start(What.Deliver { slot, stamp }, move r, now) is .Some(host) { let _ = d.hosts.send(host) } }
+                .Ok(r) => l.start(mut calls, d, What.Deliver { slot, stamp }, move r, now)
                 .Err(_) => l.core.delivered(slot, stamp, Outcome { verdict: .ErrorConnection, delay_s: 30, why: "the token does not fit in a header" }, now)
             }
         }
@@ -199,17 +211,17 @@ priv fn Loop.do_step(mut l: Loop, mut calls: Calls, move step: Step, d: Desk, s:
     }
 }
 
-priv fn Loop.ask_sqs(mut l: Loop, mut calls: Calls, d: Desk, s: Settings, move what: What, config: QueueConfig, action: str, body: str, now: u64)
+priv fn Loop.ask_sqs(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, move what: What, config: QueueConfig, action: str, body: str, now: u64)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
     let made = try sqs_call(config, s.sqs_endpoint, action, body, l.keys, std.sys.Clock.wall().ns)
     match move made {
-        .Ok(r) => { if calls.start(move what, move r, now) is .Some(host) { let _ = d.hosts.send(host) } }
-        .Err(_) => l.on_ended((move what, Ended.NoAnswer { why: "the AWS keys do not fit in a header" }), d, now)
+        .Ok(r) => l.start(mut calls, d, move what, move r, now)
+        .Err(_) => l.on_ended((move what, logres.Ended.NoAnswer { why: "the AWS keys do not fit in a header" }), d, now)
     }
 }
 
 /// Sends what the queues are to be told, in batches.
-priv fn Loop.flush(mut l: Loop, mut calls: Calls, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+priv fn Loop.flush(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
     for i in 0..l.lanes.len() {
         if l.lanes[i].again_at > now || (l.lanes[i].acks.is_empty() && l.lanes[i].returns.is_empty()) { continue }
         let config = l.core.queues[i].config.clone()
@@ -247,7 +259,7 @@ priv fn first_of<T: std.Storable>(mut list: Vec<T>, n: u64) -> Vec<T> {
 }
 
 /// A call ended: tells the core what it means.
-priv fn Loop.on_ended(mut l: Loop, move e: (What, Ended), d: Desk, now: u64) needs { std.sys.Clock, std.Log } {
+priv fn Loop.on_ended(mut l: Loop, move e: (What, logres.Ended), d: Desk, now: u64) needs { std.sys.Clock, std.Log } {
     let (what, ended) = move e
     match move what {
         .Deliver { slot, stamp } => {
@@ -331,7 +343,7 @@ priv fn Loop.log_sqs(mut l: Loop, queue: u64, text: str, result: SqsAnswer, now:
     std.Log.warn(text, [.Str("queue", l.core.queues[queue].config.name), .Str("why", why)])
 }
 
-priv fn sqs_result(e: Ended) -> SqsAnswer {
+priv fn sqs_result(e: logres.Ended) -> SqsAnswer {
     match e {
         .Answer { status, body, .. } => read_sqs(status, body)
         .NoAnswer { why } => .Again { why: why.clone() }

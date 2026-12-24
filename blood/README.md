@@ -14,9 +14,10 @@ production. Calls to https targets and to AWS, and connections to the database, 
 
 | Package | What it is |
 |---|---|
-| `shared/` | Database connections, requests to AWS (signed by [blood-aws](https://github.com/adonm/blood-aws)), the leader lock in Redis, settings, metrics. |
+| `shared/` | Database connections, HTTP calls that one task makes without waiting, requests to AWS (signed by [blood-aws](https://github.com/adonm/blood-aws)), the leader lock in Redis, settings, metrics. |
 | `scheduler/` | Claims dispatch jobs and publishes them to the queue, in order. |
 | `router/` | Takes messages from the queues and calls their targets, in order. |
+| `outbox/` | Takes what applications wrote to `outbox_messages` and sends it to the platform, in order. |
 | `raft/` | A replicated log on three or more nodes, after `internal/msgstore/wal/raft`. |
 
 | File in `scheduler/` | What it is |
@@ -32,9 +33,17 @@ production. Calls to https targets and to AWS, and connections to the database, 
 |---|---|
 | `core.blood` | Everything it decides: pools, groups, retries, returns. Messages, answers and time go in, steps come out. No I/O. |
 | `limits.blood`, `message.blood` | The breaker and the rate of a pool; the message, and what an answer means. |
-| `loop.blood`, `calls.blood` | One task that owns the core and every HTTP call, and never waits for a single one. |
+| `loop.blood`, `calls.blood` | One task that owns the core and every HTTP call, and never waits for a single one. The calls themselves are in `shared/calls.blood`. |
 | `work.blood`, `sqs.blood` | The queue in PostgreSQL, on a few tasks, and in SQS. |
 | `side.blood`, `configuration.blood` | Names, keys, the configuration, reports to the platform. |
+
+| File in `outbox/` | What it is |
+|---|---|
+| `core.blood` | Everything it decides: what goes together in a request, holds, blocks, what is put back. No I/O. |
+| `payload.blood`, `answers.blood` | A row as the platform takes it; what an answer means. |
+| `loop.blood` | One task that owns the core and every request. |
+| `store.blood` | The table, on a few tasks. The SQL is the Go poller's. |
+| `election.blood` | One poller for each outbox, by a lock in its database; the wake-up when something is to be pushed. |
 
 | File in `raft/` | What it is |
 |---|---|
@@ -43,7 +52,8 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `node.blood`, `pages.blood`, `main.blood` | The node: its lock, its tasks, and what it answers. |
 | `wire.blood`, `settings.blood` | The JSON, token and `LOGRES_MSG_STORE=raft://...` of the Go version. |
 
-The scheduler and the router answer `/metrics`, under the names the Go programs use, and `/health` on `LOGRES_METRICS_PORT`.
+The scheduler, the router and the outbox poller answer `/metrics` and `/health` on `LOGRES_METRICS_PORT`; the first two
+under the names the Go programs use.
 
 ## Work on it
 
@@ -52,12 +62,16 @@ cd blood
 blood test && blood check && blood lint
 blood build logres.scheduler.main --release -o build/scheduler
 blood build logres.router.main --release -o build/router
+blood build logres.outbox.main --release -o build/outbox
 blood build logres.raft.main --release -o build/raft
 ```
 
 `scheduler/core_tests.blood` runs the ordering rules through 3,000 random interleavings of claims, lanes and failures.
 `router/core_tests.blood` runs 600 random queues, half of them like PostgreSQL's and half like SQS, through lost
 answers, failing targets and outages, in pretended time: every message must be dealt with, in the order of its group.
+
+`outbox/core_tests.blood` runs 800 random outboxes against a table and a platform that both fail, with lost answers and
+changes of the leader: no row may arrive before an earlier one of its group, and none may be left without a reason.
 
 `raft/core_tests.blood` runs clusters of three and five in pretended time while messages are lost, late and repeated, the
 network splits, and power fails in the middle of a write. No confirmed entry may be lost, and no two nodes may agree on
@@ -72,20 +86,25 @@ python3 blood/compare/raft/kill.py blood/build/raft /tmp/gonode blood/build/raft
 ```
 
 `compare/` runs the Go and the Blood scheduler on two copies of one database, and compares every message, the order in
-every group and every job row. `compare/router/` does so with the routers, against a target that fails now and then.
-Both drop and make databases (`cmp_*`) on the server they are given:
+every group and every job row. `compare/router/` does so with the routers, against a target that fails now and then, and
+`compare/outbox/` with the outbox pollers, against such a platform. They drop and make databases (`cmp_*`) on the server they are given:
 
 ```sh
 go run ./blood/compare -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/scheduler
 go build -o /tmp/logres-server ./cmd/logres-server
 go run ./blood/compare/router -url postgres://postgres:pw@127.0.0.1:5432/postgres -go /tmp/logres-server -blood blood/build/router
+go build -o /tmp/logres ./cmd/logres
+go run ./blood/compare/outbox -url postgres://postgres:pw@127.0.0.1:5432/postgres -go /tmp/logres -blood blood/build/outbox
 ```
 
 Add `-sqs http://127.0.0.1:9324` to the first to publish to an SQS stand-in, such as ElasticMQ, and compare what is on
 its queues.
 
-`docker build -f blood/Dockerfile --target router -t logres-router-blood blood` makes a Linux image; the other target
-is `scheduler`.
+With `-takeover` the last one lets a Go and a Blood poller work on one outbox: each leads once and is killed, and leads
+once and is frozen, and the other must finish in order.
+
+`docker build -f blood/Dockerfile --target router -t logres-router-blood blood` makes a Linux image; the other targets
+are `scheduler` and `outbox`.
 
 ## Different from the Go scheduler
 
@@ -101,6 +120,18 @@ is `scheduler`.
 - After a poll of a PostgreSQL queue whose answer was lost, its messages are made visible again at once.
 - Without `LOGRES_CONFIG_URL` it polls nothing. A new configuration is found by asking, not by a nudge.
 - `LOGRES_ROUTER_DB_WORKERS` (8) sets how many tasks, each with a connection, serve the PostgreSQL queues.
+
+## Different from the Go outbox poller
+
+It takes the settings `LOGRES_OUTBOX_*` of `logres outbox`, and the same lock, so either can stand by for the other.
+
+- What became of a request is written in one transaction, and tried again while the database is away.
+- When it stops, requests under way have three seconds to be answered.
+- `/health` is on `LOGRES_METRICS_PORT` and only says whether it is well; `LOGRES_OUTBOX_HEALTH_ADDR` is not read.
+- A statement may take 30 seconds, in Go 10. JSON may nest 256 deep, in Go 10,000.
+
+Not there: MySQL and MariaDB, `.env` files, `create-table` and `create-index` as commands, and pausing or unblocking a
+group from outside: set the row's `status` back to 0, or remove it, and start the poller again.
 
 ## The Raft log
 

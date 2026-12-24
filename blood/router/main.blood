@@ -86,7 +86,7 @@ priv fn terms(s: Settings, gate: Gate, page: Shared<Mutex<str>>) needs {
 priv fn one_term(s: Settings, gate: Gate, page: Shared<Mutex<str>>) needs {
     http.Client, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, std.Log
 } fails { logres.Failure } {
-    let calls = Calls.open() catch { _ => fail logres.Failure { why: "cannot watch the network" } }
+    let calls = logres.Calls.open(logres.MOST_BODY) catch { _ => fail logres.Failure { why: "cannot watch the network" } }
     defer calls.shutdown()
     let waker = calls.waker() catch { _ => fail logres.Failure { why: "cannot be woken" } }
     let post = Post { news: std.sync.Channel.unbounded<News>(), waker }

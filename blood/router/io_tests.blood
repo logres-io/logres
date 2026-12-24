@@ -29,10 +29,10 @@ test "the configuration is read under its new and its old names" {
 }
 
 test "credentials go to their platform only" {
-    let own = origin_of("https://platform.test/")
-    assert origin_of("HTTPS://Platform.test/api/config?x") == own
-    for other in ["https://platform.test.evil.test/", "http://platform.test/", "https://platform.test:8443/", "https://platform.test@evil.test/", "platform.test"] { assert origin_of(other) != own }
-    assert host_of("http://a.test:8080/x?y") == "a.test" && host_of("http://a.test?y") == "a.test" && host_of("x") == ""
+    let own = logres.origin_of("https://platform.test/")
+    assert logres.origin_of("HTTPS://Platform.test/api/config?x") == own
+    for other in ["https://platform.test.evil.test/", "http://platform.test/", "https://platform.test:8443/", "https://platform.test@evil.test/", "platform.test"] { assert logres.origin_of(other) != own }
+    assert logres.host_of("http://a.test:8080/x?y") == "a.test" && logres.host_of("http://a.test?y") == "a.test" && logres.host_of("x") == ""
 }
 
 test "only SQS addresses are taken for SQS" {

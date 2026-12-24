@@ -1,6 +1,7 @@
 # The Blood programs for Linux. Build them from the repository's root:
 #   docker build -f blood/Dockerfile --target router -t logres-router-blood blood
 #   docker build -f blood/Dockerfile --target scheduler -t logres-scheduler-blood blood
+#   docker build -f blood/Dockerfile --target outbox -t logres-outbox-blood blood
 FROM debian:trixie-slim AS build
 ARG TARGETARCH
 ARG BLOOD=0.0.22
@@ -20,6 +21,7 @@ COPY . .
 RUN blood pkg fetch && blood check
 RUN blood build logres.scheduler.main --release -o /scheduler
 RUN blood build logres.router.main --release -o /router
+RUN blood build logres.outbox.main --release -o /outbox
 
 FROM debian:trixie-slim AS base
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates >/dev/null && rm -rf /var/lib/apt/lists/*
@@ -29,6 +31,10 @@ EXPOSE 9090
 FROM base AS router
 COPY --from=build /router /usr/local/bin/logres-router-blood
 ENTRYPOINT ["/usr/local/bin/logres-router-blood"]
+
+FROM base AS outbox
+COPY --from=build /outbox /usr/local/bin/logres-outbox-blood
+ENTRYPOINT ["/usr/local/bin/logres-outbox-blood"]
 
 FROM base AS scheduler
 COPY --from=build /scheduler /usr/local/bin/logres-scheduler-blood

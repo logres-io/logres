@@ -1,0 +1,83 @@
+/// Settings from the environment, under the names the Go poller uses.
+namespace logres.outbox
+
+pub struct Settings {
+    pub rules: Rules,
+    pub platform: str,
+    /// Used when there is no client id and secret.
+    pub token: str = "",
+    pub client_id: str = "",
+    pub client_secret: str = "",
+    pub token_url: str = "",
+    pub scope: str = "",
+    pub create_table: bool = true,
+    /// Elect one poller among several.
+    pub elect: bool = true,
+    pub lease_ms: u64 = 5000,
+    pub stall_ms: u64 = 60_000,
+    pub metrics_port: u64 = 9090,
+}
+
+/// A request has this long, and what a poller that is gone had claimed is free a little after that.
+pub const REQUEST_MS: u64 = 30_000
+priv const TAKEOVER_NS: u64 = 35_000_000_000
+/// Database tasks: claims, results, releases.
+pub const WORKERS: u64 = 4
+
+priv fn is_on(name: str, default: bool) -> bool needs { std.sys.Env } fails { logres.NotStarted } {
+    match (logres.setting(name) ?? "$default").trim().ascii_lower_str() {
+        "true" => true
+        "t" => true
+        "1" => true
+        "false" => false
+        "f" => false
+        "0" => false
+        _ => fail logres.NotStarted { why: "$name is neither true nor false" }
+    }
+}
+
+pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStarted } {
+    let platform = logres.without_slash(logres.setting("FC_OUTBOX_PLATFORM_URL") ?? "http://localhost:8080")
+    if logres.host_of(platform).is_empty() { fail logres.NotStarted { why: "LOGRES_OUTBOX_PLATFORM_URL is not a URL" } }
+    let elect = is_on("FC_OUTBOX_LEADER", true)?
+    let rules = Rules {
+        batch: logres.positive("FC_OUTBOX_BATCH_SIZE", 100)?,
+        most_in_flight: logres.positive("FC_OUTBOX_MAX_IN_FLIGHT", 1000)?,
+        most_bytes: logres.positive("FC_OUTBOX_MAX_REQUEST_BYTES", 8_388_608)?,
+        poll_ns: logres.positive("FC_OUTBOX_POLL_INTERVAL_MS", 1000)? * 1_000_000,
+        takeover_ns: if elect { TAKEOVER_NS } else { 0 },
+    }
+    let s = Settings {
+        rules, elect,
+        token: logres.setting("FC_OUTBOX_PLATFORM_AUTH_TOKEN") ?? "",
+        client_id: logres.first_setting(["FC_OUTBOX_CLIENT_ID", "FLOWCATALYST_CLIENT_ID"]) ?? "",
+        client_secret: logres.first_setting(["FC_OUTBOX_CLIENT_SECRET", "FLOWCATALYST_CLIENT_SECRET"]) ?? "",
+        token_url: logres.setting("FC_OUTBOX_TOKEN_URL") ?? "$platform/oauth/token",
+        scope: logres.setting("FC_OUTBOX_SCOPE") ?? "",
+        create_table: is_on("FC_OUTBOX_INIT_SCHEMA", true)?,
+        lease_ms: logres.positive("FC_OUTBOX_LEADER_LEASE_MS", 5000)?,
+        stall_ms: logres.positive("FC_OUTBOX_STALL_TIMEOUT_MS", 60_000)?,
+        metrics_port: logres.positive("FC_METRICS_PORT", 9090)?,
+        platform,
+    }
+    if s.lease_ms < 100 { fail logres.NotStarted { why: "LOGRES_OUTBOX_LEADER_LEASE_MS must be at least 100" } }
+    if s.stall_ms < 2 * s.lease_ms { fail logres.NotStarted { why: "LOGRES_OUTBOX_STALL_TIMEOUT_MS must be at least twice the lease" } }
+    if s.metrics_port > 65535 { fail logres.NotStarted { why: "LOGRES_METRICS_PORT is not a port" } }
+    s
+}
+
+pub fn Settings.has_client(s: Settings) -> bool { !s.client_id.is_empty() && !s.client_secret.is_empty() }
+
+/// The application's database, not the platform's.
+pub fn read_source() -> pg.Config needs { std.sys.Env } fails { logres.NotStarted } {
+    let url = logres.setting("FC_OUTBOX_SOURCE_DB_URL") ?? fail logres.NotStarted { why: "LOGRES_OUTBOX_SOURCE_DB_URL is not set" }
+    let kind = (logres.setting("FC_OUTBOX_DB_TYPE") ?? "").trim().ascii_lower_str()
+    let postgres = url.starts_with("postgres://") || url.starts_with("postgresql://")
+    if !postgres || !(kind == "" || kind == "postgres") {
+        fail logres.NotStarted { why: "LOGRES_OUTBOX_SOURCE_DB_URL is not a PostgreSQL URL: this poller reads PostgreSQL only" }
+    }
+    // The error could repeat the URL, which has the password in it.
+    let config = pg.Config.from_url(url) catch { _ => fail logres.NotStarted { why: "LOGRES_OUTBOX_SOURCE_DB_URL is not a PostgreSQL URL" } }
+    config.application_name = "logres-outbox-blood"
+    config
+}

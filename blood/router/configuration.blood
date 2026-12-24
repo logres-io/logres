@@ -33,13 +33,13 @@ pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStart
         },
         config_urls: urls,
         config_every_s: every,
-        platform_url: without_slash((logres.first_setting(["FC_ROUTER_PLATFORM_URL", "FC_API_BASE_URL", "FLOWCATALYST_URL"]) ?? "").trim()),
+        platform_url: logres.without_slash((logres.first_setting(["FC_ROUTER_PLATFORM_URL", "FC_API_BASE_URL", "FLOWCATALYST_URL"]) ?? "").trim()),
         client_id: (logres.setting("FC_ROUTER_CLIENT_ID") ?? "").trim().clone(),
         client_secret: (logres.setting("FC_ROUTER_CLIENT_SECRET") ?? "").trim().clone(),
         drain_s: logres.positive("FC_DRAIN_TIMEOUT_SECONDS", 60)?,
         metrics_port: logres.positive("FC_METRICS_PORT", 9090)?,
         database_workers: logres.positive("FC_ROUTER_DB_WORKERS", 8)?,
-        sqs_endpoint: without_slash(logres.first_setting(["AWS_ENDPOINT_URL_SQS", "AWS_ENDPOINT_URL"]) ?? ""),
+        sqs_endpoint: logres.without_slash(logres.first_setting(["AWS_ENDPOINT_URL_SQS", "AWS_ENDPOINT_URL"]) ?? ""),
         aws: (try logres.read_aws_source()).ok(),
     }
     if s.metrics_port > 65535 { fail logres.NotStarted { why: "LOGRES_METRICS_PORT is not a port" } }
@@ -47,23 +47,6 @@ pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStart
     if s.client_id.is_empty() != s.client_secret.is_empty() { fail logres.NotStarted { why: "LOGRES_ROUTER_CLIENT_ID and LOGRES_ROUTER_CLIENT_SECRET must be set together" } }
     if !s.client_id.is_empty() && s.platform_url.is_empty() { fail logres.NotStarted { why: "LOGRES_ROUTER_CLIENT_ID needs LOGRES_ROUTER_PLATFORM_URL: the credentials are for one platform only" } }
     s
-}
-
-priv fn without_slash(url: str) -> str {
-    let end = url.len()
-    while end > 0 && url[end - 1..end] == "/" { end = end - 1 }
-    url[0..end].clone()
-}
-
-/// Scheme and host of a URL in small letters, or "". Credentials go nowhere else than to their platform's.
-pub fn origin_of(url: str) -> str {
-    let .Ok(p) = (try url.trim().split_once("://")) else { return "" }
-    let end = p.after.len()
-    for mark in ["/", "?", "#"] { if (try p.after.split_once(mark)) is .Ok(q) { end = std.num.min(end, q.before.len()) } }
-    let host = p.after[0..end]
-    // Whoever writes a user name into the URL means another host than it seems.
-    if host.is_empty() || host.contains("@") { return "" }
-    "${p.before}://$host".ascii_lower_str()
 }
 
 pub struct Document { pub pools: Vec<PoolConfig> = [], pub queues: Vec<QueueConfig> = [], pub ignored: Vec<str> = [] }
@@ -74,7 +57,7 @@ pub fn queue_kind(uri: str) -> Option<QueueKind> {
     let scheme = p.before.ascii_lower_str()
     if scheme == "postgres" || scheme == "postgresql" { return .Some(.Postgres) }
     if scheme != "https" && scheme != "http" { return .None }
-    let host = origin_of(uri)
+    let host = logres.origin_of(uri)
     let sqs = host.starts_with("$scheme://sqs.") || host.starts_with("$scheme://sqs-fips.")
     if sqs && host.contains(".amazonaws.") { .Some(.Sqs) } else { .None }
 }
