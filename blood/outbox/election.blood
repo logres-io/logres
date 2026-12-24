@@ -1,0 +1,193 @@
+/// One poller for each outbox, by a lock in the database that has the outbox. It is the Go poller's lock, so the two
+/// can stand by for each other.
+///
+/// The leader holds an advisory lock in a transaction that it keeps open, and asks in that transaction, five times in
+/// a lease, whether it is still the same one. It leads until one lease after the last good question was asked. The
+/// server ends a transaction that is silent for two leases, and whoever takes the lock waits 1.2 leases first: by then
+/// the last leader has stopped by its own clock, whatever happened to it.
+namespace logres.outbox
+
+priv const LOCK_CLASS: i64 = 1717784386
+
+/// What this process knows of its role, for the tasks that ask.
+pub struct Lead {
+    /// On the monotonic clock. 0: not the leader.
+    pub until: Atomic<u64>,
+    /// Goes up whenever the lead is taken.
+    pub term: Atomic<u64>,
+    /// When the database last answered the election.
+    pub contact: Atomic<u64>,
+    /// The loop's last turn.
+    pub beat: Atomic<u64>,
+    pub stopping: Atomic<bool>,
+    /// The program cannot go on.
+    pub broken: Atomic<bool>,
+    /// One when the loop has ended.
+    pub ended: std.sync.Semaphore,
+}
+
+pub fn Lead.new(now: u64) -> Lead {
+    Lead {
+        until: Atomic.new<u64>(0), term: Atomic.new<u64>(0), contact: Atomic.new<u64>(now), beat: Atomic.new<u64>(now),
+        stopping: Atomic.new<bool>(false), broken: Atomic.new<bool>(false), ended: std.sync.Semaphore.new(0),
+    }
+}
+pub fn Lead.is_held(l: Lead) -> bool needs { std.sys.Clock } { std.sys.Clock.now() < l.until.load(.SeqCst) }
+
+/// The second number of the lock: a hash of the table's name, as 32 bits with a sign.
+pub fn lock_number(schema: str, table: str) -> i64 {
+    let h = std.hash.fnv1a32("$schema.$table").to_i64()
+    if h >= 2_147_483_648 { h - 4_294_967_296 } else { h }
+}
+
+priv struct Lost { why: str, fatal: bool = false }
+priv fn lost(e: pg.Error) -> Lost { Lost { why: logres.describe(e) } }
+
+/// Leads, or stands by, until the loop has ended; then gives the lock away.
+pub fn election_loop(l: Lead, config: pg.Config, number: i64, s: Settings)
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.Log } {
+    if !s.elect {
+        std.Log.warn("there is no election: run exactly one poller for this outbox", [])
+        l.term.store(1, .SeqCst)
+        l.until.store(std.u64.MAX, .SeqCst)
+        l.ended.acquire(1)
+        return
+    }
+    let pause = std.num.min(s.lease_ms / 5, 1000)
+    let last = ""
+    while true {
+        let round = try hold(l, config, number, s)
+        l.until.store(0, .SeqCst)
+        match round {
+            .Ok(_) => return
+            .Err(e) => {
+                if e.fatal {
+                    std.Log.error("the election cannot go on", [.Str("why", e.why)])
+                    l.broken.store(true, .SeqCst)
+                    return
+                }
+                if e.why != last { std.Log.warn("the election's connection is lost; it is tried again", [.Str("why", e.why)]) }
+                last = e.why.clone()
+            }
+        }
+        if l.ended.acquire_timeout(1, std.time.millis(pause.to_i64())) { return }
+        pause = std.num.min(pause * 2, 5000)
+    }
+}
+
+/// The election on one connection. Returns when the loop has ended.
+priv fn hold(l: Lead, config: pg.Config, number: i64, s: Settings)
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.Log } fails { Lost } {
+    let own = config.clone()
+    own.connect_timeout_ms = std.num.max(s.lease_ms, 5000)
+    let conn = logres.open(own) catch { e => fail lost(e) }
+    defer pg.Conn.close(move conn)
+    let ns = s.lease_ms * 1_000_000
+    let every = std.time.millis((s.lease_ms / 5).to_i64())
+    let standing_by = false
+    while true {
+        let asked = std.sys.Clock.now()
+        let mine = take_lock(mut conn, number, s.lease_ms)?
+        l.contact.store(std.sys.Clock.now(), .SeqCst)
+        if mine is .Some(name) {
+            std.Log.info("this poller has the lock; it sends once the last leader has surely stopped", [])
+            let from = std.sys.Clock.now() + ns / 5 * 6
+            let deadline = asked + ns
+            let leads = false
+            while true {
+                if l.ended.acquire_timeout(1, every) {
+                    l.until.store(0, .SeqCst)
+                    let _ = try conn.simple_query("ROLLBACK")
+                    std.Log.info("the lock is given away", [])
+                    return
+                }
+                let at = std.sys.Clock.now()
+                if leads && at > l.beat.load(.SeqCst) + s.stall_ms * 1_000_000 { fail Lost { why: "the loop has stood still", fatal: true } }
+                let same = who_holds(mut conn) catch { e => fail lost(e) }
+                if same != name { fail Lost { why: "the lock's transaction is not on one connection: is there a pooler in between?", fatal: true } }
+                deadline = at + ns
+                let now = std.sys.Clock.now()
+                l.contact.store(now, .SeqCst)
+                if !leads && now >= from {
+                    leads = true
+                    l.beat.store(now, .SeqCst)
+                    let _ = l.term.fetch_add(1, .SeqCst)
+                    std.Log.info("this poller leads", [])
+                }
+                if leads { l.until.store(deadline, .SeqCst) }
+            }
+        }
+        if !standing_by { std.Log.info("another poller leads; this one stands by", []) }
+        standing_by = true
+        if l.ended.acquire_timeout(1, every) { return }
+    }
+}
+
+/// Which connection, and which transaction on it.
+priv const WHO: str = "pg_backend_pid()::text || ' ' || now()::text"
+
+priv fn who_holds(mut conn: pg.Conn) -> str needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let rows = logres.run_on(mut conn, logres.Statement.new("SELECT $WHO"))?.0
+    if rows.len() != 1 { fail pg.Error.Codec("no answer") }
+    rows[0].text(0)?
+}
+
+/// Opens a transaction with the lock in it, or none.
+priv fn take_lock(mut conn: pg.Conn, number: i64, lease_ms: u64) -> Option<str> needs { std.sys.Net, std.sys.Poll } fails { Lost } {
+    let begun = try conn.simple_query("BEGIN")
+    if begun is .Err(e) {
+        let why = logres.describe(e)
+        let small = why.ascii_lower_str()
+        // A lock cannot be held there at all.
+        let fatal = small.contains("statement pooling") || small.contains("transaction blocks not allowed")
+        fail Lost { why, fatal }
+    }
+    let s = logres.Statement.new("SELECT pg_try_advisory_xact_lock($LOCK_CLASS::int, $1::int), $WHO").bind_i64(number)
+    let rows = (logres.run_on(mut conn, s) catch { e => fail lost(e) }).0
+    if rows.len() != 1 { fail Lost { why: "no answer" } }
+    if !(rows[0].flag(0) catch { e => fail lost(e) }) {
+        let _ = conn.simple_query("ROLLBACK") catch { e => fail lost(e) }
+        return .None
+    }
+    let limits = "SELECT set_config('idle_in_transaction_session_timeout', '${lease_ms * 2}', true), set_config('statement_timeout', '$lease_ms', true)"
+    let version = conn.server_param("server_version") ?? ""
+    let major = std.num.parse_i64(if (try version.split_once(".")) is .Ok(p) { p.before.clone() } else { version }) ?? 0
+    // Newer servers can end a long transaction, and this one is meant to be long.
+    if major >= 17 { limits.push(", set_config('transaction_timeout', '0', true)") }
+    let _ = conn.simple_query(limits) catch { e => fail lost(e) }
+    .Some(rows[0].text(1) catch { e => fail lost(e) })
+}
+
+/// Tells the loop when the application says that it wrote a message to be pushed.
+pub fn listen_loop(l: Lead, config: pg.Config, post: Post, quit: Atomic<bool>)
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.Log } {
+    let pause: i64 = 1
+    while !quit.load(.SeqCst) {
+        if !l.is_held() {
+            std.sys.Clock.sleep(std.time.millis(100))
+            continue
+        }
+        let began = std.sys.Clock.now()
+        let done = try listen(l, config, post, quit)
+        let .Err(e) = done else { continue }
+        if std.sys.Clock.now() > began + 60_000_000_000 { pause = 1 }
+        std.Log.warn("the notifications are lost; until they are back, new rows are found by looking", [.Str("why", logres.describe(e))])
+        for _ in 0..pause * 10 { if !quit.load(.SeqCst) { std.sys.Clock.sleep(std.time.millis(100)) } }
+        pause = std.num.min(pause * 2, 30)
+    }
+}
+
+priv fn listen(l: Lead, config: pg.Config, post: Post, quit: Atomic<bool>)
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } fails { pg.Error } {
+    let conn = logres.open(config)?
+    defer pg.Conn.close(move conn)
+    conn.listen("fc_outbox_push")?
+    // What was written before.
+    post.tell(News.Wake)
+    while !quit.load(.SeqCst) && l.is_held() {
+        let any = false
+        while conn.poll_notification()? is .Some(_) { any = true }
+        if any { post.tell(News.Wake) }
+        std.sys.Clock.sleep(std.time.millis(100))
+    }
+}

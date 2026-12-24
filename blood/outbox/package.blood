@@ -1,0 +1,16 @@
+/// The outbox poller: takes what applications wrote to their outbox_messages and sends it to the platform, in order.
+Package {
+    name: "logres.outbox"
+    version: "0.1.0"
+    entry: "logres.outbox.main"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio, .Tty]
+    // TCP keepalive on the database connections.
+    ffi: .Some { value: Ffi { symbols: ["setsockopt"] } }
+    deps: [
+        Dep { name: "logres.shared", source: .Path { path: "../shared" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "pg", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+        Dep { name: "log", source: .Blood, caps: [.Clock, .Env, .Fs, .Stdio] }
+    ]
+}

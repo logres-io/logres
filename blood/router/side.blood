@@ -186,7 +186,7 @@ priv struct Unread { why: str, again: bool }
 priv fn read_one(mut x: Source, mut token: Token, s: Settings) needs { http.Client, std.sys.Clock } fails { Unread } {
     let r = http.ClientRequest.get(x.url).with_timeout(limits(10_000)).with_max_response_bytes(33_554_432)
     if !x.etag.is_empty() && x.last is .Some(_) { r = r.with_header("If-None-Match", x.etag) catch { _ => fail Unread { why: "a bad ETag", again: false } } }
-    let own = !s.client_id.is_empty() && origin_of(x.url) == origin_of(s.platform_url)
+    let own = !s.client_id.is_empty() && logres.origin_of(x.url) == logres.origin_of(s.platform_url)
     if own {
         let now = std.sys.Clock.wall().ns
         if token.text.is_empty() || now >= token.until { token = fetch_token(s, now) catch { e => fail Unread { why: e.why, again: true } } }

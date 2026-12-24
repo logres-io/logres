@@ -1,0 +1,420 @@
+/// The table outbox_messages in the application's database. The statements are the Go poller's.
+namespace logres.outbox
+
+/// What the loop asks of the database tasks.
+pub enum Job {
+    Prepare { term: u64 },
+    Claim { term: u64, most: u64, skip: Skip },
+    Record { batch: u64, what: Record },
+    Release { ids: Vec<str> },
+    RecoverStuck,
+    RecoverEarlier { term: u64, before: i64 },
+}
+
+/// What the other tasks tell the loop.
+pub enum News {
+    /// `at` is the database's time.
+    Prepared { term: u64, blocked: Vec<Blocked>, at: i64 },
+    PrepareFailed { term: u64 },
+    Claimed { term: u64, items: Vec<Item> },
+    ClaimFailed,
+    Recorded { batch: u64, ok: bool },
+    EarlierFailed { term: u64 },
+    /// None found: the name is unknown, or could not be asked for.
+    Addresses { host: str, found: Vec<str> },
+    Token { text: str, lasts_s: u64 },
+    NoToken { why: str },
+    /// The application wrote something that should not wait for the next look.
+    Wake,
+}
+
+/// Where the loop gets its news. It sleeps in the reactor, so it is woken for each.
+pub struct Post { pub news: std.sync.Channel<News>, pub waker: std.sys.Waker }
+
+pub fn Post.release(move p: Post) {
+    let Post { news, waker } = move p
+    news.release()
+    waker.release()
+}
+
+pub fn Post.tell(p: Post, move n: News) {
+    // Refused only when the loop has ended, and then nobody asks any more.
+    let _ = p.news.send(move n)
+    p.waker.wake()
+}
+
+priv const CREATE: str = "
+CREATE TABLE IF NOT EXISTS outbox_messages (
+    id            VARCHAR(26) PRIMARY KEY,
+    type          VARCHAR(20) NOT NULL,
+    message_group VARCHAR(255),
+    payload       TEXT NOT NULL,
+    status        SMALLINT NOT NULL DEFAULT 0,
+    retry_count   SMALLINT NOT NULL DEFAULT 0,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    error_message TEXT,
+    client_id     VARCHAR(26),
+    payload_size  INTEGER,
+    headers       JSONB
+);
+CREATE INDEX IF NOT EXISTS idx_outbox_messages_pending
+    ON outbox_messages (status, message_group, created_at) WHERE status = 0;
+CREATE INDEX IF NOT EXISTS idx_outbox_messages_stuck
+    ON outbox_messages (status, created_at) WHERE status = 9;
+CREATE INDEX IF NOT EXISTS idx_outbox_client_pending
+    ON outbox_messages (client_id, status, created_at);"
+priv const CREATE_AGE_INDEX: str = "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_outbox_messages_pending_age
+    ON outbox_messages (created_at, id) WHERE status = 0"
+
+priv const TABLE: str = "SELECT to_regclass('outbox_messages') IS NOT NULL"
+priv const COLUMNS: str = "SELECT attname::text FROM pg_attribute
+ WHERE attrelid = to_regclass('outbox_messages') AND attnum > 0 AND NOT attisdropped"
+priv const NAME: str = "
+SELECT current_database(), n.nspname, c.relname
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE c.oid = to_regclass('outbox_messages')"
+
+/// $1 rows at most, and groups, kinds of rows without a group, and rows to pass over. Nothing is taken of a group
+/// that has a row in progress.
+priv const CLAIM: str = "
+WITH claimed AS (
+  SELECT id FROM outbox_messages
+   WHERE status = 0
+     AND (COALESCE(message_group, '') = '' OR message_group NOT IN (SELECT unnest($2::text[])))
+     AND (COALESCE(message_group, '') = '' OR message_group NOT IN (
+           SELECT message_group FROM outbox_messages
+            WHERE status = 9 AND message_group IS NOT NULL AND message_group <> ''))
+     AND (COALESCE(message_group, '') <> '' OR type NOT IN (SELECT unnest($3::text[])))
+     AND id NOT IN (SELECT unnest($4::text[]))
+   ORDER BY @ORDER
+   LIMIT $1::bigint
+   FOR UPDATE SKIP LOCKED
+)
+UPDATE outbox_messages m
+   SET status = 9, updated_at = NOW()
+  FROM claimed
+ WHERE m.id = claimed.id
+ RETURNING m.id, m.type, m.message_group, m.payload, m.retry_count, m.created_at"
+
+/// Two claims at once can split a group, because a row that is locked and not yet marked is passed over. This puts
+/// back what would go out ahead of an earlier row.
+priv const OUT_OF_ORDER: str = "
+UPDATE outbox_messages m
+   SET status = 0
+ WHERE m.id = ANY($1::text[])
+   AND COALESCE(m.message_group, '') <> ''
+   AND (EXISTS (SELECT 1 FROM outbox_messages e
+                 WHERE e.status = 0 AND e.message_group = m.message_group
+                   AND (e.created_at, e.id) < (m.created_at, m.id) AND e.id <> ALL($1::text[]))
+     OR EXISTS (SELECT 1 FROM outbox_messages e
+                 WHERE e.status = 9 AND e.message_group = m.message_group
+                   AND (e.created_at, e.id) < (m.created_at, m.id) AND e.id <> ALL($1::text[])))
+ RETURNING m.id"
+
+priv const DONE: str = "DELETE FROM outbox_messages WHERE id = ANY($1::text[])"
+/// The count stops where its column does.
+priv const FAILED: str = "UPDATE outbox_messages
+   SET status = $1::bigint, error_message = $2, retry_count = LEAST(retry_count + 1, 32767), updated_at = NOW()
+ WHERE id = ANY($3::text[])"
+priv const RELEASE: str = "UPDATE outbox_messages SET status = 0, updated_at = NOW() WHERE id = ANY($1::text[]) AND status = 9"
+priv const RECOVER_STUCK: str = "UPDATE outbox_messages SET status = 0, updated_at = NOW()
+ WHERE status = 9 AND updated_at < NOW() - INTERVAL '5 minutes'"
+priv const RECOVER_EARLIER: str = "UPDATE outbox_messages SET status = 0, updated_at = NOW() WHERE status = 9 AND updated_at < $1::timestamptz"
+
+/// Older pollers left rows that are worth repeating in their failed state.
+priv const REQUEUE: str = "UPDATE outbox_messages SET status = 0, updated_at = NOW() WHERE status = ANY('{3,4,6}')"
+/// And did not block a group behind a refused row, so those from before must not block it now.
+priv const MARK_OLD: str = "
+UPDATE outbox_messages
+   SET error_message = '[skipped before upgrade] ' || COALESCE(error_message, ''), updated_at = NOW()
+ WHERE status = ANY('{2,5}')
+   AND (error_message IS NULL OR NOT (starts_with(error_message, '[skipped before upgrade] ')
+        OR starts_with(error_message, '[blocking] ') OR starts_with(error_message, '[skipped by operator] ')))"
+priv const BLOCKING: str = "
+SELECT DISTINCT ON (message_group) message_group, id, error_message
+  FROM outbox_messages
+ WHERE status = ANY('{2,5}') AND COALESCE(message_group, '') <> ''
+   AND starts_with(error_message, '[blocking] ')
+ ORDER BY message_group, created_at, id"
+
+/// The indexes that give the oldest rows first without a sort, whatever their name.
+priv const AGE_INDEXES: str = "
+WITH t AS (SELECT to_regclass('outbox_messages') AS rel),
+cols AS (
+  SELECT max(a.attnum) FILTER (WHERE a.attname = 'status')     AS st,
+         max(a.attnum) FILTER (WHERE a.attname = 'created_at') AS ca,
+         max(a.attnum) FILTER (WHERE a.attname = 'id')         AS id,
+         max(a.attcollation) FILTER (WHERE a.attname = 'id')   AS id_coll
+    FROM t JOIN pg_attribute a ON a.attrelid = t.rel AND a.attnum > 0 AND NOT a.attisdropped
+)
+SELECT c.relname::text, (i.indisvalid AND i.indisready AND i.indislive) AS usable
+  FROM t
+  JOIN pg_index i ON i.indrelid = t.rel
+  JOIN pg_class c ON c.oid = i.indexrelid
+  JOIN pg_am am ON am.oid = c.relam AND am.amname = 'btree'
+  CROSS JOIN cols
+ WHERE i.indexprs IS NULL
+   AND (   (i.indnkeyatts = 2 AND i.indpred IS NOT NULL
+            AND i.indkey[0] = cols.ca AND i.indkey[1] = cols.id AND i.indcollation[1] = cols.id_coll)
+        OR (i.indnkeyatts = 3
+            AND i.indkey[0] = cols.st AND i.indkey[1] = cols.ca AND i.indkey[2] = cols.id
+            AND i.indcollation[2] = cols.id_coll))
+   AND (i.indpred IS NULL
+        OR regexp_replace(pg_get_expr(i.indpred, i.indrelid), '[()]|::smallint', '', 'g') = 'status = 0')
+   AND NOT EXISTS (SELECT 1 FROM unnest(i.indoption::int2[]) o WHERE o <> 0)
+   AND NOT EXISTS (SELECT 1 FROM unnest(i.indclass::oid[]) oc JOIN pg_opclass op ON op.oid = oc
+                    WHERE NOT op.opcdefault)
+ ORDER BY c.relname"
+
+// ---- before the start
+
+pub fn create_table() needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let there = table_is_there()?
+    let borrowed = logres.Connections.take()?
+    let conn = logres.Borrowed.into_conn(move borrowed)
+    let made = try conn.simple_query(CREATE)
+    // On a table that was there it could take long: that is for its owner to decide.
+    if made is .Ok(_) && !there { made = try conn.simple_query(CREATE_AGE_INDEX) }
+    logres.Connections.give(move conn)
+    let _ = made?
+}
+
+pub fn table_is_there() -> bool needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let rows = logres.rows_of(logres.Statement.new(TABLE))?
+    rows.len() == 1 && rows[0].flag(0)?
+}
+
+/// The columns that the table lacks. Its migration may still be at work.
+pub fn missing_columns() -> Vec<str> needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let there: Vec<str> = [r.text_or_empty(0) for r in logres.rows_of(logres.Statement.new(COLUMNS))?]
+    let all = ["id", "type", "message_group", "payload", "status", "retry_count", "error_message", "created_at", "updated_at"]
+    let out: Vec<str> = []
+    for c in all { if !there.contains(c) { out.push(c.clone()) } }
+    out
+}
+
+/// The database, the schema and the table that the statements reach.
+pub fn table_name() -> (str, str, str) needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let rows = logres.rows_of(logres.Statement.new(NAME))?
+    if rows.len() != 1 { fail pg.Error.Config("outbox_messages does not exist") }
+    (rows[0].text(0)?, rows[0].text(1)?, rows[0].text(2)?)
+}
+
+// ---- the tasks
+
+/// How the next claim orders the rows, and until when that is known.
+pub struct ClaimOrder { priv oldest_first: Atomic<bool>, priv look_at: Atomic<u64>, priv said: Atomic<u64> }
+pub fn ClaimOrder.new() -> ClaimOrder { ClaimOrder { oldest_first: Atomic.new<bool>(false), look_at: Atomic.new<u64>(0), said: Atomic.new<u64>(0) } }
+pub fn ClaimOrder.is_oldest_first(o: ClaimOrder) -> bool { o.oldest_first.load(.Relaxed) }
+
+priv const LOOK_EVERY: u64 = 300_000_000_000
+priv const LOOK_AGAIN: u64 = 30_000_000_000
+
+/// Without an index for it the oldest rows would have to be sorted out of all, on every claim.
+priv fn ClaimOrder.look(o: ClaimOrder) needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    let now = std.sys.Clock.now()
+    if now < o.look_at.load(.Relaxed) { return }
+    let read = try logres.rows_of(logres.Statement.new(AGE_INDEXES))
+    let .Ok(rows) = read else {
+        o.look_at.store(now + LOOK_AGAIN, .Relaxed)
+        return
+    }
+    let usable = false
+    for r in rows { if r.flag(1) ?? false { usable = true } }
+    o.look_at.store(now + LOOK_EVERY, .Relaxed)
+    o.oldest_first.store(usable, .Relaxed)
+    let word: u64 = if usable { 1 } else { 2 }
+    if o.said.swap(word, .Relaxed) == word { return }
+    if usable {
+        std.Log.info("the oldest rows are claimed first", [])
+    } else {
+        std.Log.warn("outbox_messages has no index for claiming the oldest rows first, so groups are served by their name", [.Str("fix", "logres outbox create-index")])
+    }
+}
+
+/// Does jobs until the channel is closed and empty.
+pub fn database_worker(jobs: std.sync.Channel<Job>, post: Post, order: ClaimOrder)
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    while (try jobs.recv()).ok() is .Some(job) {
+        match move job {
+            .Prepare { term } => {
+                let done = try prepare()
+                match move done {
+                    .Ok(found) => post.tell(News.Prepared { term, blocked: found.0, at: found.1 })
+                    .Err(e) => {
+                        std.Log.warn("the outbox could not be prepared; it is tried again", [.Str("why", logres.describe(e))])
+                        post.tell(News.PrepareFailed { term })
+                    }
+                }
+            }
+            .Claim { term, most, skip } => {
+                order.look()
+                let done = try claim(most, skip, order.is_oldest_first())
+                match move done {
+                    .Ok(items) => post.tell(News.Claimed { term, items: move items })
+                    .Err(e) => {
+                        std.Log.warn("a claim failed", [.Str("why", logres.describe(e))])
+                        post.tell(News.ClaimFailed)
+                    }
+                }
+            }
+            .Record { batch, what } => {
+                let done = try change(statements_of(what))
+                if done is .Err(e) {
+                    std.Log.error("what became of a batch could not be written; its rows stay claimed until they count as stuck", [.Uint("delivered", what.done.len()), .Str("why", logres.describe(e))])
+                }
+                post.tell(News.Recorded { batch, ok: done is .Ok(_) })
+            }
+            .Release { ids } => {
+                let done = try change([logres.Statement.new(RELEASE).bind_texts(ids)])
+                if done is .Err(e) { std.Log.warn("rows could not be put back; they stay claimed until they count as stuck", [.Uint("rows", ids.len()), .Str("why", logres.describe(e))]) }
+            }
+            .RecoverStuck => {
+                let done = try change([logres.Statement.new(RECOVER_STUCK)])
+                match done {
+                    .Ok(n) => { if n > 0 { std.Log.warn("rows that were claimed long ago are free again", [.Uint("rows", n)]) } }
+                    .Err(e) => std.Log.warn("the search for stuck rows failed", [.Str("why", logres.describe(e))])
+                }
+            }
+            .RecoverEarlier { term, before } => {
+                let done = try change([logres.Statement.new(RECOVER_EARLIER).bind_time(before)])
+                match done {
+                    .Ok(n) => { if n > 0 { std.Log.info("rows of the last leader are free again", [.Uint("rows", n)]) } }
+                    .Err(e) => {
+                        std.Log.warn("the last leader's rows could not be freed; it is tried again", [.Str("why", logres.describe(e))])
+                        post.tell(News.EarlierFailed { term })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// PostgreSQL takes no zero byte in a text.
+priv fn storable(text: str) -> str { text.replace("\0", "") }
+
+pub fn statements_of(r: Record) -> Vec<logres.Statement> {
+    let out: Vec<logres.Statement> = []
+    for f in r.refused { out.push(logres.Statement.new(FAILED).bind_i64(f.status).bind("[blocking] ${storable(f.why)}").bind_texts(f.ids)) }
+    for f in r.again { out.push(logres.Statement.new(FAILED).bind_i64(PENDING).bind(if f.why.is_empty() { "no per-item result" } else { storable(f.why) }).bind_texts(f.ids)) }
+    if !r.back.is_empty() { out.push(logres.Statement.new(RELEASE).bind_texts(r.back)) }
+    if !r.done.is_empty() { out.push(logres.Statement.new(DONE).bind_texts(r.done)) }
+    out
+}
+
+/// A connection with an open transaction. One that died while it was idle is replaced.
+priv fn begin() -> pg.Conn needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    while true {
+        let borrowed = logres.Connections.take()?
+        let reused = borrowed.reused
+        let conn = logres.Borrowed.into_conn(move borrowed)
+        let begun = try conn.simple_query("BEGIN")
+        match begun {
+            .Ok(_) => return move conn
+            .Err(e) => {
+                logres.Connections.close(move conn)
+                logres.Connections.drop_idle()
+                if !reused { fail e.clone() }
+            }
+        }
+    }
+    fail pg.Error.Closed
+}
+
+/// Ends the transaction, and gives the connection back.
+priv fn finish(move conn: pg.Conn, how: str) needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let ended = try conn.simple_query(how)
+    if ended is .Ok(_) { logres.Connections.give(move conn) } else { logres.Connections.close(move conn) }
+    let _ = ended?
+}
+
+/// Runs statements as one: all or none. While nothing was committed for certain it is tried a few times. After a
+/// commit whose answer is lost it is not: the rows may be claimed again already.
+priv fn change(statements: Vec<logres.Statement>) -> u64
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { pg.Error } {
+    if statements.is_empty() { return 0 }
+    let tries: i64 = 0
+    while true {
+        tries = tries + 1
+        let done = try change_once(statements)
+        match move done {
+            .Ok(n) => return n
+            .Err(e) => { if tries == 5 || !e.again { fail e.error.clone() } }
+        }
+        std.sys.Clock.sleep(std.time.millis(300 * tries))
+    }
+    0
+}
+
+priv struct Unchanged { error: pg.Error, again: bool }
+
+priv fn change_once(statements: Vec<logres.Statement>) -> u64 needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { Unchanged } {
+    let conn = begin() catch { e => fail Unchanged { error: e.clone(), again: true } }
+    let n: u64 = 0
+    for s in statements {
+        let done = try logres.run_on(mut conn, s)
+        match done {
+            .Ok(result) => n = n + result.1
+            .Err(e) => {
+                let _ = try finish(move conn, "ROLLBACK")
+                // A deadlock or a time limit is worth another try too.
+                let again = logres.is_connection_error(e) || (e is .Server(x) && (x.code.starts_with("40") || x.code.starts_with("57") || x.code.starts_with("55")))
+                fail Unchanged { error: e.clone(), again }
+            }
+        }
+    }
+    finish(move conn, "COMMIT") catch { e => fail Unchanged { error: e.clone(), again: false } }
+    n
+}
+
+priv fn prepare() -> (Vec<Blocked>, i64) needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } fails { pg.Error } {
+    let clock = logres.rows_of(logres.Statement.new("SELECT clock_timestamp()"))?
+    if clock.len() != 1 { fail pg.Error.Codec("the database has no time") }
+    let at = clock[0].time(0)?
+    let requeued = change([logres.Statement.new(REQUEUE)])?
+    if requeued > 0 { std.Log.info("rows that an older poller left as failed are sent again", [.Uint("rows", requeued)]) }
+    let marked = change([logres.Statement.new(MARK_OLD)])?
+    if marked > 0 { std.Log.warn("rows that were refused before this version do not block their groups", [.Uint("rows", marked)]) }
+    let blocked: Vec<Blocked> = []
+    for r in logres.rows_of(logres.Statement.new(BLOCKING))? {
+        let why = r.text_or_empty(2)
+        blocked.push(Blocked { group: r.text(0)?, id: r.text(1)?, why: if why.starts_with("[blocking] ") { why[11..].clone() } else { why } })
+    }
+    (blocked, at)
+}
+
+priv fn claim(most: u64, skip: Skip, oldest_first: bool) -> Vec<Item> needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let conn = begin()?
+    let done = try claim_on(mut conn, most, skip, oldest_first)
+    match move done {
+        .Ok(items) => {
+            finish(move conn, "COMMIT")?
+            items
+        }
+        .Err(e) => {
+            let _ = try finish(move conn, "ROLLBACK")
+            fail e.clone()
+        }
+    }
+}
+
+priv fn claim_on(mut conn: pg.Conn, most: u64, skip: Skip, oldest_first: bool) -> Vec<Item> needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let sql = CLAIM.replace("@ORDER", if oldest_first { "created_at, id" } else { "message_group, created_at, id" })
+    let s = logres.Statement.new(sql).bind_i64(most.to_i64()).bind_texts(skip.groups).bind_texts(skip.kinds).bind_texts(skip.ids)
+    let items: Vec<Item> = []
+    let grouped = false
+    for r in logres.run_on(mut conn, s)?.0 {
+        let i = Item { id: r.text(0)?, kind: r.text(1)?, group: r.text_or_empty(2), payload: r.text(3)?, attempts: r.int(4)?.to_u64(), created: r.time(5)? }
+        grouped = grouped || !i.group.is_empty()
+        items.push(move i)
+    }
+    if !grouped { return items }
+    let check = logres.Statement.new(OUT_OF_ORDER).bind_texts([i.id.clone() for i in items])
+    let back: Map<str, bool> = Map.new()
+    for r in logres.run_on(mut conn, check)?.0 { back.insert(r.text(0)?, true) }
+    if back.is_empty() { return items }
+    let kept: Vec<Item> = []
+    for i in move items { if !back.contains(i.id) { kept.push(move i) } }
+    kept
+}

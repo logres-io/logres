@@ -9,9 +9,9 @@ priv const LONGEST_S: u64 = 43_200
 pub struct SqsPlace { pub zone: str, pub url: str, pub host: str }
 
 pub fn sqs_place(uri: str, endpoint: str) -> SqsPlace {
-    let base = if endpoint.is_empty() { origin_of(uri) } else { endpoint.clone() }
+    let base = if endpoint.is_empty() { logres.origin_of(uri) } else { endpoint.clone() }
     let host = if (try base.split_once("://")) is .Ok(p) { p.after.clone() } else { base.clone() }
-    let labels: Vec<str> = [l.clone() for l in origin_of(uri).split(".")]
+    let labels: Vec<str> = [l.clone() for l in logres.origin_of(uri).split(".")]
     SqsPlace { zone: if labels.len() > 1 { labels[1].clone() } else { "" }, url: "$base/", host }
 }
 

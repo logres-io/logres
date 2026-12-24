@@ -1,0 +1,142 @@
+namespace logres.outbox
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks } {
+        provide { std.Log.Null, log.Stderr(log.Stderr.Config { format: .Json }) } {
+            let ended = try start()
+            if ended is .Err(e) {
+                std.Log.error("the outbox poller stopped", [.Str("why", e.why)])
+                return 1
+            }
+        }
+    }
+    0
+}
+
+priv fn start() needs {
+    std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Signals, std.os.Libc,
+    std.tasks.Tasks, std.Log
+} fails { logres.NotStarted } {
+    let settings = read_settings()?
+    let source = read_source()?
+    let signals = std.sys.Signals.open([.Int, .Term]) catch { _ => fail logres.NotStarted { why: "cannot watch for signals" } }
+    defer close_signals(move signals)
+    let lead = Lead.new(std.sys.Clock.now())
+    // The platform can have a private address.
+    provide {
+        http.DnsLookup, http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true }),
+        logres.Connections.Live(source.clone(), WORKERS)
+    } {
+        if !find_table(settings, signals)? { return }
+        let name = table_name() catch { e => fail logres.NotStarted { why: "cannot find outbox_messages: ${logres.describe(e)}" } }
+        let table = "${name.0}.${name.1}.${name.2}"
+        let platform = logres.origin_of(settings.platform)
+        std.Log.info("the outbox poller runs", [
+            .Str("outbox", table), .Str("platform", platform), .Uint("batch", settings.rules.batch), .Bool("election", settings.elect),
+        ])
+        work(settings, source, lead, lock_number(name.1, name.2), signals)
+    }
+    if lead.broken.load(.SeqCst) { fail logres.NotStarted { why: "it cannot go on" } }
+    std.Log.info("the outbox poller has stopped", [])
+}
+
+priv fn close_signals(move w: std.sys.SignalWatcher) needs { std.sys.Signals } { w.close() ?? () }
+
+/// Creates the table, or waits for the application to do it. False when the program is to stop before that.
+priv fn find_table(s: Settings, signals: std.sys.SignalWatcher) -> bool
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Signals, std.Log } fails { logres.NotStarted } {
+    if s.create_table {
+        create_table() catch { e => fail logres.NotStarted { why: "cannot create outbox_messages: ${logres.describe(e)}" } }
+        return true
+    }
+    let rounds: u64 = 0
+    while true {
+        let missing = missing_columns() catch { e => fail logres.NotStarted { why: "cannot look for outbox_messages: ${logres.describe(e)}" } }
+        if missing.is_empty() { return true }
+        if rounds % 30 == 0 { std.Log.info("waiting for the application to create outbox_messages", [.Uint("missing_columns", missing.len())]) }
+        rounds = rounds + 1
+        if (std.sys.Signals.wait(signals, .Some(2_000_000_000)) ?? .None) is .Some(_) { return false }
+    }
+    false
+}
+
+priv fn work(s: Settings, source: pg.Config, lead: Lead, number: i64, signals: std.sys.SignalWatcher) needs {
+    logres.Connections, http.Client, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Signals,
+    std.os.Libc, std.tasks.Tasks, std.Log
+} {
+    let page = Shared.new_mutex<str>("")
+    let order = ClaimOrder.new()
+    scope {
+        let all = fork {
+            std.tasks.for_n_unordered(3, 3) { i => match i {
+                0 => election_loop(lead, source, number, s)
+                1 => page_loop(s, lead, page, order)
+                _ => {
+                    let ended = try send_all(s, source, lead, page, order)
+                    if ended is .Err(e) {
+                        std.Log.error("the loop ended", [.Str("why", e.why)])
+                        lead.broken.store(true, .SeqCst)
+                    }
+                    lead.ended.release(1)
+                }
+            } }
+        }
+        while !lead.broken.load(.SeqCst) {
+            if (std.sys.Signals.wait(signals, .Some(500_000_000)) ?? .None) is .Some(_) { break }
+        }
+        if lead.broken.load(.SeqCst) { give_it_time_then_exit(lead) }
+        lead.stopping.store(true, .SeqCst)
+        std.tasks.Task.join_ok(move all)
+    }
+    Shared.release_mutex(move page)
+}
+
+/// The loop may be the reason why the program cannot go on, and then it will not end by itself.
+priv fn give_it_time_then_exit(lead: Lead) needs { std.os.Libc } {
+    lead.stopping.store(true, .SeqCst)
+    if !lead.ended.acquire_timeout(1, std.time.seconds(5)) { std.os.exit(1) }
+    lead.ended.release(1)
+}
+
+/// The leader is well while its loop turns, one that stands by while the database answers it.
+priv fn page_loop(s: Settings, lead: Lead, page: Shared<Mutex<str>>, order: ClaimOrder) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    logres.serve_pages(s.metrics_port, lead.stopping, |path: str| -> Option<str> {
+        if path == "/metrics" {
+            let oldest: u64 = if order.is_oldest_first() { 1 } else { 0 }
+            return .Some("${Shared.with_mutex(page) { mut p => p.clone() }}# TYPE fc_outbox_claims_oldest_first gauge\nfc_outbox_claims_oldest_first $oldest\n")
+        }
+        let last = if lead.is_held() { lead.beat.load(.SeqCst) } else { lead.contact.load(.SeqCst) }
+        if path == "/health" && std.sys.Clock.now() < last + s.stall_ms * 1_000_000 { .Some("ok\n") } else { .None }
+    })
+}
+
+priv fn send_all(s: Settings, source: pg.Config, lead: Lead, page: Shared<Mutex<str>>, order: ClaimOrder) needs {
+    logres.Connections, http.Client, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots,
+    std.os.Libc, std.tasks.Tasks, std.Log
+} fails { logres.Failure } {
+    let calls = logres.Calls.open(MOST_ANSWER) catch { _ => fail logres.Failure { why: "cannot watch the network" } }
+    defer calls.shutdown()
+    let waker = calls.waker() catch { _ => fail logres.Failure { why: "cannot be woken" } }
+    let post = Post { news: std.sync.Channel.unbounded<News>(), waker }
+    let desk = Desk { jobs: std.sync.Channel.unbounded<Job>(), hosts: std.sync.Channel.unbounded<str>(), tokens: std.sync.Channel.unbounded<bool>(), quit: Atomic.new<bool>(false) }
+    let ended: Result<(), logres.Failure> = .Ok(())
+    scope {
+        let side = fork {
+            std.tasks.for_n_unordered(WORKERS + 3, WORKERS + 3) { i => match i {
+                0 => name_loop(desk, post)
+                1 => token_loop(desk, post, s)
+                2 => listen_loop(lead, source, post, desk.quit)
+                _ => database_worker(desk.jobs, post, order)
+            } }
+        }
+        ended = try run_loop(mut calls, desk, post, s, lead, page)
+        desk.quit.store(true, .SeqCst)
+        desk.jobs.close()
+        desk.hosts.close()
+        desk.tokens.close()
+        std.tasks.Task.join_ok(move side)
+    }
+    desk.release()
+    post.release()
+    ended?
+}
