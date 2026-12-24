@@ -25,6 +25,10 @@ on:
       tag:
         description: 'Tag to create on target repo (e.g., v0.1.0). Leave empty to just sync main.'
         required: false
+      overwrite:
+        description: 'Replace commits that exist only in logres-io/ingestor'
+        type: boolean
+        default: false
 
 concurrency:
   group: split-ingestor
@@ -140,9 +144,11 @@ jobs:
         env:
           TARGET_REPO: https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/logres-io/ingestor.git
           SHA: ${{ steps.split.outputs.sha }}
+          OVERWRITE: ${{ inputs.overwrite || false }}
         run: |
           git remote add split "$TARGET_REPO" || git remote set-url split "$TARGET_REPO"
-          git push split "$SHA:refs/heads/main" --force
+          # Stops if somebody pushed to the split repository directly.
+          scripts/push-split.sh "$TARGET_REPO" "$SHA" ingestor
 
           if [[ -n "$VERSION" ]]; then
             git push split "$SHA:refs/tags/$VERSION" --force

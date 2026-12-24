@@ -18,6 +18,10 @@ on:
       tag:
         description: 'Tag to create on target repo (e.g., v1.0.0). Leave empty to just sync main.'
         required: false
+      overwrite:
+        description: 'Replace commits that exist only in logres-io/typescript-sdk'
+        type: boolean
+        default: false
 
 jobs:
   split:
@@ -75,6 +79,8 @@ jobs:
         env:
           TARGET_REPO: https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/logres-io/typescript-sdk.git
           SHA: ${{ steps.split.outputs.sha }}
+          OVERWRITE: ${{ inputs.overwrite || false }}
+          GENERATED_DIR: dist
         run: |
           # Extract version from tag (typescript-sdk/v1.0.0 -> v1.0.0)
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
@@ -88,7 +94,8 @@ jobs:
 
           # Push split source to target repo
           git remote add sdk "$TARGET_REPO" || git remote set-url sdk "$TARGET_REPO"
-          git push sdk "$SHA:refs/heads/main" --force
+          # Stops if somebody pushed to the split repository directly.
+          scripts/push-split.sh "$TARGET_REPO" "$SHA" clients/typescript-sdk
 
           # Clone target repo and build dist
           WORK_DIR=$(mktemp -d)
