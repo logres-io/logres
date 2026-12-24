@@ -1,7 +1,7 @@
 // Package passwordreset stores short-lived single-use reset tokens.
 // Writes are infrastructure
-// processing (auth/password-reset-request directly inserts; the consume
-// step uses DELETE ... RETURNING).
+// processing (auth/password-reset-request directly inserts; the confirm step
+// claims the token in the transaction that writes the password).
 package passwordreset
 
 import (
@@ -87,7 +87,7 @@ func New(principalID, tokenHash string, expiresAt time.Time) *Token {
 func (t *Token) IsExpired() bool { return time.Now().After(t.ExpiresAt) }
 
 // IsValid reports whether the token is not yet expired (single-use is
-// enforced at the storage layer by deleting on consume).
+// enforced at the storage layer by Claim).
 func (t *Token) IsValid() bool { return !t.IsExpired() }
 
 // Repository persists tokens. No UoW: this is short-lived session state.
@@ -110,15 +110,31 @@ func (r *Repository) Insert(ctx context.Context, t *Token) error {
 	return err
 }
 
-// Consume deletes the token (single-use) and returns it if present and
-// not expired. The DELETE ... RETURNING is race-free.
-func (r *Repository) Consume(ctx context.Context, tokenHash string) (*Token, error) {
-	row := r.pool.QueryRow(ctx,
-		`DELETE FROM iam_password_reset_tokens
-		   WHERE token_hash = $1 AND expires_at > NOW()
-		 RETURNING id, principal_id, token_hash, purpose, reset_2fa, requires_factor, factor_attempts, redirect_uri, expires_at, created_at`,
-		tokenHash)
-	return scanToken(row)
+// Claim uses up t inside tx, the transaction that writes the new password, and
+// removes the principal's other tokens with it. Of several requests presenting
+// the same token exactly one claims it: the others wait for its transaction and
+// get the INVALID_TOKEN refusal. A rollback leaves the token usable.
+func (r *Repository) Claim(ctx context.Context, tx pgx.Tx, t *Token) error {
+	var claimed bool
+	err := tx.QueryRow(ctx,
+		`WITH gone AS (
+		     DELETE FROM iam_password_reset_tokens WHERE principal_id = $1
+		     RETURNING id, expires_at
+		 )
+		 SELECT EXISTS (SELECT 1 FROM gone WHERE id = $2 AND expires_at > NOW())`,
+		t.PrincipalID, t.ID).Scan(&claimed)
+	if err != nil {
+		return fmt.Errorf("claim password reset token: %w", err)
+	}
+	if !claimed {
+		return usecase.Validation("INVALID_TOKEN", "Invalid or expired reset token.")
+	}
+	return nil
+}
+
+// InTx runs fn in one transaction, for a password written outside a use case.
+func (r *Repository) InTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, r.pool, fn)
 }
 
 // FindByTokenHash returns the token for the given hash WITHOUT consuming it

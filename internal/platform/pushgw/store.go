@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -51,6 +52,9 @@ type Store struct {
 	pool *pgxpool.Pool
 	log  *slog.Logger
 	snap atomic.Pointer[snapshot]
+
+	// reloading lets one Reload run at a time (see there).
+	reloading sync.Mutex
 }
 
 // NewStore returns a Store with an empty snapshot (every application unknown); call Reload.
@@ -96,7 +100,14 @@ func (s *Store) Publish(application string) PublishSettings {
 // Reload reads the tables and replaces the snapshot. A row the module would refuse (a bad
 // pattern, an open rule, a key that is not an Ed25519 JWK) is left out and logged, never fatal: one
 // application's bad sync must not stop the others'. Only active applications are served.
+//
+// Reloads run one after another, so the snapshot holds everything committed before the last call:
+// two at once could finish in the other order, and the one that read first would put its older
+// rows back until the next reload.
 func (s *Store) Reload(ctx context.Context) error {
+	s.reloading.Lock()
+	defer s.reloading.Unlock()
+
 	next := &snapshot{
 		rules:  map[string][]push.Rule{},
 		keys:   map[string]map[string]ed25519.PublicKey{},

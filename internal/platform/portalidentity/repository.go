@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/logres-io/go-sdk/usecasepgx"
@@ -154,7 +155,21 @@ func (r *Repository) MarkInvited(ctx context.Context, id string, at time.Time, e
 // path — infrastructure processing on the shared reset-token flow, mirroring
 // how principal password resets write outside an operation envelope).
 func (r *Repository) SetPasswordHash(ctx context.Context, id, hash string) error {
-	tag, err := r.pool.Exec(ctx,
+	return setPasswordHash(ctx, r.pool, id, hash)
+}
+
+// SetPasswordHashTx is SetPasswordHash in the caller's transaction.
+func (r *Repository) SetPasswordHashTx(ctx context.Context, tx pgx.Tx, id, hash string) error {
+	return setPasswordHash(ctx, tx, id, hash)
+}
+
+// execer is the pool or a transaction.
+type execer interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+func setPasswordHash(ctx context.Context, db execer, id, hash string) error {
+	tag, err := db.Exec(ctx,
 		`UPDATE portal_identities SET password_hash = $2, updated_at = NOW() WHERE id = $1`, id, hash)
 	if err != nil {
 		return err

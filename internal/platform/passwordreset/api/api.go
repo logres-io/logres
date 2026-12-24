@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
@@ -955,18 +956,15 @@ func (s *State) confirmReset(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The password write + UserPasswordReset event + audit log commit
-	// atomically via ResetPassword. The unauthenticated reset is "system".
+	// atomically, together with using up the token (and the principal's other
+	// ones): the token read above is not a claim, so two requests can get here
+	// with the same one. The unauthenticated reset is "system".
 	ec := usecase.NewExecutionContext("system")
-	if _, err := usecaseop.Run(r.Context(), s.UoW, principalops.ResetPassword(s.Principals),
+	claim := func(ctx context.Context, tx pgx.Tx) error { return s.Tokens.Claim(ctx, tx, t) }
+	if _, err := usecaseop.Run(r.Context(), s.UoW, principalops.ResetPasswordClaiming(s.Principals, claim),
 		principalops.ResetPasswordCommand{ID: ids.PrincipalID(t.PrincipalID), NewPassword: body.Password}, ec); err != nil {
 		httperror.Write(w, err)
 		return
-	}
-
-	// Invalidate the whole token set for this principal (single-use). Best
-	// effort: the password is already changed if this fails.
-	if err := s.Tokens.DeleteByPrincipalID(r.Context(), t.PrincipalID); err != nil {
-		slog.Warn("failed to clear consumed reset tokens", "principal", t.PrincipalID, "err", err)
 	}
 	slog.Info("password reset completed", "principal", t.PrincipalID)
 
@@ -1222,12 +1220,20 @@ func (s *State) confirmPortalReset(w http.ResponseWriter, r *http.Request, t *pa
 		httperror.Write(w, usecase.Internal("HASH", "could not hash the password", err))
 		return
 	}
-	if err := s.PortalIdentities.SetPasswordHash(r.Context(), ident.ID, hash); err != nil {
-		httperror.Write(w, usecase.Internal("REPO", "could not store the password", err))
+	// One transaction, as for a platform user: only one request with this token
+	// sets a password.
+	err = s.Tokens.InTx(r.Context(), func(tx pgx.Tx) error {
+		if err := s.Tokens.Claim(r.Context(), tx, t); err != nil {
+			return err
+		}
+		return s.PortalIdentities.SetPasswordHashTx(r.Context(), tx, ident.ID, hash)
+	})
+	if err != nil {
+		if usecase.AsError(err) == nil {
+			err = usecase.Internal("REPO", "could not store the password", err)
+		}
+		httperror.Write(w, err)
 		return
-	}
-	if err := s.Tokens.DeleteByPrincipalID(r.Context(), ident.ID); err != nil {
-		slog.Warn("failed to clear consumed portal reset tokens", "identity", ident.ID, "err", err)
 	}
 	slog.Info("portal password set", "identity", ident.ID)
 	// Same hygiene as the employee confirm path: the account holder learns

@@ -6,10 +6,12 @@ on:
   pull_request:
     branches: [main]
 
-# A newer push to the same ref supersedes an in-flight run.
+# A newer push to a pull request supersedes its in-flight run. On main the run in
+# progress finishes and only the newest push waits for it: cancelling there let
+# merges closer together than one run leave main without a finished result.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Everything below is reproducible locally with `make ci` (same pinned tools,
 # same order); the fast subset without Docker/Postgres is `make pre-push`.
