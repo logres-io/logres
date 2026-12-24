@@ -68,9 +68,7 @@ func makeRows(count, groups int) []row {
 		}
 		quoted, _ := json.Marshal(text)
 		switch {
-		// Not among pushes: when the request of their run fails too, the Go poller blocks the group with an earlier row
-		// still to go. Whether that happens is chance.
-		case r.kind != "PUSH" && r.luck("not JSON", 200):
+		case r.luck("not JSON", 200):
 			r.payload = fmt.Sprintf(`{"row":%d,`, n)
 		case r.kind == "DISPATCH_JOB" && n%2 == 0: // as older SDKs wrote it
 			r.payload = fmt.Sprintf(` {"row": %d, "text": %s, "metadata": {"b": "x", "a": {"n": [1, 2.50]}, "c": null}} `, n, quoted)
@@ -224,7 +222,7 @@ func (p *platform) batch(w http.ResponseWriter, r *http.Request, kind string) {
 		case r.luck("forbidden", 300):
 			results[i].Status, results[i].Error = "FORBIDDEN", "not yours"
 		case r.luck("bad", 300):
-			results[i].Status, results[i].Error = "BAD_REQUEST", "bad: é \"quoted\" \\ {,}"
+			results[i].Status, results[i].Error = "BAD_REQUEST", "bad: é \x00\"quoted\" \\ {,}"
 		case r.luck("skipped", 300):
 			results[i].Status = "SKIPPED"
 		case r.luck("later", 40) && p.seen[r.n] <= 1+r.n%2:

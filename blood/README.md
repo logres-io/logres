@@ -126,9 +126,6 @@ are `scheduler` and `outbox`.
 It takes the settings `LOGRES_OUTBOX_*` of `logres outbox`, and the same lock, so either can stand by for the other.
 
 - What became of a request is written in one transaction, and tried again while the database is away.
-- A row that is not JSON is refused in its turn. The Go poller refuses it at once, and can so block a group while an
-  earlier row still has to go.
-- A zero byte is taken out of a reason, because PostgreSQL does not store it. In Go such a row stays claimed.
 - When it stops, requests under way have three seconds to be answered.
 - `/health` is on `LOGRES_METRICS_PORT` and only says whether it is well; `LOGRES_OUTBOX_HEALTH_ADDR` is not read.
 - A statement may take 30 seconds, in Go 10. JSON may nest 256 deep, in Go 10,000.
