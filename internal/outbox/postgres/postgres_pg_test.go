@@ -554,6 +554,17 @@ func TestRetryCountStopsAtTheColumnCeiling(t *testing.T) {
 	assert.Equal(t, stored{status: 0, retries: 32767, msg: "503"}, r)
 }
 
+// Text that Postgres does not store in a TEXT column must not fail the update: the row would stay
+// IN_PROGRESS and be sent again after every recovery.
+func TestMarkFailedStoresAnyErrorText(t *testing.T) {
+	pool := table(t)
+	insert(t, pool, "c-01", "g", time.Now().UTC(), 9, 0, "")
+	repo := outboxpg.New(pool)
+	require.NoError(t, repo.MarkFailed(t.Context(), []string{"c-01"}, common.OutboxBadRequest, "a zero \x00byte and half an \xc3", false))
+	r, _ := row(t, pool, "c-01")
+	assert.Equal(t, stored{status: 2, retries: 1, msg: "a zero byte and half an \uFFFD"}, r)
+}
+
 // After a relay dies mid-send, its claimed rows stay IN_PROGRESS until RecoverStuck. Meanwhile the
 // group's later rows must not go out: the group is passed over whole, ungrouped rows are not.
 func TestClaimPassesOverAGroupWithRowsInProgress(t *testing.T) {

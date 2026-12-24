@@ -3,12 +3,14 @@ package outbox
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -603,6 +605,123 @@ func TestGroupedWave_PushRunStopsAtAnUnencodableRow(t *testing.T) {
 		if r, _ := repo.row(id); r.status != common.OutboxPending || r.retries != 0 {
 			t.Fatalf("%s = %+v, want PENDING and never tried", id, r)
 		}
+	}
+}
+
+// A row refused behind one of its run that must be sent again does not block the group: the group
+// would stop with the earlier row still pending. It is refused in its turn, after that row.
+func TestGroupedWave_ARefusalWaitsForTheEarlierRowsOfItsRun(t *testing.T) {
+	cases := map[string]struct {
+		badPayload bool // t:a-03 is not JSON: refused without being sent
+		fail       func(w http.ResponseWriter, ids []string)
+	}{
+		"not JSON behind a request that failed": {true, func(w http.ResponseWriter, _ []string) {
+			w.WriteHeader(http.StatusUnauthorized)
+		}},
+		"not JSON behind a 429": {true, func(w http.ResponseWriter, _ []string) {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+		}},
+		"refused by the platform behind a row it failed": {false, func(w http.ResponseWriter, ids []string) {
+			results := make([]map[string]string, len(ids))
+			for i, id := range ids {
+				results[i] = map[string]string{"status": "INTERNAL_ERROR"}
+				if id == "t:a-03" {
+					results[i] = map[string]string{"status": "BAD_REQUEST", "error": "no"}
+				}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": results})
+		}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			items := groupRows(4, "t:a")
+			if c.badPayload {
+				items[2].Payload = json.RawMessage(`{not json`)
+			}
+			check := newRunOrderCheck(items...)
+			var failed atomic.Bool
+			check.whole = func(w http.ResponseWriter, ids []string) bool {
+				if !failed.Swap(true) {
+					c.fail(w, ids)
+					return true
+				}
+				if !c.badPayload && slices.Contains(ids, "t:a-03") {
+					w.WriteHeader(http.StatusBadRequest) // bisected down to the row
+					return true
+				}
+				return false
+			}
+			srv := httptest.NewServer(check)
+			defer srv.Close()
+			repo := newMemRepo(items...)
+			cfg := DefaultConfig()
+			cfg.PlatformURL = srv.URL
+			cfg.PollInterval = 5 * time.Millisecond
+			cfg.RetryBackoffBase = 10 * time.Millisecond
+			p := NewProcessor(cfg, repo)
+			runProcessor(t, p, func() bool { return repo.remaining() == 2 && p.InFlight() == 0 }, "the first two rows arrived")
+
+			if b := p.BlockedGroups(); len(b) != 1 || b[0].BlockedItemID != "t:a-03" {
+				t.Fatalf("blocked %+v, want t:a-03", b)
+			}
+			if r, _ := repo.row("t:a-04"); r.status != common.OutboxPending {
+				t.Fatalf("t:a-04 = %+v, want PENDING", r)
+			}
+		})
+	}
+}
+
+// orderRepo notes the order in which outcomes are written, and can fail to delete.
+type orderRepo struct {
+	*memRepo
+	mu         sync.Mutex
+	writes     []string
+	failDelete bool
+}
+
+func (r *orderRepo) MarkSuccess(ctx context.Context, ids []string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.writes = append(r.writes, "delivered")
+	if r.failDelete {
+		return errors.New("the database is away")
+	}
+	return r.memRepo.MarkSuccess(ctx, ids)
+}
+
+func (r *orderRepo) MarkFailed(ctx context.Context, ids []string, st common.OutboxStatus, msg string, requeue bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.writes = append(r.writes, "refused")
+	return r.memRepo.MarkFailed(ctx, ids, st, msg, requeue)
+}
+
+func (r *orderRepo) written() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.writes)
+}
+
+// A refusal is stored after the delivered rows of its run are deleted, and not at all when they
+// could not be: stored first, a crash would leave a delivered row PENDING behind the block.
+func TestGroupedWave_ARefusalIsStoredAfterTheDeliveredRows(t *testing.T) {
+	for name, want := range map[string][]string{"deleted": {"delivered", "refused"}, "not deleted": {"delivered"}} {
+		t.Run(name, func(t *testing.T) {
+			items := groupRows(2, "t:a")
+			items[1].Payload = json.RawMessage(`{not json`)
+			srv := httptest.NewServer(newRunOrderCheck(items...))
+			defer srv.Close()
+			repo := &orderRepo{memRepo: newMemRepo(items...), failDelete: name == "not deleted"}
+			cfg := DefaultConfig()
+			cfg.PlatformURL = srv.URL
+			cfg.PollInterval = 5 * time.Millisecond
+			p := NewProcessor(cfg, repo)
+			runProcessor(t, p, func() bool { return len(repo.written()) > 0 && p.InFlight() == 0 }, "the run settled")
+			if got := repo.written(); !slices.Equal(got, want) {
+				t.Fatalf("written %v, want %v", got, want)
+			}
+		})
 	}
 }
 
