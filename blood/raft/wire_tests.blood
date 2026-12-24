@@ -1,0 +1,38 @@
+/// The texts here were written by the Go version.
+namespace logres.raft
+
+test "an append request of the Go version" {
+    let a = AppendAsk.read(std.bytes.of_str("{\"term\":3,\"leader_id\":\"n1\",\"prev_log_index\":4,\"prev_log_term\":2,\"entries\":[{\"index\":5,\"term\":3,\"first_lsn\":9},{\"index\":6,\"term\":3,\"first_lsn\":10,\"frames\":[{\"Type\":1,\"Flags\":2,\"Body\":\"aGk=\"},{\"Type\":6,\"Flags\":0,\"Body\":null}]}],\"leader_commit\":4}"))?
+    assert a.term == 3 && a.leader == "n1" && a.prev_index == 4 && a.prev_term == 2 && a.commit == 4
+    assert a.entries == [
+        Entry { index: 5, term: 3, first_lsn: 9 },
+        Entry { index: 6, term: 3, first_lsn: 10, frames: [Frame { kind: 1, flags: 2, body: std.bytes.of_str("hi") }, Frame { kind: 6, body: [] }] },
+    ]
+    assert AppendAsk.read(std.bytes.of_str(a.write()))? == a
+}
+
+test "answers and votes of the Go version" {
+    assert AppendAnswer.read(std.bytes.of_str("{\"term\":3,\"success\":false,\"conflict_index\":2,\"conflict_term\":1}"))? == AppendAnswer { term: 3, ok: false, conflict_index: 2, conflict_term: 1 }
+    assert VoteAsk.read(std.bytes.of_str("{\"term\":3,\"candidate_id\":\"n2\",\"last_log_index\":7,\"last_log_term\":2}"))? == VoteAsk { term: 3, candidate: "n2", last_index: 7, last_term: 2 }
+    assert VoteAnswer.read(std.bytes.of_str("{\"term\":3,\"vote_granted\":true}"))? == VoteAnswer { term: 3, granted: true }
+}
+
+test "bad requests are refused" {
+    for text in ["", "[]", "{\"term\":-1,\"leader_id\":\"n1\"}", "{\"term\":1}", "{\"term\":1,\"leader_id\":\"n1\",\"entries\":[{\"index\":1,\"frames\":[{\"Type\":300}]}]}"] {
+        assert (try AppendAsk.read(std.bytes.of_str(text))) is .Err(_)
+    }
+}
+
+test "the token is the one the Go version makes of the application key" {
+    assert token_of("an application key") == "cb12ec953b9eb0d921fac5a07cd5bcb5ce427a2964b9187cbb50871e56455dd8"
+}
+
+test "the address of a cluster" {
+    let s = parse_uri("raft:///data/raft?id=n2&peers=n1=10.0.0.1:7401,n2=10.0.0.2:7401,n3=10.0.0.3:7401", "secret")?
+    assert s.id == "n2" && s.dir == "/data/raft" && s.bind == "10.0.0.2:7401" && s.others.len() == 2 && s.others[1].address == "10.0.0.3:7401"
+    // Without a secret nobody outside may connect, and a node must be in its own cluster.
+    assert (try parse_uri("raft:///d?id=n1&peers=n1=10.0.0.1:7401", "")) is .Err(_)
+    assert (try parse_uri("raft:///d?id=n1&peers=n1=127.0.0.1:7401", "")) is .Ok(_)
+    assert (try parse_uri("raft:///d?id=n9&peers=n1=127.0.0.1:7401", "")) is .Err(_)
+    assert (try parse_uri("raft:///d?id=n1&peers=n1=127.0.0.1:7401,n1=127.0.0.1:7402", "")) is .Err(_)
+}

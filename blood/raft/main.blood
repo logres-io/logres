@@ -1,0 +1,106 @@
+namespace logres.raft
+
+priv const MEMBER_TASKS: u64 = 4
+priv const CLIENT_TASKS: u64 = 64
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        provide { std.Log.Null, log.Stderr(log.Stderr.Config { format: .Json }) } {
+            let ended = try start()
+            if ended is .Err(e) {
+                std.Log.error("the node stopped", [.Str("why", e.why)])
+                return 1
+            }
+        }
+    }
+    0
+}
+
+priv fn io(what: str, e: std.sys.IoError) -> logres.NotStarted {
+    let why = "$e"
+    logres.NotStarted { why: "$what: $why" }
+}
+
+priv fn start() needs {
+    std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Signals,
+    std.tasks.Tasks, std.Log
+} fails { logres.NotStarted } {
+    let s = read_settings()?
+    let member_port = port_of(s.bind)?
+    std.sys.Fs.make_dir_all(s.dir) catch { e => fail io("cannot make ${s.dir}", e) }
+    let path = "${s.dir}/raft.log"
+    let disk = std.sys.Fs.open(path, .ReadWriteCreate) catch { e => fail io("cannot open $path", e) }
+    defer std.sys.Fs.close_quiet(move disk)
+    std.sys.Fs.lock(disk, .ExclusiveNonBlocking) catch { e => fail io("another process has $path", e) }
+    let kept = read_kept(disk, s.dir) catch { e => fail e }
+    std.Log.info("the log was read", [.Uint("entries", kept.log.len()), .Uint("term", kept.term)])
+    let random = std.sys.Random.bytes(4) catch { _ => fail logres.NotStarted { why: "no random numbers" } }
+    let seed: u64 = 0
+    for b in random { seed = seed * 256 + b.to_u64() }
+    let signals = std.sys.Signals.open([.Int, .Term]) catch { _ => fail logres.NotStarted { why: "cannot watch for signals" } }
+    defer { signals.close() ?? () }
+    let members = http.listen_on(if is_local(s.bind) { http.LOOPBACK } else { http.ANY_ADDR }, member_port) catch { e => fail io("cannot listen for members", e) }
+    defer std.sys.Net.close_quiet(move members)
+    let clients = http.listen_on(if is_local(s.bind) { http.LOOPBACK } else { http.ANY_ADDR }, s.api_port) catch { e => fail io("cannot listen for clients", e) }
+    defer std.sys.Net.close_quiet(move clients)
+    let n = Node.new(s, move kept, CLIENT_TASKS, seed, std.sys.Clock.now())
+    defer n.release()
+    provide { http.DnsLookup, http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true }) } {
+        scope {
+            let work = fork { all_tasks(n, disk, members, clients) }
+            while true { if (std.sys.Signals.wait(signals, .None) ?? .None) is .Some(_) { break } }
+            n.stopping.store(true, .SeqCst)
+            std.tasks.Task.join_ok(move work)
+        }
+    }
+    std.Log.info("the node has stopped", [])
+}
+
+/// Reads the file, and cuts off a last batch that was never finished.
+priv fn read_kept(disk: std.os.Fd, dir: str) -> Kept needs { std.sys.Fs } fails { logres.NotStarted } {
+    let size = std.sys.Fs.size(disk) catch { e => fail io("cannot read the log", e) }
+    let bytes = std.sys.Fs.read_exact_at(disk, 0, size) catch { e => fail io("cannot read the log", e) }
+    let k = read_file(bytes) catch { e => fail logres.NotStarted { why: "the log is damaged: ${e.why}" } }
+    let end = k.good
+    try {
+        std.sys.Fs.truncate(disk, end)?
+        std.sys.Fs.sync(disk, .Stable)?
+        // The name of a new file is in its directory.
+        std.sys.Fs.sync_dir_os(std.path.OsPath.from_str(dir))?
+    } catch { e => fail io("cannot prepare the log", e) }
+    k
+}
+
+priv fn all_tasks(n: Node, disk: std.os.Fd, members: std.os.Fd, clients: std.os.Fd) needs {
+    http.Client, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, std.Log
+} {
+    let others = n.settings.others.len()
+    let count = 1 + others + MEMBER_TASKS + CLIENT_TASKS
+    std.tasks.for_n_unordered(count, count) { i =>
+        if i == 0 { n.writer(disk) }
+        else if i <= others { n.member(disk, i - 1) }
+        else if i <= others + MEMBER_TASKS { serve_members(n, disk, members) }
+        else { serve_clients(n, i - 1 - others - MEMBER_TASKS, clients) }
+    }
+}
+
+priv fn serve_members(n: Node, disk: std.os.Fd, listener: std.os.Fd) needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    provide { ForMembers(n, disk) } { serve(n, listener, 67_108_864) }
+}
+
+priv fn serve_clients(n: Node, door: u64, listener: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    provide { ForClients(n, door) } { serve(n, listener, 1_048_576) }
+}
+
+priv fn serve(n: Node, listener: std.os.Fd, most: u64) needs { http.App, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    let options = http.ServeOptions { config: http.Config { max_body: most }, tick_ms: .Some(200), drain_ms: 1000 }
+    let why = ""
+    http.serve_on(listener, options, |_ms: u64| -> http.TickAction { if n.stopping.load(.SeqCst) { .Stop } else { .Continue } }) catch {
+        std.sys.IoError { kind, path } => why = std.text.show(std.sys.io(kind, path))
+        _ => why = "two routes conflict"
+    }
+    if !why.is_empty() {
+        std.Log.error("cannot serve; the node ends", [.Str("why", why)])
+        assert false
+    }
+}

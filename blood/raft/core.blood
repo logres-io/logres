@@ -1,0 +1,291 @@
+/// The rules of Raft, and nothing else: requests, answers and time go in, records for the disk and requests
+/// for the others come out. Whoever drives it writes the records to disk before anything else leaves the node.
+namespace logres.raft
+
+@derive(Eq, Show)
+pub struct Frame { pub kind: u8, pub flags: u16 = 0, pub body: Vec<u8> }
+
+/// One entry of the log. The frames in it have numbers of their own (LSN), without gaps.
+@derive(Eq, Show)
+pub struct Entry { pub index: u64, pub term: u64, pub first_lsn: u64, pub frames: Vec<Frame> = [] }
+
+pub fn Entry.last_lsn(e: Entry) -> u64 { if e.frames.is_empty() { e.first_lsn } else { e.first_lsn + e.frames.len() - 1 } }
+
+/// What must be on disk. An entry takes the place of the one with its index, and of all after it.
+@derive(Eq, Show)
+pub enum Record { Vote { term: u64, voted_for: str }, Add { entry: Entry } }
+
+@derive(Copy, Eq, Show)
+pub enum Role { Follower, Candidate, Leader }
+
+@derive(Eq, Show)
+pub struct VoteAsk { pub term: u64, pub candidate: str, pub last_index: u64, pub last_term: u64 }
+@derive(Copy, Eq, Show)
+pub struct VoteAnswer { pub term: u64, pub granted: bool }
+@derive(Eq, Show)
+pub struct AppendAsk { pub term: u64, pub leader: str, pub prev_index: u64, pub prev_term: u64, pub entries: Vec<Entry>, pub commit: u64 }
+@derive(Copy, Eq, Show)
+pub struct AppendAnswer { pub term: u64, pub ok: bool, pub conflict_index: u64 = 0, pub conflict_term: u64 = 0 }
+
+pub enum Ask { Vote { ask: VoteAsk }, Append { ask: AppendAsk } }
+
+@derive(Copy)
+pub struct Rules {
+    pub election_min: u64 = 150_000_000,
+    pub election_max: u64 = 300_000_000,
+    pub heartbeat: u64 = 50_000_000,
+    /// Entries in one request.
+    pub batch: u64 = 256,
+    /// No more entries once a request has this many bytes.
+    pub batch_bytes: u64 = 8_388_608,
+}
+
+/// Another member, as this node sees it.
+pub struct Peer {
+    pub id: str,
+    /// The next entry to send, and the last one it is known to have.
+    pub next: u64 = 1,
+    pub matched: u64 = 0,
+    priv voted: bool = false,
+    /// It answered in this election.
+    priv answered: bool = false,
+    /// When it is asked again without anything new.
+    priv ask_at: u64 = 0,
+    /// It has not been told of the newest commit.
+    priv told: u64 = 0,
+    pub heard_at: u64 = 0,
+}
+
+pub struct Core {
+    pub me: str,
+    pub peers: Vec<Peer>,
+    pub rules: Rules,
+    pub role: Role = Role.Follower,
+    pub term: u64,
+    pub voted_for: str,
+    pub leader: str = "",
+    /// `log[i]` has index `i + 1`.
+    pub log: Vec<Entry>,
+    pub commit: u64 = 0,
+    priv elect_at: u64 = 0,
+    priv records: Vec<Record> = [],
+    priv rng: std.rand.Rng,
+    /// Something that must never happen did, so this node must not go on.
+    pub broken: str = "",
+}
+
+pub fn Core.new(me: str, others: [str], rules: Rules, term: u64, voted_for: str, move log: Vec<Entry>, seed: u64, now: u64) -> Core {
+    let c = Core { me: me.clone(), peers: [Peer { id: id.clone() } for id in others], rules, term, voted_for: voted_for.clone(), log: move log, rng: std.rand.seeded(seed) }
+    c.wait_for_leader(now)
+    c
+}
+
+pub fn Core.last_index(c: Core) -> u64 { c.log.len() }
+pub fn Core.last_lsn(c: Core) -> u64 { if c.log.is_empty() { 0 } else { c.log[c.log.len() - 1].last_lsn() } }
+pub fn Core.term_at(c: Core, index: u64) -> u64 { if index == 0 || index > c.log.len() { 0 } else { c.log[index - 1].term } }
+pub fn Core.is_leader(c: Core) -> bool { c.role is .Leader }
+priv fn Core.majority(c: Core) -> u64 { (c.peers.len() + 1) / 2 + 1 }
+
+/// What to write, in this order, before any answer or request is sent.
+pub fn Core.take_records(mut c: Core) -> Vec<Record> { std.mem.replace(mut c.records, []) }
+
+priv fn Core.wait_for_leader(mut c: Core, now: u64) {
+    c.elect_at = now + c.rules.election_min + c.rng.below(c.rules.election_max - c.rules.election_min)
+}
+
+priv fn Core.save_vote(mut c: Core) { c.records.push(Record.Vote { term: c.term, voted_for: c.voted_for.clone() }) }
+
+priv fn Core.add(mut c: Core, move e: Entry) {
+    c.records.push(Record.Add { entry: e.clone() })
+    c.log.push(move e)
+}
+
+/// A newer term: whatever this node was, it follows now.
+priv fn Core.follow(mut c: Core, term: u64, leader: str, now: u64) {
+    if term > c.term {
+        c.term = term
+        c.voted_for = ""
+        c.save_vote()
+    }
+    if !(c.role is .Follower) { c.wait_for_leader(now) }
+    c.role = .Follower
+    c.leader = leader.clone()
+}
+
+/// When `tick` has something to do again.
+pub fn Core.next_due(c: Core) -> u64 { c.elect_at }
+
+pub fn Core.tick(mut c: Core, now: u64) {
+    if now < c.elect_at { return }
+    if c.role is .Leader {
+        // A leader that reaches no majority says so, instead of keeping its clients waiting.
+        let heard: u64 = 1
+        for p in c.peers { if p.heard_at + c.rules.election_max > now { heard = heard + 1 } }
+        if heard < c.majority() { c.follow(c.term, "", now) } else { c.elect_at = now + c.rules.heartbeat }
+        return
+    }
+    c.role = .Candidate
+    c.term = c.term + 1
+    c.voted_for = c.me.clone()
+    c.leader = ""
+    c.save_vote()
+    c.wait_for_leader(now)
+    for p in mut c.peers {
+        p.voted = false
+        p.answered = false
+        p.ask_at = 0
+    }
+    if c.majority() == 1 { c.lead(now) }
+}
+
+priv fn Core.lead(mut c: Core, now: u64) {
+    c.role = .Leader
+    c.leader = c.me.clone()
+    c.elect_at = now + c.rules.election_max
+    let next = c.log.len() + 1
+    for p in mut c.peers {
+        p.next = next
+        p.matched = 0
+        p.told = 0
+        p.ask_at = 0
+        p.heard_at = now
+    }
+    // Entries of earlier terms count as agreed only behind one of this term.
+    c.add(Entry { index: c.log.len() + 1, term: c.term, first_lsn: c.last_lsn() })
+    c.agree()
+}
+
+/// Adds frames to the log of a leader. They are kept once `commit` reaches the index while the entry there
+/// still has this term.
+pub fn Core.propose(mut c: Core, move frames: Vec<Frame>) -> Option<(u64, u64)> {
+    if !(c.role is .Leader) || frames.is_empty() { return .None }
+    let e = Entry { index: c.log.len() + 1, term: c.term, first_lsn: c.last_lsn() + 1, frames: move frames }
+    let at = (e.index, e.last_lsn())
+    c.add(move e)
+    c.agree()
+    .Some(at)
+}
+
+/// Moves `commit` to the last entry of this term that a majority has.
+priv fn Core.agree(mut c: Core) {
+    let have: Vec<u64> = [c.log.len()]
+    for p in c.peers { have.push(p.matched) }
+    have.sort()
+    let upto = have[have.len() - c.majority()]
+    if upto > c.commit && c.term_at(upto) == c.term { c.commit = upto }
+}
+
+/// What to send to a member now, if anything. One request to it at a time is enough.
+pub fn Core.ask_for(mut c: Core, peer: u64, now: u64) -> Option<Ask> {
+    let last = c.log.len()
+    match c.role {
+        .Follower => .None
+        .Candidate => {
+            if c.peers[peer].answered || now < c.peers[peer].ask_at { return .None }
+            c.peers[peer].ask_at = now + c.rules.heartbeat
+            .Some(.Vote { ask: VoteAsk { term: c.term, candidate: c.me.clone(), last_index: last, last_term: c.term_at(last) } })
+        }
+        .Leader => {
+            let next = c.peers[peer].next
+            let fresh = next <= last || c.peers[peer].told < c.commit
+            if now < c.peers[peer].ask_at && !fresh { return .None }
+            c.peers[peer].ask_at = now + c.rules.heartbeat
+            let entries: Vec<Entry> = []
+            let bytes: u64 = 0
+            while next + entries.len() <= last && entries.len() < c.rules.batch && bytes < c.rules.batch_bytes {
+                let i = next + entries.len() - 1
+                for f in c.log[i].frames { bytes = bytes + f.body.len() }
+                entries.push(c.log[i].clone())
+            }
+            .Some(.Append { ask: AppendAsk { term: c.term, leader: c.me.clone(), prev_index: next - 1, prev_term: c.term_at(next - 1), entries, commit: c.commit } })
+        }
+    }
+}
+
+/// When `ask_for` may have something for this member without news.
+pub fn Core.ask_due(c: Core, peer: u64) -> u64 { if c.role is .Follower { std.u64.MAX } else { c.peers[peer].ask_at } }
+
+pub fn Core.on_vote_ask(mut c: Core, a: VoteAsk, now: u64) -> VoteAnswer {
+    if a.term > c.term { c.follow(a.term, "", now) }
+    let last = c.log.len()
+    let as_new = a.last_term > c.term_at(last) || (a.last_term == c.term_at(last) && a.last_index >= last)
+    let granted = a.term == c.term && as_new && (c.voted_for.is_empty() || c.voted_for == a.candidate)
+    if granted {
+        if c.voted_for.is_empty() {
+            c.voted_for = a.candidate.clone()
+            c.save_vote()
+        }
+        c.wait_for_leader(now)
+    }
+    VoteAnswer { term: c.term, granted }
+}
+
+pub fn Core.on_vote_answer(mut c: Core, peer: u64, a: VoteAsk, r: VoteAnswer, now: u64) {
+    if r.term > c.term {
+        c.follow(r.term, "", now)
+        return
+    }
+    if !(c.role is .Candidate) || a.term != c.term { return }
+    c.peers[peer].answered = true
+    if r.granted { c.peers[peer].voted = true }
+    let votes: u64 = 1
+    for p in c.peers { if p.voted { votes = votes + 1 } }
+    if votes >= c.majority() { c.lead(now) }
+}
+
+pub fn Core.on_append_ask(mut c: Core, a: AppendAsk, now: u64) -> AppendAnswer {
+    if a.term < c.term { return AppendAnswer { term: c.term, ok: false } }
+    if a.term == c.term && c.role is .Leader {
+        c.broken = "two leaders in term ${c.term}: ${a.leader} and this node"
+        return AppendAnswer { term: c.term, ok: false }
+    }
+    c.follow(a.term, a.leader, now)
+    c.wait_for_leader(now)
+    let last = c.log.len()
+    if a.prev_index > last { return AppendAnswer { term: c.term, ok: false, conflict_index: last + 1 } }
+    let mine = c.term_at(a.prev_index)
+    if mine != a.prev_term {
+        // The whole of that term is in doubt.
+        let first = a.prev_index
+        while first > 1 && c.term_at(first - 1) == mine { first = first - 1 }
+        return AppendAnswer { term: c.term, ok: false, conflict_index: first, conflict_term: mine }
+    }
+    for i in 0..a.entries.len() {
+        let index = a.prev_index + 1 + i
+        if a.entries[i].index != index { return AppendAnswer { term: c.term, ok: false } }
+        if index <= c.log.len() {
+            if c.term_at(index) == a.entries[i].term { continue }
+            if index <= c.commit {
+                c.broken = "the leader ${a.leader} has another entry $index than the one that was agreed"
+                return AppendAnswer { term: c.term, ok: false }
+            }
+            c.log.truncate(index - 1)
+        }
+        c.add(a.entries[i].clone())
+    }
+    // Only as far as this request reached: what this node has after it may be of a leader that failed.
+    let known = std.num.min(a.commit, a.prev_index + a.entries.len())
+    if known > c.commit { c.commit = known }
+    AppendAnswer { term: c.term, ok: true }
+}
+
+pub fn Core.on_append_answer(mut c: Core, peer: u64, a: AppendAsk, r: AppendAnswer, now: u64) {
+    if r.term > c.term {
+        c.follow(r.term, "", now)
+        return
+    }
+    if !(c.role is .Leader) || a.term != c.term { return }
+    c.peers[peer].heard_at = now
+    if r.ok {
+        let has = a.prev_index + a.entries.len()
+        c.peers[peer].told = std.num.max(c.peers[peer].told, a.commit)
+        if has > c.peers[peer].matched { c.peers[peer].matched = has }
+        if has + 1 > c.peers[peer].next { c.peers[peer].next = has + 1 }
+        c.agree()
+        return
+    }
+    // An old answer says nothing about now. And what it has, it has: never go back before that.
+    if a.prev_index + 1 != c.peers[peer].next { return }
+    let back = if r.conflict_index > 0 && r.conflict_index < c.peers[peer].next { r.conflict_index } else if c.peers[peer].next > 1 { c.peers[peer].next - 1 } else { 1 }
+    c.peers[peer].next = std.num.max(back, c.peers[peer].matched + 1)
+}

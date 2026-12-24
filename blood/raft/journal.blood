@@ -1,0 +1,149 @@
+/// The file a node keeps: batches of records, each written and flushed as one. No I/O here.
+///
+/// A batch is `RAF1`, its number, the length of its records, the CRC-32C of number, length and records, and the
+/// records. The bytes of an entry are those of the Go version.
+namespace logres.raft
+
+priv const MAGIC: u32 = 0x31464152
+priv const HEAD: u64 = 20
+
+/// What a node knew when it stopped.
+pub struct Kept {
+    pub term: u64 = 0,
+    pub voted_for: str = "",
+    pub log: Vec<Entry> = [],
+    /// The number of the next batch, and where it goes. What is in the file after that was never finished.
+    pub next_batch: u64 = 0,
+    pub good: u64 = 0,
+}
+
+pub struct Damaged { pub why: str }
+
+pub fn write_batch(number: u64, records: [Record]) -> std.bytes.Bytes {
+    let body = std.bytes.Bytes.new()
+    for r in records {
+        match r {
+            .Vote { term, voted_for } => {
+                body.push_byte(1)
+                body.push_u64_le(term)
+                body.push_u32_le(voted_for.len().to_u32())
+                body.push_str(voted_for)
+            }
+            .Add { entry } => {
+                body.push_byte(2)
+                put_entry(entry, mut body)
+            }
+        }
+    }
+    let out = std.bytes.Bytes.with_capacity(HEAD + body.len())
+    out.push_u32_le(MAGIC)
+    out.push_u64_le(number)
+    out.push_u32_le(body.len().to_u32())
+    out.push_u32_le(sum_of(number, body.view_of()))
+    out.push_bytes(body.view_of())
+    out
+}
+
+priv fn sum_of(number: u64, body: [u8]) -> u32 {
+    let head = std.bytes.Bytes.new()
+    head.push_u64_le(number)
+    head.push_u32_le(body.len().to_u32())
+    std.hash.crc32c_from(std.hash.crc32c(head.view_of()), body)
+}
+
+priv fn put_entry(e: Entry, mut out: std.bytes.Bytes) {
+    out.push_u64_le(e.index)
+    out.push_u64_le(e.term)
+    out.push_u64_le(e.first_lsn)
+    out.push_u32_le(e.frames.len().to_u32())
+    for f in e.frames {
+        out.push_byte(f.kind)
+        out.push_u16_le(f.flags)
+        out.push_u32_le(f.body.len().to_u32())
+        out.push_bytes(f.body)
+    }
+}
+
+@derive(Copy)
+priv struct Short {}
+
+/// Reads numbers from the front of `from`.
+@derive(Copy)
+priv struct Reader { at: u64 = 0 }
+
+priv fn Reader.take(mut r: Reader, from: [u8], bytes: u64) -> u64 fails { Short } {
+    if from.len() - r.at < bytes { fail Short {} }
+    let n: u64 = 0
+    for i in 0..bytes { n = n | (from[r.at + i].to_u64() << (8 * i)) }
+    r.at = r.at + bytes
+    n
+}
+
+priv fn Reader.bytes(mut r: Reader, from: [u8], n: u64) -> Vec<u8> fails { Short } {
+    if from.len() - r.at < n { fail Short {} }
+    let out = std.slice.to_vec<u8>(from[r.at..r.at + n])
+    r.at = r.at + n
+    out
+}
+
+/// The records of the batch at `at` and where it ends, if it is whole.
+priv fn batch_at(file: [u8], at: u64) -> Option<(u64, u64)> {
+    if file.len() - at < HEAD { return .None }
+    let r = Reader { at }
+    let magic = r.take(file, 4) ?? 0
+    let number = r.take(file, 8) ?? 0
+    let len = r.take(file, 4) ?? 0
+    let sum = r.take(file, 4) ?? 0
+    if magic != MAGIC.to_u64() || file.len() - r.at < len { return .None }
+    if sum_of(number, file[r.at..r.at + len]).to_u64() != sum { return .None }
+    .Some((number, r.at + len))
+}
+
+/// Reads a node's file. A last batch that is not whole was never flushed, so nobody was told of it, and it is
+/// left out. A bad batch before a good one means that the disk lost something it had: then the node must not
+/// start, because it could have forgotten a vote or an entry that others count on.
+pub fn read_file(file: [u8]) -> Kept fails { Damaged } {
+    let k = Kept {}
+    let at: u64 = 0
+    while at < file.len() {
+        let .Some(b) = batch_at(file, at) else {
+            for later in at + 1..file.len() {
+                if file[later] == 0x52 && batch_at(file, later) is .Some(x) && x.0 >= k.next_batch { fail Damaged { why: "batch ${k.next_batch} at byte $at is damaged, and later ones are not" } }
+            }
+            return k
+        }
+        if b.0 != k.next_batch { fail Damaged { why: "batch ${k.next_batch} is missing at byte $at" } }
+        k.read_records(file[at + HEAD..b.1]) catch { Damaged { why } => fail Damaged { why }, Short {} => fail Damaged { why: "batch ${k.next_batch} ends too soon" } }
+        k.next_batch = k.next_batch + 1
+        k.good = b.1
+        at = b.1
+    }
+    k
+}
+
+priv fn Kept.read_records(mut k: Kept, body: [u8]) fails { Damaged, Short } {
+    let r = Reader {}
+    while r.at < body.len() {
+        match r.take(body, 1)? {
+            1 => {
+                k.term = r.take(body, 8)?
+                let n = r.take(body, 4)?
+                k.voted_for = std.text.from_utf8(r.bytes(body, n)?) catch { _ => fail Damaged { why: "a vote for a name that is not text" } }
+            }
+            2 => {
+                let e = Entry { index: r.take(body, 8)?, term: r.take(body, 8)?, first_lsn: r.take(body, 8)? }
+                let frames = r.take(body, 4)?
+                for _ in 0..frames {
+                    let kind = r.take(body, 1)?.to_u8()
+                    let flags = r.take(body, 2)?.to_u16()
+                    let n = r.take(body, 4)?
+                    e.frames.push(Frame { kind, flags, body: r.bytes(body, n)? })
+                }
+                if e.index == 0 || e.index > k.log.len() + 1 { fail Damaged { why: "entry ${e.index} follows entry ${k.log.len()}" } }
+                k.log.truncate(e.index - 1)
+                k.log.push(move e)
+            }
+            _ => fail Damaged { why: "a record of an unknown kind" }
+        }
+    }
+}

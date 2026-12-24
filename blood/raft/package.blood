@@ -1,0 +1,12 @@
+/// A replicated log: what one node has accepted, a majority keeps. An experiment, after `internal/msgstore/wal/raft`.
+Package {
+    name: "logres.raft"
+    version: "0.1.0"
+    entry: "logres.raft.main"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio, .Tty]
+    deps: [
+        Dep { name: "logres.shared", source: .Path { path: "../shared" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "log", source: .Blood, caps: [.Clock, .Env, .Fs, .Stdio] }
+    ]
+}

@@ -1,5 +1,5 @@
 Workspace {
-    members: ["shared", "scheduler", "router"]
+    members: ["shared", "scheduler", "router", "raft"]
     grants: [
         Grant { via: ["http", "schedule"], caps: [.Clock] }
         Grant { via: ["pg", "tls.io"], caps: [.Fs, .Net] }

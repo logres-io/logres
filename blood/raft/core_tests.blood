@@ -1,0 +1,317 @@
+/// Nodes in a pretended network, on pretended disks, in pretended time. Messages are lost, late and repeated,
+/// the network splits, and nodes lose power in the middle of a write.
+namespace logres.raft
+
+priv const MS: u64 = 1_000_000
+
+priv enum Message {
+    VoteAsked { ask: VoteAsk },
+    VoteAnswered { ask: VoteAsk, answer: VoteAnswer },
+    AppendAsked { ask: AppendAsk },
+    AppendAnswered { ask: AppendAsk, answer: AppendAnswer },
+}
+
+priv enum Event { Arrives { from: u64, to: u64, message: Message }, Starts { node: u64 }, Turn }
+
+priv struct Machine { core: Core, disk: std.bytes.Bytes, batch: u64 = 0, up: bool = true, seen: u64 = 0 }
+
+priv struct World {
+    nodes: Vec<Machine> = [],
+    events: std.BTreeMap<u64, Event>,
+    now: u64 = MS,
+    random: std.rand.Rng,
+    /// The side of a split each node is on.
+    side: Vec<u64> = [],
+    faulty: bool = true,
+    /// What was agreed first at every index, and by whom each term was led.
+    agreed: Vec<Entry> = [],
+    leaders: Map<u64, u64>,
+    /// Proposals that a client was told are kept.
+    waiting: Vec<(u64, u64, u64)> = [],
+    told: Vec<(u64, u64)> = [],
+    proposed: u64 = 0,
+    crashes: u64 = 0,
+    torn: u64 = 0,
+    dropped: u64 = 0,
+    wrong: str = "",
+}
+
+priv fn World.must(mut w: World, ok: bool, what: str) { if !ok && w.wrong.is_empty() { w.wrong = "$what at ${w.now / MS} ms" } }
+
+priv fn World.at(mut w: World, after: u64, move e: Event) {
+    let key = w.now + after
+    while w.events.contains(key) { key = key + 1 }
+    w.events.insert(key, move e)
+}
+
+priv const RULES: Rules = Rules { batch: 3 }
+priv fn others_of(node: u64, n: u64) -> Vec<str> { [ "n$i" for i in 0..n if i != node ] }
+/// The number of a node from its place among the others of `node`.
+priv fn number_of(node: u64, peer: u64) -> u64 { if peer < node { peer } else { peer + 1 } }
+priv fn place_of(node: u64, other: u64) -> u64 { if other < node { other } else { other - 1 } }
+
+priv fn World.new(n: u64, seed: u64) -> World {
+    let w = World { events: std.BTreeMap.new<u64, Event>(), random: std.rand.seeded(seed), leaders: Map.new<u64, u64>() }
+    for i in 0..n {
+        w.nodes.push(Machine { core: Core.new("n$i", others_of(i, n), RULES, 0, "", [], w.random.below(1_000_000_000), w.now), disk: std.bytes.Bytes.new() })
+        w.side.push(0)
+    }
+    w.at(MS, .Turn)
+    w
+}
+
+priv fn World.send(mut w: World, from: u64, to: u64, message: Message) {
+    let copies: u64 = 1
+    if w.faulty {
+        if w.random.below(12) == 0 { copies = 0 }
+        if w.random.below(12) == 0 { copies = 2 }
+    }
+    for _ in 0..copies {
+        let late = w.faulty && w.random.below(10) == 0
+        let takes = MS / 5 + w.random.below(if late { 400 * MS } else { 8 * MS })
+        w.at(takes, .Arrives { from, to, message: message.clone() })
+    }
+}
+
+/// Writes what the core asks for. False when the power went during it; then some of the bytes may be there.
+priv fn World.write(mut w: World, node: u64) -> bool {
+    let records = w.nodes[node].core.take_records()
+    if records.is_empty() { return true }
+    let bytes = write_batch(w.nodes[node].batch, records)
+    if w.faulty && w.random.below(150) == 0 {
+        let part = w.random.below(bytes.len() + 1)
+        if part > 0 && part < bytes.len() { w.torn = w.torn + 1 }
+        w.nodes[node].disk.push_bytes(bytes.view_of()[0..part])
+        // The disk may have kept a later part and not an earlier one.
+        if part > 30 && w.random.below(2) == 0 {
+            let hole = w.nodes[node].disk.len() - 1 - w.random.below(8)
+            let end = w.nodes[node].disk.len()
+            let tail = w.nodes[node].disk.slice_mut(hole, end)
+            tail[0] = tail[0] ^ 0x5a
+        }
+        w.crash(node)
+        return false
+    }
+    w.nodes[node].disk.push_bytes(bytes.view_of())
+    w.nodes[node].batch = w.nodes[node].batch + 1
+    true
+}
+
+priv fn World.crash(mut w: World, node: u64) {
+    w.crashes = w.crashes + 1
+    w.nodes[node].up = false
+    w.waiting.retain { x => x.0 != node }
+    w.at(w.random.below(1500 * MS), .Starts { node })
+}
+
+priv fn World.start(mut w: World, node: u64) {
+    let read = try read_file(w.nodes[node].disk.view_of())
+    match move read {
+        .Err(e) => w.must(false, "n$node cannot read its disk: ${e.why}")
+        .Ok(k) => {
+            let kept = std.bytes.Bytes.new()
+            kept.push_bytes(w.nodes[node].disk.view_of()[0..k.good])
+            let n = w.nodes.len()
+            let seed = w.random.below(1_000_000_000)
+            w.nodes[node] = Machine { core: Core.new("n$node", others_of(node, n), RULES, k.term, k.voted_for, k.log, seed, w.now), disk: move kept, batch: k.next_batch }
+        }
+    }
+}
+
+priv fn World.arrives(mut w: World, from: u64, to: u64, move m: Message) {
+    if !w.nodes[to].up || w.side[from] != w.side[to] {
+        w.dropped = w.dropped + 1
+        return
+    }
+    let now = w.now
+    match move m {
+        .VoteAsked { ask } => {
+            let answer = w.nodes[to].core.on_vote_ask(ask, now)
+            if w.write(to) { w.send(to, from, .VoteAnswered { ask, answer }) }
+        }
+        .VoteAnswered { ask, answer } => {
+            w.nodes[to].core.on_vote_answer(place_of(to, from), ask, answer, now)
+            let _ = w.write(to)
+        }
+        .AppendAsked { ask } => {
+            let answer = w.nodes[to].core.on_append_ask(ask, now)
+            if w.write(to) { w.send(to, from, .AppendAnswered { ask, answer }) }
+        }
+        .AppendAnswered { ask, answer } => {
+            w.nodes[to].core.on_append_answer(place_of(to, from), ask, answer, now)
+            let _ = w.write(to)
+        }
+    }
+    w.check(to)
+}
+
+/// Every millisecond or so: time passes at the nodes, clients come, and things break.
+priv fn World.turn(mut w: World) {
+    w.at(MS + w.random.below(4 * MS), .Turn)
+    if w.faulty && w.random.below(200) == 0 { for i in 0..w.side.len() { w.side[i] = w.random.below(2) } }
+    if w.faulty && w.random.below(120) == 0 { for i in 0..w.side.len() { w.side[i] = 0 } }
+    for i in 0..w.nodes.len() {
+        if !w.nodes[i].up { continue }
+        if w.faulty && w.random.below(1500) == 0 {
+            w.crash(i)
+            continue
+        }
+        w.nodes[i].core.tick(w.now)
+        if w.nodes[i].core.is_leader() && w.random.below(3) == 0 {
+            w.proposed = w.proposed + 1
+            let frames: Vec<Frame> = [Frame { kind: 1, body: std.bytes.of_str("p${w.proposed}.$f") } for f in 0..1 + w.random.below(3)]
+            let term = w.nodes[i].core.term
+            if w.nodes[i].core.propose(move frames) is .Some(at) { w.waiting.push((i, at.0, term)) }
+        }
+        if !w.write(i) { continue }
+        w.check(i)
+        for p in 0..w.nodes.len() - 1 {
+            match move w.nodes[i].core.ask_for(p, w.now) {
+                .Some(.Vote { ask }) => w.send(i, number_of(i, p), .VoteAsked { ask })
+                .Some(.Append { ask }) => w.send(i, number_of(i, p), .AppendAsked { ask })
+                .None => ()
+            }
+        }
+    }
+}
+
+priv fn World.check(mut w: World, i: u64) {
+    if !w.nodes[i].up { return }
+    let broken = w.nodes[i].core.broken.clone()
+    w.must(broken.is_empty(), "n$i: $broken")
+    let (term, leads) = (w.nodes[i].core.term, w.nodes[i].core.is_leader())
+    if leads {
+        w.must((w.leaders.lookup(term) ?? i) == i, "two leaders in term $term")
+        w.leaders.insert(term, i)
+    }
+    let commit = w.nodes[i].core.commit
+    w.must(commit <= w.nodes[i].core.log.len(), "n$i agreed to more than it has")
+    if !w.wrong.is_empty() { return }
+    for at in w.nodes[i].seen..commit {
+        let e = w.nodes[i].core.log[at].clone()
+        if at == w.agreed.len() {
+            let lsn = if at == 0 { 0 } else { w.agreed[at - 1].last_lsn() }
+            w.must(e.first_lsn == (if e.frames.is_empty() { lsn } else { lsn + 1 }), "a gap in the numbers of the frames")
+            w.agreed.push(move e)
+        } else {
+            w.must(w.agreed[at] == e, "n$i has another entry ${at + 1} than the one that was agreed")
+        }
+    }
+    w.nodes[i].seen = commit
+    let told: Vec<(u64, u64)> = []
+    for x in w.waiting { if x.0 == i && x.1 <= commit && w.nodes[i].core.term_at(x.1) == x.2 { told.push((x.1, x.2)) } }
+    w.waiting.retain { x => x.0 != i || x.1 > commit }
+    w.told.append_copy(told)
+}
+
+priv fn World.run(mut w: World, until: u64) {
+    while w.wrong.is_empty() {
+        let .Some(first) = w.events.pop_first() else { return }
+        w.now = std.num.max(w.now, first.0)
+        match move first.1 {
+            .Arrives { from, to, message } => w.arrives(from, to, move message)
+            .Starts { node } => w.start(node)
+            .Turn => w.turn()
+        }
+        if w.now >= until { return }
+    }
+}
+
+test "what a client was told is kept, whatever breaks" (seed: u64) {
+    let totals: (u64, u64, u64) = (0, 0, 0)
+    for run in 0..12 {
+        let n: u64 = if run % 3 == 2 { 5 } else { 3 }
+        let w = World.new(n, seed * 1000 + run)
+        w.run(15_000 * MS)
+        // Then all is well for a while, and the nodes must agree on everything.
+        w.faulty = false
+        for i in 0..n { w.side[i] = 0 }
+        w.run(w.now + 4000 * MS)
+        let before = w.agreed.len()
+        w.run(w.now + 1000 * MS)
+        w.must(w.agreed.len() > before + 10, "nothing is agreed any more")
+        for i in 0..n { w.must(w.nodes[i].up && w.nodes[i].core.commit + 20 > w.agreed.len(), "n$i does not catch up") }
+        for t in w.told { w.must(w.agreed[t.0 - 1].term == t.1, "entry ${t.0} of term ${t.1} was lost after the client was told") }
+        std.test.assert_eq("seed $seed run $run", w.wrong, "")
+        totals = (totals.0 + w.told.len(), totals.1 + w.crashes, totals.2 + w.torn)
+    }
+    assert totals.0 > 2000
+    assert totals.1 > 50
+    assert totals.2 > 10
+}
+
+priv fn small_entry(i: u64, term: u64) -> Entry { Entry { index: i, term, first_lsn: i, frames: [Frame { kind: 1, body: [] }] } }
+
+test "a follower agrees only to what the leader sent it" {
+    let c = Core.new("n0", others_of(0, 3), RULES, 0, "", [], 1, 0)
+    // Entries 4 and 5 were never agreed: the next leader has others there.
+    let old: Vec<Entry> = [small_entry(i, 1) for i in 1..6]
+    assert c.on_append_ask(AppendAsk { term: 1, leader: "n1", prev_index: 0, prev_term: 0, entries: old, commit: 0 }, 1).ok
+    let some: Vec<Entry> = [small_entry(i, 1) for i in 1..4]
+    assert c.on_append_ask(AppendAsk { term: 2, leader: "n2", prev_index: 0, prev_term: 0, entries: some, commit: 5 }, 2).ok
+    assert c.commit == 3
+}
+
+test "a damaged file is refused, an unfinished end is not" {
+    let vote = write_batch(0, [Record.Vote { term: 3, voted_for: "n1" }])
+    let added = write_batch(1, [Record.Add { entry: Entry { index: 1, term: 3, first_lsn: 1, frames: [Frame { kind: 7, flags: 9, body: [1, 2, 3] }] } }])
+    let file = std.bytes.Bytes.new()
+    file.push_bytes(vote.view_of())
+    file.push_bytes(added.view_of())
+    let whole = read_file(file.view_of())?
+    assert whole.term == 3 && whole.voted_for == "n1" && whole.log.len() == 1 && whole.next_batch == 2
+    assert whole.log[0].frames[0] == Frame { kind: 7, flags: 9, body: [1, 2, 3] }
+    for cut in vote.len()..file.len() {
+        let k = read_file(file.view_of()[0..cut])?
+        assert k.next_batch == 1 && k.good == vote.len()
+    }
+    // One wrong bit anywhere in the first batch.
+    for i in 0..vote.len() {
+        let bad = std.bytes.Bytes.new()
+        bad.push_bytes(file.view_of())
+        let all = bad.slice_mut(0, file.len())
+        all[i] = all[i] ^ 4
+        assert (try read_file(bad.view_of())) is .Err(_)
+    }
+}
+
+/// A node that has just become the leader of `term`, with `log`, in a cluster of three.
+priv fn new_leader(term: u64, move log: Vec<Entry>) -> Core {
+    let c = Core.new("n0", others_of(0, 3), RULES, term - 1, "", move log, 1, 0)
+    let now = c.next_due()
+    c.tick(now)
+    let ask = VoteAsk { term, candidate: "n0", last_index: c.last_index(), last_term: c.term_at(c.last_index()) }
+    c.on_vote_answer(0, ask, VoteAnswer { term, granted: true }, now)
+    c
+}
+
+test "a leader agrees to its own term first, and to all before it with that" {
+    let old: Vec<Entry> = [small_entry(i, 1) for i in 1..4]
+    let c = new_leader(5, move old)
+    assert c.is_leader() && c.last_index() == 4
+    // A majority has the three old entries, but a later leader could still replace them.
+    let part = AppendAsk { term: 5, leader: "n0", prev_index: 0, prev_term: 0, entries: [small_entry(i, 1) for i in 1..4], commit: 0 }
+    c.on_append_answer(0, part, AppendAnswer { term: 5, ok: true }, 1)
+    assert c.commit == 0
+    // Its own first entry settles them, without a client.
+    let rest = AppendAsk { term: 5, leader: "n0", prev_index: 3, prev_term: 1, entries: [Entry { index: 4, term: 5, first_lsn: 3 }], commit: 0 }
+    c.on_append_answer(0, rest, AppendAnswer { term: 5, ok: true }, 2)
+    assert c.commit == 4
+}
+
+test "a newer term is written before it is answered" {
+    let c = Core.new("n0", others_of(0, 3), RULES, 1, "n0", [], 1, 0)
+    assert c.on_append_ask(AppendAsk { term: 7, leader: "n1", prev_index: 0, prev_term: 0, entries: [], commit: 0 }, 1).ok
+    assert c.take_records() == [Record.Vote { term: 7, voted_for: "" }]
+    // The log of the other is shorter, so there is no vote, but the term counts.
+    let d = Core.new("n0", others_of(0, 3), RULES, 1, "n0", [small_entry(1, 1)], 1, 0)
+    assert !d.on_vote_ask(VoteAsk { term: 8, candidate: "n2", last_index: 0, last_term: 0 }, 1).granted
+    assert d.take_records() == [Record.Vote { term: 8, voted_for: "" }]
+}
+
+test "a leader that reaches nobody stops leading" {
+    let c = new_leader(2, [])
+    let now = c.next_due()
+    c.tick(now + RULES.election_max)
+    assert !c.is_leader() && c.propose([Frame { kind: 1, body: [] }]) is .None
+}

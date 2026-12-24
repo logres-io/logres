@@ -1,4 +1,4 @@
-# The dispatch scheduler and the message router in Blood (experiment)
+# The dispatch scheduler, the message router and a Raft log in Blood (experiment)
 
 Ports of `internal/platform/scheduler` and `internal/router` to [Blood](https://github.com/anomalyco/blood) 0.0.19,
 for the PostgreSQL and SQS queues. Each runs in place of its Go counterpart, with the same environment: start the Go
@@ -12,6 +12,7 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `shared/` | Database connections, signed requests to AWS, the leader lock in Redis, settings, metrics. |
 | `scheduler/` | Claims dispatch jobs and publishes them to the queue, in order. |
 | `router/` | Takes messages from the queues and calls their targets, in order. |
+| `raft/` | A replicated log on three or more nodes, after `internal/msgstore/wal/raft`. |
 
 | File in `scheduler/` | What it is |
 |---|---|
@@ -30,7 +31,14 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `work.blood`, `sqs.blood` | The queue in PostgreSQL, on a few tasks, and in SQS. |
 | `side.blood`, `configuration.blood` | Names, keys, the configuration, reports to the platform. |
 
-Both answer `/metrics`, under the names the Go programs use, and `/health` on `LOGRES_METRICS_PORT`.
+| File in `raft/` | What it is |
+|---|---|
+| `core.blood` | The rules of Raft. Requests, answers and time go in, records and requests come out. No I/O. |
+| `journal.blood` | The file of a node: numbered batches with a checksum, each flushed once. No I/O. |
+| `node.blood`, `pages.blood`, `main.blood` | The node: its lock, its tasks, and what it answers. |
+| `wire.blood`, `settings.blood` | The JSON, token and `LOGRES_MSG_STORE=raft://...` of the Go version. |
+
+The scheduler and the router answer `/metrics`, under the names the Go programs use, and `/health` on `LOGRES_METRICS_PORT`.
 
 ## Work on it
 
@@ -39,11 +47,24 @@ cd blood
 blood test && blood check && blood lint
 blood build logres.scheduler.main --release -o build/scheduler
 blood build logres.router.main --release -o build/router
+blood build logres.raft.main --release -o build/raft
 ```
 
 `scheduler/core_tests.blood` runs the ordering rules through 3,000 random interleavings of claims, lanes and failures.
 `router/core_tests.blood` runs 600 random queues, half of them like PostgreSQL's and half like SQS, through lost
 answers, failing targets and outages, in pretended time: every message must be dealt with, in the order of its group.
+
+`raft/core_tests.blood` runs clusters of three and five in pretended time while messages are lost, late and repeated, the
+network splits, and power fails in the middle of a write. No confirmed entry may be lost, and no two nodes may agree on
+different ones. For a longer run: `blood test raft --release -k 'told is kept' --seeds 0:200`.
+
+`compare/raft/kill.py` does it with real processes: it kills and freezes nodes while clients write, and then compares
+every log. `compare/raft/gonode` is the Go version behind the same client API, for clusters of both:
+
+```sh
+go build -o /tmp/gonode ./blood/compare/raft/gonode
+python3 blood/compare/raft/kill.py blood/build/raft /tmp/gonode blood/build/raft
+```
 
 `compare/` runs the Go and the Blood scheduler on two copies of one database, and compares every message, the order in
 every group and every job row. `compare/router/` does so with the routers, against a target that fails now and then.
@@ -79,6 +100,22 @@ is `scheduler`.
 - After a poll of a PostgreSQL queue whose answer was lost, its messages are made visible again at once.
 - Without `LOGRES_CONFIG_URL` it polls nothing. A new configuration is found by asking, not by a nudge.
 - `LOGRES_ROUTER_DB_WORKERS` (8) sets how many tasks, each with a connection, serve the PostgreSQL queues.
+
+## The Raft log
+
+A node takes `LOGRES_MSG_STORE` as the Go server does, and serves clients on `LOGRES_RAFT_API_PORT` (7400):
+`POST /log` keeps the body and answers once a majority has it, `GET /log?after=LSN` gives what is agreed, and
+`GET /status` tells who leads. 421 names the leader. 504 means that the outcome is not known: look before sending again.
+
+Different from the Go version:
+
+- What clients send at the same time is flushed once, and so is what a follower gets in one request. Go flushes every entry.
+- A follower agrees only as far as the request it got reached. In the Go version it can take over entries of a failed leader.
+- A leader that reaches no majority stops leading, instead of keeping clients waiting.
+- A node that cannot write ends. A file that is damaged before its end is refused.
+
+Not there: snapshots, so the log only grows, is read whole at the start and is kept in memory; changing the members of a
+running cluster; TLS between the members; the message store that uses the log in the Go server.
 
 ## Not there
 
