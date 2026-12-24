@@ -205,9 +205,10 @@ func (e *HTTPDecisionExecutor) Execute(ctx context.Context, mgr Manager, ver Ver
 			nowFn = time.Now
 		}
 		ts := strconv.FormatInt(nowFn().Unix(), 10)
+		// Over the timestamp and the body with nothing between them, as every
+		// other delivery is signed and every receiver checks.
 		mac := hmac.New(sha256.New, []byte(secret))
 		mac.Write([]byte(ts))
-		mac.Write([]byte("."))
 		mac.Write(body)
 		sig := hex.EncodeToString(mac.Sum(nil))
 		httpReq.Header.Set("X-Logres-Timestamp", ts)
