@@ -66,6 +66,17 @@ and the server-rendered `examples/orders-demo-ui`) and runs on both Bun (`Bun.se
 `runCluster`), isolated background workers (`runIsolatedWorker` / `BackgroundWorker`) and a bounded
 `CpuWorkerPool` (`createCpuPool`) for CPU-bound offload.
 
+**Experimental:** TypeScript applications can also be compiled to a native binary with
+[Perry](https://perryts.com), on the Node adapters with `node:http`. This is for evaluation, not a
+supported target: with Perry 0.5.1665, one application with JSON routes, validation, health checks,
+metrics and PostgreSQL reads gave the same answers as on Node. Other features are untested. Bundle
+first, because Perry does not compile Kysely directly:
+
+```sh
+bun build src/main.ts --target=node --conditions=node --outdir dist --external uWebSockets.js
+npx @perryts/perry@0.5.1665 compile dist/main.js -o dist/myapp
+```
+
 | Area | Go (`go/v0.22.0`) | Java (`v0.21.0`) | TypeScript (`ts-v0.5.0`) | Rust (`rust-v0.13.0`, 32 crates) |
 |---|---|---|---|---|
 | Linear Declare -> Build lifecycle, configuration, secrets, `Context`, health, background loops, metrics | Built (`go/fw`, `go/config`, `go/secrets`) | Built (`seroni-core`) | Built (`@seroni/core`, `@seroni/secrets`, `@seroni/runtime` workers/clustering) | Built (`seroni-core`, `seroni-secrets`) |
