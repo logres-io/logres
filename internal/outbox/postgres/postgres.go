@@ -37,6 +37,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -310,7 +311,7 @@ func (r *Repository) MarkSuccess(ctx context.Context, ids []string) error {
 // the others keep their code so they are not re-claimed. There is no
 // next_retry_at column upstream. retry_count stops at 32767, the SDK
 // migration's SMALLINT ceiling: a row retried that often is still retried,
-// and the bump must not fail the update.
+// and the bump must not fail the update. Nor must the text: see storableText.
 func (r *Repository) MarkFailed(ctx context.Context, ids []string, status common.OutboxStatus, msg string, requeue bool) error {
 	newStatus := status.Code()
 	if requeue {
@@ -320,8 +321,15 @@ func (r *Repository) MarkFailed(ctx context.Context, ids []string, status common
 		`UPDATE outbox_messages
 		    SET status = $1, error_message = $2, retry_count = LEAST(retry_count + 1, 32767), updated_at = NOW()
 		  WHERE id = ANY($3)`,
-		newStatus, msg, ids)
+		newStatus, storableText(msg), ids)
 	return err
+}
+
+// storableText is msg without what Postgres refuses in a TEXT column: zero bytes and invalid
+// UTF-8. The platform's error text can hold either (a \u0000 in its JSON; an answer that is not
+// JSON, cut in the middle of a character), and a refused update would leave the row IN_PROGRESS.
+func storableText(msg string) string {
+	return strings.ToValidUTF8(strings.ReplaceAll(msg, "\x00", ""), "\uFFFD")
 }
 
 // RecoverStuck resets IN_PROGRESS (9) rows older than olderThan back to

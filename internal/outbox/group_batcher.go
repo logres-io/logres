@@ -303,6 +303,12 @@ func (p *Processor) runGroupedWave(ctx context.Context, wave []Item) {
 	var limitedFor time.Duration
 	var retry []Item
 	var retryOut []DispatchOutcome
+	type refusal struct {
+		run  int
+		item Item
+		out  DispatchOutcome
+	}
+	var refused []refusal
 	for r, run := range runs {
 		ok, blocked, backedOff := true, false, false
 		undelivered := "" // the first row of the run still to be delivered
@@ -342,11 +348,17 @@ func (p *Processor) runGroupedWave(ctx context.Context, wave []Item) {
 				}
 				retry, retryOut = append(retry, item), append(retryOut, out)
 				ok = false
+			case undelivered != "":
+				// Refused behind a row of its group still to be delivered. Recorded now it would
+				// block the group with that row still pending, and nothing would ever send it. It
+				// goes back untouched and is refused in its turn.
+				release = append(release, item.ID)
+				ok = false
 			default:
 				// Non-retryable refusal: keep failed status and block the group
 				// (at its first refused row) when BlockOnError is enabled;
 				// otherwise allow the group to advance past the refused row.
-				p.refuse(ctx, item, out)
+				refused = append(refused, refusal{r, item, out})
 				if p.cfg.BlockOnError {
 					if !blocked {
 						p.groups.Block(*item.MessageGroup, item.ID, out.Message)
@@ -363,11 +375,13 @@ func (p *Processor) runGroupedWave(ctx context.Context, wave []Item) {
 	// The 429'd groups are held before their rows go back to PENDING (below).
 	p.rateLimit(limited, limitedFor)
 
+	recorded := true // the delivered rows are deleted
 	if len(succeededIDs) > 0 {
 		mctx, cancel := p.recordCtx(ctx)
 		err := p.repo.MarkSuccess(mctx, succeededIDs)
 		cancel()
 		if err != nil {
+			recorded = false
 			// delivered, but left in progress: crash recovery returns the rows, and their
 			// groups do not go on meanwhile
 			slog.Warn("outbox mark success failed (grouped wave)", "count", len(succeededIDs), "err", err)
@@ -384,6 +398,15 @@ func (p *Processor) runGroupedWave(ctx context.Context, wave []Item) {
 				}
 			}
 		}
+	}
+
+	// Refusals are stored last, once the delivered rows of their run are deleted. The other way
+	// round, a crash in between would leave a delivered row to go back to PENDING behind the block.
+	for _, f := range refused {
+		if delivered[f.run] && !recorded {
+			continue // left in progress with the delivered rows, and refused again after them
+		}
+		p.refuse(ctx, f.item, f.out)
 	}
 
 	aborted, nextWaves := p.groupBatcher.finishWave(groupsOf(runs), advance)
