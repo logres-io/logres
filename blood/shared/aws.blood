@@ -1,4 +1,4 @@
-/// Requests to AWS: where the keys come from, and signature version 4.
+/// Requests to AWS: where the keys come from, and what is signed. The signature itself is made by `aws` (blood-aws).
 namespace logres
 
 /// Why something could not be done, in words.
@@ -56,36 +56,21 @@ pub struct AwsCall { pub service: str, pub zone: str, pub host: str, pub target:
 
 /// The headers that a call needs, the signature among them. `now` is wall time in nanoseconds.
 pub fn sign_call(call: AwsCall, keys: AwsKeys, now: i64) -> Vec<(str, str)> {
-    let time = amz_time(now)
-    let day = time[0..8].clone()
-    let token_line = if keys.token.is_empty() { "" } else { "x-amz-security-token:${keys.token}\n" }
-    let token_name = if keys.token.is_empty() { "" } else { "x-amz-security-token;" }
-    let names = "content-type;host;x-amz-date;${token_name}x-amz-target"
-    let hash = std.enc.hex_32(std.crypto.sha256(call.body))
-    let headers = "content-type:application/x-amz-json-1.0\nhost:${call.host}\nx-amz-date:$time\n${token_line}x-amz-target:${call.target}\n"
-    let canonical = "POST\n/\n\n$headers\n$names\n$hash"
-    let scope_text = "$day/${call.zone}/${call.service}/aws4_request"
-    let canonical_hash = std.enc.hex_32(std.crypto.sha256(canonical))
-    let to_sign = "AWS4-HMAC-SHA256\n$time\n$scope_text\n$canonical_hash"
-    let day_key = std.crypto.hmac_sha256("AWS4${keys.secret}", day)
-    let region_key = std.crypto.hmac_sha256(day_key, call.zone)
-    let service_key = std.crypto.hmac_sha256(region_key, call.service)
-    let key = std.crypto.hmac_sha256(service_key, "aws4_request")
-    let signature = std.enc.hex_32(std.crypto.hmac_sha256(key, to_sign))
+    let json = "application/x-amz-json-1.0"
+    let signed = aws.sign_v4(aws.SigV4Request {
+        method: "POST", service: call.service.clone(), aws_region: call.zone.clone(), host: call.host.clone(), path: "/",
+        payload_sha256: aws.sha256_hex(call.body), amz_date: aws.format_amz_date((now / 1_000_000_000).to_u64()),
+        extra_headers: [("Content-Type", json.clone()), ("X-Amz-Target", call.target.clone())],
+    }, aws.Credentials { access_key_id: keys.id.clone(), secret_access_key: keys.secret.clone(), session_token: keys.token.clone() })
     let out: Vec<(str, str)> = [
-        ("Content-Type", "application/x-amz-json-1.0"),
-        ("X-Amz-Date", time),
+        ("Content-Type", json),
+        ("X-Amz-Date", signed.x_amz_date.clone()),
+        ("X-Amz-Content-Sha256", signed.x_amz_content_sha256.clone()),
         ("X-Amz-Target", call.target.clone()),
-        ("Authorization", "AWS4-HMAC-SHA256 Credential=${keys.id}/$scope_text, SignedHeaders=$names, Signature=$signature"),
+        ("Authorization", signed.authorization.clone()),
     ]
     if !keys.token.is_empty() { out.push(("X-Amz-Security-Token", keys.token.clone())) }
     out
-}
-
-/// 20261223T173005Z
-priv fn amz_time(now: i64) -> str {
-    let whole = std.time.Timestamp { ns: now / 1_000_000_000 * 1_000_000_000 }
-    std.time.format_rfc3339(whole).replace("-", "").replace(":", "")
 }
 
 /// The keys kept in `keys`, or new ones. Two tasks may fetch new keys at the same time, which does no harm.

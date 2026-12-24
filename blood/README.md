@@ -9,7 +9,7 @@ production. Calls to https targets and to AWS, and connections to the database, 
 
 | Package | What it is |
 |---|---|
-| `shared/` | Database connections, signed requests to AWS, the leader lock in Redis, settings, metrics. |
+| `shared/` | Database connections, requests to AWS (signed by [blood-aws](https://github.com/adonm/blood-aws)), the leader lock in Redis, settings, metrics. |
 | `scheduler/` | Claims dispatch jobs and publishes them to the queue, in order. |
 | `router/` | Takes messages from the queues and calls their targets, in order. |
 | `raft/` | A replicated log on three or more nodes, after `internal/msgstore/wal/raft`. |
@@ -120,7 +120,8 @@ running cluster; TLS between the members; the message store that uses the log in
 ## Not there
 
 - AWS keys come from the environment or from an ECS task role. Profiles, instance roles and web identity are not read.
-- SQS was tested with ElasticMQ, not with AWS. The signatures are the same as the AWS SDK for Go makes.
+- SQS was tested with ElasticMQ, and with Moto, which checks the signatures, but not with AWS. The signatures are the same
+  as the AWS SDK for Go makes. `blood-aws` is young, and so is the cryptography of Blood that it uses.
 - The in-process queue (`MSGSTORE`), and NATS.
 - The router's `/monitoring` pages and API, its warnings by webhook, and its registration with a load balancer.
 - A failed bounds or overflow check ends the whole process, by the language's design. A crash loses no job, but

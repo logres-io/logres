@@ -13,10 +13,10 @@ priv fn test_signature(token: str) -> str {
     out
 }
 
-// The signatures are what the AWS SDK for Go makes of the same request.
+// The signatures are what the AWS SDK for Go makes of the same request, with the hash of the body in a header.
 test "a request is signed as the AWS SDK signs it" {
-    assert test_signature("") == "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261223/eu-west-1/sqs/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-target, Signature=e6895e343116f8fa4403dc1463d7ab54c40fb4522bf9870cd68065b8c6bf0590"
-    assert test_signature("tok/en+=") == "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261223/eu-west-1/sqs/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token;x-amz-target, Signature=c9f8544a0e2541b5d31c1d9e3e9d6207a9038b2d73016a5a1f29fde332cc60e3"
+    assert test_signature("") == "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261223/eu-west-1/sqs/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-amz-target, Signature=49092329e0ad50bbee382fbfda2a492f0571c02893894359cd309cc29fc42605"
+    assert test_signature("tok/en+=") == "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261223/eu-west-1/sqs/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-amz-security-token;x-amz-target, Signature=b8e1e87c5b99f5d19d2918231d3657460717007fa5598e8a1bffe3276368c0f7"
 }
 
 test "container keys are renewed before they end" {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 
@@ -34,6 +35,8 @@ func drain(ctx context.Context, dsn, prefix string) error {
 	if err != nil {
 		return err
 	}
+	// The rows are numbered queue by queue, and the server lists the queues in any order.
+	slices.Sort(list.QueueUrls)
 	var wg sync.WaitGroup
 	got := make([][]drained, len(list.QueueUrls))
 	errs := make([]error, len(list.QueueUrls))
