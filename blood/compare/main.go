@@ -141,7 +141,10 @@ func prepare(ctx context.Context, dsn string, jobs int) error {
 			return fmt.Errorf("%w\nin %s", err, sql)
 		}
 	}
-	_, err = pool.Exec(ctx, fmt.Sprintf(jobsSQL, jobs))
+	if _, err = pool.Exec(ctx, fmt.Sprintf(jobsSQL, jobs)); err != nil {
+		return err
+	}
+	_, err = pool.Exec(ctx, returnedSQL)
 	return err
 }
 

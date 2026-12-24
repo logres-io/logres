@@ -47,11 +47,21 @@ SELECT 'J' || lpad(n::text, 12, '0'), 'a:b:c:d', 'http://x',
   FROM (SELECT n, floor(random() * 700)::int AS g, random() r1, random() r2, random() r3, random() r4, random() r5
           FROM generate_series(1, %d) n) s`
 
+// returnedSQL remembers the jobs that the scan for stale jobs may return while the schedulers run.
+const returnedSQL = `CREATE TABLE cmp_returned AS SELECT id FROM msg_dispatch_jobs WHERE status IN ('QUEUED', 'PROCESSING')`
+
+func orderSQL(in string) string {
+	return `SELECT message_group_id || ': ' || string_agg(id, ' ' ORDER BY created_at) FROM queue_messages
+	    WHERE message_group_id IS NOT NULL AND id ` + in + ` (SELECT id FROM cmp_returned)
+	    GROUP BY message_group_id ORDER BY message_group_id COLLATE "C"`
+}
+
 // comparisons are statements whose text rows must be the same in both databases.
 var comparisons = []struct{ name, sql string }{
 	{"messages, with their exact body", `SELECT concat_ws('|', id, queue_name, message_group_id, payload) FROM queue_messages ORDER BY id COLLATE "C"`},
-	{"order within each message group", `SELECT message_group_id || ': ' || string_agg(id, ' ' ORDER BY created_at)
-	    FROM queue_messages WHERE message_group_id IS NOT NULL GROUP BY message_group_id ORDER BY message_group_id COLLATE "C"`},
+	// A returned job goes after what was sent already, and that differs with the time when the scan comes.
+	{"order of a group's waiting jobs", orderSQL("NOT IN")},
+	{"order of a group's returned jobs", orderSQL("IN")},
 	{"jobs: status, reason, parked", `SELECT concat_ws('|', id, status, last_error, parked, queued_at IS NOT NULL, updated_at > now() - interval '10 minutes')
 	    FROM msg_dispatch_jobs ORDER BY id COLLATE "C"`},
 	{"parked targets", `SELECT concat_ws('|', subscription_id, connection_id, dispatch_pool_id) FROM msg_parked_targets ORDER BY 1`},
