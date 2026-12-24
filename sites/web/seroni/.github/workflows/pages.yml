@@ -25,7 +25,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp index.html 404.html CNAME workflows-ui.png _site/
+          cp index.html 404.html CNAME robots.txt sitemap.xml workflows-ui.png _site/
           cp -R assets tokens _site/
           : > _site/.nojekyll
       - uses: actions/upload-pages-artifact@v5
