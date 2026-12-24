@@ -12,6 +12,16 @@ on:
     paths:
       - "sites/web/seroni/**"
   workflow_dispatch:
+    inputs:
+      overwrite:
+        description: "Replace commits that exist only in logres-io/seroni-web"
+        type: boolean
+        default: false
+
+# One at a time, so an older split never lands after a newer one.
+concurrency:
+  group: split-seroni-web
+  cancel-in-progress: false
 
 jobs:
   split:
@@ -54,7 +64,8 @@ jobs:
         env:
           TARGET_REPO: https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/logres-io/seroni-web.git
           SHA: ${{ steps.split.outputs.sha }}
+          OVERWRITE: ${{ inputs.overwrite || false }}
+        # Stops if somebody pushed to the split repository directly.
         run: |
-          git remote add seroni-web "$TARGET_REPO" || git remote set-url seroni-web "$TARGET_REPO"
-          git push seroni-web "$SHA:refs/heads/main" --force
+          scripts/push-split.sh "$TARGET_REPO" "$SHA" sites/web/seroni
           echo "Successfully pushed sites/web/seroni to logres-io/seroni-web"
