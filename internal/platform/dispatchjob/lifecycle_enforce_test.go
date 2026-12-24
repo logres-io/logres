@@ -35,6 +35,7 @@ func TestOnlyTheLifecycleWritesDispatchJobs(t *testing.T) {
 		"cmd/logres/fresh.go":                   "fc-dev fresh: TRUNCATE of the dev database",
 		"scripts/ops/109-dispatch-group-per-subscription.sql": "operator-run, optional one-off re-key of message_group (not status) " +
 			"for jobs raised before groups carried their subscription",
+		"blood/compare/seed.go": "fills the throwaway databases (cmp_*) on which the Go and the Blood scheduler are compared; never part of the platform",
 	}
 
 	write := regexp.MustCompile(`(?is)\b(insert\s+into|update|delete\s+from|truncate(\s+table)?|drop\s+table(\s+if\s+exists)?|alter\s+table)\s+(only\s+)?msg_dispatch_jobs\b`)
