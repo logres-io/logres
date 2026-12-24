@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -304,11 +305,19 @@ func TestEngineOperatorAuditIntentAndCapacityCap(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 
-	mu.Lock()
-	require.Len(t, observedIntents, 1)
-	assert.Equal(t, intent.AuditID, observedIntents[0].AuditID)
-	assert.Equal(t, intent.EventID, observedIntents[0].EventID)
-	mu.Unlock()
+	// The engine answers the caller before it notifies the observer, so the intent can arrive a
+	// little later. Assert on a copy: a failed require while holding mu would leave the observer
+	// blocked, and the deferred Close waiting for it.
+	intents := func() []msgstore.OperatorAuditIntent {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(observedIntents)
+	}
+	require.Eventually(t, func() bool { return len(intents()) > 0 }, 10*time.Second, time.Millisecond)
+	got := intents()
+	require.Len(t, got, 1)
+	assert.Equal(t, intent.AuditID, got[0].AuditID)
+	assert.Equal(t, intent.EventID, got[0].EventID)
 
 	// Capacity is now 1/2, so j3 succeeds.
 	rows3, err := st.Jobs.CreateBatch(ctx, []dispatchjob.DispatchJob{j3})
