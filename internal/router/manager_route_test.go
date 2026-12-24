@@ -254,7 +254,7 @@ func TestManagerRouteRedeliveryResumesParkedGroup(t *testing.T) {
 
 	ctx1, cancel1 := context.WithCancel(context.Background())
 	m.route(ctx1, []common.QueuedMessage{mkGrouped("m1", "b1", "rh-m1")}, cons)
-	require.Eventually(t, func() bool { return pool.QueueSize() == 0 },
+	require.Eventually(t, func() bool { return groupWorkingWithBuffered(pool, "g", 0) },
 		time.Second, 5*time.Millisecond, "drainer never popped m1")
 	cancel1() // the consumer restart
 	require.Eventually(t, func() bool { return groupIdleWithBuffered(pool, "g", 1) },

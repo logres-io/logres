@@ -30,7 +30,7 @@ token, and the platform API enforces the difference:
 |---|---|---|---|
 | **id_token** | interactive login (OIDC) | who the user is + roles, narrowed to the requesting app | never — apps authenticate from it and run their own session |
 | **identity access token** | interactive login | `token_use=identity`, no authority | **rejected** by the API middleware |
-| **API access token** | client_credentials, dashboard, refresh | `token_use=api`, tier + roles + granted `scope` (permissions) | yes |
+| **API access token** | client_credentials, dashboard, refresh | `token_use=api`, tier + roles, and the permissions it was asked for in `scope` | yes |
 
 Consequences: a phished browser token cannot drive the API; a relying
 app's users get exactly the roles that belong to that app (id_token role

@@ -269,6 +269,15 @@ func mkOrdered(id string, group *string) common.QueuedMessage {
 	}
 }
 
+// groupWorkingWithBuffered reports whether the group's drainer runs and n
+// messages wait behind the one it has in hand.
+func groupWorkingWithBuffered(p *Pool, group string, n int) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	gq := p.groupQs[group]
+	return gq != nil && gq.working && len(gq.msgs) == n
+}
+
 // groupIdleWithBuffered reports whether the group has no drainer running and
 // exactly n messages buffered — the resumable state a cancelled drainer must
 // leave behind.
@@ -300,9 +309,9 @@ func TestPoolOrderedGroupRecoversAfterCancelDuringSemWait(t *testing.T) {
 	ctx1, cancel1 := context.WithCancel(context.Background())
 	pool.submit(ctx1, mkOrdered("m1", &group))
 
-	// queueSize back to 0 ⇒ the drainer popped m1 and is parked on the
+	// An empty buffer ⇒ the drainer popped m1 and is parked on the
 	// semaphore. Cancel the consumer ctx (the "restart").
-	require.Eventually(t, func() bool { return pool.QueueSize() == 0 },
+	require.Eventually(t, func() bool { return groupWorkingWithBuffered(pool, group, 0) },
 		time.Second, 5*time.Millisecond, "drainer never popped m1")
 	cancel1()
 
@@ -400,8 +409,9 @@ func TestReleaseParkedGroupUnwedgesPoolCapacity(t *testing.T) {
 		mkGrouped("m1", "b1", "rh-m1"),
 		mkGrouped("m2", "b2", "rh-m2"),
 	}, cons)
-	require.Eventually(t, func() bool { return pool.QueueSize() == 1 },
+	require.Eventually(t, func() bool { return groupWorkingWithBuffered(pool, "g", 1) },
 		time.Second, 5*time.Millisecond, "drainer never popped the head")
+	require.Equal(t, uint32(2), pool.QueueSize(), "a head without a slot still counts")
 
 	cancel1() // the consumer restart / reconfigure
 	require.Eventually(t, func() bool { return groupIdleWithBuffered(pool, "g", 2) },

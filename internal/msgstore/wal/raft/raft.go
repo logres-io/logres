@@ -1143,7 +1143,9 @@ func (w *WAL) HandleAppendEntries(ctx context.Context, args AppendEntriesArgs) A
 
 	advanced := false
 	if args.LeaderCommit > w.commitIndex {
-		newCommit := min(args.LeaderCommit, w.lastLogIndexLocked())
+		// Only as far as this request reached: entries after it may be a failed
+		// leader's, which the current one has not replaced yet.
+		newCommit := min(args.LeaderCommit, args.PrevLogIndex+uint64(len(args.Entries)))
 		if newCommit > w.commitIndex {
 			w.commitIndex = newCommit
 			advanced = true

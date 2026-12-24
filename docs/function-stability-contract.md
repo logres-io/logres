@@ -192,7 +192,8 @@ to be called across clients must be republished with `"reach": "any"`.
 **Caller shape (IN FORCE, frozen in 2.2).** `webhook` (signature verified), `anonymous` (auth
 `none`), or `principal` with `id`, `type`, `tier`, `clients` (client ids), `clientCodes` (client
 identifiers, `["*"]` for anchors), `roles`, `applications`, `allApplications`, `permissions`.
-`permissions` is the whitespace-split `scope` claim of the platform access token. Only tokens that are
+`permissions` is the whitespace-split `scope` claim of the platform access token, so it is empty when the
+token was requested without permission scopes (`roles` is always there). Only tokens that are
 API credentials are accepted (identity tokens are refused). `email` and `name` are never passed and
 the `Authorization` header is removed before the guest sees the request. Permission matching has
 `*` segment-wildcard semantics, mirrored in all three SDKs (`HasPermission` / `hasPermission` /

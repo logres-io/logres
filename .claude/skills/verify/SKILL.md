@@ -1,44 +1,75 @@
-# Verify FlowCatalyst UI/API changes
+---
+name: verify
+description: Verify Logres console and API changes in a real browser, against a throwaway instance
+---
 
-## Launch
+# Verify Logres UI/API changes
 
-- An fcdev instance is often already running on :8080 (embedded PG on :15432) — check with
-  `lsof -nP -iTCP:8080 -sTCP:LISTEN` and **do not kill it** (it may be the owner's).
-- Frontend changes: serve the working tree via Vite proxying to the running API —
-  `cd frontend && VITE_BACKEND_PORT=8080 pnpm exec vite --port 4200` (background it).
-  After adding a dependency, start with `--force`; expect the dep optimizer to reload pages
-  mid-flow on first visit of each lazy route — warm every route once before asserting.
-- No API running: `bin/fcdev start` (built by `make go-build`; needs `make frontend` first
-  because the SPA is embedded at compile time).
+The console is server-rendered (`internal/ui`, templ + Datastar) and served by the binary under `/ui`. There is no
+separate frontend build: rebuild and restart to see a change. After editing a `.templ` file run `make ui-generate` first.
 
-## Login
+A change with no page and no HTTP behaviour (a library, a script) is verified by its own tests or by running it; skip the
+browser part.
 
-Seeded dev admin: `admin@flowcatalyst.local` / `DevPassword123!` (from `fcdev start` defaults).
-The login is two-step: fill the email input → click "Continue" → wait for
-`input[type="password"]` → fill → submit → lands on `/dashboard`.
+## Launch a throwaway instance
+
+An instance on :8080 (embedded PostgreSQL on :15432) is probably the owner's. Do not stop it, and do not test against it.
+Start another one from the changed code, with its own `HOME`, so that it cannot touch the owner's credentials or
+database:
+
+```bash
+go build -o "$SCRATCH/logres" ./cmd/logres
+mkdir -p "$SCRATCH/home"
+env -i PATH="$PATH" HOME="$SCRATCH/home" TMPDIR="$SCRATCH/home" "$SCRATCH/logres" start \
+  --api-port 18081 --metrics-port 19091 \
+  --embedded-db-port 25433 --embedded-db-path "$SCRATCH/home/pg" --pid-file "$SCRATCH/home/pid" \
+  --functions=false --ingestor=false --push=false
+```
+
+- Check that the ports are free first (`lsof -nP -iTCP:18081 -sTCP:LISTEN`).
+- It is up when `GET /health` answers 200, about 8 seconds on a new database.
+- Leave out the `=false` flag of a subsystem you are testing, and give it a free port (`--functions-port`,
+  `--ingestor-port`).
+- Stop it by its own process id with SIGTERM. Never `pkill` by name.
+
+A platform with an application and service accounts in place is `scripts/e2e-platform.sh` (`docs/e2e-platform.md`).
+
+## Sign in
+
+`admin@flowcatalyst.local` / `DevPassword123!`, created on a new embedded database. Two steps: fill
+`input[type=email]`, Enter, wait for `input[type=password]`, fill, Enter. It lands on `/ui/dashboard`.
+Without a session every page redirects to `/ui/auth/login?redirect=…`.
+
+For API calls with the session cookie, unsafe methods also need `Sec-Fetch-Site: same-origin`, or the answer is
+`403 CROSS_ORIGIN_REQUEST`. A page's own `fetch` sends it. A bearer token does not need it.
 
 ## Drive
 
-No Playwright in the repo. Install `playwright-core` in the session scratchpad and use system
-Chrome: `chromium.launch({ channel: "chrome", headless: true })`. Screenshot to scratchpad.
+There is no Playwright in the repository. Install `playwright-core` in the session scratchpad and use system Chrome:
+`chromium.launch({ channel: "chrome", headless: true })`. Print `console` errors and warnings, and take screenshots.
 
-Useful selectors: `.fc-table-toolbar` (list toolbar), `.fc-filter-popover` (filter popup opened
-by the Filters button), `.p-drawer.entity-drawer` (detail/create drawers), `.p-confirmdialog`
-(discard/confirm), `.sidebar-profile-popover` (profile menu), `.p-datatable-tbody tr` (rows;
-action buttons are the row's `button` elements).
+| What | Selector |
+|---|---|
+| list toolbar, filter popover | `.fc-table-toolbar`, `.fc-filter-popover` |
+| rows, and the link that opens one | `table tbody tr`, `table tbody tr a` |
+| detail panel | `aside.fc-drawer` (`#et-drawer` on event types) |
+| confirmation or form dialog | `dialog.fc-dialog[open]` |
+| messages | `#flash-stack` |
+| sidebar groups | `#fc-nav-btn-messaging`, `#fc-nav-btn-identity-access`, … |
 
-Flows worth driving for list/detail changes: filter popup (badge + Clear All + URL params;
-selecting inside the popup must NOT close it — nested dropdowns use appendTo="self"); drawer
-is a NON-MODAL peek panel (instant, no mask): row click opens it, clicking another row
-switches it in place, the list scrolls underneath; close = Escape / X / browser Back only
-(no backdrop dismiss); dirty guard fires on close AND on row switch while editing
-(`?edit=true` then click another row). Deep-link `/module/:id` in a fresh navigation.
-Playwright gotcha: with the drawer open, click a row's FIRST CELL (`td:first`) — the row
-center is covered by the panel and actionability checks refuse it.
+Worth driving when a list or its detail changed:
 
-## Gotchas
+- A row's link opens the drawer and changes the URL to `/ui/<module>/<id>`; that URL opened directly shows the same.
+  Escape closes it and restores the list's URL.
+- A filter changes the table, the URL and the badge together, and leaves the search box alone.
+- A form that the server refuses shows its message on the field; a changed form asks before it is discarded.
+- A narrow screen (390 wide) and the dark theme, when markup or styles changed.
 
-- The embedded SPA in a running binary is stale until `make frontend && make go-build`.
-- PrimeVue theme CSS is injected after app CSS: overriding theme rules on `.p-drawer` etc.
-  needs higher specificity, not just equal (see EntityDrawer.vue global styles).
-- Base font is 12.6px, so theme `rem` sizes are ~0.79× the usual pixel values.
+Datastar applies a body only when the status is 200, so an expected error is a 200 with a message in it. A non-200 shows
+the general message: look at the server's log.
+
+`docs/ui/README.md` has the conventions and what was verified page by page.
+
+## Report
+
+Say what you drove and saw, and what you did not. Remove the scratch home when you are done.

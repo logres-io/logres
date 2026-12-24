@@ -268,11 +268,14 @@ login_admin() {
 api() {
 	local method=$1 path=$2 body=${3:-} out code
 	out=$(mktemp "$STATE/tmp/resp.XXXXXX")
+	# The headers a console page's fetch sends. /api accepts Origin alone; the
+	# router surface (/router/*) also wants Sec-Fetch-Site with a session cookie.
+	local -a same_origin=(-H "Origin: $BASE" -H 'Sec-Fetch-Site: same-origin')
 	if [ -n "$body" ]; then
 		code=$(curl -s -o "$out" -w '%{http_code}' -b "$JAR" -X "$method" "$BASE$path" \
-			-H "Origin: $BASE" -H 'Content-Type: application/json' -d "$body")
+			"${same_origin[@]}" -H 'Content-Type: application/json' -d "$body")
 	else
-		code=$(curl -s -o "$out" -w '%{http_code}' -b "$JAR" -X "$method" "$BASE$path" -H "Origin: $BASE")
+		code=$(curl -s -o "$out" -w '%{http_code}' -b "$JAR" -X "$method" "$BASE$path" "${same_origin[@]}")
 	fi
 	cat "$out"
 	rm -f "$out"
@@ -472,7 +475,12 @@ verify() {
 	[ -n "$token" ] || { echo "---"; echo "PASS=$PASS FAIL=$FAIL"; return 1; }
 	claims=$(jwt_claims "$token")
 	check "runtime token_use" "$(jq -r .token_use <<<"$claims")" api
-	check "runtime scope has dispatch-jobs-write" "$(jq -r '(.scope // "") | split(" ") | index("platform:messaging:batch:dispatch-jobs-write") != null' <<<"$claims")" true
+	check "runtime roles has platform:application-service" "$(jq -r '(.roles // []) | index("platform:application-service") != null' <<<"$claims")" true
+	# A token carries permissions in its scope only when the request names them.
+	local want=platform:messaging:batch:dispatch-jobs-write scoped
+	scoped=$(curl -s -u "$FLOWCATALYST_CLIENT_ID:$FLOWCATALYST_CLIENT_SECRET" -X POST "$BASE/oauth/token" \
+		--data-urlencode grant_type=client_credentials --data-urlencode "scope=$want" | jq -r '.access_token // empty')
+	check "runtime is granted dispatch-jobs-write" "$([ -n "$scoped" ] && jwt_claims "$scoped" | jq -r .scope || echo none)" "$want"
 
 	# Dispatch round trip: runtime SA creates a TASK job for acme in the pool;
 	# the scheduler queues it, the router delivers it to a throwaway receiver.

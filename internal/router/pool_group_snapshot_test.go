@@ -24,18 +24,18 @@ func TestPoolGroupSnapshot(t *testing.T) {
 	}
 
 	// g1: two messages buffered, no drainer running (freshly enqueued).
-	require.True(t, p.enqueue("g1", common.QueuedMessage{Message: common.Message{ID: "m1"}}))
-	require.True(t, p.enqueue("g1", common.QueuedMessage{Message: common.Message{ID: "m2"}}))
+	require.Equal(t, enqueueOK, p.enqueue("g1", common.QueuedMessage{Message: common.Message{ID: "m1"}}))
+	require.Equal(t, enqueueOK, p.enqueue("g1", common.QueuedMessage{Message: common.Message{ID: "m2"}}))
 
 	// g2: a drainer owns it (working); parkedAt must read zero regardless
 	// of what's stored, since Working takes precedence in the semantics.
-	require.True(t, p.enqueue("g2", common.QueuedMessage{Message: common.Message{ID: "m3"}}))
+	require.Equal(t, enqueueOK, p.enqueue("g2", common.QueuedMessage{Message: common.Message{ID: "m3"}}))
 	p.mu.Lock()
 	p.groupQs["g2"].working = true
 	p.mu.Unlock()
 
 	// g3: parked — no drainer, and it's been sitting for a while.
-	require.True(t, p.enqueue("g3", common.QueuedMessage{Message: common.Message{ID: "m4"}}))
+	require.Equal(t, enqueueOK, p.enqueue("g3", common.QueuedMessage{Message: common.Message{ID: "m4"}}))
 	parkedSince := time.Now().Add(-90 * time.Second)
 	p.clearWorking("g3")
 	p.mu.Lock()
@@ -43,7 +43,7 @@ func TestPoolGroupSnapshot(t *testing.T) {
 	p.mu.Unlock()
 
 	// g4: currently suppressed by the flush registry.
-	require.True(t, p.enqueue("g4", common.QueuedMessage{Message: common.Message{ID: "m5"}}))
+	require.Equal(t, enqueueOK, p.enqueue("g4", common.QueuedMessage{Message: common.Message{ID: "m5"}}))
 	require.True(t, p.flushes.Flush("g4", time.Minute))
 
 	snap := p.GroupSnapshot()

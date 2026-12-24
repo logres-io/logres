@@ -153,3 +153,17 @@ func TestDelayedHeadComesBackBeforeItsGroup(t *testing.T) {
 	assert.Equal(t, []string{"m1"}, idsOf(afterVisible),
 		"the returned head comes back first — not overtaken by its own successor")
 }
+
+// The router tells by PolledAt whether a poll may have missed a nack, so it
+// must be a time before the claim ran.
+func TestPollStampsWhenItBegan(t *testing.T) {
+	q := newTestQueue(t, "polled-at-test")
+	now := time.Now()
+	insertQueued(t, q, "m1", "g", now.Unix(), now.Unix())
+	before := time.Now()
+	msgs, err := q.Poll(context.Background(), 10)
+	require.NoError(t, err)
+	require.Len(t, msgs, 1)
+	assert.False(t, msgs[0].PolledAt.Before(before))
+	assert.False(t, msgs[0].PolledAt.After(time.Now()))
+}

@@ -126,6 +126,23 @@ func TestGrantedScope(t *testing.T) {
 		}
 	})
 
+	t.Run("a star asks for the full ceiling and no more", func(t *testing.T) {
+		for _, requested := range []string{"*", "openid *", "* platform:iam:role:delete"} {
+			granted, explicit, err := fixedCeiling(ceiling...).grantedScope(context.Background(), clientUser(), requested)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !explicit || !sortedEqual(granted, ceiling) {
+				t.Errorf("%q: granted = %v (explicit=%v), want the full ceiling, explicit", requested, granted, explicit)
+			}
+		}
+		// Nothing held: explicit and empty, so the caller refuses with invalid_scope.
+		granted, explicit, err := fixedCeiling().grantedScope(context.Background(), clientUser(), "*")
+		if err != nil || !explicit || len(granted) != 0 {
+			t.Errorf("got (%v, %v, %v), want (empty, true, nil)", granted, explicit, err)
+		}
+	})
+
 	t.Run("wildcard ceiling covers concrete request", func(t *testing.T) {
 		s := fixedCeiling("platform:*:*:*")
 		granted, _, err := s.grantedScope(context.Background(), clientUser(), "platform:messaging:event-type:view")
@@ -267,6 +284,27 @@ func TestUnscopedTokensOmitPermissionCeiling(t *testing.T) {
 		}
 		if roles := decodeRoles(t, resp.AccessToken); !sortedEqual(roles, []string{"platform:super-admin"}) {
 			t.Errorf("roles = %v, want [platform:super-admin]", roles)
+		}
+	})
+
+	t.Run("client_credentials token for a star embeds every held permission", func(t *testing.T) {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/oauth/token", nil)
+		s.mintClientCredentialsToken(rr, req, admin, tokenRequest{GrantType: "client_credentials", Scope: "*"}, nil,
+			loginattempt.AttemptServiceAccountToken, "the service account's granted permissions")
+		if rr.Code != http.StatusOK {
+			t.Fatalf("status = %d, body = %s", rr.Code, rr.Body.String())
+		}
+		var resp TokenResponse
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		scope, _ := decodePayloadMap(t, resp.AccessToken)["scope"].(string)
+		if !sortedEqual(strings.Fields(scope), manyPerms) {
+			t.Errorf("jwt scope holds %d permissions, want %d", len(strings.Fields(scope)), len(manyPerms))
+		}
+		if resp.Scope == nil || *resp.Scope != scope {
+			t.Error("the response's scope differs from the token's")
 		}
 	})
 

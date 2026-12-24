@@ -5454,7 +5454,7 @@ DATABASE_INSTANCES_MAIN_USERNAME=app
 DATABASE_INSTANCES_MAIN_POOL_MAX=10
 DATABASE_INSTANCES_MAIN_POOL_MIN_IDLE=1
 DATABASE_INSTANCES_MAIN_POOL_CONNECT_TIMEOUT=5s
-DATABASE_INSTANCES_MAIN_POOL_LOGIN_TIMEOUT=10s   # Java only
+DATABASE_INSTANCES_MAIN_POOL_LOGIN_TIMEOUT=10s   # Java and Rust
 DATABASE_INSTANCES_MAIN_MIGRATE=true
 # not migrated: the framework only connects
 DATABASE_INSTANCES_REPORTING_URL=postgres://localhost:5432/reports
@@ -5475,7 +5475,7 @@ DATABASE_INSTANCES_REPORTING_PASSWORD='...'
 | `pool.max` | 10 | 1 to 1000 | pool size |
 | `pool.min-idle` | 1 | 0 to `pool.max` | idle connections kept |
 | `pool.connect-timeout` | 5s | 250 ms to 5 min | how long a caller waits for a pooled connection (Java). In Go the value is passed to pgx as the connect timeout of one connection |
-| `pool.login-timeout` | 10s | 1 s to 5 min, whole seconds | **Java only.** How long the driver may spend on one attempt (TCP, TLS, authentication), so a server that accepts the connection and never answers cannot hold a start-up attempt for ever |
+| `pool.login-timeout` | 10s | 1 s to 5 min, whole seconds | **Java and Rust.** How long the driver may spend on one attempt (TCP, TLS, authentication), so a server that accepts the connection and never answers cannot hold a start-up attempt for ever |
 | `pool.idle-timeout` | 10m | `>= 0s` | **Java only.** Idle eviction timeout down to `pool.min-idle` (`0s` disables idle eviction) |
 | `pool.max-lifetime` | 30m | `>= 0s` | **Java only.** Maximum physical connection age with staggered rotation (`0s` disables rotation) |
 | `pool.keepalive` | 0s | `>= 0s` | **Java only.** Periodic background validation interval for idle connections (`0s` disables keepalive pings) |
@@ -5493,7 +5493,7 @@ The defaults suit most services. Change a setting only with a reason:
 |---|---|---|
 | `pool.max` | Raise it when requests wait for a connection under normal load. Lower it when many replicas share one server | It is per instance and per replica: three replicas with `pool.max: 10` can hold 30 connections to one server, so keep the total below what the server allows |
 | `pool.connect-timeout` | You want work to fail faster or slower when every connection is busy or the database is unreachable | It is how long a caller waits for a connection |
-| `pool.login-timeout` (Java) | Almost never | `connect-timeout` cannot stop an attempt the pool has already started, so a server that accepts the TCP connection and never answers (a stuck container, a proxy with nothing behind it) would hold that attempt, and the pool's close after a failed start, on the driver. The 10 s default is twice `connect-timeout`, so on a normal failure the caller's timeout speaks first. It counts whole seconds because the PostgreSQL driver does: `1500ms` is refused, not rounded |
+| `pool.login-timeout` (Java, Rust) | Almost never | `connect-timeout` cannot stop an attempt the pool has already started, so a server that accepts the TCP connection and never answers (a stuck container, a proxy with nothing behind it) would hold that attempt, and the pool's close after a failed start, on the driver. The 10 s default is twice `connect-timeout`, so on a normal failure the caller's timeout speaks first. It counts whole seconds because the PostgreSQL driver does: `1500ms` is refused, not rounded |
 
 A start-up that fails on a timeout names both limits:
 
@@ -5941,7 +5941,7 @@ See [Testing with a real application](/framework/testing/testing/#testing-with-a
 | Writing the password into `.env` or into a URL in a committed file | A non-empty secret in `.env` fails start-up, and one in a URL is in version control | Give it through the environment or `.env.local` |
 | Using pgx's `key=value` connection string in Go | It is refused at start-up | Write a URL that every language reads |
 | Pointing an instance at a Redis Cluster or Sentinel endpoint | Only standalone servers are supported | Use a standalone Redis or Valkey server |
-| Setting `pool.login-timeout` for a Go service | Only Java declares it; Go rejects it at start-up as an unknown database instance key | Leave it out of Go services |
+| Setting `pool.login-timeout` for a Go service | Java and Rust declare it; Go rejects it at start-up as an unknown database instance key | Leave it out of Go services |
 
 ## What differs by language
 
@@ -29924,7 +29924,7 @@ Send + Sync>`) whose default returns `p.scopes.clone()`, so sessions get no perm
 |---|---|
 | The default fails closed: a signed-in person can do nothing that needs a permission until you map your roles | A missing mapping must never grant |
 | The mapping runs on every request; permissions are not stored in the session | A changed mapping takes effect at once for everyone already signed in |
-| Browser users need `ByRole` for your roles. Keep the scopes mapper next to it (`.and(...)`) when services also call with bearer tokens | A service token carries its granted permissions in `scope`, not roles |
+| Browser users need `ByRole` for your roles. Keep the scopes mapper next to it (`.and(...)`) when services also call with bearer tokens | A service token carries permissions in `scope` when the service named them in its token request. Requested without any, it carries only roles, and the scopes mapper then grants nothing |
 | In Go, a permission string the `Context` cannot hold (blank, or with an empty segment) is left out and logged at WARN | |
 
 ### Which client
