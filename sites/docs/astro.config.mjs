@@ -44,6 +44,13 @@ export default defineConfig({
 				replacesTitle: true,
 			},
 			favicon: '/favicon.svg',
+			// The image that chat apps and social sites show for a link to any page.
+			head: [
+				{ tag: 'meta', attrs: { property: 'og:image', content: 'https://docs.logres.io/og.png' } },
+				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+				{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'Logres Docs: Build Multi-Tenant, Event-Driven Business Applications' } },
+			],
 			social: [
 				{ icon: 'external', label: 'logres.io', href: 'https://logres.io' },
 				{ icon: 'github', label: 'GitHub', href: 'https://github.com/logres-io' },
