@@ -165,6 +165,32 @@ pub fn run(s: Statement) -> (Vec<Row>, u64) needs { Connections, std.sys.Net, st
 pub fn rows_of(s: Statement) -> Vec<Row> needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } { run(s)?.0 }
 pub fn changed_by(s: Statement) -> u64 needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } { run(s)?.1 }
 
+/// A connection with an open transaction. One that died while it was idle is replaced.
+pub fn begin() -> pg.Conn needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    while true {
+        let borrowed = Connections.take()?
+        let reused = borrowed.reused
+        let conn = Borrowed.into_conn(move borrowed)
+        let begun = try conn.simple_query("BEGIN")
+        match begun {
+            .Ok(_) => return move conn
+            .Err(e) => {
+                Connections.close(move conn)
+                Connections.drop_idle()
+                if !reused { fail e.clone() }
+            }
+        }
+    }
+    fail pg.Error.Closed
+}
+
+/// Ends the transaction, and gives the connection back.
+pub fn finish(move conn: pg.Conn, how: str) needs { Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let ended = try conn.simple_query(how)
+    if ended is .Ok(_) { Connections.give(move conn) } else { Connections.close(move conn) }
+    let _ = ended?
+}
+
 /// The driver's error as one line. A server error's text can hold row values, so only its code and
 /// message are used, not its detail.
 pub fn describe(e: pg.Error) -> str {

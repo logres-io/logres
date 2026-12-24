@@ -1,0 +1,60 @@
+namespace logres.stream
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks } {
+        provide { std.Log.Null, log.Stderr(log.Stderr.Config { format: .Json }) } {
+            let ended = try start()
+            if ended is .Err(e) {
+                std.Log.error("the stream processor did not start", [.Str("why", e.why)])
+                return 1
+            }
+        }
+    }
+    0
+}
+
+priv fn start() needs {
+    std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Signals, std.os.Libc,
+    std.tasks.Tasks, std.Log
+} fails { logres.NotStarted } {
+    let settings = read_settings()?
+    let database = logres.read_database("logres-stream-blood")?
+    let election = logres.read_election(":stream")?
+    let signals = std.sys.Signals.open([.Int, .Term]) catch { _ => fail logres.NotStarted { why: "cannot watch for signals" } }
+    defer close_signals(move signals)
+    let gates = Gates.new(std.sys.Clock.now())
+    provide { logres.Connections.Live(move database, WORK.len()) } {
+        std.Log.info("the stream processor runs", [
+            .Uint("events", settings.batches[EVENTS]), .Uint("dispatch_jobs", settings.batches[JOBS]), .Uint("fan_out", settings.batches[FAN_OUT]),
+        ])
+        scope {
+            let work = fork { all_tasks(gates, settings, election) }
+            wait_for_signal(signals)
+            gates.shut()
+            std.tasks.Task.join_ok(move work)
+        }
+    }
+    std.Log.info("the stream processor has stopped", [])
+}
+
+priv fn close_signals(move w: std.sys.SignalWatcher) needs { std.sys.Signals } { w.close() ?? () }
+
+priv fn wait_for_signal(w: std.sys.SignalWatcher) needs { std.sys.Signals } {
+    while true {
+        if (std.sys.Signals.wait(w, .None) ?? .None) is .Some(_) { return }
+    }
+}
+
+priv fn all_tasks(g: Gates, s: Settings, e: logres.Election) needs {
+    logres.Connections, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks, std.Log
+} {
+    let n = WORK.len() + 2
+    std.tasks.for_n_unordered(n, n) { i => match i {
+        0 => logres.election_loop(g.lease, e, WORK.len())
+        1 => page_loop(g, s)
+        _ => {
+            work_loop(g, s, i - 2)
+            g.lease.ended.release(1)
+        }
+    } }
+}

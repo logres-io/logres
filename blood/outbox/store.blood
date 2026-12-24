@@ -303,32 +303,6 @@ pub fn statements_of(r: Record) -> Vec<logres.Statement> {
     out
 }
 
-/// A connection with an open transaction. One that died while it was idle is replaced.
-priv fn begin() -> pg.Conn needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
-    while true {
-        let borrowed = logres.Connections.take()?
-        let reused = borrowed.reused
-        let conn = logres.Borrowed.into_conn(move borrowed)
-        let begun = try conn.simple_query("BEGIN")
-        match begun {
-            .Ok(_) => return move conn
-            .Err(e) => {
-                logres.Connections.close(move conn)
-                logres.Connections.drop_idle()
-                if !reused { fail e.clone() }
-            }
-        }
-    }
-    fail pg.Error.Closed
-}
-
-/// Ends the transaction, and gives the connection back.
-priv fn finish(move conn: pg.Conn, how: str) needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
-    let ended = try conn.simple_query(how)
-    if ended is .Ok(_) { logres.Connections.give(move conn) } else { logres.Connections.close(move conn) }
-    let _ = ended?
-}
-
 /// Runs statements as one: all or none. While nothing was committed for certain it is tried a few times. After a
 /// commit whose answer is lost it is not: the rows may be claimed again already.
 priv fn change(statements: Vec<logres.Statement>) -> u64
@@ -350,21 +324,21 @@ priv fn change(statements: Vec<logres.Statement>) -> u64
 priv struct Unchanged { error: pg.Error, again: bool }
 
 priv fn change_once(statements: Vec<logres.Statement>) -> u64 needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { Unchanged } {
-    let conn = begin() catch { e => fail Unchanged { error: e.clone(), again: true } }
+    let conn = logres.begin() catch { e => fail Unchanged { error: e.clone(), again: true } }
     let n: u64 = 0
     for s in statements {
         let done = try logres.run_on(mut conn, s)
         match done {
             .Ok(result) => n = n + result.1
             .Err(e) => {
-                let _ = try finish(move conn, "ROLLBACK")
+                let _ = try logres.finish(move conn, "ROLLBACK")
                 // A deadlock or a time limit is worth another try too.
                 let again = logres.is_connection_error(e) || (e is .Server(x) && (x.code.starts_with("40") || x.code.starts_with("57") || x.code.starts_with("55")))
                 fail Unchanged { error: e.clone(), again }
             }
         }
     }
-    finish(move conn, "COMMIT") catch { e => fail Unchanged { error: e.clone(), again: false } }
+    logres.finish(move conn, "COMMIT") catch { e => fail Unchanged { error: e.clone(), again: false } }
     n
 }
 
@@ -385,15 +359,15 @@ priv fn prepare() -> (Vec<Blocked>, i64) needs { logres.Connections, std.sys.Net
 }
 
 priv fn claim(most: u64, skip: Skip, oldest_first: bool) -> Vec<Item> needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
-    let conn = begin()?
+    let conn = logres.begin()?
     let done = try claim_on(mut conn, most, skip, oldest_first)
     match move done {
         .Ok(items) => {
-            finish(move conn, "COMMIT")?
+            logres.finish(move conn, "COMMIT")?
             items
         }
         .Err(e) => {
-            let _ = try finish(move conn, "ROLLBACK")
+            let _ = try logres.finish(move conn, "ROLLBACK")
             fail e.clone()
         }
     }

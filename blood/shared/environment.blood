@@ -27,6 +27,18 @@ pub fn positive(name: str, default: u64) -> u64 needs { std.sys.Env } fails { No
     if n <= 0 { default } else { n.to_u64() }
 }
 
+pub fn is_on(name: str, default: bool) -> bool needs { std.sys.Env } fails { NotStarted } {
+    match (setting(name) ?? "$default").trim().ascii_lower_str() {
+        "true" => true
+        "t" => true
+        "1" => true
+        "false" => false
+        "f" => false
+        "0" => false
+        _ => fail NotStarted { why: "$name is neither true nor false" }
+    }
+}
+
 /// Keys in the environment, else the container's role. Profiles and instance roles are not read.
 pub fn read_aws_source() -> AwsSource needs { std.sys.Env } fails { NotStarted } {
     let id = std.sys.Env.var_non_empty("AWS_ACCESS_KEY_ID") ?? ""

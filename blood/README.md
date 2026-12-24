@@ -4,7 +4,8 @@
 [Blood](https://github.com/anomalyco/blood) (0.0.22) that do what a part of the Go platform does. Nothing here is
 released or deployed, and nothing in Go depends on it. Each program can run in place of its Go counterpart, with the
 same environment, which is how the two are compared: start the Go server with `LOGRES_SCHEDULER_ENABLED=false` or
-`LOGRES_ROUTER_ENABLED=false`.
+`LOGRES_ROUTER_ENABLED=false`. The stream processor is the exception: it does only a part
+of the Go one's work (below).
 
 When you change the Go code of a ported part, you need not change the port. The `blood` workflow then shows whether the
 two still do the same; it is not part of the platform's own CI.
@@ -18,6 +19,7 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `scheduler/` | Claims dispatch jobs and publishes them to the queue, in order. |
 | `router/` | Takes messages from the queues and calls their targets, in order. |
 | `outbox/` | Takes what applications wrote to `outbox_messages` and sends it to the platform, in order. |
+| `stream/` | Turns events into dispatch jobs, and keeps the tables that the lists of events and jobs read. |
 | `raft/` | A replicated log on three or more nodes, after `internal/msgstore/wal/raft`. |
 
 | File in `scheduler/` | What it is |
@@ -45,6 +47,12 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `store.blood` | The table, on a few tasks. The SQL is the Go poller's. |
 | `election.blood` | One poller for each outbox, by a lock in its database; the wake-up when something is to be pushed. |
 
+| File in `stream/` | What it is |
+|---|---|
+| `matching.blood` | Which subscription receives which event; group names and job ids. No I/O. |
+| `work.blood`, `sql.blood` | The three kinds of work, each turn one transaction. |
+| `loops.blood` | A loop for each kind, on the leader; metrics and health. |
+
 | File in `raft/` | What it is |
 |---|---|
 | `core.blood` | The rules of Raft. Requests, answers and time go in, records and requests come out. No I/O. |
@@ -52,8 +60,8 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `node.blood`, `pages.blood`, `main.blood` | The node: its lock, its tasks, and what it answers. |
 | `wire.blood`, `settings.blood` | The JSON, token and `LOGRES_MSG_STORE=raft://...` of the Go version. |
 
-The scheduler, the router and the outbox poller answer `/metrics` and `/health` on `LOGRES_METRICS_PORT`; the first two
-under the names the Go programs use.
+The scheduler, the router, the outbox poller and the stream processor answer `/metrics` and `/health` on
+`LOGRES_METRICS_PORT`; the first two under the names the Go programs use.
 
 ## Work on it
 
@@ -63,6 +71,7 @@ blood test && blood check && blood lint
 blood build logres.scheduler.main --release -o build/scheduler
 blood build logres.router.main --release -o build/router
 blood build logres.outbox.main --release -o build/outbox
+blood build logres.stream.main --release -o build/stream
 blood build logres.raft.main --release -o build/raft
 ```
 
@@ -87,7 +96,8 @@ python3 blood/compare/raft/kill.py blood/build/raft /tmp/gonode blood/build/raft
 
 `compare/` runs the Go and the Blood scheduler on two copies of one database, and compares every message, the order in
 every group and every job row. `compare/router/` does so with the routers, against a target that fails now and then, and
-`compare/outbox/` with the outbox pollers, against such a platform. They drop and make databases (`cmp_*`) on the server they are given:
+`compare/outbox/` with the outbox pollers, against such a platform. `compare/stream/` lets the stream processors work while
+events arrive and jobs change, and kills the Blood one again and again on a third copy. They drop and make databases (`cmp_*`) on the server they are given:
 
 ```sh
 go run ./blood/compare -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/scheduler
@@ -95,6 +105,7 @@ go build -o /tmp/logres-server ./cmd/logres-server
 go run ./blood/compare/router -url postgres://postgres:pw@127.0.0.1:5432/postgres -go /tmp/logres-server -blood blood/build/router
 go build -o /tmp/logres ./cmd/logres
 go run ./blood/compare/outbox -url postgres://postgres:pw@127.0.0.1:5432/postgres -go /tmp/logres -blood blood/build/outbox
+go run ./blood/compare/stream -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/stream
 ```
 
 Add `-sqs http://127.0.0.1:9324` to the first to publish to an SQS stand-in, such as ElasticMQ, and compare what is on
@@ -104,7 +115,7 @@ With `-takeover` the last one lets a Go and a Blood poller work on one outbox: e
 once and is frozen, and the other must finish in order.
 
 `docker build -f blood/Dockerfile --target router -t logres-router-blood blood` makes a Linux image; the other targets
-are `scheduler` and `outbox`.
+are `scheduler`, `outbox` and `stream`.
 
 ## Different from the Go scheduler
 
@@ -132,6 +143,19 @@ It takes the settings `LOGRES_OUTBOX_*` of `logres outbox`, and the same lock, s
 
 Not there: MySQL and MariaDB, `.env` files, `create-table` and `create-index` as commands, and pausing or unblocking a
 group from outside: set the row's `status` back to 0, or remove it, and start the poller again.
+
+## Different from the Go stream processor
+
+It takes the settings `LOGRES_STREAM_*` and the same leader lock in Redis.
+
+- The payload of an event goes to its jobs inside the database, and all jobs of a turn are one statement.
+- The searchable keys are read in the statement that uses them, so there is no copy in memory to keep up to date.
+- A turn is taken back when this process lost the lead before its end, so that a job never becomes visible after a later one.
+- A turn fails when a job's id is taken. In Go that job is left out.
+
+Not there: replays of a subscription, making and dropping partitions, closing usage statements, and sending mail. The Go
+server does all of these in its stream processor, so this one cannot take its place yet. Do not run both on one database
+without the lock in Redis: two fan-outs at the same time break the order.
 
 ## The Raft log
 

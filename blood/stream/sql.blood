@@ -1,0 +1,195 @@
+/// The statements. Those that fill the lists are the Go platform's.
+namespace logres.stream
+
+pub const CLAIM_EVENTS: str = r"SELECT id, created_at FROM msg_events
+ WHERE projected_at IS NULL
+ ORDER BY created_at
+ LIMIT $1
+ FOR UPDATE SKIP LOCKED"
+
+/// $1 is the ids, $2 and $3 the first and the last created_at, so that only their partitions are read.
+pub const LIST_EVENTS: str = r"INSERT INTO msg_events_read
+     (id, spec_version, type, source, subject, time, data,
+      correlation_id, causation_id, deduplication_id, message_group,
+      client_id, application, subdomain, aggregate, created_at, projected_at,
+      payload_id)
+ SELECT e.id, e.spec_version, e.type, e.source, e.subject, e.time,
+        CASE WHEN e.payload_id IS NULL THEN e.data::text END,
+        e.correlation_id, e.causation_id, e.deduplication_id, e.message_group,
+        e.client_id,
+        split_part(e.type, ':', 1),
+        NULLIF(split_part(e.type, ':', 2), ''),
+        NULLIF(split_part(e.type, ':', 3), ''),
+        e.created_at,
+        NOW(),
+        e.payload_id
+   FROM msg_events e
+  WHERE e.id = ANY($1)
+    AND e.created_at >= $2 AND e.created_at <= $3
+ ON CONFLICT (id, created_at) DO NOTHING"
+
+/// A day that is there already is not written again.
+pub const EVENT_TYPES_SEEN: str = r"INSERT INTO msg_event_types_seen (type, client_id, last_seen_on)
+ SELECT b.type, b.client_id, b.seen_on
+   FROM (SELECT e.type, COALESCE(e.client_id, '') AS client_id,
+                (max(e.created_at) AT TIME ZONE 'UTC')::date AS seen_on
+           FROM msg_events e
+          WHERE e.id = ANY($1)
+            AND e.created_at >= $2 AND e.created_at <= $3
+          GROUP BY 1, 2) b
+  WHERE NOT EXISTS (SELECT 1 FROM msg_event_types_seen s
+                     WHERE s.type = b.type AND s.client_id = b.client_id
+                       AND s.last_seen_on >= b.seen_on)
+  ORDER BY b.type, b.client_id
+ ON CONFLICT (type, client_id) DO UPDATE
+    SET last_seen_on = GREATEST(msg_event_types_seen.last_seen_on, EXCLUDED.last_seen_on)"
+
+/// The keys that applications declared as searchable.
+pub const EVENT_KEYS: str = r"INSERT INTO msg_event_search_keys (client_id, key, value, created_at, event_id)
+ SELECT DISTINCT COALESCE(e.client_id, ''), d.key, t.el ->> 'value', e.created_at, e.id
+   FROM msg_events e
+  CROSS JOIN LATERAL jsonb_array_elements(
+        CASE WHEN jsonb_typeof(e.context_data) = 'array' THEN e.context_data ELSE '[]'::jsonb END) AS t(el)
+   JOIN msg_searchable_keys d
+     ON d.application_code = split_part(e.type, ':', 1) AND d.key = t.el ->> 'key'
+  WHERE e.id = ANY($1)
+    AND e.created_at >= $2 AND e.created_at <= $3
+    AND char_length(t.el ->> 'value') BETWEEN 1 AND 200
+   AND split_part(e.type, ':', 1) IN (SELECT application_code FROM msg_searchable_keys)"
+
+pub const EVENTS_LISTED: str = r"UPDATE msg_events SET projected_at = NOW()
+ WHERE id = ANY($1) AND created_at >= $2 AND created_at <= $3"
+
+/// The jobs that changed since they were listed.
+pub const CLAIM_JOBS: str = r"SELECT id, created_at, projected_at IS NULL AND event_id IS NULL FROM msg_dispatch_jobs
+ WHERE projected_at IS NULL OR updated_at <> projected_at
+ ORDER BY created_at
+ LIMIT $1
+ FOR UPDATE SKIP LOCKED"
+
+pub const LIST_JOBS: str = r"INSERT INTO msg_dispatch_jobs_read (
+     id, external_id, source, kind, code, subject, event_id, correlation_id,
+     target_url, protocol, service_account_id, client_id, subscription_id,
+     mode, dispatch_pool_id, message_group, sequence, timeout_seconds,
+     status, max_retries, retry_strategy, scheduled_for, expires_at,
+     attempt_count, last_attempt_at, completed_at, duration_millis, last_error,
+     idempotency_key, is_completed, is_terminal,
+     application, subdomain, aggregate,
+     descriptor, metadata, connection_id,
+     created_at, updated_at, projected_at)
+ SELECT j.id, j.external_id, j.source, j.kind, j.code, j.subject,
+        j.event_id, j.correlation_id, j.target_url, j.protocol,
+        j.service_account_id, j.client_id, j.subscription_id,
+        j.mode, j.dispatch_pool_id, j.message_group,
+        j.sequence, j.timeout_seconds, j.status,
+        j.max_retries, j.retry_strategy,
+        j.scheduled_for, j.expires_at,
+        j.attempt_count, j.last_attempt_at, j.completed_at,
+        j.duration_millis, j.last_error, j.idempotency_key,
+        j.status = 'COMPLETED',
+        j.status IN ('COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED'),
+        split_part(j.code, ':', 1),
+        NULLIF(split_part(j.code, ':', 2), ''),
+        NULLIF(split_part(j.code, ':', 3), ''),
+        j.descriptor, j.metadata, j.connection_id,
+        j.created_at, j.updated_at, NOW()
+   FROM msg_dispatch_jobs j
+  WHERE j.id = ANY($1)
+    AND j.created_at >= $2 AND j.created_at <= $3
+ ON CONFLICT (id, created_at) DO UPDATE SET
+     status = EXCLUDED.status,
+     attempt_count = EXCLUDED.attempt_count,
+     last_attempt_at = EXCLUDED.last_attempt_at,
+     completed_at = EXCLUDED.completed_at,
+     duration_millis = EXCLUDED.duration_millis,
+     last_error = EXCLUDED.last_error,
+     is_completed = EXCLUDED.is_completed,
+     is_terminal = EXCLUDED.is_terminal,
+     connection_id = EXCLUDED.connection_id,
+     updated_at = EXCLUDED.updated_at,
+     projected_at = NOW()"
+
+pub const JOB_VALUES_SEEN: str = r"INSERT INTO msg_dispatch_job_values_seen (code, client_id, subscription_id, dispatch_pool_id, kind, last_seen_on)
+ SELECT b.code, b.client_id, b.subscription_id, b.dispatch_pool_id, b.kind, b.seen_on
+   FROM (SELECT j.code, COALESCE(j.client_id, '') AS client_id,
+                COALESCE(j.subscription_id, '') AS subscription_id,
+                COALESCE(j.dispatch_pool_id, '') AS dispatch_pool_id, j.kind,
+                (max(j.created_at) AT TIME ZONE 'UTC')::date AS seen_on
+           FROM msg_dispatch_jobs j
+          WHERE j.id = ANY($1)
+            AND j.created_at >= $2 AND j.created_at <= $3
+          GROUP BY 1, 2, 3, 4, 5) b
+  WHERE NOT EXISTS (SELECT 1 FROM msg_dispatch_job_values_seen s
+                     WHERE s.code = b.code AND s.client_id = b.client_id
+                       AND s.subscription_id = b.subscription_id
+                       AND s.dispatch_pool_id = b.dispatch_pool_id AND s.kind = b.kind
+                       AND s.last_seen_on >= b.seen_on)
+  ORDER BY b.code, b.client_id, b.subscription_id, b.dispatch_pool_id, b.kind
+ ON CONFLICT (code, client_id, subscription_id, dispatch_pool_id, kind) DO UPDATE
+    SET last_seen_on = GREATEST(msg_dispatch_job_values_seen.last_seen_on, EXCLUDED.last_seen_on)"
+
+/// Only of jobs without an event, and only once: others are found by their event.
+pub const JOB_KEYS: str = r"INSERT INTO msg_dispatch_job_search_keys (client_id, key, value, created_at, job_id)
+ SELECT DISTINCT COALESCE(j.client_id, ''), d.key, t.el ->> 'value', j.created_at, j.id
+   FROM msg_dispatch_jobs j
+  CROSS JOIN LATERAL jsonb_array_elements(
+        CASE WHEN jsonb_typeof(j.metadata) = 'array' THEN j.metadata ELSE '[]'::jsonb END) AS t(el)
+   JOIN msg_searchable_keys d
+     ON d.application_code = split_part(j.code, ':', 1) AND d.key = t.el ->> 'key'
+  WHERE j.id = ANY($1)
+    AND j.created_at >= $2 AND j.created_at <= $3
+    AND char_length(t.el ->> 'value') BETWEEN 1 AND 200
+   AND split_part(j.code, ':', 1) IN (SELECT application_code FROM msg_searchable_keys)"
+
+pub const JOBS_LISTED: str = r"UPDATE msg_dispatch_jobs SET projected_at = updated_at
+ WHERE id = ANY($1)
+   AND created_at >= $2 AND created_at <= $3"
+
+pub const CLAIM_NEW_EVENTS: str = r"WITH batch AS (
+    SELECT id, created_at
+      FROM msg_events
+     WHERE fanned_out_at IS NULL
+     ORDER BY created_at, id
+     LIMIT $1
+     FOR UPDATE SKIP LOCKED
+ )
+ UPDATE msg_events e
+    SET fanned_out_at = NOW()
+   FROM batch b
+  WHERE e.id = b.id AND e.created_at = b.created_at
+ RETURNING e.id, e.created_at, e.type, e.client_id, e.message_group, e.audience_application_code"
+
+/// One row for each pattern. A paused subscription gets its jobs, and the scheduler holds them.
+pub const SUBSCRIPTIONS: str = r"SELECT s.id, s.client_id, s.application_code, s.target, s.mode, s.data_only,
+       s.dispatch_pool_id, s.service_account_id, s.max_retries,
+       s.timeout_seconds, s.sequence, s.queue,
+       s.delay_seconds, s.max_age_seconds, e.event_type_code
+  FROM msg_subscriptions s
+  LEFT JOIN msg_subscription_event_types e ON e.subscription_id = s.id
+  LEFT JOIN msg_connections c ON c.id = s.connection_id
+ WHERE s.status IN ('ACTIVE', 'PAUSED')
+   AND (c.status IS NULL OR c.status <> 'DISABLED')
+ ORDER BY s.id"
+
+/// The payload goes from the event to the job inside the database. $1 to $5 are the jobs, $6 and $7 the first and
+/// the last created_at, and the rest the subscriptions.
+pub const CREATE_JOBS: str = r"INSERT INTO msg_dispatch_jobs (
+    id, code, source, subject, event_id, correlation_id, target_url, protocol, payload, payload_id, data_only,
+    service_account_id, client_id, subscription_id, mode, dispatch_pool_id, message_group, sequence, timeout_seconds,
+    status, max_retries, idempotency_key, queue, metadata, not_before, expires_at, created_at, updated_at)
+SELECT j.id, e.type, e.source, e.subject, e.id, e.correlation_id, s.target, 'HTTP_WEBHOOK',
+       CASE WHEN e.payload_id IS NULL THEN COALESCE(e.data::text, 'null') END, e.payload_id, s.data_only,
+       s.service_account, e.client_id, s.id, s.mode, s.pool, j.message_group, s.sequence, s.timeout_s,
+       'PENDING', s.max_retries, e.id || ':' || s.id, s.queue, COALESCE(e.context_data, '[]'::jsonb),
+       CASE WHEN s.delay_s > 0 THEN e.created_at + s.delay_s * interval '1 second' END,
+       CASE WHEN s.most_age_s > 0 THEN e.created_at + s.most_age_s * interval '1 second' END,
+       e.created_at, e.created_at
+  FROM unnest($1::text[], $2::text[], $3::timestamptz[], $4::text[], $5::text[])
+       AS j(id, event_id, created_at, subscription_id, message_group)
+  JOIN unnest($8::text[], $9::text[], $10::text[], $11::boolean[], $12::text[], $13::text[], $14::int[], $15::int[],
+              $16::int[], $17::text[], $18::int[], $19::int[])
+       AS s(id, target, mode, data_only, pool, service_account, max_retries, timeout_s, sequence, queue, delay_s, most_age_s)
+    ON s.id = j.subscription_id
+  JOIN msg_events e ON e.id = j.event_id AND e.created_at = j.created_at
+ WHERE e.created_at >= $6 AND e.created_at <= $7
+ON CONFLICT (id, created_at) DO NOTHING"

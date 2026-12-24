@@ -1,0 +1,15 @@
+/// The stream processor: turns events into dispatch jobs, and keeps the tables that the lists read.
+Package {
+    name: "logres.stream"
+    version: "0.1.0"
+    entry: "logres.stream.main"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio, .Tty]
+    // TCP keepalive on the database connections.
+    ffi: .Some { value: Ffi { symbols: ["setsockopt"] } }
+    deps: [
+        Dep { name: "logres.shared", source: .Path { path: "../shared" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "pg", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "redis", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "log", source: .Blood, caps: [.Clock, .Env, .Fs, .Stdio] }
+    ]
+}
