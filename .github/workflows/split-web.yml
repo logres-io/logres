@@ -12,6 +12,16 @@ on:
     paths:
       - "sites/web/**"
   workflow_dispatch:
+    inputs:
+      overwrite:
+        description: "Replace commits that exist only in logres-io/logres-web"
+        type: boolean
+        default: false
+
+# One at a time, so an older split never lands after a newer one.
+concurrency:
+  group: split-web
+  cancel-in-progress: false
 
 jobs:
   split:
@@ -54,7 +64,8 @@ jobs:
         env:
           TARGET_REPO: https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/logres-io/logres-web.git
           SHA: ${{ steps.split.outputs.sha }}
+          OVERWRITE: ${{ inputs.overwrite || false }}
+        # Stops if somebody pushed to the split repository directly.
         run: |
-          git remote add web "$TARGET_REPO" || git remote set-url web "$TARGET_REPO"
-          git push web "$SHA:refs/heads/main" --force
+          scripts/push-split.sh "$TARGET_REPO" "$SHA" sites/web
           echo "Successfully pushed sites/web to logres-io/logres-web"
