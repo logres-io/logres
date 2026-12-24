@@ -30,6 +30,15 @@ var seedSQL = []string{
 	   ('sub_client', 'shop:order:order:paid'), ('sub_client', 'stock:*:item:moved'), ('sub_paused', 'stock:bin:item:moved'),
 	   ('sub_off', '*:*:*:*'), ('sub_platform', '*:*:*:*')`,
 	`INSERT INTO msg_searchable_keys (application_code, key, created_at) VALUES ('shop', 'order', now()), ('shop', 'who', now()), ('stock', 'bin', now())`,
+	// The times are the same in every database.
+	`CREATE TABLE cmp_replays AS
+	 SELECT id, subscription_id, client_id, now() - from_days * interval '1 day' AS from_at,
+	        now() - to_days * interval '1 day' - interval '1 minute' AS to_at, now() + place * interval '1 microsecond' AS created_at
+	   FROM (VALUES (1, 'srp_lost', 'sub_all', NULL, 50.0, 0.0), (2, 'srp_none_lost', 'sub_shop', NULL, 50, 0),
+	                (3, 'srp_new', 'new_all', NULL, 50, 0), (4, 'srp_client', 'new_client', 'clt_a', 39.5, 37),
+	                (5, 'srp_old', 'new_old', NULL, 50, 0), (6, 'srp_off', 'sub_off', NULL, 50, 0),
+	                (7, 'srp_gone', 'gone', NULL, 50, 0), (8, 'srp_exact', 'new_exact', NULL, 38, 0),
+	                (9, 'srp_empty', 'new_empty', NULL, 50, 0)) v(place, id, subscription_id, client_id, from_days, to_days)`,
 	`SELECT setseed(0.42)`,
 }
 
@@ -90,6 +99,34 @@ func arrive(ctx context.Context, pool *pgxpool.Pool, wave int) error {
 	return nil
 }
 
+// requestReplays loses some of the jobs, adds subscriptions that missed everything, and requests replays, as operators do.
+func requestReplays(ctx context.Context, pool *pgxpool.Pool) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	for _, sql := range []string{
+		`DELETE FROM msg_dispatch_jobs WHERE subscription_id = 'sub_all' AND right(event_id, 1) IN ('1', '4', '5')`,
+		`DELETE FROM msg_dispatch_jobs_read WHERE subscription_id = 'sub_all' AND right(event_id, 1) IN ('1', '4', '5')`,
+		`INSERT INTO msg_subscriptions (id, code, name, target, connection_id, status, client_id, application_code, mode, delay_seconds, max_age_seconds) VALUES
+		   ('new_all',    'n1', 'n1', 'http://x/1', NULL,    'ACTIVE', NULL,    'shop', 'IMMEDIATE',      0,  0),
+		   ('new_client', 'n2', 'n2', 'http://x/2', 'con_p', 'ACTIVE', 'clt_a', NULL,   'BLOCK_ON_ERROR', 60, 8640000),
+		   ('new_old',    'n3', 'n3', 'http://x/3', NULL,    'ACTIVE', NULL,    NULL,   'IMMEDIATE',      0,  1),
+		   ('new_exact',  'n4', 'n4', 'http://x/4', NULL,    'PAUSED', NULL,    'stock', 'NEXT_ON_ERROR', 0,  0),
+		   ('new_empty',  'n5', 'n5', 'http://x/5', NULL,    'ACTIVE', NULL,    NULL,   'IMMEDIATE',      0,  0)`,
+		`INSERT INTO msg_subscription_event_types (subscription_id, event_type_code) VALUES
+		   ('new_all', '*:*:*:*'), ('new_all', 'shop:order:order:paid'), ('new_client', 'shop:*:*:*'), ('new_client', 'odd'), ('new_old', '*:*:*:*'),
+		   ('new_exact', 'stock:bin:item:moved'), ('new_exact', 'a:never:was:seen'), ('new_exact', 'z:never:was:seen')`,
+		`INSERT INTO msg_subscription_replays (id, subscription_id, client_id, from_at, to_at, created_at) SELECT * FROM cmp_replays`,
+	} {
+		if _, err := tx.Exec(ctx, sql); err != nil {
+			return fmt.Errorf("%w\nin %s", err, sql)
+		}
+	}
+	return tx.Commit(ctx)
+}
+
 // comparisons are statements whose text rows must be the same in every database. The ids of new jobs differ.
 var comparisons = []struct{ name, sql string }{
 	{"jobs, every column", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs j
@@ -98,6 +135,8 @@ var comparisons = []struct{ name, sql string }{
 	    WHERE message_group IS NOT NULL GROUP BY message_group ORDER BY message_group COLLATE "C"`},
 	{"the list of jobs", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs_read j
 	    ORDER BY COALESCE(idempotency_key, id) COLLATE "C"`},
+	{"replays", `SELECT (to_jsonb(r) - 'expired_before' - 'started_at' - 'finished_at' - 'updated_at')::text || (expired_before IS NULL) || (started_at IS NULL) || (finished_at IS NULL)
+	    FROM msg_subscription_replays r ORDER BY id COLLATE "C"`},
 	{"the list of events", `SELECT (to_jsonb(e) - 'projected_at')::text FROM msg_events_read e ORDER BY id COLLATE "C"`},
 	{"event types seen", `SELECT concat_ws('|', type, client_id, last_seen_on) FROM msg_event_types_seen ORDER BY 1`},
 	{"job values seen", `SELECT concat_ws('|', code, client_id, subscription_id, dispatch_pool_id, kind, last_seen_on) FROM msg_dispatch_job_values_seen ORDER BY 1`},

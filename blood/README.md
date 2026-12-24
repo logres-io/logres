@@ -50,7 +50,9 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | File in `stream/` | What it is |
 |---|---|
 | `matching.blood` | Which subscription receives which event; group names and job ids. No I/O. |
-| `work.blood`, `sql.blood` | The three kinds of work, each turn one transaction. |
+| `work.blood`, `sql.blood` | The fan-out and the two lists, each turn one transaction. |
+| `replay_plan.blood` | What a replay reads, when it starts, and how long it waits after a failure. No I/O. |
+| `replay.blood`, `replay_sql.blood` | The replays that operators request, each step one transaction. |
 | `loops.blood` | A loop for each kind, on the leader; metrics and health. |
 
 | File in `raft/` | What it is |
@@ -97,7 +99,7 @@ python3 blood/compare/raft/kill.py blood/build/raft /tmp/gonode blood/build/raft
 `compare/` runs the Go and the Blood scheduler on two copies of one database, and compares every message, the order in
 every group and every job row. `compare/router/` does so with the routers, against a target that fails now and then, and
 `compare/outbox/` with the outbox pollers, against such a platform. `compare/stream/` lets the stream processors work while
-events arrive and jobs change, and kills the Blood one again and again on a third copy. They drop and make databases (`cmp_*`) on the server they are given:
+events arrive and jobs change and replays are requested, and kills the Blood one again and again on a third copy. They drop and make databases (`cmp_*`) on the server they are given:
 
 ```sh
 go run ./blood/compare -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/scheduler
@@ -153,7 +155,10 @@ It takes the settings `LOGRES_STREAM_*` and the same leader lock in Redis.
 - A turn is taken back when this process lost the lead before its end, so that a job never becomes visible after a later one.
 - A turn fails when a job's id is taken. In Go that job is left out.
 
-Not there: replays of a subscription, making and dropping partitions, closing usage statements, and sending mail. The Go
+- A replay counts the events that it skips for their age in one statement for all types, within 5 seconds. Go gives each type 5 seconds.
+- A replay is looked for every second when there is none; Go looks every 3 seconds.
+
+Not there: making and dropping partitions, closing usage statements, and sending mail. The Go
 server does all of these in its stream processor, so this one cannot take its place yet. Do not run both on one database
 without the lock in Redis: two fan-outs at the same time break the order.
 

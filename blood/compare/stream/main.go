@@ -167,6 +167,26 @@ func workOff(ctx context.Context, name, dsn string, p processor) error {
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
+	replaysFrom := time.Now()
+	if err := requestReplays(ctx, pool); err != nil {
+		return err
+	}
+	for {
+		var left int
+		if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM msg_subscription_replays WHERE status IN ('PENDING', 'RUNNING'))
+			+ (SELECT count(*) FROM msg_dispatch_jobs WHERE projected_at IS NULL OR updated_at <> projected_at)`).Scan(&left); err != nil {
+			return err
+		}
+		if left == 0 {
+			break
+		}
+		select {
+		case err := <-ended:
+			return fmt.Errorf("it ended by itself with %d replays and rows left: %w", left, err)
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	fmt.Printf("%-7s replays done after %.1fs\n", name, time.Since(replaysFrom).Seconds())
 	fmt.Printf("%-7s everything done after %.1fs\n", name, time.Since(began).Seconds())
 	stop()
 	return <-ended
@@ -190,6 +210,7 @@ func runGo(ctx context.Context, dsn string) error {
 	} {
 		wg.Go(func() { p.Run(ctx) })
 	}
+	wg.Go(func() { stream.NewReplayWorker(pool).Run(ctx) })
 	wg.Wait()
 	return nil
 }
@@ -250,7 +271,7 @@ func runAndKill(ctx context.Context, dsn, binary string) error {
 		}
 		select {
 		case <-ctx.Done():
-		case <-time.After(time.Duration(50+rand.IntN(400)) * time.Millisecond): //nolint:gosec // not a secret
+		case <-time.After(time.Duration(100+rand.IntN(600)) * time.Millisecond): //nolint:gosec // not a secret
 			kills++
 		}
 		_ = cmd.Process.Kill()

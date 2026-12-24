@@ -11,6 +11,11 @@ pub struct Settings {
 pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStarted } {
     let batches: Vec<u64> = []
     for w in WORK {
+        // Replays make the jobs that the fan-out would have made, so they are on when it is.
+        if w.setting.is_empty() {
+            batches.push(if batches[FAN_OUT] > 0 { w.batch } else { 0 })
+            continue
+        }
         let all = logres.positive("FC_STREAM_BATCH_SIZE", w.batch)?
         let own = logres.positive("FC_STREAM_${w.setting}_BATCH_SIZE", all)?
         if own > 10_000 { fail logres.NotStarted { why: "LOGRES_STREAM_${w.setting}_BATCH_SIZE is too large" } }

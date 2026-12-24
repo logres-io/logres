@@ -20,8 +20,9 @@ pub shareable service Connections {
 }
 
 /// The claim must not be planned once for all parameter values, and must walk its index in order: a sort
-/// would read the whole backlog. The time limit is what the database enforces on every statement.
-priv const SESSION: str = "SET plan_cache_mode = force_custom_plan; SET enable_sort = off; SET timezone = 'UTC'; SET datestyle = 'ISO'; SET statement_timeout = '30s'; SET idle_in_transaction_session_timeout = '60s'"
+/// would read the whole backlog. A sort that is needed after all then has so high a cost that PostgreSQL would compile the
+/// statement first, which takes longer than all the rest: hence no JIT. The time limit is what the database enforces on every statement.
+priv const SESSION: str = "SET plan_cache_mode = force_custom_plan; SET enable_sort = off; SET jit = off; SET timezone = 'UTC'; SET datestyle = 'ISO'; SET statement_timeout = '30s'; SET idle_in_transaction_session_timeout = '60s'"
 
 pub layer Connections.Live(move config: pg.Config, most: u64): Connections
     needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } {

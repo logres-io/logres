@@ -159,7 +159,7 @@ pub const CLAIM_NEW_EVENTS: str = r"WITH batch AS (
   WHERE e.id = b.id AND e.created_at = b.created_at
  RETURNING e.id, e.created_at, e.type, e.client_id, e.message_group, e.audience_application_code"
 
-/// One row for each pattern. A paused subscription gets its jobs, and the scheduler holds them.
+/// One row for each pattern; $1 is one subscription, or empty for all. A paused subscription gets its jobs, and the scheduler holds them.
 pub const SUBSCRIPTIONS: str = r"SELECT s.id, s.client_id, s.application_code, s.target, s.mode, s.data_only,
        s.dispatch_pool_id, s.service_account_id, s.max_retries,
        s.timeout_seconds, s.sequence, s.queue,
@@ -168,6 +168,7 @@ pub const SUBSCRIPTIONS: str = r"SELECT s.id, s.client_id, s.application_code, s
   LEFT JOIN msg_subscription_event_types e ON e.subscription_id = s.id
   LEFT JOIN msg_connections c ON c.id = s.connection_id
  WHERE s.status IN ('ACTIVE', 'PAUSED')
+   AND ($1::text = '' OR s.id = $1::text)
    AND (c.status IS NULL OR c.status <> 'DISABLED')
  ORDER BY s.id"
 

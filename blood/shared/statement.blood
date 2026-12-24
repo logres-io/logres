@@ -9,6 +9,10 @@ pub fn Statement.bind(move s: Statement, value: str) -> Statement {
     s.params.push(.Some(value.clone()))
     s
 }
+pub fn Statement.bind_option(move s: Statement, value: Option<str>) -> Statement {
+    s.params.push(value.clone())
+    s
+}
 pub fn Statement.bind_i64(move s: Statement, value: i64) -> Statement { s.bind("$value") }
 pub fn Statement.bind_bool(move s: Statement, value: bool) -> Statement { s.bind("$value") }
 pub fn Statement.bind_time(move s: Statement, micros: i64) -> Statement { s.bind(time_text(micros)) }

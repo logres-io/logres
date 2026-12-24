@@ -1,4 +1,4 @@
-/// The three kinds of work. A turn takes a batch of rows and does everything with them in one transaction, so that a
+/// The kinds of work. A turn takes a batch of rows and does everything with them in one transaction, so that a
 /// row is done or is still to do, whenever the program ends.
 namespace logres.stream
 
@@ -13,10 +13,12 @@ pub struct Work {
 pub const EVENTS: u64 = 0
 pub const JOBS: u64 = 1
 pub const FAN_OUT: u64 = 2
-pub const WORK: [Work; 3] = [
+pub const REPLAYS: u64 = 3
+pub const WORK: [Work; 4] = [
     Work { name: "event_projection", setting: "EVENTS", batch: 100 },
     Work { name: "dispatch_job_projection", setting: "DISPATCH_JOBS", batch: 100 },
     Work { name: "event_fan_out", setting: "FAN_OUT", batch: 200 },
+    Work { name: "subscription_replay", setting: "", batch: 500 },
 ]
 
 /// What the fan-out keeps between turns.
@@ -25,6 +27,7 @@ pub struct Memory {
     /// On the monotonic clock. 0: nothing was read yet.
     pub read_at: u64 = 0,
     pub ids: Ids = Ids {},
+    pub retries: Vec<Retry> = [],
 }
 
 priv fn failed(why: str) -> pg.Error { pg.Error.Codec(why.clone()) }
@@ -105,12 +108,7 @@ priv fn fan_out(mut conn: pg.Conn, batch: u64, mut m: Memory) -> u64
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { pg.Error } {
     let rows = logres.run_on(mut conn, logres.Statement.new(CLAIM_NEW_EVENTS).bind_i64(batch.to_i64()))?.0
     if rows.is_empty() { return 0 }
-    let events: Vec<Event> = []
-    for r in rows {
-        events.push(Event {
-            id: r.text(0)?, created_at: r.time(1)?, code: r.text(2)?, client: r.option(3), group: r.text_or_empty(4), audience: r.option(5),
-        })
-    }
+    let events = events_from(rows)?
     // The jobs of a group are sent in the order of time and id, and RETURNING promises no order.
     events.sort_by_key { e => (e.created_at, e.id.clone()) }
     let found = matches(events, m.subscriptions)
@@ -120,6 +118,16 @@ priv fn fan_out(mut conn: pg.Conn, batch: u64, mut m: Memory) -> u64
         if made != found.len() { fail failed("only $made of ${found.len()} jobs could be made") }
     }
     rows.len()
+}
+
+pub fn events_from(rows: Vec<logres.Row>) -> Vec<Event> fails { pg.Error } {
+    let events: Vec<Event> = []
+    for r in rows {
+        events.push(Event {
+            id: r.text(0)?, created_at: r.time(1)?, code: r.text(2)?, client: r.option(3), group: r.text_or_empty(4), audience: r.option(5),
+        })
+    }
+    events
 }
 
 priv fn jobs_statement(events: Vec<Event>, subscriptions: Vec<Subscription>, found: Vec<Match>, mut ids: Ids) -> logres.Statement
@@ -156,8 +164,12 @@ priv fn jobs_statement(events: Vec<Event>, subscriptions: Vec<Subscription>, fou
 }
 
 pub fn read_subscriptions() -> Vec<Subscription> needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    subscriptions_from(logres.rows_of(logres.Statement.new(SUBSCRIPTIONS).bind(""))?)?
+}
+
+pub fn subscriptions_from(rows: Vec<logres.Row>) -> Vec<Subscription> fails { pg.Error } {
     let out: Vec<Subscription> = []
-    for r in logres.rows_of(logres.Statement.new(SUBSCRIPTIONS))? {
+    for r in rows {
         let id = r.text(0)?
         if out.is_empty() || out[out.len() - 1].id != id {
             out.push(Subscription {
