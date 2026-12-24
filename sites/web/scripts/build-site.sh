@@ -2,7 +2,8 @@
 # Assembles the published Logres (logres.io) site into _site/ (or $1) and
 # the Seroni (seroni.logres.io) site into _site-seroni/ (or $2):
 #
-#   index.html, 404.html, assets/, tokens/, CNAME   the promotional site
+#   index.html, 404.html, assets/, tokens/, CNAME,
+#   robots.txt, sitemap.xml                         the promotional site
 #   docs/**                                         redirect pages from redirects.txt
 #
 # POSIX sh; needs only grep, sed, mkdir and cp. Run it from anywhere: scripts/build-site.sh
@@ -31,12 +32,12 @@ grep -q "$docs_host" seroni/index.html || fail "seroni/index.html does not link 
 rm -rf "$out" "$seroni_out"
 mkdir -p "$out" "$seroni_out"
 
-cp index.html 404.html CNAME workflows-ui.png "$out/"
+cp index.html 404.html CNAME robots.txt sitemap.xml workflows-ui.png "$out/"
 cp -R assets tokens "$out/"
 if [ -d logopack ]; then cp -R logopack "$out/logopack"; fi
 : > "$out/.nojekyll"
 
-cp seroni/index.html seroni/404.html seroni/CNAME seroni/workflows-ui.png "$seroni_out/"
+cp seroni/index.html seroni/404.html seroni/CNAME seroni/robots.txt seroni/sitemap.xml seroni/workflows-ui.png "$seroni_out/"
 cp -R seroni/assets seroni/tokens "$seroni_out/"
 : > "$seroni_out/.nojekyll"
 

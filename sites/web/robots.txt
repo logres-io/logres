@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://logres.io/sitemap.xml
