@@ -2520,6 +2520,17 @@ and the server-rendered `examples/orders-demo-ui`) and runs on both Bun (`Bun.se
 `runCluster`), isolated background workers (`runIsolatedWorker` / `BackgroundWorker`) and a bounded
 `CpuWorkerPool` (`createCpuPool`) for CPU-bound offload.
 
+**Experimental:** TypeScript applications can also be compiled to a native binary with
+[Perry](https://perryts.com), on the Node adapters with `node:http`. This is for evaluation, not a
+supported target: with Perry 0.5.1665, one application with JSON routes, validation, health checks,
+metrics and PostgreSQL reads gave the same answers as on Node. Other features are untested. Bundle
+first, because Perry does not compile Kysely directly:
+
+```sh
+bun build src/main.ts --target=node --conditions=node --outdir dist --external uWebSockets.js
+npx @perryts/perry@0.5.1665 compile dist/main.js -o dist/myapp
+```
+
 | Area | Go (`go/v0.22.0`) | Java (`v0.21.0`) | TypeScript (`ts-v0.5.0`) | Rust (`rust-v0.13.0`, 32 crates) |
 |---|---|---|---|---|
 | Linear Declare -> Build lifecycle, configuration, secrets, `Context`, health, background loops, metrics | Built (`go/fw`, `go/config`, `go/secrets`) | Built (`seroni-core`) | Built (`@seroni/core`, `@seroni/secrets`, `@seroni/runtime` workers/clustering) | Built (`seroni-core`, `seroni-secrets`) |
@@ -2684,7 +2695,7 @@ each other.
 
 **ACID write transactions.** With the WAL on local NVMe SSD, all five compiled or native
 multi-core runtimes sit at the disk's ceiling: **13.4k to 15.3k ACID tx/s on 4-CPU ARM64 Axion**
-(Seroni Java JVM `15,295`, Seroni TS Bun AOT `15,143`, Seroni Go `14,786`, Seroni Native PGO
+(Seroni Java JVM `15,295`, Seroni Go `14,786`, Seroni TS Bun AOT `14,308`, Seroni Native PGO
 `13,947`, Seroni Rust `13,382`) and **12.2k to 13.4k ACID tx/s on 4-CPU x86_64 Xeon**.
 
 **Seroni Rust** (`hyper` + `sqlx`) has the fastest pure HTTP throughput at every CPU count on both
@@ -2710,12 +2721,12 @@ architectures: **`3 MB` idle and `34–35 MB` peak** memory, `54–76 ms` start-
 (ARM64) or `12,898` (x86_64) write tx/s.
 
 **Seroni TypeScript** (Bun AOT and Node uWS) shows the largest difference between the two
-architectures. On **x86_64 Sapphire Rapids**, Bun AOT leads **every runtime** on one-row PostgreSQL
-reads (`112.7k req/s`) and reaches `288.3k req/s` HTTP (`3.98×` from 1 to 4 CPUs) in `117 MB` peak
-memory. On **ARM64 Axion**, Bun AOT still reaches **`73.3k req/s`** one-row read and **`15,143 req/s`**
-ACID writes (level with the JVM at the disk's ceiling), while pure HTTP drops by about half
-(`142.9k` against `288.3k`), because the JavaScript engines' JIT and SIMD work is better tuned for
-x86_64.
+architectures. On **x86_64 Sapphire Rapids**, Bun AOT reaches `96.8k req/s` one-row PostgreSQL reads,
+`13,082 req/s` ACID writes and `289.9k req/s` HTTP (`3.95×` from 1 to 4 CPUs) in `161 MB` peak memory.
+On **ARM64 Axion** it reaches `72.8k req/s` one-row reads and `14,308 req/s` ACID writes, while pure
+HTTP is about half (`155.6k`), because the JavaScript engines' JIT and SIMD work is better tuned for
+x86_64. The TypeScript figures are from 24 December 2026, on code that is not released yet; the other
+runtimes were measured on 15 December, on machines of the same types.
 
 ## How they were measured
 
@@ -23080,7 +23091,7 @@ const appRes = compileApp({ routes, resolver: authResolver, spa, metrics, logger
 if (!appRes.ok) throw appRes.error;
 compiledApp = appRes.value;
 
-// Bun uses Bun.serve; Node.js uses uWebSockets.js, falling back to node:http.
+// Bun uses Bun.serve; Node.js uses uWebSockets.js, and does not start without it.
 const adapter = createServerAdapter();
 const serverRes = await adapter.listen(compiledApp.handler, {
   host: "0.0.0.0",
@@ -23136,6 +23147,21 @@ Routes cannot change once serving starts, and every start-up problem is reported
 | Java | `seroni-http` on Vert.x 5 (Netty event loops, virtual threads). It pulls in only `seroni-core`, Vert.x and Jackson; a Maven Enforcer rule (`http-only-classpath`) fails the build if the write path, `seroni-data`, HikariCP or the PostgreSQL driver appears in any scope, so an application that uses the write path declares `seroni-data` itself |
 | TypeScript | `@seroni/http` with `@seroni/runtime` on `Bun.serve`, `uWebSockets.js` or `node:http` |
 | Rust | `seroni-http` on `hyper`, `axum::body::Body` and `tokio` |
+
+:::note[uWebSockets.js on Node.js]
+After release 0.7.0, a TypeScript service on Node.js does not start when `uWebSockets.js` cannot be
+loaded; the error says why. Up to 0.7.0 it served with `node:http` instead, which is slower, and only
+its log said so. To use `node:http` on purpose, call `createServerAdapter({ preferNodeHttp: true })`. A program
+compiled by Perry always uses it.
+
+The package comes from GitHub, not from the npm registry, so some package managers need a setting:
+
+| Package manager | What to do |
+| --- | --- |
+| Bun, npm 11 | Nothing, unless optional dependencies are switched off |
+| npm 12 | Add `"uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.72.0"` to the application's own `optionalDependencies`, and `allow-git=root` to its `.npmrc`. Without both, npm leaves it out and reports no error |
+| pnpm 12 | Add `blockExoticSubdeps: false` to `pnpm-workspace.yaml`. Without it, the install fails |
+:::
 
 The server has no Servlet API, no TLS (terminate in front), no HTTP/2 and no response compression. Sessions,
 the SPA and OpenAPI are [their own pages](/framework/web/sessions-and-login/).
@@ -24545,7 +24571,7 @@ const res = await serveCluster({
 | One worker (the default when `HTTP_WORKERS` is unset) | `serveCluster` and `runCluster` run `worker` (and `background`) on the current thread, with no child processes or IPC |
 | `HTTP_WORKERS=auto\|N` | `resolveWorkerCountFromEnv()` / `parseWorkerSpec()` read `"auto"` or a positive integer. `"auto"` calls `detectAvailableCores()`: `os.availableParallelism()`, capped on Linux by the container's cgroup CPU quota (v2 `/sys/fs/cgroup/cpu.max` via `parseCgroupCpuMax`, then v1 `cpu.cfs_quota_us` / `cpu.cfs_period_us`), as `Math.max(1, Math.min(parallelism, Math.ceil(quota / period)))` |
 | Bun sockets | `N` child processes through `Bun.spawn`, `reusePort: true` (`SO_REUSEPORT`) on `Bun.serve`. `buildBunSpawnCommand()` and `isBunStandaloneBinary()` handle `bun run` and compiled `bun build --compile --bytecode` executables |
-| Node.js sockets | `N` workers through `node:cluster`: `uWebSockets.js` (`SO_REUSEPORT` via `LIBUS_LISTEN_DEFAULT`) or the `node:http` fallback (a shared listening socket over IPC) |
+| Node.js sockets | `N` workers through `node:cluster`: `uWebSockets.js` (`SO_REUSEPORT` via `LIBUS_LISTEN_DEFAULT`) or, when the application chooses it, `node:http` (a shared listening socket over IPC) |
 | `splitPoolSize(totalPoolMax, workers)` (or `ctx.splitPoolSize(totalPoolMax)`) | `totalPoolMax` when `workers <= 1`, else `Math.max(2, Math.floor(totalPoolMax / workers))`, so `N` workers do not multiply PostgreSQL connections by `N` |
 | Worker metadata | Each HTTP worker gets `SERONI_WORKER_ROLE=http`, `SERONI_HTTP_WORKER_ID=1..N` and `SERONI_HTTP_WORKER_COUNT=N` (read with `getClusterWorkerInfo()`) |
 | `background` in multi-worker mode | Runs once: in a dedicated child process (`backgroundIsolation: "process"`, the default, with `SERONI_WORKER_ROLE=background`) or in the primary (`"primary"`) |
