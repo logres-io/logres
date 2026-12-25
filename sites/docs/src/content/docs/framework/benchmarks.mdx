@@ -65,13 +65,13 @@ each other.
 
 **ACID write transactions.** With the WAL on local NVMe SSD, all five compiled or native
 multi-core runtimes sit at the disk's ceiling: **13.4k to 15.3k ACID tx/s on 4-CPU ARM64 Axion**
-(Seroni Java JVM `15,295`, Seroni Go `14,786`, Seroni TS Bun AOT `14,308`, Seroni Native PGO
+(Seroni Java JVM `15,295`, Seroni Go `14,786`, Seroni TS Bun AOT `14,516`, Seroni Native PGO
 `13,947`, Seroni Rust `13,382`) and **12.2k to 13.4k ACID tx/s on 4-CPU x86_64 Xeon**.
 
-**Seroni Rust** (`hyper` + `sqlx`) has the fastest pure HTTP throughput at every CPU count on both
-architectures: **`282.6k req/s`** text and **`280.7k`** JSON on 4-CPU ARM64, **`311.9k`** text and
-**`309.0k`** JSON on x86_64. It wins every workload on **1-CPU ARM64** (`25.1k` one-row read, `7.5k`
-paginated, `8.5k` write tx, `77.8k` text), with the smallest footprint (`1 MB` idle, `4–6 MB` peak)
+**Seroni Rust** (`hyper` + `sqlx`) has the fastest pure HTTP throughput on both architectures, except that
+TypeScript on Bun matches it on 4-CPU x86_64: **`282.6k req/s`** text and **`280.7k`** JSON on 4-CPU
+ARM64, **`311.9k`** text and **`309.0k`** JSON on x86_64. It wins every workload on **1-CPU ARM64**
+(`25.1k` one-row read, `7.5k` paginated, `8.5k` write tx, `77.8k` text), with the smallest footprint (`1 MB` idle, `4–6 MB` peak)
 and the fastest start-up (`48–68 ms`).
 
 **Seroni Java JVM** (Vert.x 5 `io_uring` + `VirtualConnectionPool`) leads **all three PostgreSQL
@@ -91,11 +91,18 @@ architectures: **`3 MB` idle and `34–35 MB` peak** memory, `54–76 ms` start-
 (ARM64) or `12,898` (x86_64) write tx/s.
 
 **Seroni TypeScript** (Bun AOT and Node uWS) shows the largest difference between the two
-architectures. On **x86_64 Sapphire Rapids**, Bun AOT reaches `96.8k req/s` one-row PostgreSQL reads,
-`13,082 req/s` ACID writes and `289.9k req/s` HTTP (`3.95×` from 1 to 4 CPUs) in `161 MB` peak memory.
-On **ARM64 Axion** it reaches `72.8k req/s` one-row reads and `14,308 req/s` ACID writes, while pure
-HTTP is about half (`155.6k`), because the JavaScript engines' JIT and SIMD work is better tuned for
-x86_64. The TypeScript figures are from 24 December 2026, on code that is not released yet; the other
+architectures. On **x86_64 Sapphire Rapids**, Bun AOT reaches `99.9k req/s` one-row PostgreSQL reads,
+`13,076 req/s` ACID writes and `312.1k req/s` HTTP (`3.85×` from 1 to 4 CPUs) in `159 MB` peak memory.
+On **ARM64 Axion** it reaches `75.2k req/s` one-row reads and `14,516 req/s` ACID writes, while pure
+HTTP is a little over half (`172.1k`).
+
+On **Node**, 4 CPUs answer `183.1k req/s` text on x86_64 and `104.9k` on ARM64. One-row reads reach
+`33.4k` and `29.4k`, and writes `6,588` and `6,777`, so Bun is the faster choice for work with the
+database. Handlers get the standard web `Request`, `Response` and `Headers` objects. On Node, creating
+them is a large part of the framework's own time for a request, which shows most in the tests without a
+database.
+
+The TypeScript figures are from 24 December 2026, on code that is not released yet; the other
 runtimes were measured on 15 December, on machines of the same types.
 
 ## How they were measured
