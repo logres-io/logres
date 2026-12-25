@@ -126,7 +126,7 @@ func prepare(ctx context.Context, dsn string, events, jobs int) error {
 		return err
 	}
 	defer conn.Release()
-	for _, sql := range append(slices.Clone(seedSQL), fmt.Sprintf(eventsSQL, events), fmt.Sprintf(jobsSQL, jobs)) {
+	for _, sql := range append(slices.Concat(seedSQL, partitionsSQL), fmt.Sprintf(eventsSQL, events), fmt.Sprintf(jobsSQL, jobs)) {
 		if _, err := conn.Exec(ctx, sql); err != nil {
 			return fmt.Errorf("%w\nin %s", err, sql)
 		}
@@ -186,6 +186,22 @@ func workOff(ctx context.Context, name, dsn string, p processor) error {
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
+	// The pass over the partitions ends with what was seen long ago.
+	for {
+		var left int
+		if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM msg_event_types_seen WHERE last_seen_on < '2021-01-01')
+			+ (SELECT count(*) FROM msg_dispatch_job_values_seen WHERE last_seen_on < '2021-01-01')`).Scan(&left); err != nil {
+			return err
+		}
+		if left == 0 {
+			break
+		}
+		select {
+		case err := <-ended:
+			return fmt.Errorf("it ended by itself before its pass over the partitions: %w", err)
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
 	fmt.Printf("%-7s replays done after %.1fs\n", name, time.Since(replaysFrom).Seconds())
 	fmt.Printf("%-7s everything done after %.1fs\n", name, time.Since(began).Seconds())
 	stop()
@@ -211,8 +227,30 @@ func runGo(ctx context.Context, dsn string) error {
 		wg.Go(func() { p.Run(ctx) })
 	}
 	wg.Go(func() { stream.NewReplayWorker(pool).Run(ctx) })
+	partitions := stream.NewPartitionManager(pool)
+	partitions.Config = partitionConfig
+	wg.Go(func() { partitions.Run(ctx) })
 	wg.Wait()
 	return nil
+}
+
+// partitionConfig has no value that is a default, so that a setting which is not read is seen.
+var partitionConfig = stream.PartitionManagerConfig{
+	MonthsForward: 5, RetentionDays: 100, ScheduledJobRetentionDays: 45, UsageRetentionDays: 200, MailRetentionDays: 120, TraceRetentionDays: 60,
+	TickInterval: 36 * time.Hour,
+}
+
+func partitionSettings() []string {
+	c := partitionConfig
+	return []string{
+		fmt.Sprintf("LOGRES_STREAM_PARTITION_MONTHS_FORWARD=%d", c.MonthsForward),
+		fmt.Sprintf("LOGRES_STREAM_PARTITION_RETENTION_DAYS=%d", c.RetentionDays),
+		fmt.Sprintf("LOGRES_STREAM_PARTITION_RETENTION_DAYS_SCHEDULED_JOBS=%d", c.ScheduledJobRetentionDays),
+		fmt.Sprintf("LOGRES_STREAM_PARTITION_RETENTION_DAYS_TRACES=%d", c.TraceRetentionDays),
+		fmt.Sprintf("LOGRES_USAGE_RETENTION_DAYS=%d", c.UsageRetentionDays),
+		fmt.Sprintf("LOGRES_MAIL_RETENTION_DAYS=%d", c.MailRetentionDays),
+		fmt.Sprintf("LOGRES_STREAM_PARTITION_TICK_HOURS=%d", int(c.TickInterval.Hours())),
+	}
 }
 
 func fanOutConfig() stream.ProjectorConfig {
@@ -229,7 +267,7 @@ func startBlood(ctx context.Context, dsn, binary string, logs *bytes.Buffer) (*e
 	port := l.Addr().(*net.TCPAddr).Port
 	_ = l.Close()
 	cmd := exec.CommandContext(context.WithoutCancel(ctx), binary) //nolint:gosec // the program to compare, given by who runs this
-	cmd.Env = []string{"LOGRES_DATABASE_URL=" + dsn, fmt.Sprintf("LOGRES_METRICS_PORT=%d", port)}
+	cmd.Env = append(partitionSettings(), "LOGRES_DATABASE_URL="+dsn, fmt.Sprintf("LOGRES_METRICS_PORT=%d", port))
 	cmd.Stderr = logs
 	return cmd, cmd.Start()
 }
@@ -283,7 +321,7 @@ func runAndKill(ctx context.Context, dsn, binary string) error {
 
 func compare(ctx context.Context, names, dsns []string) error {
 	bad := 0
-	for _, c := range comparisons {
+	for _, c := range append(slices.Clone(comparisons), comparison{"passes over partitions", passes}) {
 		want, err := lines(ctx, dsns[0], c.sql)
 		if err != nil {
 			return fmt.Errorf("%s: %w", c.name, err)
@@ -293,6 +331,9 @@ func compare(ctx context.Context, names, dsns []string) error {
 			fmt.Printf("EMPTY %s\n", c.name)
 		}
 		for i := 1; i < len(dsns); i++ {
+			if c.sql == passes && names[i] == "killed" {
+				continue
+			}
 			got, err := lines(ctx, dsns[i], c.sql)
 			if err != nil {
 				return err

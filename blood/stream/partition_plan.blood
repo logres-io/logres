@@ -1,0 +1,117 @@
+/// Which monthly partitions a table has, and for how long it keeps them. No I/O.
+/// A month is counted from January of the year 0, and a day from 1 January 1970, both in UTC.
+namespace logres.stream
+
+@derive(Copy, Eq, Show)
+pub enum Keeps { Messages, ScheduledJobs, Usage, Mail, Traces }
+
+pub struct Parent { pub name: str, pub keeps: Keeps }
+
+pub const PARENTS: [Parent; 19] = [
+    Parent { name: "msg_events", keeps: .Messages },
+    Parent { name: "msg_events_read", keeps: .Messages },
+    Parent { name: "msg_dispatch_jobs", keeps: .Messages },
+    Parent { name: "msg_dispatch_jobs_read", keeps: .Messages },
+    Parent { name: "msg_dispatch_job_attempts", keeps: .Messages },
+    Parent { name: "msg_scheduled_job_instances", keeps: .ScheduledJobs },
+    Parent { name: "msg_scheduled_job_instance_logs", keeps: .ScheduledJobs },
+    Parent { name: "msg_payloads", keeps: .Messages },
+    Parent { name: "msg_event_search_keys", keeps: .Messages },
+    Parent { name: "msg_dispatch_job_search_keys", keeps: .Messages },
+    Parent { name: "usage_entries", keeps: .Usage },
+    Parent { name: "usage_counters", keeps: .Usage },
+    Parent { name: "mail_messages", keeps: .Mail },
+    Parent { name: "mail_deliveries", keeps: .Mail },
+    Parent { name: "pm_instances", keeps: .Messages },
+    Parent { name: "pm_transitions", keeps: .Messages },
+    Parent { name: "pm_seen_events", keeps: .Messages },
+    Parent { name: "fng_trace_log", keeps: .Traces },
+    Parent { name: "ing_trace_log", keeps: .Traces },
+]
+
+/// Days that rows are kept, and how far ahead partitions are made.
+pub struct Retention {
+    pub months_ahead: i64 = 3,
+    pub messages: i64 = 90,
+    pub scheduled_jobs: i64 = 30,
+    pub usage: i64 = 400,
+    pub mail: i64 = 400,
+    pub traces: i64 = 90,
+    pub tick_hours: i64 = 24,
+}
+
+pub fn Retention.days(r: Retention, keeps: Keeps) -> i64 {
+    match keeps {
+        .Messages => r.messages
+        .ScheduledJobs => r.scheduled_jobs
+        .Usage => r.usage
+        .Mail => r.mail
+        .Traces => r.traces
+    }
+}
+
+priv const DAY_NS: i64 = 86_400_000_000_000
+pub fn day_at(ns: i64) -> i64 { (ns - ((ns % DAY_NS) + DAY_NS) % DAY_NS) / DAY_NS }
+
+pub fn first_day(month: i64) -> i64 {
+    // The year is counted from March, so that a leap day is its last.
+    let shifted = month - 2
+    let y = shifted / 12
+    let m = shifted % 12
+    365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 - 719468
+}
+
+pub fn month_of(day: i64) -> i64 {
+    // A guess that is never too late, and at most a few months early.
+    let month = (day + 719468) * 4800 / 146097 - 1
+    while first_day(month + 1) <= day { month += 1 }
+    month
+}
+
+priv fn padded(n: i64, digits: u64) -> str {
+    let s = "$n"
+    while s.len() < digits { s = "0$s" }
+    s
+}
+pub fn date_text(month: i64) -> str { "${padded(month / 12, 4)}-${padded(month % 12 + 1, 2)}-01" }
+pub fn partition_name(parent: str, month: i64) -> str { "${parent}_${padded(month / 12, 4)}_${padded(month % 12 + 1, 2)}" }
+
+/// The month in a partition's name. None for another name, like that of a default partition: it is left alone.
+pub fn month_in(parent: str, name: str) -> Option<i64> {
+    if !name.starts_with("${parent}_") { return .None }
+    let rest = name[parent.len() + 1..].clone()
+    let parts: Vec<str> = [p.clone() for p in rest.split("_")]
+    if parts.len() != 2 { return .None }
+    let year = number(parts[0])?
+    let month = number(parts[1])?
+    if month < 1 || month > 12 { return .None }
+    .Some(year * 12 + month - 1)
+}
+
+priv fn number(s: str) -> Option<i64> {
+    if s.len() < 1 || s.len() > 4 { return .None }
+    let b: [u8] = s
+    for c in b { if c < '0' || c > '9' { return .None } }
+    (try std.num.parse_i64(s)).ok()
+}
+
+/// Whether every row that the month can hold is older than `days`.
+pub fn is_over(month: i64, today: i64, days: i64) -> bool { first_day(month + 1) <= today - days }
+
+/// The oldest month that is kept: no row is left of an earlier one.
+pub fn oldest_kept(today: i64, days: i64) -> i64 { month_of(today - days) }
+
+/// The months that must be there. Usage is stored under the month it happened in, which may be long before this one, so
+/// its months go back as far as they are kept.
+pub fn wanted(keeps: Keeps, today: i64, r: Retention) -> Vec<i64> {
+    let now = month_of(today)
+    let out: Vec<i64> = [now + n.to_i64() for n in 0..(r.months_ahead + 1).to_u64()]
+    if keeps == .Usage {
+        let m = oldest_kept(today, r.days(keeps))
+        while m < now {
+            out.push(m)
+            m += 1
+        }
+    }
+    out
+}

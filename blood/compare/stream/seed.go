@@ -42,6 +42,30 @@ var seedSQL = []string{
 	`SELECT setseed(0.42)`,
 }
 
+// partitionsSQL leaves work for the pass over the partitions: old partitions with rows, others that must stay, a table
+// that is not cut, and things seen that are long gone.
+var partitionsSQL = []string{
+	`DROP TABLE pm_seen_events`,
+	`CREATE TABLE pm_seen_events (id text, created_at timestamptz)`,
+	`DO $$
+	 DECLARE t text; later text := to_char(date_trunc('month', now() AT TIME ZONE 'UTC') + interval '5 months', 'YYYY_MM');
+	 BEGIN
+	   FOR t IN SELECT relname FROM pg_class WHERE relkind = 'p' AND relnamespace = current_schema()::regnamespace
+	              AND relname ~ '^(msg|usage|mail|pm|fng|ing)_' LOOP
+	     EXECUTE format('CREATE TABLE %I PARTITION OF %I FOR VALUES FROM (''2020-01-01'') TO (''2020-02-01'')', t || '_2020_01', t);
+	     EXECUTE format('CREATE TABLE %I PARTITION OF %I FOR VALUES FROM (''2019-12-01'') TO (''2020-01-01'')', t || '_2019_12', t);
+	   END LOOP;
+	   -- Names that say no month, one that says it in another way, and a table that is in the way.
+	   CREATE TABLE msg_payloads_old PARTITION OF msg_payloads FOR VALUES FROM ('2018-01-01') TO ('2018-02-01');
+	   CREATE TABLE msg_payloads_2018_13 PARTITION OF msg_payloads FOR VALUES FROM ('2018-02-01') TO ('2018-03-01');
+	   CREATE TABLE msg_payloads_2018_3 PARTITION OF msg_payloads FOR VALUES FROM ('2018-03-01') TO ('2018-04-01');
+	   EXECUTE format('CREATE TABLE %I (id text)', 'mail_messages_' || later);
+	 END $$`,
+	`INSERT INTO msg_payloads (id, created_at, data, size) VALUES ('0OLD000000001', '2020-01-15', '{}', 2), ('0OLD000000002', '2018-01-15', '{}', 2)`,
+	`INSERT INTO msg_event_types_seen (type, client_id, last_seen_on) VALUES ('long:gone', '', '2020-01-20'), ('still:here', '', current_date)`,
+	`INSERT INTO msg_dispatch_job_values_seen (code, kind, last_seen_on) VALUES ('long:gone', 'EVENT', '2020-01-20'), ('still:here', 'EVENT', current_date)`,
+}
+
 // eventsSQL: a few events have the same time, some have no group or a very long one, and some keep their data elsewhere.
 const eventsSQL = `
 CREATE TABLE cmp_events AS
@@ -127,8 +151,10 @@ func requestReplays(ctx context.Context, pool *pgxpool.Pool) error {
 	return tx.Commit(ctx)
 }
 
+type comparison struct{ name, sql string }
+
 // comparisons are statements whose text rows must be the same in every database. The ids of new jobs differ.
-var comparisons = []struct{ name, sql string }{
+var comparisons = []comparison{
 	{"jobs, every column", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs j
 	    ORDER BY COALESCE(idempotency_key, id) COLLATE "C"`},
 	{"order within each group", `SELECT message_group || ': ' || string_agg(event_id, ' ' ORDER BY sequence, created_at, id COLLATE "C") FROM msg_dispatch_jobs
@@ -140,9 +166,15 @@ var comparisons = []struct{ name, sql string }{
 	{"the list of events", `SELECT (to_jsonb(e) - 'projected_at')::text FROM msg_events_read e ORDER BY id COLLATE "C"`},
 	{"event types seen", `SELECT concat_ws('|', type, client_id, last_seen_on) FROM msg_event_types_seen ORDER BY 1`},
 	{"job values seen", `SELECT concat_ws('|', code, client_id, subscription_id, dispatch_pool_id, kind, last_seen_on) FROM msg_dispatch_job_values_seen ORDER BY 1`},
+	{"partitions", `SELECT concat_ws(' ', i.inhparent::regclass, c.relname, pg_get_expr(c.relpartbound, c.oid))
+	    FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid WHERE c.relkind = 'r' ORDER BY 1`},
+	{"old payloads", `SELECT id FROM msg_payloads WHERE created_at < '2021-01-01'`},
 	{"keys of events", `SELECT concat_ws('|', client_id, key, value, created_at, event_id) FROM msg_event_search_keys ORDER BY 1`},
 	{"keys of jobs", `SELECT concat_ws('|', client_id, key, value, created_at, job_id) FROM msg_dispatch_job_search_keys ORDER BY 1`},
 }
+
+// passes tells how each pass went. A program that is killed records another pass than the one that did the work.
+const passes = `SELECT (to_jsonb(p) - 'ended_at')::text FROM app_partition_passes p ORDER BY table_name COLLATE "C"`
 
 // faults are statements that must find nothing in any database.
 var faults = []struct{ name, sql string }{

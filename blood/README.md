@@ -19,7 +19,7 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `scheduler/` | Claims dispatch jobs and publishes them to the queue, in order. |
 | `router/` | Takes messages from the queues and calls their targets, in order. |
 | `outbox/` | Takes what applications wrote to `outbox_messages` and sends it to the platform, in order. |
-| `stream/` | Turns events into dispatch jobs, and keeps the tables that the lists of events and jobs read. |
+| `stream/` | Turns events into dispatch jobs, keeps the tables that the lists of events and jobs read, and makes and drops the monthly partitions. |
 | `raft/` | A replicated log on three or more nodes, after `internal/msgstore/wal/raft`. |
 
 | File in `scheduler/` | What it is |
@@ -53,6 +53,8 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `work.blood`, `sql.blood` | The fan-out and the two lists, each turn one transaction. |
 | `replay_plan.blood` | What a replay reads, when it starts, and how long it waits after a failure. No I/O. |
 | `replay.blood`, `replay_sql.blood` | The replays that operators request, each step one transaction. |
+| `partition_plan.blood` | Which monthly partitions a table has, and when one is past its time. No I/O. |
+| `partitions.blood` | The pass that makes and drops them. |
 | `loops.blood` | A loop for each kind, on the leader; metrics and health. |
 
 | File in `raft/` | What it is |
@@ -99,7 +101,7 @@ python3 blood/compare/raft/kill.py blood/build/raft /tmp/gonode blood/build/raft
 `compare/` runs the Go and the Blood scheduler on two copies of one database, and compares every message, the order in
 every group and every job row. `compare/router/` does so with the routers, against a target that fails now and then, and
 `compare/outbox/` with the outbox pollers, against such a platform. `compare/stream/` lets the stream processors work while
-events arrive and jobs change and replays are requested, and kills the Blood one again and again on a third copy. They drop and make databases (`cmp_*`) on the server they are given:
+events arrive and jobs change and replays are requested and old partitions wait to be dropped, and kills the Blood one again and again on a third copy. They drop and make databases (`cmp_*`) on the server they are given:
 
 ```sh
 go run ./blood/compare -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/scheduler
@@ -154,12 +156,15 @@ It takes the settings `LOGRES_STREAM_*` and the same leader lock in Redis.
 - The searchable keys are read in the statement that uses them, so there is no copy in memory to keep up to date.
 - A turn is taken back when this process lost the lead before its end, so that a job never becomes visible after a later one.
 - A turn fails when a job's id is taken. In Go that job is left out.
-
 - A replay counts the events that it skips for their age in one statement for all types, within 5 seconds. Go gives each type 5 seconds.
 - A replay is looked for every second when there is none; Go looks every 3 seconds.
 
-Not there: making and dropping partitions, closing usage statements, and sending mail. The Go
-server does all of these in its stream processor, so this one cannot take its place yet. Do not run both on one database
+- The pass over the partitions is made when this process takes the lead, and then every `LOGRES_STREAM_PARTITION_TICK_HOURS`;
+  ten minutes after a pass in which something failed. Go makes one when it starts, if it leads by then, and every tick.
+- The files of a payload store in a folder (`file://`) are not removed when they are past their time. It warns when it starts.
+
+Not there: closing usage statements, and sending mail. The Go
+server does both of these in its stream processor, so this one cannot take its place yet. Do not run both on one database
 without the lock in Redis: two fan-outs at the same time break the order.
 
 ## The Raft log

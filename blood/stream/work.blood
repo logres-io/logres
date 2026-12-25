@@ -14,11 +14,14 @@ pub const EVENTS: u64 = 0
 pub const JOBS: u64 = 1
 pub const FAN_OUT: u64 = 2
 pub const REPLAYS: u64 = 3
-pub const WORK: [Work; 4] = [
+/// Its turn is a pass over all the tables, once in some hours.
+pub const PARTITIONS: u64 = 4
+pub const WORK: [Work; 5] = [
     Work { name: "event_projection", setting: "EVENTS", batch: 100 },
     Work { name: "dispatch_job_projection", setting: "DISPATCH_JOBS", batch: 100 },
     Work { name: "event_fan_out", setting: "FAN_OUT", batch: 200 },
     Work { name: "subscription_replay", setting: "", batch: 500 },
+    Work { name: "partition_manager", setting: "", batch: 1 },
 ]
 
 /// What the fan-out keeps between turns.
@@ -28,6 +31,8 @@ pub struct Memory {
     pub read_at: u64 = 0,
     pub ids: Ids = Ids {},
     pub retries: Vec<Retry> = [],
+    /// When the next pass over the partitions is due, on the monotonic clock.
+    pub next_pass: u64 = 0,
 }
 
 priv fn failed(why: str) -> pg.Error { pg.Error.Codec(why.clone()) }

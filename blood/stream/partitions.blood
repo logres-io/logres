@@ -1,0 +1,143 @@
+/// Makes the partitions of the months ahead and drops those that are past their time, a few times a day at most.
+namespace logres.stream
+
+priv const RELKIND: str = r"SELECT relkind::text FROM pg_class WHERE relname = $1 AND relnamespace = current_schema()::regnamespace"
+priv const PARTITIONS_OF: str = r"SELECT child.relname
+   FROM pg_inherits i
+   JOIN pg_class parent ON i.inhparent = parent.oid
+   JOIN pg_class child ON i.inhrelid = child.oid
+  WHERE parent.relname = $1
+    AND parent.relnamespace = current_schema()::regnamespace"
+/// For the page of the console that shows the partitions.
+priv const RECORD: str = r"INSERT INTO app_partition_passes
+     (table_name, granularity, retention_days, ahead, tick_seconds, ended_at, ok, error, created, dropped)
+ VALUES ($1, 'MONTH', $2, $3, $4, now(), $5, $6, $7, $8)
+ ON CONFLICT (table_name) DO UPDATE SET
+     granularity    = EXCLUDED.granularity,
+     retention_days = EXCLUDED.retention_days,
+     ahead          = EXCLUDED.ahead,
+     tick_seconds   = EXCLUDED.tick_seconds,
+     ended_at       = EXCLUDED.ended_at,
+     ok             = EXCLUDED.ok,
+     error          = EXCLUDED.error,
+     created        = EXCLUDED.created,
+     dropped        = EXCLUDED.dropped"
+priv const PRUNE_EVENT_TYPES: str = "DELETE FROM msg_event_types_seen WHERE last_seen_on < $1"
+priv const PRUNE_JOB_VALUES: str = "DELETE FROM msg_dispatch_job_values_seen WHERE last_seen_on < $1"
+
+/// Making and dropping a partition locks its table, and every later statement on the table waits behind one that waits
+/// for the lock. So it gives up soon; a later pass does it.
+priv const LOCK_TIMEOUT: str = "SET LOCAL lock_timeout = '3s'"
+
+pub struct Passed { pub made: u64 = 0, pub dropped: u64 = 0, pub failures: u64 = 0 }
+
+/// One pass over every table, while this process leads. `beat` is called after each table.
+pub fn partition_pass(r: Retention, lease: logres.Lease, beat: || -> ()) -> Passed
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } fails { pg.Error } {
+    let today = day_at(std.sys.Clock.wall().ns)
+    let all = Passed {}
+    for p in PARENTS {
+        if !lease.is_held() { return all }
+        // A platform's database may be older than the migration that cut the table into partitions.
+        if !is_partitioned(p.name)? { continue }
+        let (one, errors) = pass_one(p, today, r)?
+        all.made += one.made
+        all.dropped += one.dropped
+        all.failures += one.failures
+        record(p, r, one, errors)
+        beat()
+    }
+    if !lease.is_held() { return all }
+    // What was seen of a month whose rows are gone.
+    prune("msg_events_read", PRUNE_EVENT_TYPES, today, r)
+    prune("msg_dispatch_jobs_read", PRUNE_JOB_VALUES, today, r)
+    all
+}
+
+priv fn is_partitioned(table: str) -> bool needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let rows = logres.rows_of(logres.Statement.new(RELKIND).bind(table))?
+    !rows.is_empty() && rows[0].text(0)? == "p"
+}
+
+priv fn partitions_of(table: str) -> Vec<str> needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let names: Vec<str> = []
+    for row in logres.rows_of(logres.Statement.new(PARTITIONS_OF).bind(table))? { names.push(row.text(0)?) }
+    names
+}
+
+priv fn pass_one(p: Parent, today: i64, r: Retention) -> (Passed, Vec<str>)
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.Log } fails { pg.Error } {
+    let out = Passed {}
+    let errors: Vec<str> = []
+    let there = partitions_of(p.name)?
+    for month in wanted(p.keeps, today, r) {
+        let name = partition_name(p.name, month)
+        if there.contains(name) { continue }
+        let made = try change("CREATE TABLE IF NOT EXISTS \"$name\" PARTITION OF \"${p.name}\" FOR VALUES FROM ('${date_text(month)}') TO ('${date_text(month + 1)}')")
+        if made is .Err(e) {
+            errors.push("create partition $name: ${logres.describe(e)}")
+            // The others would wait for the same lock.
+            break
+        }
+    }
+    // A table of that name that is no partition stays as it is, so only what is there now counts.
+    for name in partitions_of(p.name)? { if !there.contains(name) { out.made += 1 } }
+    for name in there {
+        let .Some(month) = month_in(p.name, name) else { continue }
+        if !is_over(month, today, r.days(p.keeps)) { continue }
+        let dropped = try change("DROP TABLE IF EXISTS \"$name\"")
+        match dropped {
+            .Ok(_) => {
+                out.dropped += 1
+                std.Log.info("dropped a partition that is past its time", [.Str("partition", name)])
+            }
+            .Err(e) => errors.push("drop partition $name: ${logres.describe(e)}")
+        }
+    }
+    out.failures = errors.len()
+    for e in errors { std.Log.warn("the partitions of a table are not as they should be", [.Str("table", p.name), .Str("why", e)]) }
+    (out, errors)
+}
+
+priv fn change(sql: str) needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let conn = logres.begin()?
+    let done = try conn.simple_query("$LOCK_TIMEOUT; $sql")
+    if done is .Err(e) {
+        if logres.is_connection_error(e) {
+            logres.Connections.close(move conn)
+            logres.Connections.drop_idle()
+        } else {
+            logres.finish(move conn, "ROLLBACK")?
+        }
+        fail e.clone()
+    }
+    logres.finish(move conn, "COMMIT")?
+}
+
+/// The partitions are what the pass is for, so a record that cannot be stored does not stop it. Nor does a failed prune.
+priv fn record(p: Parent, r: Retention, one: Passed, errors: Vec<str>) needs { logres.Connections, std.sys.Net, std.sys.Poll, std.Log } {
+    let why: Option<str> = if errors.is_empty() { .None } else { .Some(cut(std.text.join(errors, "\n"), 2048)) }
+    let _ = logres.changed_by(logres.Statement.new(RECORD)
+        .bind(p.name).bind_i64(r.days(p.keeps)).bind_i64(r.months_ahead).bind_i64(r.tick_hours * 3600)
+        .bind_bool(errors.is_empty()).bind_option(why).bind_i64(one.made.to_i64()).bind_i64(one.dropped.to_i64())) catch { e => {
+        std.Log.warn("a pass over partitions could not be recorded", [.Str("table", p.name), .Str("why", logres.describe(e))])
+        0u64
+    } }
+}
+
+/// At most `most` bytes, and only whole characters.
+pub fn cut(s: str, most: u64) -> str {
+    if s.len() <= most { return s.clone() }
+    let n = most - 3
+    while n > 0 && s.byte(n) >= 0x80 && s.byte(n) < 0xc0 { n -= 1 }
+    "${s[..n]}..."
+}
+
+priv fn prune(table: str, sql: str, today: i64, r: Retention) needs { logres.Connections, std.sys.Net, std.sys.Poll, std.Log } {
+    let done = try prune_now(table, sql, date_text(oldest_kept(today, r.messages)))
+    if done is .Err(e) { std.Log.warn("what was seen long ago could not be removed", [.Str("table", table), .Str("why", logres.describe(e))]) }
+}
+priv fn prune_now(table: str, sql: str, before: str) needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    // Nothing is ever dropped from a table without partitions.
+    if is_partitioned(table)? { let _ = logres.changed_by(logres.Statement.new(sql).bind(before))? }
+}

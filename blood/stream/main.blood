@@ -26,7 +26,11 @@ priv fn start() needs {
     provide { logres.Connections.Live(move database, WORK.len()) } {
         std.Log.info("the stream processor runs", [
             .Uint("events", settings.batches[EVENTS]), .Uint("dispatch_jobs", settings.batches[JOBS]), .Uint("fan_out", settings.batches[FAN_OUT]),
+            .Bool("partitions", settings.batches[PARTITIONS] > 0),
         ])
+        if settings.batches[PARTITIONS] > 0 && (logres.setting("FC_PAYLOAD_STORE") ?? "").starts_with("file://") {
+            std.Log.warn("the files of the payload store are not removed when they are past their time: only the Go server does that", [])
+        }
         scope {
             let work = fork { all_tasks(gates, settings, election) }
             wait_for_signal(signals)

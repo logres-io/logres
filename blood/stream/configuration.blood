@@ -5,12 +5,19 @@ pub struct Settings {
     /// For each kind of work, by its number: rows in one turn, or 0 when it is off.
     pub batches: Vec<u64>,
     pub subscriptions_s: u64 = 5,
+    pub retention: Retention = Retention {},
     pub metrics_port: u64 = 9090,
 }
 
 pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStarted } {
     let batches: Vec<u64> = []
-    for w in WORK {
+    for i in 0..WORK.len() {
+        let w = WORK[i]
+        if i == PARTITIONS {
+            let old = logres.is_on("FC_STREAM_PARTITIONS_ENABLED", true)?
+            batches.push(if logres.is_on("FC_STREAM_PARTITION_MANAGER_ENABLED", old)? { 1 } else { 0 })
+            continue
+        }
         // Replays make the jobs that the fan-out would have made, so they are on when it is.
         if w.setting.is_empty() {
             batches.push(if batches[FAN_OUT] > 0 { w.batch } else { 0 })
@@ -24,8 +31,27 @@ pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStart
     let s = Settings {
         batches,
         subscriptions_s: logres.positive("FC_STREAM_FAN_OUT_SUBS_REFRESH_SECS", 5)?,
+        retention: read_retention()?,
         metrics_port: logres.positive("FC_METRICS_PORT", 9090)?,
     }
     if s.metrics_port > 65535 { fail logres.NotStarted { why: "LOGRES_METRICS_PORT is not a port" } }
     s
+}
+
+priv fn read_retention() -> Retention needs { std.sys.Env } fails { logres.NotStarted } {
+    Retention {
+        months_ahead: up_to("FC_STREAM_PARTITION_MONTHS_FORWARD", 3, 1200)?,
+        messages: up_to("FC_STREAM_PARTITION_RETENTION_DAYS", 90, 36_500)?,
+        scheduled_jobs: up_to("FC_STREAM_PARTITION_RETENTION_DAYS_SCHEDULED_JOBS", 30, 36_500)?,
+        traces: up_to("FC_STREAM_PARTITION_RETENTION_DAYS_TRACES", 90, 36_500)?,
+        // The least that the platform keeps of these.
+        usage: std.num.max(up_to("FC_USAGE_RETENTION_DAYS", 400, 36_500)?, 62),
+        mail: std.num.max(up_to("FC_MAIL_RETENTION_DAYS", 400, 36_500)?, 31),
+        tick_hours: up_to("FC_STREAM_PARTITION_TICK_HOURS", 24, 87_600)?,
+    }
+}
+priv fn up_to(name: str, default: u64, most: u64) -> i64 needs { std.sys.Env } fails { logres.NotStarted } {
+    let n = logres.positive(name, default)?
+    if n > most { fail logres.NotStarted { why: "$name is more than $most" } }
+    n.to_i64()
 }

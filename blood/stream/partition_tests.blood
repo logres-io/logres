@@ -1,0 +1,78 @@
+namespace logres.stream
+
+priv fn day(year: i64, month: i64, day: i64) -> i64 { first_day(year * 12 + month - 1) + day - 1 }
+
+test "months and days, over leap years and centuries" {
+    assert first_day(1970 * 12) == 0
+    assert day(2000, 3, 1) == 11017
+    assert day(2024, 3, 1) - day(2024, 2, 1) == 29
+    assert day(2100, 3, 1) - day(2100, 2, 1) == 28
+    // Every day of 200 years is in the month that it is counted to.
+    let d = day(1960, 1, 1)
+    let month: i64 = 1960 * 12
+    while d < day(2160, 1, 1) {
+        if d == first_day(month + 1) { month += 1 }
+        assert month_of(d) == month
+        d += 1
+    }
+    assert day_at(-1) == -1
+    assert day_at(0) == 0
+    assert day_at(86_399_999_999_999) == 0
+}
+
+test "the month in a partition's name" {
+    let m: i64 = 2026 * 12
+    assert partition_name("msg_events", m + 2) == "msg_events_2026_03"
+    assert date_text(m + 11) == "2026-12-01"
+    assert month_in("msg_events", "msg_events_2026_03") == .Some(m + 2)
+    assert month_in("msg_events", "msg_events_2026_3") == .Some(m + 2)
+    assert month_in("msg_events_read", "msg_events_read_2026_12") == .Some(m + 11)
+    for name in ["msg_events_default", "msg_events_2026_13", "msg_events_2026_00", "msg_dispatch_jobs_2026_06", "msg_events", "msg_events_2026",
+                 "msg_events_2026_06_01", "msg_events_read_2026_01", "msg_events__06", "msg_events_2026_x"] {
+        assert month_in("msg_events", name) == .None
+    }
+}
+
+// The cases of TestEventTypesSeenFloor.
+test "the oldest month that is kept is the one that the cutoff is in" {
+    assert date_text(oldest_kept(day(2026, 12, 9), 90)) == "2026-09-01"
+    assert date_text(oldest_kept(day(2026, 12, 30), 90)) == "2026-10-01"
+    assert date_text(oldest_kept(day(2026, 12, 29), 90)) == "2026-09-01"
+    assert date_text(oldest_kept(day(2026, 3, 1), 90)) == "2025-12-01"
+}
+
+test "a month is dropped exactly when it is before the oldest kept one" {
+    let today = day(2026, 1, 1)
+    while today < day(2027, 1, 1) {
+        for days in [30i64, 62, 90, 400] {
+            let oldest = oldest_kept(today, days)
+            assert is_over(oldest - 1, today, days)
+            assert !is_over(oldest, today, days)
+        }
+        today += 1
+    }
+}
+
+test "partitions are made ahead, and for usage also back to the cutoff" {
+    let r = Retention { usage: 70 }
+    let today = day(2026, 12, 25)
+    let ahead: Vec<str> = ["2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01"]
+    assert [date_text(m) for m in wanted(.Messages, today, r)] == ahead
+    let usage: Vec<str> = ["2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01", "2026-10-01", "2026-11-01"]
+    assert [date_text(m) for m in wanted(.Usage, today, r)] == usage
+}
+
+test "each table has its own time to keep rows" {
+    let r = Retention {}
+    for p in PARENTS {
+        let want: i64 = if p.name.starts_with("usage_") || p.name.starts_with("mail_") { 400 }
+            else if p.name.starts_with("msg_scheduled_") { 30 } else { 90 }
+        assert r.days(p.keeps) == want
+    }
+}
+
+test "an error is cut between two characters" {
+    assert cut("abc", 3) == "abc"
+    assert cut("abcdefgh", 7) == "abcd..."
+    assert cut("aéééé", 7) == "aé..."
+}

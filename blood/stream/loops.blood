@@ -39,6 +39,8 @@ pub fn work_loop(g: Gates, s: Settings, kind: u64)
     while !g.stopping.load(.SeqCst) {
         if batch == 0 || !g.lease.is_held() {
             g.good[kind].set(std.sys.Clock.now())
+            // Whoever takes the lead makes a pass at once: the last leader may never have made one.
+            m.next_pass = 0
             g.pause(1000)
             continue
         }
@@ -50,7 +52,7 @@ pub fn work_loop(g: Gates, s: Settings, kind: u64)
                 if failing { std.Log.info("it works again", [.Str("work", WORK[kind].name)]) }
                 failing = false
                 // A replay goes on at once: a turn is one step of it, whatever it did.
-                g.pause(if kind == REPLAYS && n > 0 { 0 } else { wait_after(.Some(n), batch) })
+                g.pause(if kind == REPLAYS && n > 0 { 0 } else { if kind == PARTITIONS { 1000 } else { wait_after(.Some(n), batch) } })
             }
             .Err(e) => {
                 g.errors[kind].add(1)
@@ -66,7 +68,23 @@ priv fn one_turn(g: Gates, s: Settings, kind: u64, batch: u64, mut m: Memory) ->
     needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { pg.Error } {
     if kind == FAN_OUT { refresh(s, mut m)? }
     if kind == REPLAYS { return if replay_turn(batch, g.lease, mut m)? { 1 } else { 0 } }
+    if kind == PARTITIONS { return pass_when_due(g, s, mut m)? }
     turn(kind, batch, g.lease, mut m)?
+}
+
+/// After a failure the next pass is soon, and not a whole day later.
+priv const RETRY_PASS_NS: u64 = 600_000_000_000
+
+priv fn pass_when_due(g: Gates, s: Settings, mut m: Memory) -> u64
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } fails { pg.Error } {
+    let now = std.sys.Clock.now()
+    if now < m.next_pass { return 0 }
+    m.next_pass = now + RETRY_PASS_NS
+    let passed = partition_pass(s.retention, g.lease, || { g.good[PARTITIONS].set(std.sys.Clock.now()) })?
+    if passed.failures == 0 { m.next_pass = now + s.retention.tick_hours.to_u64() * 3_600_000_000_000 }
+    g.errors[PARTITIONS].add(passed.failures)
+    std.Log.info("a pass over the partitions", [.Uint("made", passed.made), .Uint("dropped", passed.dropped), .Uint("failures", passed.failures)])
+    passed.made + passed.dropped
 }
 
 /// Reads the subscriptions again when it is time. Old ones do while the database does not answer, but not none at all:
