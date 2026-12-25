@@ -456,7 +456,7 @@ func TestPartitionManager_KeepsKeyTablePartitions(t *testing.T) {
 
 	m := NewPartitionManager(pool)
 	m.Config = PartitionManagerConfig{MonthsForward: 6}
-	_, _, err := m.pass(ctx)
+	_, err := m.pass(ctx)
 	require.NoError(t, err)
 
 	for _, parent := range []string{"msg_event_search_keys", "msg_dispatch_job_search_keys"} {

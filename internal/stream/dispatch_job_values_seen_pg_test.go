@@ -270,7 +270,7 @@ func TestPartitionManager_PrunesDispatchJobValuesSeen(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	_, _, err := NewPartitionManager(pool).pass(ctx)
+	_, err := NewPartitionManager(pool).pass(ctx)
 	require.NoError(t, err)
 
 	var left []string

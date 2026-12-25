@@ -247,59 +247,85 @@ func (m *PartitionManager) leader() bool {
 	return m.IsLeader()
 }
 
-// Run ticks once on startup, then every Config.TickInterval, until ctx is
-// cancelled.
+// leaderPollInterval is how often the manager looks whether it leads and whether a pass is due.
+const leaderPollInterval = 5 * time.Second
+
+// passRetryInterval is how long after a failed pass the next one is made.
+const passRetryInterval = 10 * time.Minute
+
+// Run makes a pass when it starts or takes the lead, and then every Config.TickInterval, until ctx is
+// cancelled. A pass that failed, for the whole or for one table, is made again after passRetryInterval.
 func (m *PartitionManager) Run(ctx context.Context) {
 	cfg := m.cfg()
 	if m.Health != nil {
 		m.Health.SetRunning(true)
 		defer m.Health.SetRunning(false)
 	}
-	m.runPass(ctx)
+	m.schedule(ctx, cfg.TickInterval, m.runPass)
+	slog.Info("partition manager stopped")
+}
 
-	tick := time.NewTicker(cfg.TickInterval)
-	defer tick.Stop()
+// schedule calls pass, which reports whether all went well, whenever one is due while this process leads.
+//
+// The lead is looked at far more often than a pass is due. The election runs beside this loop, and in a rolling
+// deployment the old instance still leads when the new one starts: one look at startup and one a day later would
+// leave the tables without a pass for that day, and for good when deployments come more often than that.
+func (m *PartitionManager) schedule(ctx context.Context, tickInterval time.Duration, pass func(context.Context) bool) {
+	poll := time.NewTicker(min(leaderPollInterval, tickInterval))
+	defer poll.Stop()
+	var due time.Time // zero: at once
 	for {
+		if !m.leader() {
+			due = time.Time{} // whoever takes the lead makes a pass: the last leader may never have made one
+		} else if now := time.Now(); !now.Before(due) {
+			if pass(ctx) {
+				due = now.Add(tickInterval)
+			} else {
+				due = now.Add(min(passRetryInterval, tickInterval))
+			}
+		}
 		select {
 		case <-ctx.Done():
-			slog.Info("partition manager stopped")
 			return
-		case <-tick.C:
-			m.runPass(ctx)
+		case <-poll.C:
 		}
 	}
 }
 
-func (m *PartitionManager) runPass(ctx context.Context) {
-	if !m.leader() {
-		return
-	}
-	created, dropped, err := m.pass(ctx)
+// runPass makes one pass and reports whether all of it went well.
+func (m *PartitionManager) runPass(ctx context.Context) bool {
+	res, err := m.pass(ctx)
 	if err != nil {
 		slog.Warn("partition manager pass failed", "err", err)
 		if m.Health != nil {
 			m.Health.RecordError()
 		}
-		return
+		return false
 	}
 	if m.Health != nil {
 		// Count partitions created+dropped this pass; 0 still
 		// stamps last-poll on a quiet tick.
-		m.Health.AddProcessed(uint64(created + dropped))
+		m.Health.AddProcessed(uint64(res.created + res.dropped))
 	}
-	if created > 0 || dropped > 0 {
-		slog.Info("partition manager pass", "created", created, "dropped", dropped)
+	if res.created > 0 || res.dropped > 0 {
+		slog.Info("partition manager pass", "created", res.created, "dropped", res.dropped)
 	}
+	return res.failed == 0
 }
 
-// pass runs one full create+drop sweep across all partitioned parents.
-func (m *PartitionManager) pass(ctx context.Context) (created, dropped int, err error) {
+// passResult is the partitions one pass created and dropped, and the tables on which something failed.
+type passResult struct{ created, dropped, failed int }
+
+// pass runs one full create+drop sweep across all partitioned parents. A table that fails is logged, recorded and
+// counted, and does not fail the pass.
+func (m *PartitionManager) pass(ctx context.Context) (passResult, error) {
+	var res passResult
 	cfg := m.cfg()
 	now := time.Now().UTC()
 	for _, parent := range PartitionedTables {
 		ok, perr := m.isPartitioned(ctx, parent)
 		if perr != nil {
-			return created, dropped, fmt.Errorf("is_partitioned(%s): %w", parent, perr)
+			return res, fmt.Errorf("is_partitioned(%s): %w", parent, perr)
 		}
 		if !ok {
 			// Not a partitioned table in this DB (drop-in over a
@@ -308,7 +334,7 @@ func (m *PartitionManager) pass(ctx context.Context) (created, dropped int, err 
 		}
 		before, serr := m.partitionNames(ctx, parent)
 		if serr != nil {
-			return created, dropped, fmt.Errorf("list partitions(%s): %w", parent, serr)
+			return res, fmt.Errorf("list partitions(%s): %w", parent, serr)
 		}
 		var errs []error
 		_, cerr := m.ensureForward(ctx, parent, now, cfg.MonthsForward)
@@ -335,19 +361,22 @@ func (m *PartitionManager) pass(ctx context.Context) (created, dropped int, err 
 				}
 			}
 		}
-		created += c
+		res.created += c
 		d, derr := m.dropOld(ctx, parent, now, cfg.retentionFor(parent))
 		if derr != nil {
 			slog.Warn("partition manager: drop old failed", "parent", parent, "err", derr)
 			errs = append(errs, derr)
 		}
-		dropped += d
+		res.dropped += d
+		if len(errs) > 0 {
+			res.failed++
+		}
 		m.recordPass(ctx, cfg, parent, c, d, errors.Join(errs...))
 	}
 	m.expirePayloads(ctx, now, cfg.retentionFor("msg_payloads"))
 	m.pruneEventTypesSeen(ctx, now, cfg.retentionFor("msg_events_read"))
 	m.pruneDispatchJobValuesSeen(ctx, now, cfg.retentionFor("msg_dispatch_jobs_read"))
-	return created, dropped, nil
+	return res, nil
 }
 
 // partitionPassGranularity is what the manager creates: monthly partitions.
