@@ -159,8 +159,6 @@ It takes the settings `LOGRES_STREAM_*` and the same leader lock in Redis.
 - A replay counts the events that it skips for their age in one statement for all types, within 5 seconds. Go gives each type 5 seconds.
 - A replay is looked for every second when there is none; Go looks every 3 seconds.
 
-- The pass over the partitions is made when this process takes the lead, and then every `LOGRES_STREAM_PARTITION_TICK_HOURS`;
-  ten minutes after a pass in which something failed. Go makes one when it starts, if it leads by then, and every tick.
 - The files of a payload store in a folder (`file://`) are not removed when they are past their time. It warns when it starts.
 
 Not there: closing usage statements, and sending mail. The Go
