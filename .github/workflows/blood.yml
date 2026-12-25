@@ -6,7 +6,7 @@ name: blood
 
 on:
   push:
-    branches: [main, "experiment/blood-*"]
+    branches: [experiment/blood]
     paths: &paths
       - "blood/**"
       - "internal/msgstore/wal/raft/**"
