@@ -9,6 +9,10 @@ pub fn Statement.bind(move s: Statement, value: str) -> Statement {
     s.params.push(.Some(value.clone()))
     s
 }
+pub fn Statement.bind_option(move s: Statement, value: Option<str>) -> Statement {
+    s.params.push(value.clone())
+    s
+}
 pub fn Statement.bind_i64(move s: Statement, value: i64) -> Statement { s.bind("$value") }
 pub fn Statement.bind_bool(move s: Statement, value: bool) -> Statement { s.bind("$value") }
 pub fn Statement.bind_time(move s: Statement, micros: i64) -> Statement { s.bind(time_text(micros)) }
@@ -18,14 +22,18 @@ pub fn Statement.bind_times(move s: Statement, items: Vec<i64>) -> Statement { s
 
 /// An array where an empty text is NULL.
 pub fn Statement.bind_texts_or_null(move s: Statement, items: Vec<str>) -> Statement {
+    s.bind_options([if t.is_empty() { .None } else { .Some(t.clone()) } for t in items])
+}
+
+pub fn Statement.bind_options(move s: Statement, items: Vec<Option<str>>) -> Statement {
     let out = "{"
     for i in 0..items.len() {
         if i > 0 { out.push(",") }
-        if items[i].is_empty() {
-            out.push("NULL")
-        } else {
-            let one = pg.TextArray.new([items[i].clone()]).to_text()
+        if items[i] is .Some(text) {
+            let one = pg.TextArray.new([text.clone()]).to_text()
             out.push(one[1..one.len() - 1])
+        } else {
+            out.push("NULL")
         }
     }
     out.push("}")
@@ -40,6 +48,7 @@ pub fn Row.text(r: Row, column: u64) -> str fails { pg.Error } {
     if column >= r.cells.len() { fail pg.Error.Codec("the row has no column $column") }
     r.cells[column].clone() ?? fail pg.Error.Codec("column $column is NULL")
 }
+pub fn Row.option(r: Row, column: u64) -> Option<str> { if column < r.cells.len() { r.cells[column].clone() } else { .None } }
 /// Empty for NULL.
 pub fn Row.text_or_empty(r: Row, column: u64) -> str { r.text(column) ?? "" }
 pub fn Row.int(r: Row, column: u64) -> i64 fails { pg.Error } {

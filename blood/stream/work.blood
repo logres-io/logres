@@ -1,0 +1,185 @@
+/// The kinds of work. A turn takes a batch of rows and does everything with them in one transaction, so that a
+/// row is done or is still to do, whenever the program ends.
+namespace logres.stream
+
+pub struct Work {
+    /// As a monitor knows it.
+    pub name: str,
+    pub setting: str,
+    /// Rows in one turn, when nothing else is set.
+    pub batch: u64,
+}
+
+pub const EVENTS: u64 = 0
+pub const JOBS: u64 = 1
+pub const FAN_OUT: u64 = 2
+pub const REPLAYS: u64 = 3
+pub const WORK: [Work; 4] = [
+    Work { name: "event_projection", setting: "EVENTS", batch: 100 },
+    Work { name: "dispatch_job_projection", setting: "DISPATCH_JOBS", batch: 100 },
+    Work { name: "event_fan_out", setting: "FAN_OUT", batch: 200 },
+    Work { name: "subscription_replay", setting: "", batch: 500 },
+]
+
+/// What the fan-out keeps between turns.
+pub struct Memory {
+    pub subscriptions: Vec<Subscription> = [],
+    /// On the monotonic clock. 0: nothing was read yet.
+    pub read_at: u64 = 0,
+    pub ids: Ids = Ids {},
+    pub retries: Vec<Retry> = [],
+}
+
+priv fn failed(why: str) -> pg.Error { pg.Error.Codec(why.clone()) }
+
+/// Takes up to `batch` rows, and returns how many it did. Nothing is changed when this process does not lead any more at
+/// the end: the next leader may have gone on with later rows, and a job must not become visible after a later one.
+pub fn turn(kind: u64, batch: u64, lease: logres.Lease, mut m: Memory) -> u64
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { pg.Error } {
+    let conn = logres.begin()?
+    let done = try run_turn(mut conn, kind, batch, mut m)
+    if done is .Err(e) {
+        if logres.is_connection_error(e) {
+            logres.Connections.close(move conn)
+            logres.Connections.drop_idle()
+        } else {
+            logres.finish(move conn, "ROLLBACK")?
+        }
+        return done?
+    }
+    if !lease.is_held() {
+        logres.finish(move conn, "ROLLBACK")?
+        return 0
+    }
+    logres.finish(move conn, "COMMIT")?
+    done?
+}
+
+priv fn run_turn(mut conn: pg.Conn, kind: u64, batch: u64, mut m: Memory) -> u64
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { pg.Error } {
+    match kind {
+        0 => list_events(mut conn, batch)?
+        1 => list_jobs(mut conn, batch)?
+        _ => fan_out(mut conn, batch, mut m)?
+    }
+}
+
+/// Rows by id, and the time between the first and the last. The tables have a partition for each month, and the time
+/// says which ones to read.
+priv struct Span { ids: Vec<str>, first: i64, last: i64 }
+
+priv fn span_of(rows: Vec<logres.Row>) -> Span fails { pg.Error } {
+    let s = Span { ids: [], first: std.i64.MAX, last: std.i64.MIN }
+    for r in rows {
+        let at = r.time(1)?
+        s.ids.push(r.text(0)?)
+        s.first = std.num.min(s.first, at)
+        s.last = std.num.max(s.last, at)
+    }
+    s
+}
+
+priv fn on_span(mut conn: pg.Conn, sql: str, ids: Vec<str>, s: Span) -> u64 needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    logres.run_on(mut conn, logres.Statement.new(sql).bind_texts(ids).bind_time(s.first).bind_time(s.last))?.1
+}
+
+priv fn list_events(mut conn: pg.Conn, batch: u64) -> u64 needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let rows = logres.run_on(mut conn, logres.Statement.new(CLAIM_EVENTS).bind_i64(batch.to_i64()))?.0
+    if rows.is_empty() { return 0 }
+    let s = span_of(rows)?
+    for sql in [LIST_EVENTS, EVENT_TYPES_SEEN, EVENT_KEYS, EVENTS_LISTED] { let _ = on_span(mut conn, sql, s.ids, s)? }
+    rows.len()
+}
+
+priv fn list_jobs(mut conn: pg.Conn, batch: u64) -> u64 needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let rows = logres.run_on(mut conn, logres.Statement.new(CLAIM_JOBS).bind_i64(batch.to_i64()))?.0
+    if rows.is_empty() { return 0 }
+    let s = span_of(rows)?
+    let _ = on_span(mut conn, LIST_JOBS, s.ids, s)?
+    let _ = on_span(mut conn, JOB_VALUES_SEEN, s.ids, s)?
+    let searchable: Vec<str> = []
+    for r in rows { if r.flag(2)? { searchable.push(r.text(0)?) } }
+    if !searchable.is_empty() { let _ = on_span(mut conn, JOB_KEYS, searchable, s)? }
+    let _ = on_span(mut conn, JOBS_LISTED, s.ids, s)?
+    rows.len()
+}
+
+priv fn fan_out(mut conn: pg.Conn, batch: u64, mut m: Memory) -> u64
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { pg.Error } {
+    let rows = logres.run_on(mut conn, logres.Statement.new(CLAIM_NEW_EVENTS).bind_i64(batch.to_i64()))?.0
+    if rows.is_empty() { return 0 }
+    let events = events_from(rows)?
+    // The jobs of a group are sent in the order of time and id, and RETURNING promises no order.
+    events.sort_by_key { e => (e.created_at, e.id.clone()) }
+    let found = matches(events, m.subscriptions)
+    if !found.is_empty() {
+        let made = logres.run_on(mut conn, jobs_statement(events, m.subscriptions, found, mut m.ids)?)?.1
+        // An id that is taken makes no job. The next turn takes other ids.
+        if made != found.len() { fail failed("only $made of ${found.len()} jobs could be made") }
+    }
+    rows.len()
+}
+
+pub fn events_from(rows: Vec<logres.Row>) -> Vec<Event> fails { pg.Error } {
+    let events: Vec<Event> = []
+    for r in rows {
+        events.push(Event {
+            id: r.text(0)?, created_at: r.time(1)?, code: r.text(2)?, client: r.option(3), group: r.text_or_empty(4), audience: r.option(5),
+        })
+    }
+    events
+}
+
+priv fn jobs_statement(events: Vec<Event>, subscriptions: Vec<Subscription>, found: Vec<Match>, mut ids: Ids) -> logres.Statement
+    needs { std.sys.Clock, std.sys.Random } fails { pg.Error } {
+    let now_ms = std.num.max(std.sys.Clock.wall().ns, 0).to_u64() / 1_000_000
+    let random = std.sys.Random.bytes(found.len() * 3) catch { _ => fail failed("no random numbers") }
+    let own: Vec<str> = []
+    for i in 0..found.len() {
+        own.push(ids.next(now_ms, random[i * 3].to_u64() << 16 | random[i * 3 + 1].to_u64() << 8 | random[i * 3 + 2].to_u64()))
+    }
+    // Only the subscriptions that have a job in this batch.
+    let used: Vec<Subscription> = []
+    for i in 0..subscriptions.len() { if (found.any { f => f.subscription == i }) { used.push(subscriptions[i].clone()) } }
+    logres.Statement.new(CREATE_JOBS)
+        .bind_texts(own)
+        .bind_texts([events[f.event].id.clone() for f in found])
+        .bind_times([events[f.event].created_at for f in found])
+        .bind_texts([subscriptions[f.subscription].id.clone() for f in found])
+        .bind_texts_or_null([group_of(subscriptions[f.subscription].id, events[f.event].group) for f in found])
+        .bind_time(events[0].created_at)
+        .bind_time(events[events.len() - 1].created_at)
+        .bind_texts([s.id.clone() for s in used])
+        .bind_texts([s.target.clone() for s in used])
+        .bind_texts([s.mode.clone() for s in used])
+        .bind_texts([if s.data_only { "t" } else { "f" } for s in used])
+        .bind_options([s.pool.clone() for s in used])
+        .bind_options([s.service_account.clone() for s in used])
+        .bind_ints([s.max_retries for s in used])
+        .bind_ints([s.timeout_s for s in used])
+        .bind_ints([s.sequence for s in used])
+        .bind_options([s.queue.clone() for s in used])
+        .bind_ints([s.delay_s for s in used])
+        .bind_ints([s.most_age_s for s in used])
+}
+
+pub fn read_subscriptions() -> Vec<Subscription> needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    subscriptions_from(logres.rows_of(logres.Statement.new(SUBSCRIPTIONS).bind(""))?)?
+}
+
+pub fn subscriptions_from(rows: Vec<logres.Row>) -> Vec<Subscription> fails { pg.Error } {
+    let out: Vec<Subscription> = []
+    for r in rows {
+        let id = r.text(0)?
+        if out.is_empty() || out[out.len() - 1].id != id {
+            out.push(Subscription {
+                id, client: r.option(1), application: r.option(2), target: r.text(3)?, mode: mode_of(r.text(4)?), data_only: r.flag(5)?,
+                pool: r.option(6), service_account: r.option(7), max_retries: r.int(8)?, timeout_s: r.int(9)?, sequence: r.int(10)?,
+                queue: r.option(11), delay_s: r.int(12)?, most_age_s: r.int(13)?,
+            })
+        }
+        let last = out.len() - 1
+        if r.option(14) is .Some(pattern) { out[last].patterns.push(pattern.clone()) }
+    }
+    out
+}

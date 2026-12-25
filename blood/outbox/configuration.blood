@@ -24,22 +24,10 @@ priv const TAKEOVER_NS: u64 = 35_000_000_000
 /// Database tasks: claims, results, releases.
 pub const WORKERS: u64 = 4
 
-priv fn is_on(name: str, default: bool) -> bool needs { std.sys.Env } fails { logres.NotStarted } {
-    match (logres.setting(name) ?? "$default").trim().ascii_lower_str() {
-        "true" => true
-        "t" => true
-        "1" => true
-        "false" => false
-        "f" => false
-        "0" => false
-        _ => fail logres.NotStarted { why: "$name is neither true nor false" }
-    }
-}
-
 pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStarted } {
     let platform = logres.without_slash(logres.setting("FC_OUTBOX_PLATFORM_URL") ?? "http://localhost:8080")
     if logres.host_of(platform).is_empty() { fail logres.NotStarted { why: "LOGRES_OUTBOX_PLATFORM_URL is not a URL" } }
-    let elect = is_on("FC_OUTBOX_LEADER", true)?
+    let elect = logres.is_on("FC_OUTBOX_LEADER", true)?
     let rules = Rules {
         batch: logres.positive("FC_OUTBOX_BATCH_SIZE", 100)?,
         most_in_flight: logres.positive("FC_OUTBOX_MAX_IN_FLIGHT", 1000)?,
@@ -54,7 +42,7 @@ pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStart
         client_secret: logres.first_setting(["FC_OUTBOX_CLIENT_SECRET", "FLOWCATALYST_CLIENT_SECRET"]) ?? "",
         token_url: logres.setting("FC_OUTBOX_TOKEN_URL") ?? "$platform/oauth/token",
         scope: logres.setting("FC_OUTBOX_SCOPE") ?? "",
-        create_table: is_on("FC_OUTBOX_INIT_SCHEMA", true)?,
+        create_table: logres.is_on("FC_OUTBOX_INIT_SCHEMA", true)?,
         lease_ms: logres.positive("FC_OUTBOX_LEADER_LEASE_MS", 5000)?,
         stall_ms: logres.positive("FC_OUTBOX_STALL_TIMEOUT_MS", 60_000)?,
         metrics_port: logres.positive("FC_METRICS_PORT", 9090)?,

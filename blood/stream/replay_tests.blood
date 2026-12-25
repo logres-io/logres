@@ -1,0 +1,37 @@
+namespace logres.stream
+
+test "a replay reads the types that its subscription receives, each once" {
+    let seen: Vec<str> = ["shop:a:b:made", "shop:a:b:paid", "stock:a:b:made", "shop:a"]
+    let patterns: Vec<str> = ["shop:*:*:*", "z:never:was:seen", "shop:a:b:paid", "z:never:was:seen"]
+    let want: Vec<str> = ["shop:a:b:made", "shop:a:b:paid", "z:never:was:seen"]
+    assert types_of(patterns, seen) == want
+    let none: Vec<str> = []
+    assert types_of(none, seen) == none
+}
+
+test "events past the greatest age are skipped" {
+    let s = 1_000_000
+    assert expired_before(1000 * s, 0, 0) == .None
+    assert expired_before(1000 * s, 100, 950 * s) == .None
+    assert expired_before(1000 * s, 100, 900 * s) == .None
+    assert expired_before(1000 * s, 100, 800 * s) == .Some(900 * s)
+    assert is_expired(900 * s, 100, 1000 * s)
+    assert !is_expired(900 * s + 1, 100, 1000 * s)
+    assert !is_expired(0, 0, 1000 * s)
+}
+
+test "a replay starts when older events are done, and does not wait without end" {
+    let s = 1_000_000
+    assert gate(109 * s, 100 * s, false) == .Wait
+    assert gate(110 * s, 100 * s, false) == .Go
+    assert gate(110 * s, 100 * s, true) == .Wait
+    assert gate(700 * s, 100 * s, true) == .Wait
+    assert gate(700 * s + 1, 100 * s, true) == .GiveUp
+    assert gate(900 * s, 100 * s, false) == .Go
+}
+
+test "a replay that fails waits longer each time, up to five minutes" {
+    let waits: Vec<u64> = [retry_after_s(n) for n in [1i64, 2, 3, 4, 5, 6, 7, 8, 9]]
+    let want: Vec<u64> = [5, 10, 20, 40, 80, 160, 300, 300, 300]
+    assert waits == want
+}

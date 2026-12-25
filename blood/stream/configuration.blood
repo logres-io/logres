@@ -1,0 +1,31 @@
+/// Settings from the environment, under the names the Go server uses.
+namespace logres.stream
+
+pub struct Settings {
+    /// For each kind of work, by its number: rows in one turn, or 0 when it is off.
+    pub batches: Vec<u64>,
+    pub subscriptions_s: u64 = 5,
+    pub metrics_port: u64 = 9090,
+}
+
+pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStarted } {
+    let batches: Vec<u64> = []
+    for w in WORK {
+        // Replays make the jobs that the fan-out would have made, so they are on when it is.
+        if w.setting.is_empty() {
+            batches.push(if batches[FAN_OUT] > 0 { w.batch } else { 0 })
+            continue
+        }
+        let all = logres.positive("FC_STREAM_BATCH_SIZE", w.batch)?
+        let own = logres.positive("FC_STREAM_${w.setting}_BATCH_SIZE", all)?
+        if own > 10_000 { fail logres.NotStarted { why: "LOGRES_STREAM_${w.setting}_BATCH_SIZE is too large" } }
+        batches.push(if logres.is_on("FC_STREAM_${w.setting}_ENABLED", true)? { own } else { 0 })
+    }
+    let s = Settings {
+        batches,
+        subscriptions_s: logres.positive("FC_STREAM_FAN_OUT_SUBS_REFRESH_SECS", 5)?,
+        metrics_port: logres.positive("FC_METRICS_PORT", 9090)?,
+    }
+    if s.metrics_port > 65535 { fail logres.NotStarted { why: "LOGRES_METRICS_PORT is not a port" } }
+    s
+}
