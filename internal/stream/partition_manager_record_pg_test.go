@@ -65,7 +65,7 @@ func TestPartitionManager_RecordsEachPass(t *testing.T) {
 	}
 	before := partitionCounts(t, pool)
 
-	_, _, err := m.pass(ctx)
+	_, err := m.pass(ctx)
 	require.NoError(t, err)
 	after := partitionCounts(t, pool)
 
@@ -97,7 +97,7 @@ func TestPartitionManager_RecordsEachPass(t *testing.T) {
 	assert.Equal(t, 3, first["msg_events"].Created)
 	assert.Greater(t, first["usage_entries"].Created, 3)
 
-	_, _, err = m.pass(ctx)
+	_, err = m.pass(ctx)
 	require.NoError(t, err)
 	for parent, r := range readPasses(t, pool) {
 		assert.Zero(t, r.Created, "a second pass finds every partition: "+parent)
@@ -122,8 +122,9 @@ func TestPartitionManager_RecordsAFailingTable(t *testing.T) {
 	require.NoError(t, err)
 
 	m := NewPartitionManager(pool)
-	_, _, err = m.pass(ctx)
+	res, err := m.pass(ctx)
 	require.NoError(t, err, "a table's failure does not fail the pass")
+	assert.Equal(t, 1, res.failed, "but it is counted, so that the next pass comes soon")
 
 	rows := readPasses(t, pool)
 	require.Len(t, rows, len(PartitionedTables))
@@ -148,7 +149,7 @@ func TestPartitionManager_PassSurvivesALostRecordTable(t *testing.T) {
 
 	m := NewPartitionManager(pool)
 	m.Config = PartitionManagerConfig{MonthsForward: 5}
-	created, _, err := m.pass(ctx)
+	res, err := m.pass(ctx)
 	require.NoError(t, err)
-	assert.Positive(t, created, "the partitions were still created")
+	assert.Positive(t, res.created, "the partitions were still created")
 }

@@ -297,7 +297,7 @@
     });
   }
 
-  fetch("/assets/seroni-benchmarks.json?v=20261215c")
+  fetch("/assets/seroni-benchmarks.json?v=20261224")
     .then((r) => r.json())
     .then((json) => {
       data = json;

@@ -468,7 +468,7 @@ Per-projection batch-size precedence: per-projection env var >
 | `FC_STREAM_PARTITION_MONTHS_FORWARD` | `0` (default `3`) | — | `internal/server/envcfg.go` | Months of partitions to pre-create. |
 | `FC_STREAM_PARTITION_RETENTION_DAYS` | `0` (default `90`) | — | `internal/server/envcfg.go` | Partition retention before drop (all partitioned tables except the scheduled-job history pair). |
 | `FC_STREAM_PARTITION_RETENTION_DAYS_SCHEDULED_JOBS` | `0` (default `30`) | — | `internal/server/envcfg.go` | Retention for `msg_scheduled_job_instances` + `msg_scheduled_job_instance_logs`. Monthly partitions ⇒ on-disk window floats between retention and retention+1 month. |
-| `FC_STREAM_PARTITION_TICK_HOURS` | `0` (default `24`) | — | `internal/server/envcfg.go` | Partition-manager tick cadence. |
+| `FC_STREAM_PARTITION_TICK_HOURS` | `0` (default `24`) | — | `internal/server/envcfg.go` | Hours between two passes of the partition manager. It also makes one as soon as it takes the lead, and ten minutes after one in which something failed. |
 
 **Partitions page.** Platform → Partitions (`/ui/partitions`) lists every partitioned table of the
 platform database, read from the Postgres catalog: its partition key, the width of its partitions,

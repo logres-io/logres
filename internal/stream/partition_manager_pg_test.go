@@ -38,7 +38,7 @@ func TestPartitionManager_KeepsPayloadPartitions(t *testing.T) {
 	m.Config = PartitionManagerConfig{MonthsForward: 6}
 	rec := &recordingExpirer{}
 	m.PayloadStore = rec
-	_, _, err = m.pass(ctx)
+	_, err = m.pass(ctx)
 	require.NoError(t, err)
 	require.Len(t, rec.cutoffs, 1, "the pass cleans a file payload store")
 	assert.WithinDuration(t, now.AddDate(0, 0, -(90+PayloadExpirySlackDays)), rec.cutoffs[0], time.Minute)
@@ -75,7 +75,7 @@ func TestPartitionManager_KeepsUsagePartitionsBackToTheCutoff(t *testing.T) {
 
 	m := NewPartitionManager(pool)
 	m.Config = PartitionManagerConfig{UsageRetentionDays: 120}
-	_, _, err = m.pass(ctx)
+	_, err = m.pass(ctx)
 	require.NoError(t, err)
 
 	cutoff := now.AddDate(0, 0, -120)
@@ -89,6 +89,6 @@ func TestPartitionManager_KeepsUsagePartitionsBackToTheCutoff(t *testing.T) {
 	assert.False(t, exists("usage_entries_2020_01"), "dropped past the retention")
 
 	// a second pass finds them all
-	_, _, err = m.pass(ctx)
+	_, err = m.pass(ctx)
 	require.NoError(t, err)
 }

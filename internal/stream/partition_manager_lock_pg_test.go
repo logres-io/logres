@@ -43,14 +43,14 @@ func TestPartitionManager_GivesUpOnALockedTableAndRetries(t *testing.T) {
 	m.Config = PartitionManagerConfig{MonthsForward: 6}
 	passCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	_, _, err = m.pass(passCtx)
+	_, err = m.pass(passCtx)
 	require.NoError(t, err)
 	require.NoError(t, passCtx.Err(), "the pass must not wait for the reader")
 	assert.False(t, exists(far), "create gave up")
 	assert.True(t, exists("msg_payloads_2020_01"), "drop gave up")
 
 	require.NoError(t, reader.Rollback(ctx))
-	_, _, err = m.pass(ctx)
+	_, err = m.pass(ctx)
 	require.NoError(t, err)
 	assert.True(t, exists(far))
 	assert.False(t, exists("msg_payloads_2020_01"))
