@@ -53,6 +53,29 @@ test "a wave has one message of a group, in requests of up to ten" {
     assert wave_sizes([out_to("a$i", "q${i % 2}", "") for i in 0..4]) == ["2+2"]
 }
 
+priv fn big_to(id: str, group: str, kib: u64) -> Outgoing {
+    Outgoing { job_id: id.clone(), queue: "q", group: group.clone(), body: "x".repeat(kib * 1024) }
+}
+
+test "a request has no more than a mebibyte, so large messages go in more of them" {
+    // Five of 200 KiB fit, the sixth does not.
+    assert wave_sizes([big_to("a$i", "", 200) for i in 0..10]) == ["5+5"]
+    assert wave_sizes([big_to("a$i", "g${i % 6}", 200) for i in 0..12]) == ["5+1", "5+1"]
+    // One that no request can take goes alone.
+    assert wave_sizes([big_to("a1", "", 1), big_to("a2", "", 1024), big_to("a3", "", 1)]) == ["1+1+1"]
+}
+
+test "what is too long for SQS is halved until a single message is refused" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, std.Log.Null, http.Client.Stub(http.ClientStubConfig.empty()), Broker.Sqs(stub_settings()) } {
+        http.ClientStubCtrl.on_post("/", 400, "{\"__type\":\"com.amazonaws.sqs#BatchRequestTooLong\",\"message\":\"no\"}")
+        let r = Broker.publish([out_to("a$i", "q", "") for i in 0..4])
+        r.unpublished.sort()
+        assert r.unpublished == ["a0", "a1", "a2", "a3"] && r.why.contains("TooLong")
+        // Of four, twice two, and four times one.
+        assert http.ClientStubCtrl.request_count() == 7
+    }
+}
+
 test "every message goes once, in order within its group, over queues too" {
     let messages = [out_to("${1000 + i}", "q${i % 3}", "g${i * 7 % 13}") for i in 0..200]
     let w = Waves.new(messages)

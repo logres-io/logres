@@ -3,6 +3,8 @@ namespace logres.scheduler
 
 /// SQS takes no more messages than this in one request.
 priv const PER_REQUEST: u64 = 10
+/// And no more than this of their bodies, groups and deduplication ids together.
+priv const MOST_BYTES: u64 = 1_048_576
 priv const REQUESTS_AT_ONCE: u64 = 8
 priv const ATTEMPTS: u64 = 3
 
@@ -65,6 +67,8 @@ pub fn Waves.next(mut w: Waves, failed: Map<str, bool>, mut unpublished: Vec<str
     let chunks: Vec<Chunk> = []
     let open: Map<str, u64> = Map.new()
     let taken: Map<str, u64> = Map.new()
+    // The bytes in the open request of each queue.
+    let weights: Map<str, u64> = Map.new()
     // A request costs the same for one message as for ten, so an unfilled last one waits for the next wave
     // when there will be one anyway.
     let more = !untouched.is_empty()
@@ -79,12 +83,16 @@ pub fn Waves.next(mut w: Waves, failed: Map<str, bool>, mut unpublished: Vec<str
             kept.push(move line)
             continue
         }
-        if n % PER_REQUEST == 0 {
+        let m = line.messages[line.at]
+        let bytes = bytes_of(m)
+        // One that is too big alone is sent alone, and refused.
+        if n % PER_REQUEST == 0 || (weights.get_cloned(queue) ?? 0) + bytes > MOST_BYTES {
             open.insert(queue.clone(), chunks.len())
             chunks.push(Chunk { queue: queue.clone(), messages: [] })
+            weights.insert(queue.clone(), 0)
         }
         let at = open.get_cloned(queue) ?? 0
-        let m = line.messages[line.at]
+        weights.insert(queue.clone(), (weights.get_cloned(queue) ?? 0) + bytes)
         chunks[at].messages.push(Outgoing { job_id: m.job_id.clone(), queue: m.queue.clone(), group: m.group.clone(), body: m.body.clone() })
         taken.insert(queue, n + 1)
         line.at = line.at + 1
@@ -95,6 +103,9 @@ pub fn Waves.next(mut w: Waves, failed: Map<str, bool>, mut unpublished: Vec<str
     for l in move sent { w.lines.push(move l) }
     chunks
 }
+
+/// What SQS counts of a message. The deduplication id is the job's, a colon and a UUID.
+priv fn bytes_of(m: Outgoing) -> u64 { m.body.len() + m.group.len() + m.job_id.len() + 37 }
 
 /// The body of a SendMessageBatch. `nonce` is new for each publish: a job that is published again on purpose
 /// must not be taken for a duplicate, while a request that is sent again must.
@@ -120,6 +131,8 @@ pub enum Answer {
     /// SQS took all but these.
     Taken { refused: Vec<str>, why: str },
     NoQueue,
+    /// More than it takes at once, though less than `MOST_BYTES`.
+    TooLong { why: str },
     /// It may work when sent again.
     Again { why: str },
     Refused { why: str },
@@ -139,6 +152,7 @@ pub fn read_answer(result: Result<http.ClientResponse, http.ClientError>) -> Ans
             let detail = if parsed is .Ok(v) { logres.text_member(v, "message") } else { "" }
             if kind.contains("QueueDoesNotExist") || kind.contains("NonExistentQueue") { return .NoQueue }
             let why = "SQS answered ${r.status} $kind $detail"
+            if kind.contains("BatchRequestTooLong") { return .TooLong { why } }
             if r.status >= 500 || r.status == 429 || kind.contains("Throttl") { .Again { why } } else { .Refused { why } }
         }
     }
@@ -193,6 +207,7 @@ priv fn send_wave(s: SqsSettings, keys: Shared<Mutex<logres.AwsKeys>>, move chun
             return
         } }
         let again: Vec<Chunk> = []
+        let smaller: Vec<Chunk> = []
         let i: u64 = 0
         for c in move waiting {
             let answer = read_answer(results[i])
@@ -219,9 +234,24 @@ priv fn send_wave(s: SqsSettings, keys: Shared<Mutex<logres.AwsKeys>>, move chun
                     if tries > ATTEMPTS { give_up(c, "the new queue is not there yet", mut failed, mut out) } else { again.push(move c) }
                 }
                 .Again { why } => { if tries >= ATTEMPTS { give_up(c, why, mut failed, mut out) } else { again.push(move c) } }
+                .TooLong { why } => {
+                    if c.messages.len() < 2 {
+                        give_up(c, why, mut failed, mut out)
+                        continue
+                    }
+                    let half = c.messages.len() / 2
+                    let halves = [Chunk { queue: c.queue.clone(), messages: [] }, Chunk { queue: c.queue.clone(), messages: [] }]
+                    for k in 0..c.messages.len() {
+                        let h: u64 = if k < half { 0 } else { 1 }
+                        halves[h].messages.push(c.messages[k].clone())
+                    }
+                    for h in move halves { smaller.push(move h) }
+                }
                 .Refused { why } => give_up(c, why, mut failed, mut out)
             }
         }
+        // Halves are new requests, so they are sent at once and have all their tries.
+        if !smaller.is_empty() { send_wave(s, keys, move smaller, nonce, mut failed, mut out) }
         waiting = move again
         if !waiting.is_empty() { std.sys.Clock.sleep(std.time.millis(100 * tries.to_i64())) }
     }
@@ -251,6 +281,7 @@ priv fn make_queue(s: SqsSettings, keys: Shared<Mutex<logres.AwsKeys>>, name: st
         .Taken { .. } => std.Log.info("made a dispatch queue", [.Str("queue", name)])
         .NoQueue => fail StoreError { why: "cannot make queue $name" }
         .Again { why } => fail StoreError { why: "cannot make queue $name: $why" }
+        .TooLong { why } => fail StoreError { why: "cannot make queue $name: $why" }
         .Refused { why } => { if !why.contains("QueueNameExists") && !why.contains("QueueAlreadyExists") { fail StoreError { why: "cannot make queue $name: $why" } } }
     }
 }
