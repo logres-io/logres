@@ -39,7 +39,16 @@ func (r *Repository) FindByID(ctx context.Context, id string) (*Application, err
 
 // FindByCode loads by unique code.
 func (r *Repository) FindByCode(ctx context.Context, code string) (*Application, error) {
-	res, err := r.q.ApplicationFindByCode(ctx, code)
+	return findByCode(ctx, r.q, code)
+}
+
+// FindByCodeTx is FindByCode on the caller's transaction, which must not take a second connection.
+func (r *Repository) FindByCodeTx(ctx context.Context, tx pgx.Tx, code string) (*Application, error) {
+	return findByCode(ctx, r.q.WithTx(tx), code)
+}
+
+func findByCode(ctx context.Context, q *dbq.Queries, code string) (*Application, error) {
+	res, err := q.ApplicationFindByCode(ctx, code)
 	row, err := repocommon.One(res, err, "application repo")
 	if row == nil || err != nil {
 		return nil, err

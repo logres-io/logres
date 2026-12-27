@@ -23,9 +23,10 @@ type EventWriter interface {
 	WriteEventTx(ctx context.Context, tx pgx.Tx, event usecase.DomainEvent) error
 }
 
-// ClientCodes gives a client's identifier by its id, for the outcome events' clientCode.
+// ClientCodes gives a client's identifier by its id, for the outcome events' clientCode. It reads
+// on the sender's transaction: a second connection from the same pool can wait for ever.
 type ClientCodes interface {
-	ClientCode(ctx context.Context, clientID string) (string, error)
+	ClientCode(ctx context.Context, tx pgx.Tx, clientID string) (string, error)
 }
 
 // Sender decides due deliveries against the controls and hands those that pass to the providers
@@ -37,8 +38,9 @@ type Sender struct {
 	Events    EventWriter
 	Clients   ClientCodes
 	Config    Config
-	// PlatformApplicationID is the platform application, under which the mail meters count.
-	PlatformApplicationID func(ctx context.Context) (string, error)
+	// PlatformApplicationID is the platform application, under which the mail meters count,
+	// read on the sender's transaction.
+	PlatformApplicationID func(ctx context.Context, tx pgx.Tx) (string, error)
 	// IsLeader gates every pass; nil is always the leader.
 	IsLeader func() bool
 	// CheckDomains checks the domains not yet verified (the maintenance pass); nil skips it.

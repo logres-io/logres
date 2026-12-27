@@ -182,7 +182,7 @@ func (s *Sender) decide(ctx context.Context, tx pgx.Tx, ps *passState, id string
 	}
 	// Counted once, when first handed to a provider (decision 8).
 	if d.CountedAt == nil && d.ClientID != nil && !sandboxed {
-		platformApp, err := s.PlatformApplicationID(ctx)
+		platformApp, err := s.PlatformApplicationID(ctx, tx)
 		if err != nil {
 			return nil, fmt.Errorf("platform application: %w", err)
 		}
@@ -311,7 +311,7 @@ func (s *Sender) surge(ctx context.Context, tx pgx.Tx, q *dbq.Queries, d *dbq.Ma
 	}
 	surgePauses.WithLabelValues(msg.ApplicationCode).Inc()
 	s.log().Warn("mail type paused for a surge", "type", ty.Code, "client_id", *d.ClientID, "recent", recent, "baseline_day", base)
-	code, err := s.clientCode(ctx, d.ClientID)
+	code, err := s.clientCode(ctx, tx, d.ClientID)
 	if err != nil {
 		return false, err
 	}
@@ -335,7 +335,7 @@ func (s *Sender) drop(ctx context.Context, tx pgx.Tx, d *dbq.MailDelivery, msg *
 
 // outcome writes a delivery's outcome event, addressed to the application, for the mail's client.
 func (s *Sender) outcome(ctx context.Context, tx pgx.Tx, d *dbq.MailDelivery, msg *dbq.MailMessage, eventType string, permanent bool, reason string, now time.Time) error {
-	code, err := s.clientCode(ctx, d.ClientID)
+	code, err := s.clientCode(ctx, tx, d.ClientID)
 	if err != nil {
 		return err
 	}
@@ -356,11 +356,11 @@ func (s *Sender) outcome(ctx context.Context, tx pgx.Tx, d *dbq.MailDelivery, ms
 	return nil
 }
 
-func (s *Sender) clientCode(ctx context.Context, clientID *string) (string, error) {
+func (s *Sender) clientCode(ctx context.Context, tx pgx.Tx, clientID *string) (string, error) {
 	if clientID == nil || s.Clients == nil {
 		return "", nil
 	}
-	code, err := s.Clients.ClientCode(ctx, *clientID)
+	code, err := s.Clients.ClientCode(ctx, tx, *clientID)
 	if err != nil {
 		return "", fmt.Errorf("client code: %w", err)
 	}

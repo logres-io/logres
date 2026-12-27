@@ -35,7 +35,17 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 
 // FindByID loads by id.
 func (r *Repository) FindByID(ctx context.Context, id string) (*Client, error) {
-	res, err := r.q.ClientFindByID(ctx, ids.ClientID(id))
+	return findByID(ctx, r.q, id)
+}
+
+// FindByIDTx is FindByID on the caller's transaction. Inside a transaction a read must not take a
+// second connection: when every connection of the pool does that at once, none is ever returned.
+func (r *Repository) FindByIDTx(ctx context.Context, tx pgx.Tx, id string) (*Client, error) {
+	return findByID(ctx, r.q.WithTx(tx), id)
+}
+
+func findByID(ctx context.Context, q *dbq.Queries, id string) (*Client, error) {
+	res, err := q.ClientFindByID(ctx, ids.ClientID(id))
 	row, err := repocommon.One(res, err, "client repo")
 	if row == nil || err != nil {
 		return nil, err
