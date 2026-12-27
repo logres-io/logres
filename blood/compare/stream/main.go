@@ -46,6 +46,7 @@ func main() {
 	jobs := flag.Int("jobs", 6000, "how many jobs without an event")
 	flag.BoolVar(&payloadRows, "payload-rows", false, "keep the data of the events that are made in rows of their own")
 	limit := flag.Duration("limit", 90*time.Second, "when to give up")
+	flag.IntVar(&goConnections, "go-connections", 0, "how many connections the Go one has at most (default: its driver's)")
 	flag.BoolVar(&noCatchAll, "no-catch-all", false, "drop the mail that the sandbox does not let out")
 	flag.Parse()
 	if *server == "" {
@@ -195,8 +196,18 @@ func workOff(ctx context.Context, name, dsn string, p processor) error {
 	return <-ended
 }
 
+// goConnections is how many connections the Go one has; 0 is the default of its driver.
+var goConnections int
+
 func runGo(ctx context.Context, dsn string) error {
-	pool, err := pgxpool.New(ctx, dsn)
+	config, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return err
+	}
+	if goConnections > 0 {
+		config.MaxConns = int32(goConnections) //nolint:gosec // a small number, given by who runs this
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return err
 	}

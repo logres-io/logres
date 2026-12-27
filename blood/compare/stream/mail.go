@@ -58,8 +58,8 @@ var goLetters, bloodLetters bytes.Buffer
 
 type clientCodes struct{ repo *client.Repository }
 
-func (c clientCodes) ClientCode(ctx context.Context, id string) (string, error) {
-	found, err := c.repo.FindByID(ctx, id)
+func (c clientCodes) ClientCode(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	found, err := c.repo.FindByIDTx(ctx, tx, id)
 	if err != nil || found == nil {
 		return "", err
 	}
@@ -75,7 +75,7 @@ func goMailSender(ctx context.Context, pool *pgxpool.Pool, sink *platformsink.Si
 		Pool: pool, Providers: []provider.Provider{provider.NewLog(slog.New(slog.NewJSONHandler(&goLetters, nil)))},
 		Ledger: usage.NewLedger(pool, usageConfig.GraceDays), Events: sink, Clients: clientCodes{client.NewRepository(pool)},
 		Config: mail.LoadConfig(func(name string) string { return settings[name] }), Wake: wake,
-		PlatformApplicationID: func(context.Context) (string, error) { return "app_platform", nil },
+		PlatformApplicationID: func(context.Context, pgx.Tx) (string, error) { return "app_platform", nil },
 	}
 }
 
