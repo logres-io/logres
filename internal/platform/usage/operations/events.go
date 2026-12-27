@@ -44,6 +44,9 @@ func (e quotaEvent) CausationID() string   { return e.Metadata.CausationID }
 func (e quotaEvent) ExecutionID() string   { return e.Metadata.ExecutionID }
 func (e quotaEvent) MessageGroup() string  { return "platform:usage:quota:" + e.ClientID }
 
+// AuditEntityID keys the audit row by the quota (platformsink: the subject has four parts).
+func (e quotaEvent) AuditEntityID() string { return e.QuotaID }
+
 // QuotaSet is emitted when an operator sets (creates or replaces) a client's quota on a meter.
 type QuotaSet struct {
 	quotaEvent
@@ -105,6 +108,9 @@ type StatementClosed struct {
 	Lines            int
 }
 
+// AuditEntityID keys the audit row by the statement (platformsink: the subject has four parts).
+func (e StatementClosed) AuditEntityID() string { return e.StatementID }
+
 func (e StatementClosed) ToDataJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		StatementID      string    `json:"statementId"`
@@ -126,6 +132,9 @@ type AdjustmentRecorded struct {
 	Period       string
 	ForPeriod    *string
 }
+
+// AuditEntityID keys the audit row by the adjustment (platformsink: the subject has four parts).
+func (e AdjustmentRecorded) AuditEntityID() string { return e.AdjustmentID }
 
 func (e AdjustmentRecorded) ToDataJSON() ([]byte, error) {
 	return json.Marshal(struct {

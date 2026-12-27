@@ -402,6 +402,9 @@ func TestMail_Controls(t *testing.T) {
 	assert.Equal(t, "SENT", f.deliveries(t, "0MSG0000000023")[0].Status)
 	assert.Equal(t, "SENT", f.deliveries(t, "0MSG0000000022")[0].Status, "the limit removed: the held delivery is due again in its time")
 	assert.Len(t, f.events(t, mail.TypeResumedType), 1)
+	var audited int
+	require.NoError(t, f.pool.QueryRow(ctx, `SELECT count(*) FROM aud_logs WHERE entity_type = 'Mail' AND entity_id = $1`, out.Body.ID).Scan(&audited))
+	assert.Equal(t, 2, audited, "the pause and the resume, found by the pause's id")
 
 	// expired
 	exp := item("0MSG0000000024", "e@example.com", "E")

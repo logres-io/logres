@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -123,6 +124,7 @@ func TestStatements_OpenCloseAndNeverChange(t *testing.T) {
 	require.NoError(t, f.pool.QueryRow(ctx, `SELECT count(*) FROM msg_events WHERE type = $1 AND subject = $2`,
 		usageops.StatementClosedType, "platform.usage.statement."+st.ID).Scan(&events))
 	assert.Equal(t, 1, events)
+	assert.Equal(t, 1, auditRows(t, f.pool, "CloseStatementCommand", st.ID), "found by the statement's id")
 
 	// after the close: a late entry of the closed month and a correction of it land on the open one
 	f.now = closeAt.Add(time.Hour)
@@ -134,6 +136,7 @@ func TestStatements_OpenCloseAndNeverChange(t *testing.T) {
 	current := usage.Period(f.now)
 	assert.Equal(t, current, adj.Body.Period)
 	require.NotNil(t, adj.Body.ForPeriod)
+	assert.Equal(t, 1, auditRows(t, f.pool, "RecordAdjustmentCommand", adj.Body.ID), "found by the adjustment's id")
 	assert.Equal(t, label, *adj.Body.ForPeriod)
 
 	st, err = readStatement(t, f, operator(permView), "usageacme", label)
@@ -227,4 +230,13 @@ func TestStatementCSV_SignedExportHeaders(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, label, vm.Payload.Metadata["period"])
 	assert.Equal(t, "OPEN", vm.Payload.Metadata["status"])
+}
+
+// auditRows counts the audit rows of an operation under an entity's id.
+func auditRows(t *testing.T, pool *pgxpool.Pool, operation, entityID string) int {
+	t.Helper()
+	var n int
+	require.NoError(t, pool.QueryRow(t.Context(),
+		`SELECT count(*) FROM aud_logs WHERE entity_type = 'Usage' AND operation = $1 AND entity_id = $2`, operation, entityID).Scan(&n))
+	return n
 }

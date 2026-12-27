@@ -378,7 +378,7 @@ func (*Sink) WriteAudit(ctx context.Context, tx *usecasepgx.DbTx, event usecase.
 		 VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9)`,
 		TakeTxAuditID(tx),
 		usecase.ExtractAggregateType(event.Subject()),
-		usecase.ExtractEntityID(event.Subject()),
+		auditEntityID(event),
 		cmdName,
 		cmdJSON,
 		nullIfEmpty(event.PrincipalID()),
@@ -391,6 +391,20 @@ func (*Sink) WriteAudit(ctx context.Context, tx *usecasepgx.DbTx, event usecase.
 		return fmt.Errorf("insert aud_logs: %w", err)
 	}
 	return nil
+}
+
+// auditIdentified is an event that names the entity of its audit row itself, because its subject has
+// more parts than "platform.<aggregate>.<id>": the usage and mail events, whose third part is a word
+// ("platform.usage.statement.<id>").
+type auditIdentified interface {
+	AuditEntityID() string
+}
+
+func auditEntityID(event usecase.DomainEvent) string {
+	if e, ok := event.(auditIdentified); ok {
+		return e.AuditEntityID()
+	}
+	return usecase.ExtractEntityID(event.Subject())
 }
 
 func eventTime(e usecase.DomainEvent) time.Time {

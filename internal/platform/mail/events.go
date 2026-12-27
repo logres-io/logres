@@ -115,6 +115,9 @@ func (e TypePauseEvent) AudienceApplicationCode() string { return e.ApplicationC
 // EventClientID writes the event for the paused client ("" for every client).
 func (e TypePauseEvent) EventClientID() string { return e.ClientID }
 
+// AuditEntityID keys the audit row by the pause (platformsink: the subject has four parts).
+func (e TypePauseEvent) AuditEntityID() string { return e.PauseID }
+
 func (e TypePauseEvent) ToDataJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Type       string `json:"type"`

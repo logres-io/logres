@@ -69,6 +69,8 @@ func TestQuotas_SetListReplaceRemove(t *testing.T) {
 	require.NoError(t, testpg.Pool(t).QueryRow(context.Background(),
 		`SELECT count(*) FROM msg_events WHERE type LIKE 'platform:usage:quota:%' AND subject = $1`, "platform.usage.quota."+id).Scan(&events))
 	assert.Equal(t, 3, events, "two sets and a removal")
+	assert.Equal(t, 2, auditRows(t, f.pool, "SetQuotaCommand", id), "found by the quota's id")
+	assert.Equal(t, 1, auditRows(t, f.pool, "RemoveQuotaCommand", id))
 }
 
 func TestQuotas_Refusals(t *testing.T) {
