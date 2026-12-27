@@ -457,7 +457,7 @@ func (c *chunker) remove(i int) {
 // sendChunk sends one chunk to one queue, in as many calls as its size in
 // bytes needs, and returns the job ids that were not published. A chunk holds
 // at most one job per group, so cutting it up cannot reorder a group. err is
-// the error of a call that failed outright, if any did.
+// the error of a call that failed outright or refused some of its entries, if any did.
 func (p *SQSDispatchPublisher) sendChunk(ctx context.Context, queueName string, chunk []PublishItem, nonce string) (map[string]bool, error) {
 	entries := make([]sqstypes.SendMessageBatchRequestEntry, 0, len(chunk))
 	failed := make(map[string]bool)
@@ -503,7 +503,8 @@ func entriesWithin(entries []sqstypes.SendMessageBatchRequestEntry, limit int) i
 }
 
 // sendEntries makes one call, creating the queue and retrying once when it does
-// not exist yet, and adds the ids that were not published to failed. A call SQS
+// not exist yet, and adds the ids that were not published to failed. Its error is
+// the call's, or the reason of the first entry SQS refused. A call SQS
 // refuses as too long (a queue backend with a lower limit) is halved and sent
 // again, in order.
 func (p *SQSDispatchPublisher) sendEntries(ctx context.Context, queueName string, entries []sqstypes.SendMessageBatchRequestEntry, failed map[string]bool) error {
@@ -532,12 +533,17 @@ func (p *SQSDispatchPublisher) sendEntries(ctx context.Context, queueName string
 		}
 		return err
 	}
+	var refused error
 	for _, f := range out.Failed {
-		if f.Id != nil {
-			failed[*f.Id] = true
+		if f.Id == nil {
+			continue
+		}
+		failed[*f.Id] = true
+		if refused == nil {
+			refused = fmt.Errorf("sqs refused job %s: %s: %s", *f.Id, aws.ToString(f.Code), aws.ToString(f.Message))
 		}
 	}
-	return nil
+	return refused
 }
 
 // isBatchTooLong reports whether err is SQS refusing a batch for its size.
