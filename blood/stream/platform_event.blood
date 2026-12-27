@@ -1,0 +1,60 @@
+/// Events that the platform itself raises, and who did what: written in the transaction of the change that they tell of.
+namespace logres.stream
+
+pub struct PlatformEvent {
+    pub id: str,
+    pub type: str,
+    pub source: str,
+    /// Its parts are `platform`, the kind of thing, and what it is.
+    pub subject: str,
+    pub group: str,
+    pub correlation: str,
+    pub data: str,
+    /// Microseconds since 1970.
+    pub at: i64,
+}
+
+priv const ADD_EVENT: str = r"INSERT INTO msg_events
+     (id, spec_version, type, source, subject, time, correlation_id, deduplication_id, message_group, context_data, created_at, data)
+ VALUES ($1, '1.0', $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $5, $10::jsonb)"
+/// The data has a row of its own, which an event only points to.
+priv const ADD_EVENT_AND_PAYLOAD: str = r"WITH p AS (
+     INSERT INTO msg_payloads (id, created_at, data, size) VALUES ($11, $5, $10, octet_length($10))
+ )
+ INSERT INTO msg_events
+     (id, spec_version, type, source, subject, time, correlation_id, deduplication_id, message_group, context_data, created_at, payload_id)
+ VALUES ($1, '1.0', $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $5, $11)"
+priv const ADD_AUDIT: str = r"INSERT INTO aud_logs (id, entity_type, entity_id, operation, operation_json, performed_at)
+ VALUES ($1, $2, $3, $4, $5::jsonb, $6)"
+
+priv fn capital(s: str) -> str {
+    let out = s.clone()
+    if !s.is_empty() { out = "${std.text.ascii_upper_str(s[..1].clone())}${s[1..]}" }
+    out
+}
+
+/// The second part of a subject, with its first letter as a capital, and the third.
+pub fn subject_parts(subject: str) -> (str, str) {
+    let parts: Vec<str> = [p.clone() for p in subject.split(".")]
+    if parts.len() < 2 { return ("Unknown", "") }
+    (capital(parts[1]), if parts.len() < 3 { "" } else { parts[2].clone() })
+}
+
+/// The platform did it itself, so no principal is named.
+pub fn context_json(e: PlatformEvent) -> str {
+    "[{\"key\":\"principalId\",\"value\":\"\"},{\"key\":\"aggregateType\",\"value\":${std.json.encode(subject_parts(e.subject).0)}}]"
+}
+
+/// `payload` is the id of the row for the data, or none when the event keeps it.
+pub fn event_statement(e: PlatformEvent, payload: Option<str>) -> logres.Statement {
+    let s = logres.Statement.new(if payload is .Some(_) { ADD_EVENT_AND_PAYLOAD } else { ADD_EVENT })
+        .bind(e.id).bind(e.type).bind(e.source).bind(e.subject).bind_time(e.at).bind(e.correlation)
+        .bind("${e.type}-${e.id}").bind(e.group).bind(context_json(e)).bind(e.data)
+    if payload is .Some(id) { s.params.push(.Some(id.clone())) }
+    s
+}
+
+pub fn audit_statement(e: PlatformEvent, id: str, operation: str, command: str) -> logres.Statement {
+    let (kind, entity) = subject_parts(e.subject)
+    logres.Statement.new(ADD_AUDIT).bind(id).bind(kind).bind(entity).bind(operation).bind(command).bind_time(e.at)
+}

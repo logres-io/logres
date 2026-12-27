@@ -1,0 +1,88 @@
+/// Which months of usage are closed, and what is told about a statement. No I/O.
+/// Months and days are counted as in the plan of the partitions.
+namespace logres.stream
+
+pub struct UsageRules {
+    /// Days after a month before it is closed.
+    pub grace: i64 = 3,
+    pub interval_ns: u64 = 600_000_000_000,
+}
+
+pub const MOST_GRACE: i64 = 27
+
+/// The latest month that may be closed on the day `today`.
+pub fn closable(today: i64, grace: i64) -> i64 {
+    let this = month_of(today)
+    if today < first_day(this) + grace { this - 2 } else { this - 1 }
+}
+
+/// The months that must be closed on the day `today`, from the oldest that usage is taken for.
+pub fn months_to_close(today: i64, keeps_days: i64, grace: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    let m = oldest_kept(today, keeps_days)
+    while m <= closable(today, grace) {
+        out.push(m)
+        m += 1
+    }
+    out
+}
+
+/// 2026-11, from the time of the month's beginning.
+pub fn period_text(micros: i64) -> str {
+    let day = date_text(month_of(day_at(micros * 1000)))
+    day[..7].clone()
+}
+/// The beginning of a month, in microseconds since 1970.
+pub fn month_micros(month: i64) -> i64 { first_day(month) * 86_400_000_000 }
+
+pub fn instant_text(micros: i64) -> str { std.time.format_rfc3339(std.time.Timestamp { ns: micros * 1000 }) }
+
+pub struct UsageStatement { pub id: str, pub client: str, pub identifier: str, pub period: i64, pub closed_at: i64, pub lines: u64 }
+
+priv fn member(name: str, value: str) -> str { "\"$name\":${std.json.encode(value)}" }
+
+/// The data of the event, with its members in the order of the Go server.
+pub fn statement_json(s: UsageStatement) -> str {
+    let texts: Vec<str> = [
+        member("statementId", s.id), member("clientId", s.client), member("clientIdentifier", s.identifier),
+        member("period", period_text(s.period)), member("closedAt", instant_text(s.closed_at)), "\"lines\":${s.lines}",
+    ]
+    "{${std.text.join(texts, ",")}}"
+}
+
+priv struct Unit { name: str, ns: u64 }
+priv const UNITS: [Unit; 8] = [
+    // The longer of two names that begin the same is first.
+    Unit { name: "ns", ns: 1 }, Unit { name: "us", ns: 1_000 }, Unit { name: "µs", ns: 1_000 }, Unit { name: "μs", ns: 1_000 },
+    Unit { name: "ms", ns: 1_000_000 }, Unit { name: "s", ns: 1_000_000_000 }, Unit { name: "m", ns: 60_000_000_000 },
+    Unit { name: "h", ns: 3_600_000_000_000 },
+]
+/// A year: more is a mistake, and cannot overflow.
+priv const LONGEST_NS: u64 = 31_536_000_000_000_000
+
+/// A length of time as Go writes it, such as `10m` or `1h30m`, in nanoseconds. Only whole numbers, and nothing negative.
+pub fn duration_ns(text: str) -> Option<u64> {
+    let rest = text.trim().clone()
+    if rest == "0" { return .Some(0) }
+    if rest.is_empty() { return .None }
+    let all = 0u64
+    while !rest.is_empty() {
+        let n = 0u64
+        while n < rest.len() && rest.byte(n) >= '0' && rest.byte(n) <= '9' { n += 1 }
+        // So many digits are within the longest time in every unit but the shortest ones.
+        if n == 0 || n > 17 { return .None }
+        let count = (try std.num.parse_i64(rest[..n])).ok()?.to_u64()
+        rest = rest[n..].clone()
+        let ns = 0u64
+        for u in UNITS {
+            if ns == 0 && rest.starts_with(u.name) {
+                ns = u.ns
+                rest = rest[u.name.len()..].clone()
+            }
+        }
+        if ns == 0 || count > LONGEST_NS / ns { return .None }
+        all += count * ns
+        if all > LONGEST_NS { return .None }
+    }
+    .Some(all)
+}

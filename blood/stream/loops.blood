@@ -52,7 +52,7 @@ pub fn work_loop(g: Gates, s: Settings, kind: u64)
                 if failing { std.Log.info("it works again", [.Str("work", WORK[kind].name)]) }
                 failing = false
                 // A replay goes on at once: a turn is one step of it, whatever it did.
-                g.pause(if kind == REPLAYS && n > 0 { 0 } else { if kind == PARTITIONS { 1000 } else { wait_after(.Some(n), batch) } })
+                g.pause(if kind == REPLAYS && n > 0 { 0 } else { if kind == PARTITIONS || kind == USAGE { 1000 } else { wait_after(.Some(n), batch) } })
             }
             .Err(e) => {
                 g.errors[kind].add(1)
@@ -69,6 +69,7 @@ priv fn one_turn(g: Gates, s: Settings, kind: u64, batch: u64, mut m: Memory) ->
     if kind == FAN_OUT { refresh(s, mut m)? }
     if kind == REPLAYS { return if replay_turn(batch, g.lease, mut m)? { 1 } else { 0 } }
     if kind == PARTITIONS { return pass_when_due(g, s, mut m)? }
+    if kind == USAGE { return close_when_due(g, s, mut m)? }
     turn(kind, batch, g.lease, mut m)?
 }
 
@@ -85,6 +86,17 @@ priv fn pass_when_due(g: Gates, s: Settings, mut m: Memory) -> u64
     g.errors[PARTITIONS].add(passed.failures)
     std.Log.info("a pass over the partitions", [.Uint("made", passed.made), .Uint("dropped", passed.dropped), .Uint("failures", passed.failures)])
     passed.made + passed.dropped
+}
+
+priv fn close_when_due(g: Gates, s: Settings, mut m: Memory) -> u64
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { pg.Error } {
+    let now = std.sys.Clock.now()
+    if now < m.next_pass { return 0 }
+    m.next_pass = now + s.usage.interval_ns
+    let closing = usage_pass(s, g.lease, mut m.ids, || { g.good[USAGE].set(std.sys.Clock.now()) })?
+    g.errors[USAGE].add(closing.failures)
+    if closing.written > 0 { std.Log.info("statements of usage are written", [.Uint("written", closing.written), .Uint("failures", closing.failures)]) }
+    closing.written
 }
 
 /// Reads the subscriptions again when it is time. Old ones do while the database does not answer, but not none at all:

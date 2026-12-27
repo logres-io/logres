@@ -158,12 +158,13 @@ It takes the settings `LOGRES_STREAM_*` and the same leader lock in Redis.
 - A turn fails when a job's id is taken. In Go that job is left out.
 - A replay counts the events that it skips for their age in one statement for all types, within 5 seconds. Go gives each type 5 seconds.
 - A replay is looked for every second when there is none; Go looks every 3 seconds.
-
+- A month of usage is closed under `LOGRES_USAGE_STATEMENT_GRACE_DAYS` and `LOGRES_USAGE_CLOSE_INTERVAL`, as in Go. An interval that
+  cannot be read (only whole numbers, such as `10m` or `1h30m`) stops the start; Go then takes the default.
+- When the database goes away during a pass over usage, the pass ends, and the next one goes on where it was. Go tries every client.
 - The files of a payload store in a folder (`file://`) are not removed when they are past their time. It warns when it starts.
 
-Not there: closing usage statements, and sending mail. The Go
-server does both of these in its stream processor, so this one cannot take its place yet. Do not run both on one database
-without the lock in Redis: two fan-outs at the same time break the order.
+Not there: sending mail, which the Go server does in its stream processor, so this one cannot take its place yet. Do not run
+both on one database without the lock in Redis: two fan-outs at the same time break the order.
 
 ## The Raft log
 

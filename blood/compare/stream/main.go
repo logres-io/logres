@@ -28,8 +28,14 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/migrate"
+	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/searchkey"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
+	"github.com/logres-io/logres/internal/platform/shared/platformsink"
+	"github.com/logres-io/logres/internal/platform/usage"
+	usageops "github.com/logres-io/logres/internal/platform/usage/operations"
 	"github.com/logres-io/logres/internal/stream"
 )
 
@@ -38,6 +44,7 @@ func main() {
 	binary := flag.String("blood", "blood/build/stream", "the Blood stream processor")
 	events := flag.Int("events", 12000, "how many events")
 	jobs := flag.Int("jobs", 6000, "how many jobs without an event")
+	flag.BoolVar(&payloadRows, "payload-rows", false, "keep the data of the events that are made in rows of their own")
 	limit := flag.Duration("limit", 90*time.Second, "when to give up")
 	flag.Parse()
 	if *server == "" {
@@ -51,6 +58,9 @@ func main() {
 		log.Fatal(err) //nolint:gocritic // cancel was called
 	}
 }
+
+// payloadRows is the setting LOGRES_PAYLOAD_TABLE_WRITES of both.
+var payloadRows bool
 
 // A processor works on the database until the context ends.
 type processor func(ctx context.Context, dsn string) error
@@ -126,7 +136,7 @@ func prepare(ctx context.Context, dsn string, events, jobs int) error {
 		return err
 	}
 	defer conn.Release()
-	for _, sql := range append(slices.Concat(seedSQL, partitionsSQL), fmt.Sprintf(eventsSQL, events), fmt.Sprintf(jobsSQL, jobs)) {
+	for _, sql := range append(slices.Concat(seedSQL, partitionsSQL, usageSQL), fmt.Sprintf(eventsSQL, events), fmt.Sprintf(jobsSQL, jobs)) {
 		if _, err := conn.Exec(ctx, sql); err != nil {
 			return fmt.Errorf("%w\nin %s", err, sql)
 		}
@@ -151,6 +161,9 @@ func workOff(ctx context.Context, name, dsn string, p processor) error {
 			return err
 		}
 		time.Sleep(600 * time.Millisecond)
+	}
+	if err := closeUsage(ctx, pool, ended); err != nil {
+		return err
 	}
 	for {
 		var left int
@@ -230,6 +243,15 @@ func runGo(ctx context.Context, dsn string) error {
 	partitions := stream.NewPartitionManager(pool)
 	partitions.Config = partitionConfig
 	wg.Go(func() { partitions.Run(ctx) })
+	payloads, err := payloadstore.New(ctx, payloadstore.Config{TableWrites: payloadRows}, pool)
+	if err != nil {
+		return err
+	}
+	closer := &usageops.Closer{
+		Statements: usage.NewStatements(pool), Clients: client.NewRepository(pool),
+		UoW: usecasepgx.New(pool, platformsink.New().UsePayloads(payloads)), Config: usageConfig,
+	}
+	wg.Go(func() { closer.Run(ctx) })
 	wg.Wait()
 	return nil
 }
@@ -238,6 +260,16 @@ func runGo(ctx context.Context, dsn string) error {
 var partitionConfig = stream.PartitionManagerConfig{
 	MonthsForward: 5, RetentionDays: 100, ScheduledJobRetentionDays: 45, UsageRetentionDays: 200, MailRetentionDays: 120, TraceRetentionDays: 60,
 	TickInterval: 36 * time.Hour,
+}
+
+// usageConfig closes the months later than the default does on most days, and looks for them often.
+var usageConfig = usage.Config{RetentionDays: partitionConfig.UsageRetentionDays, GraceDays: usage.MaxGraceDays, CloseInterval: time.Second}
+
+func settings() []string {
+	return append(partitionSettings(),
+		fmt.Sprintf("LOGRES_USAGE_STATEMENT_GRACE_DAYS=%d", usageConfig.GraceDays),
+		fmt.Sprintf("LOGRES_USAGE_CLOSE_INTERVAL=%s", usageConfig.CloseInterval),
+		fmt.Sprintf("LOGRES_PAYLOAD_TABLE_WRITES=%t", payloadRows))
 }
 
 func partitionSettings() []string {
@@ -267,7 +299,7 @@ func startBlood(ctx context.Context, dsn, binary string, logs *bytes.Buffer) (*e
 	port := l.Addr().(*net.TCPAddr).Port
 	_ = l.Close()
 	cmd := exec.CommandContext(context.WithoutCancel(ctx), binary) //nolint:gosec // the program to compare, given by who runs this
-	cmd.Env = append(partitionSettings(), "LOGRES_DATABASE_URL="+dsn, fmt.Sprintf("LOGRES_METRICS_PORT=%d", port))
+	cmd.Env = append(settings(), "LOGRES_DATABASE_URL="+dsn, fmt.Sprintf("LOGRES_METRICS_PORT=%d", port))
 	cmd.Stderr = logs
 	return cmd, cmd.Start()
 }
@@ -293,7 +325,19 @@ func runBlood(ctx context.Context, dsn, binary string) error {
 		_ = cmd.Process.Kill()
 		err = errors.Join(errors.New("it did not stop"), <-exited)
 	}
-	if err != nil || strings.Contains(logs.String(), `"level":"warn"`) || strings.Contains(logs.String(), `"level":"error"`) {
+	refused, others := 0, false
+	for line := range strings.Lines(logs.String()) {
+		switch {
+		case strings.Contains(line, "a statement could not be written") && strings.Contains(line, refusedClient):
+			refused++
+		case strings.Contains(line, `"level":"warn"`), strings.Contains(line, `"level":"error"`):
+			others = true
+		}
+	}
+	if refused == 0 {
+		return fmt.Errorf("it did not tell of the statement that was refused\n%s", logs.String())
+	}
+	if err != nil || others {
 		return fmt.Errorf("it did not go well: %w\n%s", err, logs.String())
 	}
 	return nil
@@ -321,7 +365,7 @@ func runAndKill(ctx context.Context, dsn, binary string) error {
 
 func compare(ctx context.Context, names, dsns []string) error {
 	bad := 0
-	for _, c := range append(slices.Clone(comparisons), comparison{"passes over partitions", passes}) {
+	for _, c := range append(slices.Concat(comparisons, usageComparisons), comparison{"passes over partitions", passes}) {
 		want, err := lines(ctx, dsns[0], c.sql)
 		if err != nil {
 			return fmt.Errorf("%s: %w", c.name, err)
@@ -352,7 +396,7 @@ func compare(ctx context.Context, names, dsns []string) error {
 			}
 		}
 	}
-	for _, f := range faults {
+	for _, f := range slices.Concat(faults, usageFaults) {
 		for i, dsn := range dsns {
 			found, err := lines(ctx, dsn, f.sql)
 			if err != nil {

@@ -1,0 +1,41 @@
+/// The statements that close a month of usage. $1 is a client, $2 the beginning of the month.
+namespace logres.stream
+
+priv const IS_CLOSED: str = "SELECT 1 FROM usage_periods WHERE period = $1"
+/// What counts usage holds this lock shared, so that nothing is counted into a month that is closed.
+priv const CLOSE_LOCK: str = "SELECT pg_advisory_xact_lock(hashtext('fc_usage_statement_close'))"
+priv const MARK_CLOSED: str = "INSERT INTO usage_periods (period, closed_at) VALUES ($1, $2) ON CONFLICT (period) DO NOTHING"
+priv const MARK_COMPLETE: str = "UPDATE usage_periods SET complete = TRUE WHERE period = $1"
+priv const INCOMPLETE: str = "SELECT period FROM usage_periods WHERE NOT complete ORDER BY period"
+
+/// The clients with usage or an adjustment in the month and no statement yet, and the names they are known by.
+priv const TO_CLOSE: str = r"SELECT x.client_id, c.identifier FROM (
+    SELECT client_id FROM usage_counters WHERE window_kind = 'MONTH' AND window_start = $1
+    UNION
+    SELECT client_id FROM usage_adjustments WHERE period = $1
+    EXCEPT
+    SELECT client_id FROM usage_statements WHERE period = $1
+) x LEFT JOIN tnt_clients c ON c.id = x.client_id
+ORDER BY 1"
+
+priv const ADD_STATEMENT: str = "INSERT INTO usage_statements (client_id, period, id, closed_at) VALUES ($1, $2, $3, $4)"
+priv const ADD_LINES: str = r"WITH c AS (
+    SELECT meter_id, quantity, entries, late_quantity, late_entries
+    FROM usage_counters uc
+    WHERE uc.client_id = $1 AND uc.window_kind = 'MONTH' AND uc.window_start = $2
+), a AS (
+    SELECT meter_id, sum(quantity)::bigint AS adjustment_quantity, count(*)::bigint AS adjustments
+    FROM usage_adjustments ua
+    WHERE ua.client_id = $1 AND ua.period = $2
+    GROUP BY meter_id
+)
+INSERT INTO usage_statement_lines
+    (statement_id, meter_id, application_id, application_code, subdomain, meter_code, meter_name, unit,
+     quantity, entries, late_quantity, late_entries, adjustment_quantity, adjustments)
+SELECT $3::text, m.id, m.application_id, m.application_code, m.subdomain, m.code, m.name, m.unit,
+       COALESCE(c.quantity, 0), COALESCE(c.entries, 0), COALESCE(c.late_quantity, 0), COALESCE(c.late_entries, 0),
+       COALESCE(a.adjustment_quantity, 0), COALESCE(a.adjustments, 0)
+FROM usage_meters m
+LEFT JOIN c ON c.meter_id = m.id
+LEFT JOIN a ON a.meter_id = m.id
+WHERE c.meter_id IS NOT NULL OR a.meter_id IS NOT NULL"

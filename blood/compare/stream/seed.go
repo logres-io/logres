@@ -131,8 +131,8 @@ func requestReplays(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 	for _, sql := range []string{
-		`DELETE FROM msg_dispatch_jobs WHERE subscription_id = 'sub_all' AND right(event_id, 1) IN ('1', '4', '5')`,
-		`DELETE FROM msg_dispatch_jobs_read WHERE subscription_id = 'sub_all' AND right(event_id, 1) IN ('1', '4', '5')`,
+		`DELETE FROM msg_dispatch_jobs WHERE subscription_id = 'sub_all' AND event_id LIKE 'E%' AND right(event_id, 1) IN ('1', '4', '5')`,
+		`DELETE FROM msg_dispatch_jobs_read WHERE subscription_id = 'sub_all' AND event_id LIKE 'E%' AND right(event_id, 1) IN ('1', '4', '5')`,
 		`INSERT INTO msg_subscriptions (id, code, name, target, connection_id, status, client_id, application_code, mode, delay_seconds, max_age_seconds) VALUES
 		   ('new_all',    'n1', 'n1', 'http://x/1', NULL,    'ACTIVE', NULL,    'shop', 'IMMEDIATE',      0,  0),
 		   ('new_client', 'n2', 'n2', 'http://x/2', 'con_p', 'ACTIVE', 'clt_a', NULL,   'BLOCK_ON_ERROR', 60, 8640000),
@@ -153,17 +153,18 @@ func requestReplays(ctx context.Context, pool *pgxpool.Pool) error {
 
 type comparison struct{ name, sql string }
 
-// comparisons are statements whose text rows must be the same in every database. The ids of new jobs differ.
+// comparisons are statements whose text rows must be the same in every database. The ids of new jobs differ, and
+// so do those of the events of statements, which usageComparisons looks at.
 var comparisons = []comparison{
-	{"jobs, every column", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs j
+	{"jobs, every column", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs j WHERE code <> 'platform:usage:statement:closed'
 	    ORDER BY COALESCE(idempotency_key, id) COLLATE "C"`},
 	{"order within each group", `SELECT message_group || ': ' || string_agg(event_id, ' ' ORDER BY sequence, created_at, id COLLATE "C") FROM msg_dispatch_jobs
-	    WHERE message_group IS NOT NULL GROUP BY message_group ORDER BY message_group COLLATE "C"`},
-	{"the list of jobs", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs_read j
+	    WHERE message_group IS NOT NULL AND code <> 'platform:usage:statement:closed' GROUP BY message_group ORDER BY message_group COLLATE "C"`},
+	{"the list of jobs", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs_read j WHERE code <> 'platform:usage:statement:closed'
 	    ORDER BY COALESCE(idempotency_key, id) COLLATE "C"`},
 	{"replays", `SELECT (to_jsonb(r) - 'expired_before' - 'started_at' - 'finished_at' - 'updated_at')::text || (expired_before IS NULL) || (started_at IS NULL) || (finished_at IS NULL)
 	    FROM msg_subscription_replays r ORDER BY id COLLATE "C"`},
-	{"the list of events", `SELECT (to_jsonb(e) - 'projected_at')::text FROM msg_events_read e ORDER BY id COLLATE "C"`},
+	{"the list of events", `SELECT (to_jsonb(e) - 'projected_at')::text FROM msg_events_read e WHERE type <> 'platform:usage:statement:closed' ORDER BY id COLLATE "C"`},
 	{"event types seen", `SELECT concat_ws('|', type, client_id, last_seen_on) FROM msg_event_types_seen ORDER BY 1`},
 	{"job values seen", `SELECT concat_ws('|', code, client_id, subscription_id, dispatch_pool_id, kind, last_seen_on) FROM msg_dispatch_job_values_seen ORDER BY 1`},
 	{"partitions", `SELECT concat_ws(' ', i.inhparent::regclass, c.relname, pg_get_expr(c.relpartbound, c.oid))
@@ -176,8 +177,10 @@ var comparisons = []comparison{
 // passes tells how each pass went. A program that is killed records another pass than the one that did the work.
 const passes = `SELECT (to_jsonb(p) - 'ended_at')::text FROM app_partition_passes p ORDER BY table_name COLLATE "C"`
 
+type fault struct{ name, sql string }
+
 // faults are statements that must find nothing in any database.
-var faults = []struct{ name, sql string }{
+var faults = []fault{
 	{"an event has two jobs for one subscription", `SELECT idempotency_key FROM msg_dispatch_jobs WHERE event_id IS NOT NULL GROUP BY 1 HAVING count(*) > 1`},
 	{"a job is not in the list as it is", `SELECT j.id FROM msg_dispatch_jobs j LEFT JOIN msg_dispatch_jobs_read r ON r.id = j.id AND r.created_at = j.created_at
 	    WHERE r.id IS NULL OR r.status <> j.status OR r.updated_at <> j.updated_at OR r.attempt_count <> j.attempt_count`},
