@@ -76,11 +76,15 @@ priv fn all_tasks(n: Node, disk: std.os.Fd, members: std.os.Fd, clients: std.os.
 } {
     let others = n.settings.others.len()
     let count = 1 + others + MEMBER_TASKS + CLIENT_TASKS
-    std.tasks.for_n_unordered(count, count) { i =>
-        if i == 0 { n.writer(disk) }
-        else if i <= others { n.member(disk, i - 1) }
-        else if i <= others + MEMBER_TASKS { serve_members(n, disk, members) }
-        else { serve_clients(n, i - 1 - others - MEMBER_TASKS, clients) }
+    std.tasks.for_n_unordered(logres.groups_of(count), logres.groups_of(count)) { group =>
+        let size = logres.size_of(count, group)
+        std.tasks.for_n_unordered(size, size) { k =>
+            let i = logres.number_of(group, k)
+            if i == 0 { n.writer(disk) }
+            else if i <= others { n.member(disk, i - 1) }
+            else if i <= others + MEMBER_TASKS { serve_members(n, disk, members) }
+            else { serve_clients(n, i - 1 - others - MEMBER_TASKS, clients) }
+        }
     }
 }
 

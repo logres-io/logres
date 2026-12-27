@@ -22,3 +22,21 @@ test "a histogram counts up to and including each limit" {
     assert out == "x_bucket{lane=\"0\",le=\"0.001\"} 1\nx_bucket{lane=\"0\",le=\"0.0025\"} 2\nx_bucket{lane=\"0\",le=\"+Inf\"} 3\nx_sum{lane=\"0\"} 0.012\nx_count{lane=\"0\"} 3\n"
     assert seconds(120_000_000) == "120" && seconds(1_500_000) == "1.5"
 }
+
+test "tasks that wait for each other all run at the same time, also more than 64" {
+    provide { std.tasks.PoolTasks } {
+        for n in [1u64, 64, 65, 200] {
+            let here = std.sync.Semaphore.new(0)
+            let missed = Atomic.new<u64>(0)
+            std.tasks.for_n_unordered(groups_of(n), groups_of(n)) { g =>
+                std.tasks.for_n_unordered(size_of(n, g), size_of(n, g)) { i =>
+                    if number_of(g, i) >= n { let _ = missed.fetch_add(1, .Relaxed) }
+                    here.release(1)
+                    // All must have come before one may go; what it takes is put back for the next to see.
+                    if here.acquire_timeout(n, std.time.seconds(5)) { here.release(n) } else { let _ = missed.fetch_add(1, .Relaxed) }
+                }
+            }
+            assert missed.load(.Relaxed) == 0
+        }
+    }
+}

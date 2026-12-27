@@ -1,0 +1,14 @@
+/// Long-lived tasks that must all run at the same time.
+namespace logres
+
+/// `for_n_unordered` runs no more than 64 at once, whatever it is asked for. Loops that go on until the program stops
+/// would then keep those after the 64th from ever starting. So they are started in groups:
+///
+///     std.tasks.for_n_unordered(groups_of(n), groups_of(n)) { g =>
+///         std.tasks.for_n_unordered(size_of(n, g), size_of(n, g)) { i => one(number_of(g, i)) }
+///     }
+priv const AT_ONCE: u64 = 64
+
+pub fn groups_of(n: u64) -> u64 { (n + AT_ONCE - 1) / AT_ONCE }
+pub fn size_of(n: u64, group: u64) -> u64 { std.num.min(AT_ONCE, n - group * AT_ONCE) }
+pub fn number_of(group: u64, i: u64) -> u64 { group * AT_ONCE + i }

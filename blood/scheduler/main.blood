@@ -72,7 +72,10 @@ priv fn all_tasks(core: Shared<Mutex<Core>>, g: Gates, s: Settings, signer: Sign
     Store, Broker, logres.Connections, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks, std.Log
 } {
     let n = s.limits.lanes + 6
-    std.tasks.for_n_unordered(n, n) { i => one_task(core, g, s, signer, e, i) }
+    std.tasks.for_n_unordered(logres.groups_of(n), logres.groups_of(n)) { group =>
+        let size = logres.size_of(n, group)
+        std.tasks.for_n_unordered(size, size) { i => one_task(core, g, s, signer, e, logres.number_of(group, i)) }
+    }
 }
 
 priv fn one_task(core: Shared<Mutex<Core>>, g: Gates, s: Settings, signer: Signer, e: logres.Election, i: u64) needs {
