@@ -60,7 +60,7 @@ pub fn run_loop(mut calls: logres.Calls, d: Desk, post: Post, s: Settings, lead:
         let now = std.sys.Clock.now()
         lead.beat.store(now, .SeqCst)
         l.core.lead(lead.is_held(), lead.term.load(.SeqCst))
-        l.take_news(mut calls, post, d, s, now)
+        l.take_news(mut calls, post, d, s, lead, now)
         let ended = calls.take_ended()
         for e in move ended {
             let (number, how) = move e
@@ -69,7 +69,7 @@ pub fn run_loop(mut calls: logres.Calls, d: Desk, post: Post, s: Settings, lead:
             l.core.answered(sent.batch, read_answer(how), now)
         }
         l.core.tick(now)
-        l.obey(mut calls, d, s, now)
+        l.obey(mut calls, d, s, lead, now)
         if now >= l.page_at {
             l.page_at = now + SECOND
             let text = stats_text(l.core)
@@ -79,13 +79,13 @@ pub fn run_loop(mut calls: logres.Calls, d: Desk, post: Post, s: Settings, lead:
             std.Log.info("stopping: no more claims; what waits goes back", [.Uint("rows", l.core.in_flight)])
             stop_at = .Some(now)
             l.core.stop(now)
-            l.obey(mut calls, d, s, now)
+            l.obey(mut calls, d, s, lead, now)
         }
         if stop_at is .Some(at) {
             if !gave_up && now >= at + LAST_ANSWERS {
                 gave_up = true
                 l.core.give_up(now)
-                l.obey(mut calls, d, s, now)
+                l.obey(mut calls, d, s, lead, now)
             }
             if l.core.is_quiet() || now >= at + LAST_ANSWERS + LAST_WRITES { return }
         }
@@ -97,7 +97,7 @@ pub fn run_loop(mut calls: logres.Calls, d: Desk, post: Post, s: Settings, lead:
     }
 }
 
-priv fn Loop.take_news(mut l: Loop, mut calls: logres.Calls, post: Post, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+priv fn Loop.take_news(mut l: Loop, mut calls: logres.Calls, post: Post, d: Desk, s: Settings, lead: Lead, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
     let news: Vec<News> = []
     let _ = post.news.drain(mut news)
     for n in move news {
@@ -119,7 +119,7 @@ priv fn Loop.take_news(mut l: Loop, mut calls: logres.Calls, post: Post, d: Desk
                 // A new one a minute before the end, but one that is short is used for a while too.
                 l.token_until = now + std.num.max(if lasts_s > 60 { lasts_s - 60 } else { 0 }, 1) * SECOND
                 let waiting = std.mem.replace(mut l.unsent, [])
-                for u in waiting { l.send(mut calls, d, s, u.batch, u.path, u.body, now) }
+                for u in waiting { l.send(mut calls, d, s, lead, u.batch, u.path, u.body, now) }
             }
             .NoToken { why } => {
                 l.token_asked = false
@@ -132,7 +132,7 @@ priv fn Loop.take_news(mut l: Loop, mut calls: logres.Calls, post: Post, d: Desk
 }
 
 /// Does what the core asked for. A request that cannot even start is answered at once, which can ask for more.
-priv fn Loop.obey(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+priv fn Loop.obey(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, lead: Lead, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
     while true {
         let steps = l.core.take_steps()
         if steps.is_empty() { return }
@@ -140,7 +140,7 @@ priv fn Loop.obey(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, no
             match move step {
                 .Prepare { term } => { let _ = d.jobs.send(Job.Prepare { term }) }
                 .Claim { term, skip } => { let _ = d.jobs.send(Job.Claim { term, most: s.rules.batch, skip: move skip }) }
-                .Send { batch, path, body } => l.send(mut calls, d, s, batch, path, body, now)
+                .Send { batch, path, body } => l.send(mut calls, d, s, lead, batch, path, body, now)
                 .Record { batch, what } => { let _ = d.jobs.send(Job.Record { batch, what: move what }) }
                 .Release { ids } => { let _ = d.jobs.send(Job.Release { ids: move ids }) }
                 .RecoverStuck => { let _ = d.jobs.send(Job.RecoverStuck) }
@@ -156,7 +156,7 @@ priv fn Loop.obey(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, no
     }
 }
 
-priv fn Loop.send(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, batch: u64, path: str, body: str, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+priv fn Loop.send(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, lead: Lead, batch: u64, path: str, body: str, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
     if now >= l.token_until {
         l.unsent.push(Unsent { batch, path: path.clone(), body: body.clone() })
         if !l.token_asked { let _ = d.tokens.send(true) }
@@ -164,7 +164,7 @@ priv fn Loop.send(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, ba
         return
     }
     // It may have waited for its token, or an earlier step took long: only the clock knows who leads now.
-    if !l.core.may_send() {
+    if !l.core.may_send() || !lead.is_held() {
         l.core.answered(batch, .NotSent, now)
         return
     }
@@ -174,6 +174,9 @@ priv fn Loop.send(mut l: Loop, mut calls: logres.Calls, d: Desk, s: Settings, ba
             l.last_call = l.last_call + 1
             l.sent.insert(l.last_call, Sent { batch, token: l.token_number })
             if calls.start(l.last_call, move r, now) is .Some(host) { let _ = d.hosts.send(host) }
+            // It goes out now and not with the others of this turn: whoever is stopped for a while in between would send them
+            // all when another poller leads. What went wrong here shows again in the wait of the turn.
+            let _ = try calls.wait(0)
         }
         .Err(_) => l.core.answered(batch, .Broken { status: GATEWAY_ERROR, why: "auth: the token does not fit in a header" }, now)
     }

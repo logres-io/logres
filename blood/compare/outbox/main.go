@@ -250,7 +250,8 @@ func takeover(ctx context.Context, o options, first, second, how string) error {
 	if by[second] == 0 {
 		return errors.New("the second never led")
 	}
-	if by[first] != before {
+	// One may be stopped between the question whether it leads and the request. No program can rule that out.
+	if by[first] > before+1 {
 		return fmt.Errorf("the first sent %d requests after it had lost the lead", by[first]-before)
 	}
 	return errors.Join(r.platform.verdict(first+" and "+second), r.nothingForgotten(ctx), b.end())
