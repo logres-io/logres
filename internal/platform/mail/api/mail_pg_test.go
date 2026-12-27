@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -67,8 +68,8 @@ func (p *fakeProvider) DomainStatus(context.Context, string) (provider.DomainSta
 
 type clientCodes struct{ repo *client.Repository }
 
-func (c clientCodes) ClientCode(ctx context.Context, id string) (string, error) {
-	cl, err := c.repo.FindByID(ctx, id)
+func (c clientCodes) ClientCode(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	cl, err := c.repo.FindByIDTx(ctx, tx, id)
 	if err != nil || cl == nil {
 		return "", err
 	}
@@ -143,7 +144,7 @@ func newFixture(t *testing.T) *fixture {
 	f.sender = &mail.Sender{
 		Pool: pool, Providers: []provider.Provider{f.fake}, Ledger: usage.NewLedger(pool, 3), Events: platformsink.New(),
 		Clients: clientCodes{client.NewRepository(pool)}, Config: cfg,
-		PlatformApplicationID: func(context.Context) (string, error) { return platform, nil },
+		PlatformApplicationID: func(context.Context, pgx.Tx) (string, error) { return platform, nil },
 		Now:                   testpg.NanoClock,
 	}
 	f.s.Callbacks = f.sender
@@ -317,6 +318,35 @@ func TestMail_IngestSendAndOutcomes(t *testing.T) {
 	f.ingest(t, rep)
 	f.pass(t)
 	assert.Equal(t, "REPEAT", *f.deliveries(t, rep.ID)[0].Reason)
+}
+
+// A pass that read outside its transaction would wait for a second connection, which with several
+// sends at once is what every connection of the pool did.
+func TestMail_SendsWithOneConnection(t *testing.T) {
+	f := newFixture(t)
+	it := item("0MSGONECONN001", "zoe@example.com", "Invoice 1")
+	f.ingest(t, it)
+	one := f.pool.Config()
+	one.MaxConns, one.MinConns, one.MinIdleConns = 1, 0, 0
+	pool, err := pgxpool.NewWithConfig(context.Background(), one)
+	require.NoError(t, err)
+	defer pool.Close()
+	apps := application.NewRepository(pool)
+	f.sender.Pool, f.sender.Ledger = pool, usage.NewLedger(pool, 3)
+	f.sender.Clients = clientCodes{client.NewRepository(pool)}
+	f.sender.PlatformApplicationID = func(ctx context.Context, tx pgx.Tx) (string, error) {
+		a, err := apps.FindByCodeTx(ctx, tx, "platform")
+		if err != nil || a == nil {
+			return "", err
+		}
+		return string(a.ID), nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	require.NoError(t, f.sender.Pass(ctx), "a pass must not need a second connection inside a transaction")
+	ds := f.deliveries(t, it.ID)
+	require.Len(t, ds, 1)
+	assert.Equal(t, "SENT", ds[0].Status)
 }
 
 func TestMail_IngestRefusals(t *testing.T) {

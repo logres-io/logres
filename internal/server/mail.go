@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/logres-io/go-sdk/usecase"
@@ -35,8 +36,8 @@ func mailProviders(ctx context.Context) (provider.Config, error) {
 // clientCodes resolves a client's identifier for the outcome events.
 type clientCodes struct{ repo *client.Repository }
 
-func (c clientCodes) ClientCode(ctx context.Context, id string) (string, error) {
-	cl, err := c.repo.FindByID(ctx, id)
+func (c clientCodes) ClientCode(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	cl, err := c.repo.FindByIDTx(ctx, tx, id)
 	if err != nil || cl == nil {
 		return "", err
 	}
@@ -54,8 +55,8 @@ func mailSenderFor(pool *pgxpool.Pool, cfg EnvCfg, sink *platformsink.Sink, prov
 		Events:    sink,
 		Clients:   clientCodes{repo: client.NewRepository(pool)},
 		Config:    cfg.Mail,
-		PlatformApplicationID: func(ctx context.Context) (string, error) {
-			a, err := apps.FindByCode(ctx, platformevents.PlatformApplication)
+		PlatformApplicationID: func(ctx context.Context, tx pgx.Tx) (string, error) {
+			a, err := apps.FindByCodeTx(ctx, tx, platformevents.PlatformApplication)
 			if err != nil || a == nil {
 				return "", err
 			}
