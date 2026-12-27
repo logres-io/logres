@@ -13,6 +13,8 @@ pub struct Settings {
     pub drain_s: u64 = 60,
     pub metrics_port: u64 = 9090,
     pub database_workers: u64 = 8,
+    /// How many tasks make the calls; 0 leaves them to the loop. None: as many as there are processors, and 0 for one.
+    pub callers: Option<u64> = .None,
     /// In place of the queue's own address. Only a test sets it.
     pub sqs_endpoint: str = "",
     /// None: there are no keys, so SQS queues cannot be polled.
@@ -41,6 +43,11 @@ pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStart
         database_workers: logres.positive("FC_ROUTER_DB_WORKERS", 8)?,
         sqs_endpoint: logres.without_slash(logres.first_setting(["AWS_ENDPOINT_URL_SQS", "AWS_ENDPOINT_URL"]) ?? ""),
         aws: (try logres.read_aws_source()).ok(),
+    }
+    if logres.setting("FC_ROUTER_CALLERS") is .Some(text) {
+        let n = std.num.parse_i64(text) catch { _ => -1 }
+        if n < 0 || n > 64 { fail logres.NotStarted { why: "LOGRES_ROUTER_CALLERS is not a number from 0 to 64" } }
+        s.callers = .Some(n.to_u64())
     }
     if s.metrics_port > 65535 { fail logres.NotStarted { why: "LOGRES_METRICS_PORT is not a port" } }
     if s.database_workers > 200 { fail logres.NotStarted { why: "LOGRES_ROUTER_DB_WORKERS is too large" } }

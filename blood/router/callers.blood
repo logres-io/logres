@@ -1,0 +1,202 @@
+/// Who makes the calls. The loop owns everything that says what may happen next; a caller only sends what it
+/// is given, reads the answer and says what it means. That is most of the work of a message, and no caller needs to
+/// know of another, so with more than one processor each of a few tasks has a caller of its own, with its own connections.
+namespace logres.router
+
+/// What a caller is asked to do.
+pub enum Order {
+    Deliver { slot: u64, stamp: u64, target: str, token: str, secret: str, body: str },
+    Sqs { what: What, config: QueueConfig },
+    Keys { keys: logres.AwsKeys },
+    Addresses { host: str, found: Vec<str> },
+}
+
+/// What came of a call.
+pub enum Reply {
+    Delivered { outcome: Outcome },
+    Received { got: Received },
+    /// Which entries of a batch were refused, by their place, and whether they are worth another try.
+    Done { refused: Map<u64, bool> },
+    Depth { pending: u64, in_flight: u64 },
+    NoQueue,
+    /// It may work when asked again.
+    Again { why: str },
+    Refused { why: str },
+}
+
+pub linear struct Caller {
+    pub number: u64,
+    priv calls: logres.Calls,
+    priv endpoint: str,
+    /// What the calls on their way are for, by their number.
+    priv asked: Map<u64, What>,
+    priv last: u64 = 0,
+    priv keys: logres.AwsKeys = logres.AwsKeys { id: "", secret: "" },
+    priv replies: Vec<(What, Reply)> = [],
+}
+
+pub fn Caller.open(number: u64, endpoint: str) -> Caller needs { std.sys.Poll, std.sys.TlsRoots, std.Log } fails { std.sys.IoError } {
+    Caller { number, calls: logres.Calls.open(logres.MOST_BODY)?, endpoint: endpoint.clone(), asked: Map.new<u64, What>() }
+}
+pub fn Caller.waker(mut c: Caller) -> std.sys.Waker fails { std.sys.IoError } { c.calls.waker()? }
+pub fn Caller.shutdown(move c: Caller) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    let Caller { calls, .. } = move c
+    calls.shutdown()
+}
+
+/// Starts what is asked. A name that nobody asked for yet goes to `hosts`.
+pub fn Caller.give(mut c: Caller, move order: Order, hosts: std.sync.Channel<str>, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    match move order {
+        .Deliver { slot, stamp, target, token, secret, body } => {
+            let made = try delivery(target, token, secret, body, std.sys.Clock.wall().ns)
+            match move made {
+                .Ok(r) => c.start(What.Deliver { slot, stamp }, move r, hosts, now)
+                .Err(_) => {
+                    let outcome = Outcome { verdict: .ErrorConnection, delay_s: 30, why: "the token does not fit in a header" }
+                    c.replies.push((What.Deliver { slot, stamp }, Reply.Delivered { outcome }))
+                }
+            }
+        }
+        .Sqs { what, config } => {
+            let (action, body) = match what {
+                .Receive { .. } => ("ReceiveMessage", receive_body(config))
+                .Delete { items, .. } => ("DeleteMessageBatch", delete_body(config, items))
+                .Return { items, .. } => ("ChangeMessageVisibilityBatch", return_body(config, items))
+                _ => ("GetQueueAttributes", depth_body(config))
+            }
+            let made = try sqs_call(config, c.endpoint, action, body, c.keys, std.sys.Clock.wall().ns)
+            match move made {
+                .Ok(r) => c.start(move what, move r, hosts, now)
+                .Err(_) => c.replies.push((move what, Reply.Again { why: "the AWS keys do not fit in a header" }))
+            }
+        }
+        .Keys { keys } => c.keys = move keys
+        .Addresses { host, found } => c.calls.addresses(host, found, now)
+    }
+}
+
+priv fn Caller.start(mut c: Caller, move what: What, move r: http.ClientRequest, hosts: std.sync.Channel<str>, now: u64)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    c.last = c.last + 1
+    c.asked.insert(c.last, move what)
+    if c.calls.start(c.last, move r, now) is .Some(host) { let _ = hosts.send(host) }
+}
+
+/// Waits until something happens, but no longer than `most`, and moves every call on.
+pub fn Caller.wait(mut c: Caller, most: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
+    c.calls.wait(if c.replies.is_empty() { most } else { 0 })?
+}
+
+/// What came of the calls that ended since the last time.
+pub fn Caller.take_replies(mut c: Caller) -> Vec<(What, Reply)> needs { std.sys.Clock } {
+    let out = std.mem.replace(mut c.replies, [])
+    let ended = c.calls.take_ended()
+    for e in move ended {
+        let (number, how) = move e
+        let .Some(what) = c.asked.remove(number) else { continue }
+        let reply = reply_of(what, how)
+        out.push((move what, move reply))
+    }
+    out
+}
+
+priv fn reply_of(what: What, how: logres.Ended) -> Reply needs { std.sys.Clock } {
+    if what is .Deliver { .. } {
+        return Reply.Delivered { outcome: match how {
+            .Answer { status, retry_after, body } => read_answer(status, retry_after, body, std.sys.Clock.wall().ns)
+            .NoAnswer { why } => Outcome { verdict: .ErrorConnection, delay_s: 30, why: why.clone() }
+            .BadUrl { why } => Outcome { verdict: .ErrorConfig, unsent: true, why: why.clone() }
+        } }
+    }
+    let answer = match how {
+        .Answer { status, body, .. } => read_sqs(status, body)
+        .NoAnswer { why } => SqsAnswer.Again { why: why.clone() }
+        .BadUrl { why } => SqsAnswer.Refused { why: why.clone() }
+    }
+    match answer {
+        .NoQueue => Reply.NoQueue
+        .Again { why } => Reply.Again { why: why.clone() }
+        .Refused { why } => Reply.Refused { why: why.clone() }
+        .Good { body } => match what {
+            .Receive { .. } => Reply.Received { got: read_received(body) }
+            .Depth { .. } => {
+                let (pending, in_flight) = read_depth(body)
+                Reply.Depth { pending, in_flight }
+            }
+            _ => Reply.Done { refused: read_refused(body) }
+        }
+    }
+}
+
+/// The tasks with a caller each. None of them: the loop makes the calls itself.
+pub struct Crew {
+    pub ready: std.sync.Channel<Caller>,
+    priv inboxes: Vec<std.sync.Channel<Vec<Order>>>,
+    priv wakers: Vec<std.sys.Waker>,
+}
+
+pub fn Crew.open(size: u64, endpoint: str) -> Crew needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.Log } fails { std.sys.IoError } {
+    let c = Crew { ready: std.sync.Channel.unbounded<Caller>(), inboxes: Vec.new_linear<std.sync.Channel<Vec<Order>>>(), wakers: Vec.new_linear<std.sys.Waker>() }
+    errdefer { c.release() }
+    for i in 0..size {
+        let caller = Caller.open(i, endpoint)?
+        errdefer { caller.shutdown() }
+        c.wakers.push(caller.waker()?)
+        c.inboxes.push(std.sync.Channel.unbounded<Vec<Order>>())
+        // The channel is open and has no limit, so it takes the caller.
+        match move c.ready.send(move caller) {
+            .Ok(_) => ()
+            .Err(e) => match move e {
+                .Full { item } => item.shutdown()
+                .Closed { item } => item.shutdown()
+            }
+        }
+    }
+    c
+}
+
+pub fn Crew.size(c: Crew) -> u64 { c.inboxes.len() }
+pub fn Crew.give(c: Crew, i: u64, move orders: Vec<Order>) {
+    let _ = c.inboxes[i].send(move orders)
+    c.wakers[i].wake()
+}
+/// Ends its tasks, whatever is still on its way.
+pub fn Crew.dismiss(c: Crew) {
+    for i in 0..c.inboxes.len() {
+        c.inboxes[i].close()
+        c.wakers[i].wake()
+    }
+}
+pub fn Crew.release(move c: Crew) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    let Crew { ready, inboxes, wakers } = move c
+    ready.close_drain { move x => x.shutdown() }
+    inboxes.drain_with { move x => x.release() }
+    wakers.drain_with { move x => x.release() }
+}
+
+/// The task of one caller.
+pub fn call_loop(crew: Crew, hosts: std.sync.Channel<str>, post: Post) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    let taken = try crew.ready.recv()
+    let .Ok(c) = move taken else { return }
+    let i = c.number
+    let done = try serve_calls(mut c, crew.inboxes[i], hosts, post)
+    if done is .Err(e) {
+        let why = "$e"
+        post.tell(News.Lost { why: "cannot wait for the network: $why" })
+    }
+    c.shutdown()
+}
+
+priv fn serve_calls(mut c: Caller, inbox: std.sync.Channel<Vec<Order>>, hosts: std.sync.Channel<str>, post: Post)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
+    while !inbox.is_closed() {
+        let given: Vec<Vec<Order>> = []
+        let _ = inbox.drain(mut given)
+        let now = std.sys.Clock.now()
+        for orders in move given { for o in move orders { c.give(move o, hosts, now) } }
+        let replies = c.take_replies()
+        // One letter for all that ended in this turn: each wakes the loop.
+        if !replies.is_empty() { post.tell(News.Called { replies: move replies }) }
+        c.wait(LONGEST_WAIT)?
+    }
+}

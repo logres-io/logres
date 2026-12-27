@@ -35,7 +35,8 @@ production. Calls to https targets and to AWS, and connections to the database, 
 |---|---|
 | `core.blood` | Everything it decides: pools, groups, retries, returns. Messages, answers and time go in, steps come out. No I/O. |
 | `limits.blood`, `message.blood` | The breaker and the rate of a pool; the message, and what an answer means. |
-| `loop.blood`, `calls.blood` | One task that owns the core and every HTTP call, and never waits for a single one. The calls themselves are in `shared/calls.blood`. |
+| `loop.blood` | One task that owns the core: it decides, and never waits for a single call. |
+| `callers.blood`, `calls.blood` | The HTTP calls: with more than one processor on a task for each, with its own connections, else in the loop. The calls themselves are in `shared/calls.blood`. |
 | `work.blood`, `sqs.blood` | The queue in PostgreSQL, on a few tasks, and in SQS. |
 | `side.blood`, `configuration.blood` | Names, keys, the configuration, reports to the platform. |
 
@@ -134,6 +135,8 @@ are `scheduler`, `outbox` and `stream`.
 - Targets are called over HTTP/1.1. The Go router uses HTTP/2 where it can, and nothing else for plain `http://`.
 - After a poll of a PostgreSQL queue whose answer was lost, its messages are made visible again at once.
 - Without `LOGRES_CONFIG_URL` it polls nothing. A new configuration is found by asking, not by a nudge.
+- `LOGRES_ROUTER_CALLERS` sets how many tasks make the HTTP calls. By default as many as there are processors, up to 16, and
+  with one processor none: the loop then makes them itself.
 - `LOGRES_ROUTER_DB_WORKERS` (8) sets how many tasks, each with a connection, serve the PostgreSQL queues.
 
 ## Different from the Go outbox poller

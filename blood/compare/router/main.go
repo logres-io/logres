@@ -38,6 +38,9 @@ type options struct {
 	limit       time.Duration
 }
 
+// callers is the setting LOGRES_ROUTER_CALLERS; empty is the default.
+var callers string
+
 func main() {
 	var o options
 	flag.StringVar(&o.url, "url", "", "a PostgreSQL server to make the databases on")
@@ -48,6 +51,7 @@ func main() {
 	flag.IntVar(&o.concurrency, "concurrency", 20, "places in the pool")
 	flag.DurationVar(&o.latency, "latency", 5*time.Millisecond, "how long the target takes")
 	flag.DurationVar(&o.limit, "limit", 2*time.Minute, "when to give up")
+	flag.StringVar(&callers, "callers", "", "how many tasks make the calls of the Blood router; 0 leaves them to its loop")
 	flag.Parse()
 	if o.url == "" || *goPath == "" {
 		flag.Usage()
@@ -208,6 +212,7 @@ func start(ctx context.Context, name, path, base, dsn string) (func() error, err
 	// Nothing of the caller's environment: a router must not reach another platform by accident.
 	cmd.Env = []string{
 		"HOME=" + home, "PATH=" + os.Getenv("PATH"),
+		"LOGRES_ROUTER_CALLERS=" + callers,
 		"LOGRES_CONFIG_URL=" + base + "/config", "LOGRES_DATABASE_URL=" + dsn, "LOGRES_METRICS_PORT=" + metrics,
 		"LOGRES_PLATFORM_ENABLED=false", "LOGRES_ROUTER_ENABLED=true", "LOGRES_API_BIND=127.0.0.1", "LOGRES_API_PORT=" + api,
 	}

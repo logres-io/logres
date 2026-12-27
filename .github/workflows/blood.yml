@@ -83,7 +83,9 @@ jobs:
       - name: The schedulers do the same, on an SQS stand-in
         run: /tmp/go/compare -url "$DATABASE" -blood blood/build/scheduler -sqs http://sqs:9324
       - name: The routers do the same
-        run: /tmp/go/router -url "$DATABASE" -go /tmp/go/logres-server -blood blood/build/router
+        run: |
+          /tmp/go/router -url "$DATABASE" -go /tmp/go/logres-server -blood blood/build/router -callers 0
+          /tmp/go/router -url "$DATABASE" -go /tmp/go/logres-server -blood blood/build/router -callers 4
       - name: The outbox pollers do the same, and take over from each other
         run: |
           /tmp/go/outbox -url "$DATABASE" -go /tmp/go/logres -blood blood/build/outbox -takeover &

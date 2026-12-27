@@ -24,24 +24,33 @@ pub fn Desk.release(move d: Desk) {
     reports.release()
 }
 
-pub fn side_tasks(d: Desk, post: Post, s: Settings) needs {
+pub fn side_tasks(d: Desk, crew: Crew, post: Post, s: Settings) needs {
     http.Client, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, std.Log
 } {
-    let n = s.database_workers + DNS_TASKS + 3
+    let n = crew.size() + s.database_workers + DNS_TASKS + 3
     std.tasks.for_n_unordered(logres.groups_of(n), logres.groups_of(n)) { group =>
         let size = logres.size_of(n, group)
-        std.tasks.for_n_unordered(size, size) { i => side_task(d, post, s, logres.number_of(group, i)) }
+        std.tasks.for_n_unordered(size, size) { i => side_task(d, crew, post, s, logres.number_of(group, i)) }
     }
 }
 
-priv fn side_task(d: Desk, post: Post, s: Settings, i: u64) needs {
+priv fn side_task(d: Desk, crew: Crew, post: Post, s: Settings, i: u64) needs {
     http.Client, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.Log
 } {
     match i {
         0 => config_loop(d, post, s)
         1 => key_loop(d, post, s)
         2 => report_loop(d, s)
-        _ => if i < 3 + DNS_TASKS { name_loop(d, post) } else { database_worker(d.jobs, post) }
+        _ => {
+            let others = i - 3
+            if others < DNS_TASKS {
+                name_loop(d, post)
+            } else if others < DNS_TASKS + crew.size() {
+                call_loop(crew, d.hosts, post)
+            } else {
+                database_worker(d.jobs, post)
+            }
+        }
     }
 }
 

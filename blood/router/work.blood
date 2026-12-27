@@ -25,6 +25,10 @@ pub enum News {
     /// None found: the name is unknown, or could not be asked for.
     Addresses { host: str, found: Vec<str> },
     Keys { keys: logres.AwsKeys },
+    /// What came of the calls of one caller.
+    Called { replies: Vec<(What, Reply)> },
+    /// A caller cannot go on.
+    Lost { why: str },
 }
 
 /// Where the loop gets its news. It sleeps in the reactor, so it is woken for each.

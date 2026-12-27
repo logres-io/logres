@@ -83,19 +83,25 @@ priv fn terms(s: Settings, gate: Gate, page: Shared<Mutex<str>>) needs {
     }
 }
 
+priv const MOST_CALLERS: u64 = 16
+
 priv fn one_term(s: Settings, gate: Gate, page: Shared<Mutex<str>>) needs {
     http.Client, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, std.Log
 } fails { logres.Failure } {
-    let calls = logres.Calls.open(logres.MOST_BODY) catch { _ => fail logres.Failure { why: "cannot watch the network" } }
-    defer calls.shutdown()
-    let waker = calls.waker() catch { _ => fail logres.Failure { why: "cannot be woken" } }
+    let size = s.callers ?? { if std.tasks.Tasks.width() > 1 { std.num.min(std.tasks.Tasks.width(), MOST_CALLERS) } else { 0 } }
+    let own = Caller.open(0, s.sqs_endpoint) catch { _ => fail logres.Failure { why: "cannot watch the network" } }
+    defer own.shutdown()
+    let crew = Crew.open(size, s.sqs_endpoint) catch { _ => fail logres.Failure { why: "cannot watch the network" } }
+    defer crew.release()
+    let waker = own.waker() catch { _ => fail logres.Failure { why: "cannot be woken" } }
     let post = Post { news: std.sync.Channel.unbounded<News>(), waker }
     let desk = Desk { jobs: std.sync.Channel.unbounded<Job>(), hosts: std.sync.Channel.unbounded<str>(), reports: std.sync.Channel.unbounded<Report>(), quit: Atomic.new<bool>(false) }
     let ended: Result<(), logres.Failure> = .Ok(())
     scope {
-        let side = fork { side_tasks(desk, post, s) }
-        ended = try run_loop(mut calls, desk, post, s, gate, page)
+        let side = fork { side_tasks(desk, crew, post, s) }
+        ended = try run_loop(mut own, crew, desk, post, s, gate, page)
         desk.quit.store(true, .SeqCst)
+        crew.dismiss()
         desk.jobs.close()
         desk.hosts.close()
         desk.reports.close()

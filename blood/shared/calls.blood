@@ -36,7 +36,7 @@ pub linear struct Calls {
 
 /// More than `most_body` bytes of an answer are not read.
 pub fn Calls.open(most_body: u64) -> Calls needs { std.sys.Poll, std.sys.TlsRoots, std.Log } fails { std.sys.IoError } {
-    let config = http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 512, max_idle_total: 4096, idle_pool_timeout_ms: 60_000 }
+    let config = http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 16_384, max_idle_total: 32_768, idle_pool_timeout_ms: 60_000 }
     let roots = try tls.TrustStore.system()
     if roots is .Err(e) {
         let why = "$e"

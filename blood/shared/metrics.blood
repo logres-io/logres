@@ -57,7 +57,7 @@ pub fn serve_pages(port: u64, stopping: Atomic<bool>, page: |str| -> Option<str>
 }
 
 priv fn serve(port: u64, stopping: Atomic<bool>, page: |str| -> Option<str> from {}) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
-    let listener = http.listen(port.to_u16())?
+    let listener = http.listen_on(http.ANY_ADDR, port.to_u16())?
     defer std.sys.Net.close_quiet(move listener)
     std.sys.Net.set_nonblocking(listener, true)?
     while !stopping.load(.SeqCst) {
