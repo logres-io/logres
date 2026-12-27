@@ -13,6 +13,8 @@ on:
       - "cmd/logres/outbox*.go"
       - "internal/outbox/**"
       - "internal/platform/scheduler/**"
+      - "internal/platform/shared/platformsink/**"
+      - "internal/platform/usage/**"
       - "internal/queue/postgres/**"
       - "internal/router/**"
       - "internal/stream/**"
