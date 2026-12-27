@@ -1,7 +1,7 @@
 # Parts of the platform in Blood (experiment)
 
 **The Go platform is what runs and what is released.** This folder is a port that is only being worked on: programs in
-[Blood](https://github.com/anomalyco/blood) (0.0.22) that do what a part of the Go platform does. Nothing here is
+[Blood](https://github.com/anomalyco/blood) (0.0.25) that do what a part of the Go platform does. Nothing here is
 released or deployed, and nothing in Go depends on it. Each program can run in place of its Go counterpart, with the
 same environment, which is how the two are compared: start the Go server with `LOGRES_SCHEDULER_ENABLED=false` or
 `LOGRES_ROUTER_ENABLED=false`. The stream processor is the exception: it does only a part

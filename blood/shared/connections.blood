@@ -32,7 +32,11 @@ pub layer Connections.Live(move config: pg.Config, most: u64): Connections
 
     fn take() -> Borrowed fails { pg.Error } {
         if !places.acquire_timeout(1, std.time.seconds(60)) { fail pg.Error.Config("no database connection came free") }
-        if pop_idle(idle) is .Some(conn) { return Borrowed { conn, reused: true } }
+        // One that the server closed while it was idle is passed over. It can still close one right after this look, hence `reused`.
+        while pop_idle(idle) is .Some(conn) {
+            if conn.check_idle() { return Borrowed { conn, reused: true } }
+            pg.Conn.close(move conn)
+        }
         let opened = try open(config)
         match move opened {
             .Ok(conn) => Borrowed { conn, reused: false }

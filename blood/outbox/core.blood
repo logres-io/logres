@@ -625,7 +625,7 @@ priv fn Core.close(mut c: Core, number: u64, move b: Batch, now: u64) {
     let again: Vec<(str, str)> = []
     let last_failed = ""
     for part in b.parts {
-        match (part.verdict ?? Verdict.NotSent) {
+        match (part.verdict.clone() ?? Verdict.NotSent) {
             .Done => r.done.push(part.id.clone())
             .NotSent => r.back.push(part.id.clone())
             .Wait { ns } => {
