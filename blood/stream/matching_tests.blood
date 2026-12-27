@@ -75,4 +75,5 @@ test "every kind of work is in the metrics" {
     g.done[FAN_OUT].add(7)
     let text = metrics_text(g, true)
     assert text.contains("fc_stream_rows_total{work=\"event_fan_out\"} 7\n") && text.contains("fc_stream_leader 1\n")
+    g.close()
 }

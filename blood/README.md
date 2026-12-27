@@ -166,8 +166,14 @@ It takes the settings `LOGRES_STREAM_*` and the same leader lock in Redis.
 - When the database goes away during a pass over usage, the pass ends, and the next one goes on where it was. Go tries every client.
 - The files of a payload store in a folder (`file://`) are not removed when they are past their time. It warns when it starts.
 
-Not there: sending mail, which the Go server does in its stream processor, so this one cannot take its place yet. Do not run
-both on one database without the lock in Redis: two fan-outs at the same time break the order.
+- It hears of new mail on a connection that it asks ten times a second.
+- A mail that cannot be decided is logged and tried again, and the others go on. In Go it ends the pass.
+- `LOGRES_MAIL_*` that cannot be read stops the start; Go then takes the default. No more than 64 mails are sent at once.
+
+Not there yet: the mail providers `sendgrid`, `ses` and `smtp`, and the checks of domains that are not verified. It knows only
+`log`, which writes mail to the log and is for `LOGRES_MAIL_ENVIRONMENT=non-production`; with another provider it does not start.
+So it cannot take the place of the Go server where mail is sent. Do not run both on one database without the lock in Redis: two
+fan-outs at the same time break the order.
 
 ## The Raft log
 

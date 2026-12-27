@@ -1,0 +1,87 @@
+/// Tests of the rules for mail.
+namespace logres.stream
+
+test "the sandbox lets out the addresses and the domains that are named" {
+    let allow: Vec<str> = ["zoe@example.com", "@allowed.example.com"]
+    assert is_allowed(allow, "zoe@example.com")
+    assert is_allowed(allow, "x@allowed.example.com")
+    assert !is_allowed(allow, "x@sub.allowed.example.com")
+    assert !is_allowed(allow, "bob@example.com")
+    assert !is_allowed([], "zoe@example.com")
+}
+
+test "the wait doubles from half a minute to half an hour" {
+    assert backoff(0) == 30 * SECOND
+    assert backoff(1) == 30 * SECOND
+    assert backoff(2) == MINUTE
+    assert backoff(4) == 4 * MINUTE
+    assert backoff(7) == 30 * MINUTE
+    assert backoff(20) == 30 * MINUTE
+}
+
+priv const NOW: i64 = 1_798_000_000_123_456
+
+test "a time is in one hour, one day and one month" {
+    let w = windows_of(NOW)
+    assert instant_text(NOW).starts_with("2026-12-23T04:26:40")
+    assert instant_text(w.hour) == "2026-12-23T04:00:00Z"
+    assert instant_text(w.day) == "2026-12-23T00:00:00Z"
+    assert instant_text(w.month) == "2026-12-01T00:00:00Z"
+}
+
+priv fn of_type(own: bool, drops: bool, hour: Option<i64>, sent: i64) -> Limit {
+    Limit { level: "TYPE", own, drops, hour, day: .None, month: .None, hour_sent: sent }
+}
+
+test "a limit is full when one more would be over it" {
+    assert verdict([], NOW) == .Within
+    assert verdict([of_type(false, true, .Some(5), 4)], NOW) == .Within
+    assert verdict([of_type(false, true, .Some(5), 5)], NOW) == .Drop
+    assert verdict([of_type(false, true, .None, 5)], NOW) == .Within
+    // The client's own goes before the one for every client, wherever it stands.
+    assert verdict([of_type(true, true, .Some(9), 5), of_type(false, true, .Some(5), 5)], NOW) == .Within
+    assert verdict([of_type(false, true, .Some(5), 5), of_type(true, true, .Some(9), 5)], NOW) == .Within
+}
+
+test "a mail waits for the full window that ends last, unless a limit drops it" {
+    let holds = Limit { level: "CLIENT", own: true, drops: false, hour: .Some(1), day: .Some(1), month: .Some(3), hour_sent: 1, day_sent: 1, month_sent: 2 }
+    assert verdict([holds.clone()], NOW) == .Hold(windows_of(NOW).day + DAY)
+    let longer = Limit { level: "APPLICATION", own: false, drops: false, hour: .None, day: .None, month: .Some(3), month_sent: 3 }
+    let next = month_micros(month_of(day_at(NOW * 1000)) + 1)
+    assert instant_text(next) == "2027-01-01T00:00:00Z"
+    assert verdict([longer.clone(), holds.clone()], NOW) == .Hold(next)
+    let drops = Limit { level: "TYPE", own: false, drops: true, hour: .Some(1), day: .None, month: .None, hour_sent: 1 }
+    assert verdict([holds, longer, drops], NOW) == .Drop
+}
+
+test "a surge is many mails, and far more than on the day before" {
+    let r = MailRules {}
+    assert !is_surge(200, 0, r)
+    assert is_surge(201, 0, r)
+    // Ten times the usual number in five minutes is not more than that.
+    assert !is_surge(300, 8640, r)
+    assert is_surge(301, 8640, r)
+}
+
+test "providers keep their order, and only those that know the domain are used" {
+    assert usable(["ses", "log", "smtp"], "smtp,ses") == ["ses", "smtp"]
+    assert usable(["log"], "") == []
+}
+
+test "the data of an event leaves out what is not there" {
+    let t = Told { message: "m1", type: "a:b:c:d", reference: "r\"1", client_code: "acme", recipient: "zoe@example.com", reason: "REPEAT" }
+    assert told_json(t) == "{\"messageId\":\"m1\",\"type\":\"a:b:c:d\",\"reference\":\"r\\\"1\",\"clientCode\":\"acme\",\"recipient\":\"zoe@example.com\",\"reason\":\"REPEAT\"}"
+    let bare = Told { message: "m1", type: "a:b:c:d", reference: "", client_code: "", recipient: "zoe@example.com", reason: "" }
+    assert told_json(bare) == "{\"messageId\":\"m1\",\"type\":\"a:b:c:d\",\"recipient\":\"zoe@example.com\"}"
+    assert paused_json("a:b:c:d", "") == "{\"type\":\"a:b:c:d\"}"
+}
+
+test "a counter is there with its labels once it was counted" {
+    let t = Tally.new()
+    assert t.text() == ""
+    t.add("b_total{x=\"1\"}")
+    t.add("a_total{x=\"${label("q\"")}\"}")
+    t.add("b_total{x=\"1\"}")
+    assert t.text() == "# TYPE a_total counter\na_total{x=\"q\\\"\"} 1\n# TYPE b_total counter\nb_total{x=\"1\"} 2\n"
+    t.close()
+}

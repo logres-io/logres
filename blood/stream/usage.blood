@@ -13,7 +13,7 @@ pub fn usage_pass(s: Settings, lease: logres.Lease, mut ids: Ids, beat: || -> ()
         if !logres.rows_of(logres.Statement.new(IS_CLOSED).bind_time(period))?.is_empty() { continue }
         let conn = logres.begin()?
         let done = try mark_closed(mut conn, period)
-        if settle(move conn, done, lease)? is .Some(_) { std.Log.info("a month of usage is closed", [.Str("period", period_text(period))]) }
+        if settle(move conn, done, lease.is_held())? is .Some(_) { std.Log.info("a month of usage is closed", [.Str("period", period_text(period))]) }
     }
     for row in logres.rows_of(logres.Statement.new(INCOMPLETE))? {
         let period = row.time(0)?
@@ -68,7 +68,7 @@ priv fn close_one(s: Settings, lease: logres.Lease, client: str, identifier: str
     let command = "{\"clientId\":${std.json.encode(client)},\"period\":\"${instant_text(period)}\"}"
     let conn = logres.begin()?
     let done = try add_statement(mut conn, mut made, mut event, payload, audit_id, command)
-    settle(move conn, done, lease)? is .Some(_)
+    settle(move conn, done, lease.is_held())? is .Some(_)
 }
 
 priv fn add_statement(mut conn: pg.Conn, mut made: UsageStatement, mut event: PlatformEvent, payload: Option<str>, audit_id: str, command: str) -> u64

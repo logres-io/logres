@@ -46,10 +46,14 @@ func main() {
 	jobs := flag.Int("jobs", 6000, "how many jobs without an event")
 	flag.BoolVar(&payloadRows, "payload-rows", false, "keep the data of the events that are made in rows of their own")
 	limit := flag.Duration("limit", 90*time.Second, "when to give up")
+	flag.BoolVar(&noCatchAll, "no-catch-all", false, "drop the mail that the sandbox does not let out")
 	flag.Parse()
 	if *server == "" {
 		flag.Usage()
 		os.Exit(2)
+	}
+	if err := waitForHour(context.Background()); err != nil {
+		log.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), *limit)
 	defer cancel()
@@ -136,7 +140,7 @@ func prepare(ctx context.Context, dsn string, events, jobs int) error {
 		return err
 	}
 	defer conn.Release()
-	for _, sql := range append(slices.Concat(seedSQL, partitionsSQL, usageSQL), fmt.Sprintf(eventsSQL, events), fmt.Sprintf(jobsSQL, jobs)) {
+	for _, sql := range append(slices.Concat(seedSQL, partitionsSQL, usageSQL, mailSQL), fmt.Sprintf(eventsSQL, events), fmt.Sprintf(jobsSQL, jobs)) {
 		if _, err := conn.Exec(ctx, sql); err != nil {
 			return fmt.Errorf("%w\nin %s", err, sql)
 		}
@@ -165,55 +169,25 @@ func workOff(ctx context.Context, name, dsn string, p processor) error {
 	if err := closeUsage(ctx, pool, ended); err != nil {
 		return err
 	}
-	for {
-		var left int
-		if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM msg_events WHERE projected_at IS NULL OR fanned_out_at IS NULL)
-			+ (SELECT count(*) FROM msg_dispatch_jobs WHERE projected_at IS NULL OR updated_at <> projected_at)`).Scan(&left); err != nil {
-			return err
-		}
-		if left == 0 {
-			break
-		}
-		select {
-		case err := <-ended:
-			return fmt.Errorf("it ended by itself with %d rows left: %w", left, err)
-		case <-time.After(50 * time.Millisecond):
-		}
+	if err := waitForMail(ctx, name, pool, ended); err != nil {
+		return fmt.Errorf("mail: %w", err)
+	}
+	if err := waitForNone(ctx, pool, ended, `SELECT (SELECT count(*) FROM msg_events WHERE projected_at IS NULL OR fanned_out_at IS NULL)
+			+ (SELECT count(*) FROM msg_dispatch_jobs WHERE projected_at IS NULL OR updated_at <> projected_at)`); err != nil {
+		return err
 	}
 	replaysFrom := time.Now()
 	if err := requestReplays(ctx, pool); err != nil {
 		return err
 	}
-	for {
-		var left int
-		if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM msg_subscription_replays WHERE status IN ('PENDING', 'RUNNING'))
-			+ (SELECT count(*) FROM msg_dispatch_jobs WHERE projected_at IS NULL OR updated_at <> projected_at)`).Scan(&left); err != nil {
-			return err
-		}
-		if left == 0 {
-			break
-		}
-		select {
-		case err := <-ended:
-			return fmt.Errorf("it ended by itself with %d replays and rows left: %w", left, err)
-		case <-time.After(50 * time.Millisecond):
-		}
+	if err := waitForNone(ctx, pool, ended, `SELECT (SELECT count(*) FROM msg_subscription_replays WHERE status IN ('PENDING', 'RUNNING'))
+			+ (SELECT count(*) FROM msg_dispatch_jobs WHERE projected_at IS NULL OR updated_at <> projected_at)`); err != nil {
+		return err
 	}
 	// The pass over the partitions ends with what was seen long ago.
-	for {
-		var left int
-		if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM msg_event_types_seen WHERE last_seen_on < '2021-01-01')
-			+ (SELECT count(*) FROM msg_dispatch_job_values_seen WHERE last_seen_on < '2021-01-01')`).Scan(&left); err != nil {
-			return err
-		}
-		if left == 0 {
-			break
-		}
-		select {
-		case err := <-ended:
-			return fmt.Errorf("it ended by itself before its pass over the partitions: %w", err)
-		case <-time.After(50 * time.Millisecond):
-		}
+	if err := waitForNone(ctx, pool, ended, `SELECT (SELECT count(*) FROM msg_event_types_seen WHERE last_seen_on < '2021-01-01')
+			+ (SELECT count(*) FROM msg_dispatch_job_values_seen WHERE last_seen_on < '2021-01-01')`); err != nil {
+		return err
 	}
 	fmt.Printf("%-7s replays done after %.1fs\n", name, time.Since(replaysFrom).Seconds())
 	fmt.Printf("%-7s everything done after %.1fs\n", name, time.Since(began).Seconds())
@@ -247,11 +221,13 @@ func runGo(ctx context.Context, dsn string) error {
 	if err != nil {
 		return err
 	}
+	sink := platformsink.New().UsePayloads(payloads)
 	closer := &usageops.Closer{
 		Statements: usage.NewStatements(pool), Clients: client.NewRepository(pool),
-		UoW: usecasepgx.New(pool, platformsink.New().UsePayloads(payloads)), Config: usageConfig,
+		UoW: usecasepgx.New(pool, sink), Config: usageConfig,
 	}
 	wg.Go(func() { closer.Run(ctx) })
+	wg.Go(func() { goMailSender(ctx, pool, sink).Run(ctx) })
 	wg.Wait()
 	return nil
 }
@@ -266,7 +242,7 @@ var partitionConfig = stream.PartitionManagerConfig{
 var usageConfig = usage.Config{RetentionDays: partitionConfig.UsageRetentionDays, GraceDays: usage.MaxGraceDays, CloseInterval: time.Second}
 
 func settings() []string {
-	return append(partitionSettings(),
+	return append(append(partitionSettings(), bloodMailSettings()...),
 		fmt.Sprintf("LOGRES_USAGE_STATEMENT_GRACE_DAYS=%d", usageConfig.GraceDays),
 		fmt.Sprintf("LOGRES_USAGE_CLOSE_INTERVAL=%s", usageConfig.CloseInterval),
 		fmt.Sprintf("LOGRES_PAYLOAD_TABLE_WRITES=%t", payloadRows))
@@ -325,17 +301,23 @@ func runBlood(ctx context.Context, dsn, binary string) error {
 		_ = cmd.Process.Kill()
 		err = errors.Join(errors.New("it did not stop"), <-exited)
 	}
-	refused, others := 0, false
+	bloodLetters.Write(logs.Bytes())
+	refused, surges, others := 0, 0, false
 	for line := range strings.Lines(logs.String()) {
 		switch {
 		case strings.Contains(line, "a statement could not be written") && strings.Contains(line, refusedClient):
 			refused++
+		case strings.Contains(line, "a mail type is paused, for far more"):
+			surges++
 		case strings.Contains(line, `"level":"warn"`), strings.Contains(line, `"level":"error"`):
 			others = true
 		}
 	}
 	if refused == 0 {
 		return fmt.Errorf("it did not tell of the statement that was refused\n%s", logs.String())
+	}
+	if surges != surgesMade {
+		return fmt.Errorf("it told %d times of a surge\n%s", surges, logs.String())
 	}
 	if err != nil || others {
 		return fmt.Errorf("it did not go well: %w\n%s", err, logs.String())
@@ -358,6 +340,9 @@ func runAndKill(ctx context.Context, dsn, binary string) error {
 		}
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
+		if err := endLeases(context.WithoutCancel(ctx), dsn); err != nil {
+			return err
+		}
 	}
 	fmt.Printf("killed  %d times\n", kills)
 	return nil
@@ -365,7 +350,7 @@ func runAndKill(ctx context.Context, dsn, binary string) error {
 
 func compare(ctx context.Context, names, dsns []string) error {
 	bad := 0
-	for _, c := range append(slices.Concat(comparisons, usageComparisons), comparison{"passes over partitions", passes}) {
+	for _, c := range append(slices.Concat(comparisons, usageComparisons, mailComparisons), mailTimes, comparison{"passes over partitions", passes, false}) {
 		want, err := lines(ctx, dsns[0], c.sql)
 		if err != nil {
 			return fmt.Errorf("%s: %w", c.name, err)
@@ -375,28 +360,30 @@ func compare(ctx context.Context, names, dsns []string) error {
 			fmt.Printf("EMPTY %s\n", c.name)
 		}
 		for i := 1; i < len(dsns); i++ {
-			if c.sql == passes && names[i] == "killed" {
+			if (c.sql == passes || c == mailTimes) && names[i] == "killed" {
 				continue
 			}
 			got, err := lines(ctx, dsns[i], c.sql)
 			if err != nil {
 				return err
 			}
-			if slices.Equal(want, got) {
-				fmt.Printf("same  %-7s %-26s %d rows\n", names[i], c.name, len(got))
-				continue
+			wanted := want
+			if c.surged && names[i] == "killed" {
+				wanted, got = withoutSurged(want), withoutSurged(got)
 			}
-			bad++
-			fmt.Printf("DIFF  %-7s %-26s go %d rows, blood %d rows\n", names[i], c.name, len(want), len(got))
-			for k := range min(len(want), len(got)) {
-				if want[k] != got[k] {
-					fmt.Printf("      go    %s\n      blood %s\n", want[k], got[k])
-					break
-				}
+			if tellDifference(names[i], c.name, wanted, got) {
+				bad++
 			}
 		}
 	}
-	for _, f := range slices.Concat(faults, usageFaults) {
+	differs, err := compareLetters()
+	if err != nil {
+		return err
+	}
+	if differs {
+		bad++
+	}
+	for _, f := range slices.Concat(faults, usageFaults, mailFaults) {
 		for i, dsn := range dsns {
 			found, err := lines(ctx, dsn, f.sql)
 			if err != nil {
@@ -412,6 +399,22 @@ func compare(ctx context.Context, names, dsns []string) error {
 		return errors.New("the stream processors did not do the same")
 	}
 	return nil
+}
+
+// tellDifference prints the first row that is not the same, and says whether there is one.
+func tellDifference(name, what string, want, got []string) bool {
+	if slices.Equal(want, got) {
+		fmt.Printf("same  %-7s %-26s %d rows\n", name, what, len(got))
+		return false
+	}
+	fmt.Printf("DIFF  %-7s %-26s go %d rows, blood %d rows\n", name, what, len(want), len(got))
+	for k := range min(len(want), len(got)) {
+		if want[k] != got[k] {
+			fmt.Printf("      go    %s\n      blood %s\n", want[k], got[k])
+			break
+		}
+	}
+	return true
 }
 
 func lines(ctx context.Context, dsn, sql string) ([]string, error) {

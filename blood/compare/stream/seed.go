@@ -151,27 +151,31 @@ func requestReplays(ctx context.Context, pool *pgxpool.Pool) error {
 	return tx.Commit(ctx)
 }
 
-type comparison struct{ name, sql string }
+type comparison struct {
+	name, sql string
+	// surged says that rows of surgedClients may differ in a program that is killed.
+	surged bool
+}
 
 // comparisons are statements whose text rows must be the same in every database. The ids of new jobs differ, and
-// so do those of the events of statements, which usageComparisons looks at.
+// so do those of the events of statements and of mail, which usageComparisons and mailComparisons look at.
 var comparisons = []comparison{
-	{"jobs, every column", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs j WHERE code <> 'platform:usage:statement:closed'
-	    ORDER BY COALESCE(idempotency_key, id) COLLATE "C"`},
+	{"jobs, every column", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs j WHERE code !~ '^platform:(usage|mail):'
+	    ORDER BY COALESCE(idempotency_key, id) COLLATE "C"`, false},
 	{"order within each group", `SELECT message_group || ': ' || string_agg(event_id, ' ' ORDER BY sequence, created_at, id COLLATE "C") FROM msg_dispatch_jobs
-	    WHERE message_group IS NOT NULL AND code <> 'platform:usage:statement:closed' GROUP BY message_group ORDER BY message_group COLLATE "C"`},
-	{"the list of jobs", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs_read j WHERE code <> 'platform:usage:statement:closed'
-	    ORDER BY COALESCE(idempotency_key, id) COLLATE "C"`},
+	    WHERE message_group IS NOT NULL AND code !~ '^platform:(usage|mail):' GROUP BY message_group ORDER BY message_group COLLATE "C"`, false},
+	{"the list of jobs", `SELECT (to_jsonb(j) - 'projected_at' - CASE WHEN event_id IS NULL THEN '' ELSE 'id' END)::text FROM msg_dispatch_jobs_read j WHERE code !~ '^platform:(usage|mail):'
+	    ORDER BY COALESCE(idempotency_key, id) COLLATE "C"`, false},
 	{"replays", `SELECT (to_jsonb(r) - 'expired_before' - 'started_at' - 'finished_at' - 'updated_at')::text || (expired_before IS NULL) || (started_at IS NULL) || (finished_at IS NULL)
-	    FROM msg_subscription_replays r ORDER BY id COLLATE "C"`},
-	{"the list of events", `SELECT (to_jsonb(e) - 'projected_at')::text FROM msg_events_read e WHERE type <> 'platform:usage:statement:closed' ORDER BY id COLLATE "C"`},
-	{"event types seen", `SELECT concat_ws('|', type, client_id, last_seen_on) FROM msg_event_types_seen ORDER BY 1`},
-	{"job values seen", `SELECT concat_ws('|', code, client_id, subscription_id, dispatch_pool_id, kind, last_seen_on) FROM msg_dispatch_job_values_seen ORDER BY 1`},
+	    FROM msg_subscription_replays r ORDER BY id COLLATE "C"`, false},
+	{"the list of events", `SELECT (to_jsonb(e) - 'projected_at')::text FROM msg_events_read e WHERE type !~ '^platform:(usage|mail):' ORDER BY id COLLATE "C"`, false},
+	{"event types seen", `SELECT concat_ws('|', type, client_id, last_seen_on) FROM msg_event_types_seen ORDER BY 1`, true},
+	{"job values seen", `SELECT concat_ws('|', code, client_id, subscription_id, dispatch_pool_id, kind, last_seen_on) FROM msg_dispatch_job_values_seen ORDER BY 1`, true},
 	{"partitions", `SELECT concat_ws(' ', i.inhparent::regclass, c.relname, pg_get_expr(c.relpartbound, c.oid))
-	    FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid WHERE c.relkind = 'r' ORDER BY 1`},
-	{"old payloads", `SELECT id FROM msg_payloads WHERE created_at < '2021-01-01'`},
-	{"keys of events", `SELECT concat_ws('|', client_id, key, value, created_at, event_id) FROM msg_event_search_keys ORDER BY 1`},
-	{"keys of jobs", `SELECT concat_ws('|', client_id, key, value, created_at, job_id) FROM msg_dispatch_job_search_keys ORDER BY 1`},
+	    FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid WHERE c.relkind = 'r' ORDER BY 1`, false},
+	{"old payloads", `SELECT id FROM msg_payloads WHERE created_at < '2021-01-01'`, false},
+	{"keys of events", `SELECT concat_ws('|', client_id, key, value, created_at, event_id) FROM msg_event_search_keys ORDER BY 1`, false},
+	{"keys of jobs", `SELECT concat_ws('|', client_id, key, value, created_at, job_id) FROM msg_dispatch_job_search_keys ORDER BY 1`, false},
 }
 
 // passes tells how each pass went. A program that is killed records another pass than the one that did the work.

@@ -23,11 +23,12 @@ priv fn start() needs {
     let signals = std.sys.Signals.open([.Int, .Term]) catch { _ => fail logres.NotStarted { why: "cannot watch for signals" } }
     defer close_signals(move signals)
     let gates = Gates.new(std.sys.Clock.now())
-    provide { logres.Connections.Live(move database, WORK.len()) } {
+    provide { logres.Connections.Live(move database, WORK.len() + (if settings.batches[MAIL] > 0 { settings.mail.at_once + 1 } else { 0 })) } {
         std.Log.info("the stream processor runs", [
             .Uint("events", settings.batches[EVENTS]), .Uint("dispatch_jobs", settings.batches[JOBS]), .Uint("fan_out", settings.batches[FAN_OUT]),
-            .Bool("partitions", settings.batches[PARTITIONS] > 0),
+            .Bool("partitions", settings.batches[PARTITIONS] > 0), .Bool("mail", settings.batches[MAIL] > 0),
         ])
+        if settings.batches[MAIL] == 0 { std.Log.info("LOGRES_MAIL_PROVIDERS is not set: mail is accepted and held until it expires", []) }
         if settings.batches[PARTITIONS] > 0 && (logres.setting("FC_PAYLOAD_STORE") ?? "").starts_with("file://") {
             std.Log.warn("the files of the payload store are not removed when they are past their time: only the Go server does that", [])
         }
@@ -38,6 +39,7 @@ priv fn start() needs {
             std.tasks.Task.join_ok(move work)
         }
     }
+    gates.close()
     std.Log.info("the stream processor has stopped", [])
 }
 
@@ -52,12 +54,13 @@ priv fn wait_for_signal(w: std.sys.SignalWatcher) needs { std.sys.Signals } {
 priv fn all_tasks(g: Gates, s: Settings, e: logres.Election) needs {
     logres.Connections, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks, std.Log
 } {
-    let n = WORK.len() + 2
+    let n = WORK.len() + 3
     std.tasks.for_n_unordered(n, n) { i => match i {
         0 => logres.election_loop(g.lease, e, WORK.len())
         1 => page_loop(g, s)
+        2 => mail_listener(g, s)
         _ => {
-            work_loop(g, s, i - 2)
+            work_loop(g, s, i - 3)
             g.lease.ended.release(1)
         }
     } }

@@ -10,6 +10,10 @@ pub struct Gates {
     pub errors: Vec<logres.Cell>,
     /// When each loop last had a good turn, or stood by, on the monotonic clock.
     pub good: Vec<logres.Cell>,
+    /// Mail came in, so its loop does not wait any longer.
+    priv wake: std.sync.Semaphore,
+    pub mail_due: logres.Cell,
+    pub tally: Tally,
 }
 
 /// A loop without a good turn for this long is not well.
@@ -19,20 +23,34 @@ pub fn Gates.new(now: u64) -> Gates {
     let g = Gates {
         stopping: Atomic.new<bool>(false), stop: std.sync.Semaphore.new(0), lease: logres.Lease.new(),
         done: [logres.Cell.new() for _ in WORK], errors: [logres.Cell.new() for _ in WORK], good: [logres.Cell.new() for _ in WORK],
+        wake: std.sync.Semaphore.new(0), mail_due: logres.Cell.new(), tally: Tally.new(),
     }
     for i in 0..g.good.len() { g.good[i].set(now) }
     g
+}
+
+pub fn Gates.close(move g: Gates) {
+    let Gates { tally, .. } = move g
+    tally.close()
 }
 
 /// Ends every wait. A turn that has begun is finished.
 pub fn Gates.shut(g: Gates) {
     g.stopping.store(true, .SeqCst)
     g.stop.release(1_000_000)
+    g.wake.release(1)
+}
+/// The pause of the mail loop, which also ends when mail comes in.
+priv fn Gates.wait_for_mail(g: Gates, ms: i64) {
+    if g.wake.acquire_timeout(1, std.time.millis(ms)) {
+        // However many told of mail, one pass is enough.
+        while g.wake.try_acquire(1) {}
+    }
 }
 priv fn Gates.pause(g: Gates, ms: i64) { if ms > 0 { let _ = g.stop.acquire_timeout(1, std.time.millis(ms)) } }
 
 pub fn work_loop(g: Gates, s: Settings, kind: u64)
-    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log } {
     let batch = s.batches[kind]
     let m = Memory {}
     let failing = false
@@ -52,7 +70,11 @@ pub fn work_loop(g: Gates, s: Settings, kind: u64)
                 if failing { std.Log.info("it works again", [.Str("work", WORK[kind].name)]) }
                 failing = false
                 // A replay goes on at once: a turn is one step of it, whatever it did.
-                g.pause(if kind == REPLAYS && n > 0 { 0 } else { if kind == PARTITIONS || kind == USAGE { 1000 } else { wait_after(.Some(n), batch) } })
+                if kind == MAIL && n < batch {
+                    g.wait_for_mail(s.mail.interval_ms)
+                } else {
+                    g.pause(pause_after(kind, n, batch))
+                }
             }
             .Err(e) => {
                 g.errors[kind].add(1)
@@ -64,12 +86,23 @@ pub fn work_loop(g: Gates, s: Settings, kind: u64)
     }
 }
 
+priv fn pause_after(kind: u64, n: u64, batch: u64) -> i64 {
+    match kind {
+        3 => if n > 0 { 0 } else { wait_after(.Some(n), batch) }
+        4 => 1000
+        5 => 1000
+        6 => 0
+        _ => wait_after(.Some(n), batch)
+    }
+}
+
 priv fn one_turn(g: Gates, s: Settings, kind: u64, batch: u64, mut m: Memory) -> u64
-    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { pg.Error } {
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log } fails { pg.Error } {
     if kind == FAN_OUT { refresh(s, mut m)? }
     if kind == REPLAYS { return if replay_turn(batch, g.lease, mut m)? { 1 } else { 0 } }
     if kind == PARTITIONS { return pass_when_due(g, s, mut m)? }
     if kind == USAGE { return close_when_due(g, s, mut m)? }
+    if kind == MAIL { return mail_turn(g, s, mut m)? }
     turn(kind, batch, g.lease, mut m)?
 }
 
@@ -97,6 +130,57 @@ priv fn close_when_due(g: Gates, s: Settings, mut m: Memory) -> u64
     g.errors[USAGE].add(closing.failures)
     if closing.written > 0 { std.Log.info("statements of usage are written", [.Uint("written", closing.written), .Uint("failures", closing.failures)]) }
     closing.written
+}
+
+priv const UPKEEP_NS: u64 = 3_600_000_000_000
+
+priv fn mail_turn(g: Gates, s: Settings, mut m: Memory) -> u64
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log } fails { pg.Error } {
+    let now = std.sys.Clock.now()
+    if now >= m.next_pass {
+        m.next_pass = now + UPKEEP_NS
+        let kept = try mail_upkeep(g, s)
+        if kept is .Err(e) {
+            g.errors[MAIL].add(1)
+            std.Log.warn("old mail could not be cleared; it is tried again in an hour", [.Str("why", logres.describe(e))])
+        }
+    }
+    let mailed = mail_pass(g, s, mut m.ids)?
+    g.errors[MAIL].add(mailed.failures)
+    mailed.decided
+}
+
+/// Hears of mail that came in, on a connection of its own. Without it mail waits until the next pass.
+pub fn mail_listener(g: Gates, s: Settings) needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    let wait = 1000i64
+    while !g.stopping.load(.SeqCst) {
+        if s.batches[MAIL] == 0 || !g.lease.is_held() {
+            g.pause(1000)
+            continue
+        }
+        let heard = try listen_while_leading(g)
+        if heard is .Err(e) {
+            std.Log.warn("nothing is heard of new mail; the connection is made again", [.Str("why", logres.describe(e))])
+            g.pause(wait)
+            wait = std.num.min(wait * 2, 30_000)
+        } else {
+            wait = 1000
+        }
+    }
+}
+
+priv fn listen_while_leading(g: Gates) needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { pg.Error } {
+    let conn = logres.Connections.take()?.into_conn()
+    // It is not given back, for it would go on listening.
+    defer logres.Connections.close(move conn)
+    conn.listen("fc_mail_ingested")?
+    while !g.stopping.load(.SeqCst) && g.lease.is_held() {
+        if conn.poll_notification()? is .Some(_) {
+            let _ = conn.drain_notifications()
+            g.wake.release(1)
+        }
+        g.pause(100)
+    }
 }
 
 /// Reads the subscriptions again when it is time. Old ones do while the database does not answer, but not none at all:
@@ -132,5 +216,7 @@ pub fn metrics_text(g: Gates, leads: bool) -> str {
     for i in 0..WORK.len() { out.push("fc_stream_rows_total{work=\"${WORK[i].name}\"} ${g.done[i].get()}\n") }
     out.push("# TYPE fc_stream_errors_total counter\n")
     for i in 0..WORK.len() { out.push("fc_stream_errors_total{work=\"${WORK[i].name}\"} ${g.errors[i].get()}\n") }
+    out.push("# TYPE fc_mail_due gauge\nfc_mail_due ${g.mail_due.get()}\n")
+    out.push(g.tally.text())
     out
 }

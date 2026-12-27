@@ -7,12 +7,14 @@ pub struct Settings {
     pub subscriptions_s: u64 = 5,
     pub retention: Retention = Retention {},
     pub usage: UsageRules = UsageRules {},
+    pub mail: MailRules = MailRules {},
     /// Whether the data of an event that is made here has a row of its own.
     pub payload_rows: bool = false,
     pub metrics_port: u64 = 9090,
 }
 
 pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStarted } {
+    let mail = read_mail()?
     let batches: Vec<u64> = []
     for i in 0..WORK.len() {
         let w = WORK[i]
@@ -23,6 +25,10 @@ pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStart
         }
         if i == USAGE {
             batches.push(w.batch)
+            continue
+        }
+        if i == MAIL {
+            batches.push(if mail.providers.is_empty() { 0 } else { mail.batch })
             continue
         }
         // Replays make the jobs that the fan-out would have made, so they are on when it is.
@@ -40,6 +46,7 @@ pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStart
         subscriptions_s: logres.positive("FC_STREAM_FAN_OUT_SUBS_REFRESH_SECS", 5)?,
         retention: read_retention()?,
         usage: read_usage()?,
+        mail,
         payload_rows: is_yes("FC_PAYLOAD_TABLE_WRITES")?,
         metrics_port: logres.positive("FC_METRICS_PORT", 9090)?,
     }
@@ -72,6 +79,52 @@ priv fn read_usage() -> UsageRules needs { std.sys.Env } fails { logres.NotStart
         if ns > 0 { r.interval_ns = ns }
     }
     r
+}
+
+priv fn read_mail() -> MailRules needs { std.sys.Env } fails { logres.NotStarted } {
+    let environment = (logres.setting("FC_MAIL_ENVIRONMENT") ?? "").trim().clone()
+    if !environment.is_empty() && environment != "production" && environment != "non-production" {
+        fail logres.NotStarted { why: "LOGRES_MAIL_ENVIRONMENT is neither production nor non-production" }
+    }
+    let r = MailRules {
+        sandbox: environment == "non-production",
+        allow: words("FC_MAIL_SANDBOX_ALLOW"),
+        catch_all: (logres.setting("FC_MAIL_SANDBOX_CATCHALL") ?? "").trim().clone(),
+        domain: (logres.setting("FC_MAIL_PLATFORM_DOMAIN") ?? "").trim().ascii_lower_str(),
+        batch: std.num.min(logres.positive("FC_MAIL_SEND_BATCH", 100)?, 10_000),
+        // More than 64 tasks do not run at the same time.
+        at_once: std.num.min(logres.positive("FC_MAIL_SEND_CONCURRENCY", 16)?, 64),
+        surge_least: logres.positive("FC_MAIL_SURGE_MIN", 200)?.to_i64(),
+        surge_factor: std.num.min(logres.positive("FC_MAIL_SURGE_FACTOR", 10)?, 1_000_000).to_i64(),
+    }
+    for name in words("FC_MAIL_PROVIDERS") {
+        if r.providers.contains(name) { fail logres.NotStarted { why: "LOGRES_MAIL_PROVIDERS names $name twice" } }
+        if name != "log" { fail logres.NotStarted { why: "the mail provider $name is not there: only log is" } }
+        if !r.sandbox { fail logres.NotStarted { why: "the mail provider log is only for LOGRES_MAIL_ENVIRONMENT=non-production" } }
+        r.providers.push(name.clone())
+    }
+    if logres.setting("FC_MAIL_SEND_INTERVAL") is .Some(text) {
+        let ns = duration_ns(text) ?? fail logres.NotStarted { why: "LOGRES_MAIL_SEND_INTERVAL is not a time such as 1s" }
+        if ns > 0 { r.interval_ms = std.num.max(ns / 1_000_000, 1).to_i64() }
+    }
+    if logres.setting("FC_MAIL_BODY_RETENTION_DAYS") is .Some(text) {
+        let n = std.num.parse_i64(text) catch { _ => fail logres.NotStarted { why: "LOGRES_MAIL_BODY_RETENTION_DAYS is not a whole number" } }
+        // 0 keeps no body once a mail is done with; less than that is the default.
+        if n > 36_500 { fail logres.NotStarted { why: "LOGRES_MAIL_BODY_RETENTION_DAYS is more than 36500" } }
+        if n >= 0 { r.body_days = n }
+    }
+    r
+}
+
+/// Words with commas between them, in lower case.
+priv fn words(name: str) -> Vec<str> needs { std.sys.Env } {
+    let all = logres.setting(name) ?? ""
+    let out: Vec<str> = []
+    for w in all.split(",") {
+        let word = w.trim().ascii_lower_str()
+        if !word.is_empty() { out.push(word) }
+    }
+    out
 }
 
 /// The words that the Go server takes for the settings of payloads.

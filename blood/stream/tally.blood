@@ -1,0 +1,35 @@
+/// Counters whose labels are only known when they are first counted.
+namespace logres.stream
+
+pub struct Tally { priv counts: Shared<Mutex<std.Map<str, u64>>> }
+
+pub fn Tally.new() -> Tally { Tally { counts: Shared.new_mutex<std.Map<str, u64>>(std.Map.new<str, u64>()) } }
+
+pub fn Tally.close(move t: Tally) {
+    let Tally { counts } = move t
+    Shared.release_mutex(move counts)
+}
+
+/// `series` is the name with its labels, as a page of metrics has it.
+pub fn Tally.add(t: Tally, series: str) {
+    Shared.with_mutex(t.counts) { mut m =>
+        let n = std.Map.get_cloned_str(m, series) ?? 0
+        m.insert(series.clone(), n + 1)
+    }
+}
+
+pub fn Tally.text(t: Tally) -> str {
+    let lines: Vec<str> = Shared.with_mutex(t.counts) { mut m => [("$k ${std.Map.get_cloned_str(m, k) ?? 0}\n") for k in std.Map.keys(m)] }
+    lines.sort()
+    let out = ""
+    let last = ""
+    for l in lines {
+        let name = if (try l.split_once("{")) is .Ok(p) { p.before.clone() } else { "" }
+        if name != last { out.push("# TYPE $name counter\n") }
+        last = name
+        out.push(l)
+    }
+    out
+}
+
+pub fn label(text: str) -> str { text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") }

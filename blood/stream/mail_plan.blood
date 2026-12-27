@@ -1,0 +1,134 @@
+/// What may be done with a mail that is due. No I/O.
+/// A mail to three people is three deliveries, and each is decided by itself.
+namespace logres.stream
+
+pub struct MailRules {
+    /// The providers in the order that they are tried. None: mail is not sent here.
+    pub providers: Vec<str> = [],
+    /// Not production: mail goes only to the addresses in `allow`, and the rest to `catch_all`, or nowhere.
+    pub sandbox: bool = false,
+    pub allow: Vec<str> = [],
+    pub catch_all: str = "",
+    /// Where the platform itself sends from, when an application has no sender of its own.
+    pub domain: str = "",
+    pub interval_ms: i64 = 1000,
+    pub batch: u64 = 100,
+    pub at_once: u64 = 16,
+    pub surge_least: i64 = 200,
+    pub surge_factor: i64 = 10,
+    pub body_days: i64 = 7,
+}
+
+pub const SECOND: i64 = 1_000_000
+pub const MINUTE: i64 = 60_000_000
+pub const HOUR: i64 = 3_600_000_000
+pub const DAY: i64 = 86_400_000_000
+
+/// Whether mail to the address, in lower case, leaves the sandbox.
+pub fn is_allowed(allow: Vec<str>, address: str) -> bool {
+    let domain = if (try address.split_once("@")) is .Ok(p) { p.after.clone() } else { "" }
+    for a in allow { if a == address || a == "@$domain" { return true } }
+    false
+}
+
+/// How long to wait after the attempt with this number failed, in microseconds.
+pub fn backoff(attempt: i64) -> i64 {
+    let wait = 30 * SECOND
+    for _ in 1..std.num.max(attempt, 1) { if wait < 30 * MINUTE { wait *= 2 } }
+    std.num.min(wait, 30 * MINUTE)
+}
+
+/// The hour, the day and the month that a time is in.
+@derive(Copy)
+pub struct Windows { pub hour: i64, pub day: i64, pub month: i64 }
+pub fn windows_of(at: i64) -> Windows {
+    let day = day_at(at * 1000)
+    Windows { hour: at - at % HOUR, day: day * DAY, month: month_micros(month_of(day)) }
+}
+
+pub struct Limit {
+    /// CLIENT, APPLICATION, SUBDOMAIN or TYPE.
+    pub level: str,
+    /// Of this client only, which goes before the one for every client.
+    pub own: bool,
+    pub drops: bool,
+    pub hour: Option<i64>,
+    pub day: Option<i64>,
+    pub month: Option<i64>,
+    /// What was sent in the windows already.
+    pub hour_sent: i64 = 0,
+    pub day_sent: i64 = 0,
+    pub month_sent: i64 = 0,
+}
+
+@derive(Eq, Show, Copy)
+pub enum Verdict {
+    Within,
+    Drop,
+    /// Until the last of the full windows ends.
+    Hold(i64),
+}
+
+/// What the limits say about one mail more. Of each level only one limit counts.
+pub fn verdict(limits: Vec<Limit>, now: i64) -> Verdict {
+    let w = windows_of(now)
+    let next_month = month_micros(month_of(day_at(now * 1000)) + 1)
+    let until = 0i64
+    for level in ["CLIENT", "APPLICATION", "SUBDOMAIN", "TYPE"] {
+        let chosen: Option<u64> = .None
+        for i in 0..limits.len() {
+            if limits[i].level == level && (chosen is .None || limits[i].own) { chosen = .Some(i) }
+        }
+        let .Some(i) = chosen else { continue }
+        let l = limits[i]
+        let full = 0i64
+        if is_full(l.hour, l.hour_sent) { full = std.num.max(full, w.hour + HOUR) }
+        if is_full(l.day, l.day_sent) { full = std.num.max(full, w.day + DAY) }
+        if is_full(l.month, l.month_sent) { full = std.num.max(full, next_month) }
+        if full > 0 && l.drops { return .Drop }
+        until = std.num.max(until, full)
+    }
+    if until > 0 { .Hold(until) } else { .Within }
+}
+priv fn is_full(most: Option<i64>, sent: i64) -> bool { if most is .Some(n) { sent + 1 > n } else { false } }
+
+/// Whether `recent` mails in five minutes are far more than usual. `day` is how many there were in the 24 hours before.
+pub fn is_surge(recent: i64, day: i64, r: MailRules) -> bool {
+    // A day has 288 times five minutes.
+    recent > r.surge_least && recent * 288 > r.surge_factor * day
+}
+
+/// Of the providers in the order to try them, those that know the sender's domain.
+pub fn usable(providers: Vec<str>, verified: str) -> Vec<str> {
+    let known: Vec<str> = [k.clone() for k in verified.split(",")]
+    let out: Vec<str> = []
+    for p in providers { if known.contains(p) { out.push(p.clone()) } }
+    out
+}
+
+/// What an application is told of its mail.
+pub struct Told {
+    pub message: str,
+    pub type: str,
+    pub reference: str,
+    pub client_code: str,
+    pub recipient: str,
+    /// Why it was dropped, or empty.
+    pub reason: str,
+}
+
+/// The data of the event, with its members in the order of the Go server, which leaves out what is empty.
+pub fn told_json(t: Told) -> str {
+    let texts: Vec<str> = [member("messageId", t.message), member("type", t.type)]
+    if !t.reference.is_empty() { texts.push(member("reference", t.reference)) }
+    if !t.client_code.is_empty() { texts.push(member("clientCode", t.client_code)) }
+    texts.push(member("recipient", t.recipient))
+    if !t.reason.is_empty() { texts.push(member("reason", t.reason)) }
+    "{${std.text.join(texts, ",")}}"
+}
+
+pub fn paused_json(type: str, client_code: str) -> str {
+    let texts: Vec<str> = [member("type", type)]
+    if !client_code.is_empty() { texts.push(member("clientCode", client_code)) }
+    "{${std.text.join(texts, ",")}}"
+}

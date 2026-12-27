@@ -88,21 +88,21 @@ func closeUsage(ctx context.Context, pool *pgxpool.Pool, ended <-chan error) err
 
 // usageComparisons leave out new ids and the time, which differ.
 var usageComparisons = []comparison{
-	{"closed months", `SELECT concat_ws('|', period, complete, CASE WHEN closed_at < now() - interval '1 day' THEN closed_at END) FROM usage_periods ORDER BY period`},
-	{"statements", `SELECT concat_ws('|', client_id, period) FROM usage_statements ORDER BY 1`},
+	{"closed months", `SELECT concat_ws('|', period, complete, CASE WHEN closed_at < now() - interval '1 day' THEN closed_at END) FROM usage_periods ORDER BY period`, false},
+	{"statements", `SELECT concat_ws('|', client_id, period) FROM usage_statements ORDER BY 1`, false},
 	{"lines of statements", `SELECT (to_jsonb(l) - 'statement_id')::text || s.client_id || s.period FROM usage_statement_lines l JOIN usage_statements s ON s.id = l.statement_id
-	    ORDER BY s.client_id, s.period, meter_id`},
+	    ORDER BY s.client_id, s.period, meter_id`, false},
 	{"events of statements", `SELECT concat_ws('|', (to_jsonb(e) - ARRAY['id', 'subject', 'time', 'data', 'payload_id', 'correlation_id', 'deduplication_id', 'created_at', 'projected_at', 'fanned_out_at'])::text,
 	           replace(e.subject, s.id, '<id>'), replace(e.deduplication_id, e.id, '<id>'), length(e.correlation_id), length(e.id), length(e.payload_id), e.data IS NULL, p.ref IS NULL, p.size = octet_length(p.data),
 	           replace(regexp_replace(COALESCE(p.data, e.data::text), '"closedAt": ?"[^"]+Z"', '"closedAt":""'), s.id, '<id>'))
 	      FROM msg_events e LEFT JOIN msg_payloads p ON p.id = e.payload_id AND p.created_at = e.created_at
 	      JOIN usage_statements s ON s.id = split_part(e.subject, '.', 4)
-	     WHERE e.type = 'platform:usage:statement:closed' ORDER BY s.client_id, s.period`},
+	     WHERE e.type = 'platform:usage:statement:closed' ORDER BY s.client_id, s.period`, false},
 	{"jobs of statements", `SELECT concat_ws('|', subscription_id, client_id, replace(message_group, subscription_id, ''), status, count(*)) FROM msg_dispatch_jobs
-	    WHERE code = 'platform:usage:statement:closed' GROUP BY subscription_id, client_id, message_group, status ORDER BY 1`},
+	    WHERE code = 'platform:usage:statement:closed' GROUP BY subscription_id, client_id, message_group, status ORDER BY 1`, false},
 	// Go writes the month in the time zone of its machine.
 	{"the record of it", `SELECT concat_ws('|', (to_jsonb(a) - ARRAY['id', 'entity_id', 'performed_at', 'operation_json'])::text, length(id), left(id, 4),
-	           operation_json - 'period', (operation_json ->> 'period')::timestamptz) FROM aud_logs a ORDER BY 1`},
+	           operation_json - 'period', (operation_json ->> 'period')::timestamptz) FROM aud_logs a ORDER BY 1`, false},
 }
 
 var usageFaults = []fault{
