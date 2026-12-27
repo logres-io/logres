@@ -48,11 +48,11 @@ SELECT 'J' || lpad(n::text, 12, '0'), 'a:b:c:d', 'http://x',
           FROM generate_series(1, %d) n) s`
 
 // returnedSQL remembers the jobs that the scan for stale jobs may return while the schedulers run.
-const returnedSQL = `CREATE TABLE cmp_returned AS SELECT id FROM msg_dispatch_jobs WHERE status IN ('QUEUED', 'PROCESSING')`
+const returnedSQL = `CREATE TABLE cmp_returned AS SELECT id, status FROM msg_dispatch_jobs WHERE status IN ('QUEUED', 'PROCESSING')`
 
-func orderSQL(in string) string {
+func orderSQL(in, returned string) string {
 	return `SELECT message_group_id || ': ' || string_agg(id, ' ' ORDER BY created_at) FROM queue_messages
-	    WHERE message_group_id IS NOT NULL AND id ` + in + ` (SELECT id FROM cmp_returned)
+	    WHERE message_group_id IS NOT NULL AND id ` + in + ` (SELECT id FROM cmp_returned` + returned + `)
 	    GROUP BY message_group_id ORDER BY message_group_id COLLATE "C"`
 }
 
@@ -60,8 +60,10 @@ func orderSQL(in string) string {
 var comparisons = []struct{ name, sql string }{
 	{"messages, with their exact body", `SELECT concat_ws('|', id, queue_name, message_group_id, payload) FROM queue_messages ORDER BY id COLLATE "C"`},
 	// A returned job goes after what was sent already, and that differs with the time when the scan comes.
-	{"order of a group's waiting jobs", orderSQL("NOT IN")},
-	{"order of a group's returned jobs", orderSQL("IN")},
+	{"order of a group's waiting jobs", orderSQL("NOT IN", "")},
+	// Both return the jobs of each status in a statement of its own, and a claim may come between the two.
+	{"order of returned QUEUED jobs", orderSQL("IN", " WHERE status = 'QUEUED'")},
+	{"order of returned PROCESSING jobs", orderSQL("IN", " WHERE status = 'PROCESSING'")},
 	{"jobs: status, reason, parked", `SELECT concat_ws('|', id, status, last_error, parked, queued_at IS NOT NULL, updated_at > now() - interval '10 minutes')
 	    FROM msg_dispatch_jobs ORDER BY id COLLATE "C"`},
 	{"parked targets", `SELECT concat_ws('|', subscription_id, connection_id, dispatch_pool_id) FROM msg_parked_targets ORDER BY 1`},
