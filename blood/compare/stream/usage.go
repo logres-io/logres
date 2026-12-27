@@ -101,7 +101,7 @@ var usageComparisons = []comparison{
 	{"jobs of statements", `SELECT concat_ws('|', subscription_id, client_id, replace(message_group, subscription_id, ''), status, count(*)) FROM msg_dispatch_jobs
 	    WHERE code = 'platform:usage:statement:closed' GROUP BY subscription_id, client_id, message_group, status ORDER BY 1`},
 	// Go writes the month in the time zone of its machine.
-	{"the record of it", `SELECT concat_ws('|', (to_jsonb(a) - ARRAY['id', 'performed_at', 'operation_json'])::text, length(id), left(id, 4),
+	{"the record of it", `SELECT concat_ws('|', (to_jsonb(a) - ARRAY['id', 'entity_id', 'performed_at', 'operation_json'])::text, length(id), left(id, 4),
 	           operation_json - 'period', (operation_json ->> 'period')::timestamptz) FROM aud_logs a ORDER BY 1`},
 }
 
@@ -113,5 +113,6 @@ var usageFaults = []fault{
 	{"an event has another time than its statement", `SELECT s.id FROM usage_statements s JOIN msg_events e ON e.subject = 'platform.usage.statement.' || s.id
 	    LEFT JOIN msg_payloads p ON p.id = e.payload_id AND p.created_at = e.created_at
 	    WHERE abs(extract(epoch FROM (COALESCE(p.data::jsonb, e.data) ->> 'closedAt')::timestamptz - s.closed_at)) > 0.000002`},
+	{"a statement has not one record", `SELECT s.id FROM usage_statements s LEFT JOIN aud_logs a ON a.entity_id = s.id GROUP BY s.id HAVING count(a.id) <> 1`},
 	{"there are not as many records as statements", `SELECT 'x' WHERE (SELECT count(*) FROM aud_logs) <> (SELECT count(*) FROM usage_statements)`},
 }

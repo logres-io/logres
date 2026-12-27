@@ -5,8 +5,9 @@ pub struct PlatformEvent {
     pub id: str,
     pub type: str,
     pub source: str,
-    /// Its parts are `platform`, the kind of thing, and what it is.
     pub subject: str,
+    /// The id of what the event is about.
+    pub entity: str,
     pub group: str,
     pub correlation: str,
     pub data: str,
@@ -33,16 +34,15 @@ priv fn capital(s: str) -> str {
     out
 }
 
-/// The second part of a subject, with its first letter as a capital, and the third.
-pub fn subject_parts(subject: str) -> (str, str) {
+/// The second part of a subject, with its first letter as a capital.
+pub fn kind_of(subject: str) -> str {
     let parts: Vec<str> = [p.clone() for p in subject.split(".")]
-    if parts.len() < 2 { return ("Unknown", "") }
-    (capital(parts[1]), if parts.len() < 3 { "" } else { parts[2].clone() })
+    if parts.len() < 2 { "Unknown" } else { capital(parts[1]) }
 }
 
 /// The platform did it itself, so no principal is named.
 pub fn context_json(e: PlatformEvent) -> str {
-    "[{\"key\":\"principalId\",\"value\":\"\"},{\"key\":\"aggregateType\",\"value\":${std.json.encode(subject_parts(e.subject).0)}}]"
+    "[{\"key\":\"principalId\",\"value\":\"\"},{\"key\":\"aggregateType\",\"value\":${std.json.encode(kind_of(e.subject))}}]"
 }
 
 /// `payload` is the id of the row for the data, or none when the event keeps it.
@@ -55,6 +55,5 @@ pub fn event_statement(e: PlatformEvent, payload: Option<str>) -> logres.Stateme
 }
 
 pub fn audit_statement(e: PlatformEvent, id: str, operation: str, command: str) -> logres.Statement {
-    let (kind, entity) = subject_parts(e.subject)
-    logres.Statement.new(ADD_AUDIT).bind(id).bind(kind).bind(entity).bind(operation).bind(command).bind_time(e.at)
+    logres.Statement.new(ADD_AUDIT).bind(id).bind(kind_of(e.subject)).bind(e.entity).bind(operation).bind(command).bind_time(e.at)
 }

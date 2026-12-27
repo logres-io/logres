@@ -46,9 +46,9 @@ test "a time is read as Go writes it" {
     for bad in ["", "10", "m", "-5m", "10 m", "1.5h", "10x", "999999h", "99999999999999999999s"] { assert duration_ns(bad) == .None }
 }
 
-test "a subject names the kind of thing and what it is" {
-    assert subject_parts("platform.client.clt_1") == ("Client", "clt_1")
-    assert subject_parts("platform.usage.statement.ust_1") == ("Usage", "statement")
-    assert subject_parts("platform") == ("Unknown", "")
-    assert subject_parts("platform..x") == ("", "x")
+test "a subject names the kind of thing" {
+    assert kind_of("platform.client.clt_1") == "Client"
+    assert kind_of("platform.usage.statement.ust_1") == "Usage"
+    assert kind_of("platform") == "Unknown"
+    assert kind_of("platform..x") == ""
 }

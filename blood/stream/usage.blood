@@ -61,7 +61,7 @@ priv fn close_one(s: Settings, lease: logres.Lease, client: str, identifier: str
     let made = UsageStatement { id: "ust_${next_id(mut ids)?}", client: client.clone(), identifier: identifier.clone(), period, closed_at: at, lines: 0 }
     let event = PlatformEvent {
         id: next_id(mut ids)?, type: "platform:usage:statement:closed", source: "platform:usage",
-        subject: "platform.usage.statement.${made.id}", group: "platform:usage:statement:$client", correlation: "$correlation", data: "", at,
+        subject: "platform.usage.statement.${made.id}", entity: made.id.clone(), group: "platform:usage:statement:$client", correlation: "$correlation", data: "", at,
     }
     let payload: Option<str> = if s.payload_rows { .Some(next_id(mut ids)?) } else { .None }
     let audit_id = "aud_${next_id(mut ids)?}"
