@@ -4,7 +4,7 @@ namespace logres.stream
 pub struct Closing { pub written: u64 = 0, pub failures: u64 = 0 }
 
 /// One pass, while this process leads. `beat` is called after each statement.
-pub fn usage_pass(s: Settings, lease: logres.Lease, mut ids: Ids, beat: || -> ()) -> Closing
+pub fn usage_pass(s: Settings, lease: logres.Lease, mut ids: logres.Ids, beat: || -> ()) -> Closing
     needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { pg.Error } {
     let out = Closing {}
     for month in months_to_close(day_at(std.sys.Clock.wall().ns), s.retention.usage, s.usage.grace) {
@@ -48,13 +48,13 @@ priv fn mark_closed(mut conn: pg.Conn, period: i64) -> u64 needs { std.sys.Net, 
 
 priv fn now_micros() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1000 }
 
-priv fn next_id(mut ids: Ids) -> str needs { std.sys.Clock, std.sys.Random } fails { pg.Error } {
+priv fn next_id(mut ids: logres.Ids) -> str needs { std.sys.Clock, std.sys.Random } fails { pg.Error } {
     let b = std.sys.Random.bytes(3) catch { _ => fail failed("no random numbers") }
     ids.next((now_micros() / 1000).to_u64(), b[0].to_u64() << 16 & 0x3F_0000 | b[1].to_u64() << 8 | b[2].to_u64())
 }
 
 /// The statement, its lines, the event and the record of it, or nothing. False when the lead was lost.
-priv fn close_one(s: Settings, lease: logres.Lease, client: str, identifier: str, period: i64, mut ids: Ids) -> bool
+priv fn close_one(s: Settings, lease: logres.Lease, client: str, identifier: str, period: i64, mut ids: logres.Ids) -> bool
     needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { pg.Error } {
     let at = now_micros()
     let correlation = std.Uuid.v4() catch { _ => fail failed("no random numbers") }

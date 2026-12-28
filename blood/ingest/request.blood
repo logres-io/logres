@@ -1,0 +1,205 @@
+/// The events that a request asks to store, and the rules that they must keep on their own.
+namespace logres.ingest
+
+/// An event as it was sent. A text that was not sent is empty where that means the same.
+pub struct Sent {
+    pub id: str = "",
+    pub spec: str = "",
+    pub type: str = "",
+    pub source: str = "",
+    pub subject: str = "",
+    /// JSON as it was sent, or none.
+    pub data: Option<str> = .None,
+    pub deduplication: str = "",
+    pub client: str = "",
+    pub client_code: str = "",
+    pub group: Option<str> = .None,
+    pub correlation: Option<str> = .None,
+    pub causation: Option<str> = .None,
+    pub context: Vec<(str, str)> = [],
+    pub time: str = "",
+}
+
+pub const MOST_ITEMS: u64 = 1000
+priv const MOST_CONTEXT: u64 = 50
+priv const LONGEST_KEY: u64 = 100
+priv const LONGEST_VALUE: u64 = 1000
+pub const UNKNOWN_SOURCE: str = "unknown"
+
+priv const TYPE: u64 = 0
+priv const DATA: u64 = 1
+priv const CONTEXT: u64 = 2
+
+/// The first is `type` in a batch and `eventType` on its own.
+priv fn rules_of(single: bool) -> Vec<Rule> {
+    let out = [
+        Rule { name: if single { "eventType" } else { "type" }, required: single },
+        Rule { name: "data", kind: Kind.Any, required: single },
+        Rule { name: "contextData", kind: Kind.List },
+    ]
+    for name in ["id", "specVersion", "source", "subject", "deduplicationId", "clientId", "messageGroup", "correlationId", "causationId"] {
+        out.push(Rule { name: name.clone() })
+    }
+    if !single { for name in ["clientCode", "time"] { out.push(Rule { name: name.clone() }) } }
+    out
+}
+
+priv fn read_sent(text: [u8], at: Place, single: bool, path: str, rules: [Rule], mut problems: Vec<Problem>) -> Sent {
+    let found = read(text, at, rules, !single, path, mut problems)
+    let s = Sent {
+        type: if found[TYPE] is .Some(p) { text_at(text, p) } else { "" },
+        id: text_or_empty(text, found, 3), spec: text_or_empty(text, found, 4), source: text_or_empty(text, found, 5), subject: text_or_empty(text, found, 6),
+        deduplication: text_or_empty(text, found, 7), client: text_or_empty(text, found, 8), group: text_or_none(text, found, 9), correlation: text_or_none(text, found, 10), causation: text_or_none(text, found, 11),
+        client_code: if single { "" } else { text_or_empty(text, found, 12) },
+        time: if single { "" } else { text_or_empty(text, found, 13) },
+    }
+    if found[DATA] is .Some(p) && !is_null(text, p) { s.data = .Some(std.text.from_utf8_lossy(text[p.from..p.to])) }
+    if found[CONTEXT] is .Some(p) {
+        let entries = elements(text, p)
+        for i in 0..entries.len() {
+            let here = "$path.contextData[$i]"
+            if !expect(text, entries[i], Kind.Object, here, mut problems) { continue }
+            let e = read(text, entries[i], [Rule { name: "key", required: true }, Rule { name: "value", required: true }], true, here, mut problems)
+            if e[0] is .Some(key) && e[1] is .Some(value) { s.context.push((text_at(text, key), text_at(text, value))) }
+        }
+    }
+    s
+}
+
+/// The numbers follow the order of the rules.
+priv fn text_or_none(text: [u8], found: Vec<Option<Place>>, i: u64) -> Option<str> {
+    if found[i] is .Some(p) { .Some(text_at(text, p)) } else { .None }
+}
+priv fn text_or_empty(text: [u8], found: Vec<Option<Place>>, i: u64) -> str { if found[i] is .Some(p) { text_at(text, p) } else { "" } }
+
+/// A request that is not taken, and everything that is wrong with it.
+pub struct NotTaken { pub problems: Vec<Problem> }
+
+/// One event, or what is wrong with the request.
+pub fn read_single(text: [u8]) -> Sent fails { NotTaken } {
+    let problems: Vec<Problem> = []
+    let root = whole(text) ?? fail not_json()
+    if !expect(text, root, Kind.Object, "body", mut problems) { fail NotTaken { problems } }
+    let sent = read_sent(text, root, true, "body", rules_of(true), mut problems)
+    if !problems.is_empty() { fail NotTaken { problems } }
+    sent
+}
+
+pub fn read_batch(text: [u8]) -> Vec<Sent> fails { NotTaken } {
+    let problems: Vec<Problem> = []
+    let root = whole(text) ?? fail not_json()
+    if !expect(text, root, Kind.Object, "body", mut problems) { fail NotTaken { problems } }
+    let found = read(text, root, [Rule { name: "items", kind: Kind.List, required: true }], false, "body", mut problems)
+    let out: Vec<Sent> = []
+    if found[0] is .Some(list) {
+        let rules = rules_of(false)
+        let items = elements(text, list)
+        for i in 0..items.len() {
+            let path = "body.items[$i]"
+            if expect(text, items[i], Kind.Object, path, mut problems) { out.push(read_sent(text, items[i], false, path, rules, mut problems)) }
+        }
+    }
+    if !problems.is_empty() { fail NotTaken { problems } }
+    out
+}
+
+priv fn not_json() -> NotTaken { NotTaken { problems: [Problem { at: "body", message: "the body is not JSON" }] } }
+
+/// What is wrong with the context data, or "".
+pub fn context_problem(context: Vec<(str, str)>) -> str {
+    if context.len() > MOST_CONTEXT { return "contextData has ${context.len()} entries; at most $MOST_CONTEXT are allowed" }
+    for i in 0..context.len() {
+        if characters(context[i].0) > LONGEST_KEY || characters(context[i].1) > LONGEST_VALUE {
+            return "contextData[$i]: a key may have at most $LONGEST_KEY characters and a value at most $LONGEST_VALUE"
+        }
+    }
+    ""
+}
+
+priv fn characters(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() { if (s.byte(i) & 0xC0) != 0x80 { n += 1 } }
+    n
+}
+
+/// Data that is a string with an object or a list in it is that object or list: the SDKs' outboxes send it so.
+pub fn unwrapped(data: str) -> str {
+    if data.len() < 2 || data.byte(0) != '"' { return data.clone() }
+    let inner = text_at(data, Place { from: 0, to: data.len() })
+    let at = whole(inner) ?? return data.clone()
+    if inner.byte(at.from) != '{' && inner.byte(at.from) != '[' { return data.clone() }
+    inner[at.from..at.to].clone()
+}
+
+/// The first part of an event's type: the application that it belongs to.
+pub fn application_of(type: str) -> str { first_part(type.trim()) }
+
+pub fn first_part(type: str) -> str { if (try type.split_once(":")) is .Ok(p) { p.before.clone() } else { type.clone() } }
+
+/// An instant as RFC 3339 has it, from the year 1 on, in microseconds since 1970. Like Go this takes an hour of one digit, and a comma before
+/// the fraction.
+pub fn instant(text: str) -> Option<i64> {
+    let year = digits(text, 0, 4)?
+    let month = part(text, 4, '-')?
+    let day = part(text, 7, '-')?
+    if text.len() < 12 || text.byte(10) != 'T' { return .None }
+    let at: u64 = if text.byte(12) == ':' { 12 } else { 13 }
+    let hour = digits(text, 11, at - 11)?
+    let minute = part(text, at, ':')?
+    let second = part(text, at + 3, ':')?
+    at += 6
+    let micros: i64 = 0
+    if at < text.len() && (text.byte(at) == '.' || text.byte(at) == ',') {
+        at += 1
+        let from = at
+        while at < text.len() && is_digit(text.byte(at)) {
+            if at - from < 6 { micros = micros * 10 + (text.byte(at) - '0').to_i64() }
+            at += 1
+        }
+        if at == from { return .None }
+        for _ in std.num.min(at - from, 6)..6 { micros *= 10 }
+    }
+    if at >= text.len() { return .None }
+    let offset: i64 = 0
+    if text.byte(at) == 'Z' { at += 1 } else {
+        let sign: i64 = if text.byte(at) == '+' { 1 } else if text.byte(at) == '-' { -1 } else { return .None }
+        let hours = digits(text, at + 1, 2)?
+        let minutes = part(text, at + 3, ':')?
+        if hours > 24 || minutes > 60 { return .None }
+        offset = sign * (hours * 60 + minutes)
+        at += 6
+    }
+    if at != text.len() || year < 1 || month < 1 || month > 12 || day < 1 || day > days_in(year, month) || hour > 23 || minute > 59 || second > 59 { return .None }
+    .Some((((days_before(year, month, day) * 24 + hour) * 60 + minute - offset) * 60 + second) * 1_000_000 + micros)
+}
+
+priv fn is_digit(c: u8) -> bool { c >= '0' && c <= '9' }
+
+priv fn digits(text: str, from: u64, count: u64) -> Option<i64> {
+    if from + count > text.len() { return .None }
+    let n: i64 = 0
+    for i in from..from + count {
+        if !is_digit(text.byte(i)) { return .None }
+        n = n * 10 + (text.byte(i) - '0').to_i64()
+    }
+    .Some(n)
+}
+
+/// The two digits after a mark.
+priv fn part(text: str, at: u64, mark: u8) -> Option<i64> {
+    if at >= text.len() || text.byte(at) != mark { return .None }
+    digits(text, at + 1, 2)
+}
+
+priv fn days_in(year: i64, month: i64) -> i64 {
+    if month == 2 { return if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { 29 } else { 28 } }
+    if month == 4 || month == 6 || month == 9 || month == 11 { 30 } else { 31 }
+}
+
+/// Days from 1970-01-01.
+priv fn days_before(year: i64, month: i64, day: i64) -> i64 {
+    // Years that begin in March, so that the leap day is the last. 400 are added for the year 0.
+    let y = (if month <= 2 { year - 1 } else { year }) + 400
+    let m = if month > 2 { month - 3 } else { month + 9 }
+    y * 365 + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + day - 1 - 719_468 - 146_097
+}

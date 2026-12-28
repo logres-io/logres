@@ -20,6 +20,7 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `router/` | Takes messages from the queues and calls their targets, in order. |
 | `outbox/` | Takes what applications wrote to `outbox_messages` and sends it to the platform, in order. |
 | `stream/` | Turns events into dispatch jobs, keeps the tables that the lists of events and jobs read, and makes and drops the monthly partitions. |
+| `ingest/` | Takes events in over HTTP (`POST /api/events` and `/api/events/batch`) and stores each once. |
 | `raft/` | A replicated log on three or more nodes, after `internal/msgstore/wal/raft`. |
 
 | File in `scheduler/` | What it is |
@@ -58,6 +59,14 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `partitions.blood` | The pass that makes and drops them. |
 | `loops.blood` | A loop for each kind, on the leader; metrics and health. |
 
+| File in `ingest/` | What it is |
+|---|---|
+| `document.blood`, `request.blood` | Reads a request, and finds everything that is wrong with it. No I/O. |
+| `token.blood` | Who sends it: the platform's token, and what it lets its holder do. No I/O. |
+| `keys.blood` | The signing keys and the partitions, read again in the background. |
+| `intake.blood`, `pages.blood` | From a request to events, and to the answer; the routes. |
+| `store.blood` | Stores events in one round trip, and tells one that was sent again from a new one. |
+
 | File in `raft/` | What it is |
 |---|---|
 | `core.blood` | The rules of Raft. Requests, answers and time go in, records and requests come out. No I/O. |
@@ -65,7 +74,7 @@ production. Calls to https targets and to AWS, and connections to the database, 
 | `node.blood`, `pages.blood`, `main.blood` | The node: its lock, its tasks, and what it answers. |
 | `wire.blood`, `settings.blood` | The JSON, token and `LOGRES_MSG_STORE=raft://...` of the Go version. |
 
-The scheduler, the router, the outbox poller and the stream processor answer `/metrics` and `/health` on
+The scheduler, the router, the outbox poller, the stream processor and the ingest server answer `/metrics` and `/health` on
 `LOGRES_METRICS_PORT`; the first two under the names the Go programs use.
 
 ## Work on it
@@ -77,6 +86,7 @@ blood build logres.scheduler.main --release -o build/scheduler
 blood build logres.router.main --release -o build/router
 blood build logres.outbox.main --release -o build/outbox
 blood build logres.stream.main --release -o build/stream
+blood build logres.ingest.main --release -o build/ingest
 blood build logres.raft.main --release -o build/raft
 ```
 
@@ -104,7 +114,9 @@ every group and every job row. `compare/router/` does so with the routers, again
 `compare/outbox/` with the outbox pollers, against such a platform. `compare/stream/` lets the stream processors work while
 events arrive and jobs change and replays are requested and old partitions wait to be dropped, and kills the Blood one again and again on a third copy.
 `compare/mail/` gives both mail senders stand-ins for SendGrid, SES, an SMTP server (`-mode smtp`, `implicit`, and `line`, where
-every conversation goes wrong in another way) and a name server, and compares what these were asked and what is stored; it also signs every SES request again with the AWS SDK. They drop and make databases (`cmp_*`) on the server they are given:
+every conversation goes wrong in another way) and a name server, and compares what these were asked and what is stored; it also signs every SES request again with the AWS SDK. 
+`compare/ingest/` sends about 230 requests, most of them odd, to the real Go server and to the Blood one, and compares every
+answer and every row. Without `-blood` it prints what Go answers; with `-load 10s` it measures both. They drop and make databases (`cmp_*`) on the server they are given:
 
 ```sh
 go run ./blood/compare -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/scheduler
@@ -114,16 +126,17 @@ go build -o /tmp/logres ./cmd/logres
 go run ./blood/compare/outbox -url postgres://postgres:pw@127.0.0.1:5432/postgres -go /tmp/logres -blood blood/build/outbox
 go run ./blood/compare/stream -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/stream
 go run ./blood/compare/mail -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/stream
+go run ./blood/compare/ingest -url postgres://postgres:pw@127.0.0.1:5432/postgres -go /tmp/logres-server -blood blood/build/ingest
 ```
 
 Add `-sqs http://127.0.0.1:9324` to the first to publish to an SQS stand-in, such as ElasticMQ, and compare what is on
 its queues.
 
-With `-takeover` the last one lets a Go and a Blood poller work on one outbox: each leads once and is killed, and leads
+With `-takeover` the comparison of the outbox pollers lets a Go and a Blood poller work on one outbox: each leads once and is killed, and leads
 once and is frozen, and the other must finish in order.
 
 `docker build -f blood/Dockerfile --target router -t logres-router-blood blood` makes a Linux image; the other targets
-are `scheduler`, `outbox` and `stream`.
+are `scheduler`, `outbox`, `stream` and `ingest`.
 
 ## Different from the Go scheduler
 
@@ -215,3 +228,18 @@ running cluster; TLS between the members; the message store that uses the log in
 - A failed bounds or overflow check ends the whole process, by the language's design. A crash loses no job, but
   something must start the process again.
 - The network parts need TLS 1.3 and IPv4.
+
+## Different from the Go event ingest
+
+- It has only the two routes that applications send events to. Put it behind something that sends those two to it, and all others
+  to the Go server.
+- It takes the platform's API tokens that are signed with RS256 or EdDSA. Opaque tokens (`fc_at_...`), the session cookie, and
+  ML-DSA-65 are refused.
+- An event type that goes straight to the queue in Go is stored and fanned out like any other.
+- It keeps every payload in the database, and does not start when payloads are to go to a payload store.
+- `LOGRES_INGEST_TASKS` (16) sets how many requests it works on at once; each has a connection to the database. A client stays with
+  the task that took its connection, and waits when that is busy with another's request.
+- A body that is not UTF-8 is refused. Go puts U+FFFD where the bad bytes are.
+- Details of a refused request name the place and what is wrong, not the value. A body over the larger limit gets a 413 without details.
+- An event that is sent again under its id is the same one also when its data has a number such as `1e3`. Go, when it keeps
+  data in the event's row, compares it with what PostgreSQL made of it, `1000`, and stores it twice.

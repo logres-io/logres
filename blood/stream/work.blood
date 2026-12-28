@@ -35,7 +35,7 @@ pub struct Memory {
     pub subscriptions: Vec<Subscription> = [],
     /// On the monotonic clock. 0: nothing was read yet.
     pub read_at: u64 = 0,
-    pub ids: Ids = Ids {},
+    pub ids: logres.Ids = logres.Ids.new(),
     pub retries: Vec<Retry> = [],
     /// When the next pass is due, for work that is done in passes, on the monotonic clock.
     pub next_pass: u64 = 0,
@@ -149,7 +149,7 @@ pub fn events_from(rows: Vec<logres.Row>) -> Vec<Event> fails { pg.Error } {
     events
 }
 
-priv fn jobs_statement(events: Vec<Event>, subscriptions: Vec<Subscription>, found: Vec<Match>, mut ids: Ids) -> logres.Statement
+priv fn jobs_statement(events: Vec<Event>, subscriptions: Vec<Subscription>, found: Vec<Match>, mut ids: logres.Ids) -> logres.Statement
     needs { std.sys.Clock, std.sys.Random } fails { pg.Error } {
     let now_ms = std.num.max(std.sys.Clock.wall().ns, 0).to_u64() / 1_000_000
     let random = std.sys.Random.bytes(found.len() * 3) catch { _ => fail failed("no random numbers") }

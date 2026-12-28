@@ -29,7 +29,7 @@ priv fn start() needs {
     let gates = Gates.new(std.sys.Clock.now(), move roots)
     // The container agent that gives the AWS keys has a private address.
     provide { http.DnsLookup, http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 64 }),
-        logres.Connections.Live(move database, WORK.len() + (if settings.batches[MAIL] > 0 { settings.mail.at_once + 1 } else { 0 })) } {
+        logres.Connections.Live(move database, WORK.len() + (if settings.batches[MAIL] > 0 { settings.mail.at_once + 1 } else { 0 }), true) } {
         std.Log.info("the stream processor runs", [
             .Uint("events", settings.batches[EVENTS]), .Uint("dispatch_jobs", settings.batches[JOBS]), .Uint("fan_out", settings.batches[FAN_OUT]),
             .Bool("partitions", settings.batches[PARTITIONS] > 0), .Bool("mail", settings.batches[MAIL] > 0),

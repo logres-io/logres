@@ -134,7 +134,7 @@ priv fn Kept.run_kept(mut k: Kept, uri: str, s: logres.Statement) -> (Vec<logres
         // The error could repeat the URL, which has the password in it.
         let config = pg.Config.from_url(uri) catch { _ => fail pg.Error.Config("the address of the queue is not a PostgreSQL URL") }
         config.application_name = "logres-router-blood"
-        k.conns.push(logres.open(config)?)
+        k.conns.push(logres.open(config, true)?)
     }
     let result = try logres.run_on(mut k.conns[0], s)
     if result is .Err(e) && logres.is_connection_error(e) { k.drop_conn() }

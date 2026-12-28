@@ -80,7 +80,7 @@ priv fn hold(l: Lead, config: pg.Config, number: i64, s: Settings)
     needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc, std.Log } fails { Lost } {
     let own = config.clone()
     own.connect_timeout_ms = std.num.max(s.lease_ms, 5000)
-    let conn = logres.open(own) catch { e => fail lost(e) }
+    let conn = logres.open(own, true) catch { e => fail lost(e) }
     defer pg.Conn.close(move conn)
     let ns = s.lease_ms * 1_000_000
     let every = std.time.millis((s.lease_ms / 5).to_i64())
@@ -179,7 +179,7 @@ pub fn listen_loop(l: Lead, config: pg.Config, post: Post, quit: Atomic<bool>)
 
 priv fn listen(l: Lead, config: pg.Config, post: Post, quit: Atomic<bool>)
     needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } fails { pg.Error } {
-    let conn = logres.open(config)?
+    let conn = logres.open(config, true)?
     defer pg.Conn.close(move conn)
     conn.listen("fc_outbox_push")?
     // What was written before.

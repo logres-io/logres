@@ -1,0 +1,78 @@
+/// The two routes. What a request is refused for is looked at in the order that the Go server has.
+namespace logres.ingest
+
+pub layer Pages(k: Kept, s: Settings): http.App
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Post, "/api/events", 0)?
+        b.add(.Post, "/api/events/batch", 1)?
+    }
+    fn handle(mut req: http.Request) -> http.Response {
+        if req.match_status == 404 {
+            return refusal(Stopped { status: 404, code: "NOT_FOUND", message: "no such route: this server only takes events" })
+        }
+        if req.match_status != 200 { return http.Response.status(req.match_status) }
+        let began = std.sys.Clock.now()
+        let token = bearer_of(req.header("Authorization"))
+        let caller: Option<Caller> = .None
+        if token is .Some(t) {
+            let keys = Shared.with_mutex(k.held) { mut h => h.keys.clone() }
+            let who = try caller_of(t, s.issuer, std.sys.Clock.wall().ns.to_f64() / 1_000_000_000.0, keys)
+            match move who {
+                .Ok(c) => caller = .Some(c)
+                .Err(e) => return http.Response.text(401, "{\"error\":\"invalid_token\",\"error_description\":${std.json.encode(e.why)}}")
+                    .with_content_type("application/json").with_header("WWW-Authenticate", "Bearer error=\"invalid_token\"")
+            }
+        }
+        let done = try take(k, s, req.route_id == 1, caller, req.header("Content-Type") ?? "", req.body_bytes())
+        k.took.add(std.sys.Clock.now() - began)
+        match move done {
+            .Ok(text) => http.Response.text(201, text).with_content_type("application/json")
+            .Err(e) => {
+                if e.status >= 500 { k.counts[FAILED].add(1) }
+                refusal(e)
+            }
+        }
+    }
+}
+
+priv fn take(k: Kept, s: Settings, batch: bool, caller: Option<Caller>, content_type: str, body: [u8]) -> str
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { Stopped } {
+    if caller is .Some(c) && c.user && c.roles.is_empty() && c.permissions.is_empty() {
+        fail Stopped { status: 403, code: "NO_PLATFORM_ROLE", message: "Your account has no platform access. Only your profile is available." }
+    }
+    let most = if batch { s.most_batch } else { s.most_single() }
+    if body.len() > most { fail Stopped { status: 413, code: "BODY_TOO_LARGE", message: "request body is too large limit=$most bytes" } }
+    if body.is_empty() { fail Stopped { status: 400, code: "VALIDATION", message: "request body is required" } }
+    if !is_json(content_type) { fail wrong([Problem { at: "body", message: "unknown content type: $content_type" }]) }
+    if batch {
+        let items = read_batch(body) catch { e => fail wrong(e.problems) }
+        take_batch(k, s, admitted(caller)?, items)?
+    } else {
+        let sent = read_single(body) catch { e => fail wrong(e.problems) }
+        take_single(k, s, admitted(caller)?, sent)?
+    }
+}
+
+priv fn admitted(caller: Option<Caller>) -> Caller needs { logres.Connections, std.sys.Net, std.sys.Poll, std.Log } fails { Stopped } {
+    let c = caller.clone() ?? fail Stopped { status: 403, code: "UNAUTHENTICATED", message: "authentication required" }
+    admit(mut c)?
+    c
+}
+
+/// None counts as JSON, and so does everything that ends in `+json`.
+pub fn is_json(content_type: str) -> bool {
+    let kind = (if (try content_type.split_once(";")) is .Ok(p) { p.before.clone() } else { content_type.clone() }).trim().ascii_lower_str()
+    kind.is_empty() || kind == "application/json" || kind == "json" || kind.ends_with("+json")
+}
+
+priv fn wrong(problems: Vec<Problem>) -> Stopped { Stopped { status: 400, code: "VALIDATION", message: "validation failed", problems: problems.clone() } }
+
+priv fn refusal(e: Stopped) -> http.Response {
+    let details = ""
+    if !e.problems.is_empty() {
+        let list = ["{\"message\":${std.json.encode(p.message)},\"location\":${std.json.encode(p.at)}}" for p in e.problems]
+        details = ",\"details\":{\"errors\":[${std.text.join(list, ",")}]}"
+    }
+    http.Response.text(e.status, "{\"error\":${std.json.encode(e.code)},\"message\":${std.json.encode(e.message)}$details}").with_content_type("application/json")
+}

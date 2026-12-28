@@ -19,12 +19,14 @@ pub shareable service Connections {
     fn drop_idle()
 }
 
-/// The claim must not be planned once for all parameter values, and must walk its index in order: a sort
+/// The scheduler's claim must walk its index in order: a sort
 /// would read the whole backlog. A sort that is needed after all then has so high a cost that PostgreSQL would compile the
 /// statement first, which takes longer than all the rest: hence no JIT. The time limit is what the database enforces on every statement.
-priv const SESSION: str = "SET plan_cache_mode = force_custom_plan; SET enable_sort = off; SET jit = off; SET timezone = 'UTC'; SET datestyle = 'ISO'; SET statement_timeout = '30s'; SET idle_in_transaction_session_timeout = '60s'"
+priv const SESSION: str = "SET enable_sort = off; SET jit = off; SET timezone = 'UTC'; SET datestyle = 'ISO'; SET statement_timeout = '30s'; SET idle_in_transaction_session_timeout = '60s'"
 
-pub layer Connections.Live(move config: pg.Config, most: u64): Connections
+/// With `plan_each_time` no statement is planned once for all parameter values, as the scheduler's claim must not be. That
+/// costs about a third of the throughput where a program only inserts by the same few statements.
+pub layer Connections.Live(move config: pg.Config, most: u64, plan_each_time: bool): Connections
     needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } {
     let idle: Shared<Mutex<Vec<pg.Conn>>> = Shared.new_mutex<Vec<pg.Conn>>([])
     defer close_all(move idle)
@@ -37,7 +39,7 @@ pub layer Connections.Live(move config: pg.Config, most: u64): Connections
             if conn.check_idle() { return Borrowed { conn, reused: true } }
             pg.Conn.close(move conn)
         }
-        let opened = try open(config)
+        let opened = try open(config, plan_each_time)
         match move opened {
             .Ok(conn) => Borrowed { conn, reused: false }
             .Err(e) => {
@@ -72,11 +74,12 @@ priv fn close_all(move idle: Shared<Mutex<Vec<pg.Conn>>>) needs { std.sys.Net, s
     Shared.release_mutex_with(move idle) { move list => list.drain_with { move c => pg.Conn.close(move c) } }
 }
 
-pub fn open(config: pg.Config) -> pg.Conn
+pub fn open(config: pg.Config, plan_each_time: bool) -> pg.Conn
     needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.os.Libc } fails { pg.Error } {
     let conn = pg.connect_with_stream(config, dial(config)?)?
     errdefer { pg.Conn.close(move conn) }
     let _ = conn.simple_query(SESSION)?
+    if plan_each_time { let _ = conn.simple_query("SET plan_cache_mode = force_custom_plan")? }
     conn
 }
 

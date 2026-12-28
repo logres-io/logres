@@ -1,0 +1,150 @@
+/// Reads a request: JSON as the platform takes it, and what is wrong with one that it does not take. The values are
+/// not copied: a value is where it is in the text.
+namespace logres.ingest
+
+/// As deep as Go reads.
+priv const DEEPEST: u64 = 10_000
+
+@derive(Copy, Eq, Show)
+pub struct Place { pub from: u64, pub to: u64 }
+
+pub struct Member { pub name: str, pub value: Place }
+
+/// The one value that the text is, or none. It must be UTF-8.
+pub fn whole(text: [u8]) -> Option<Place> {
+    let framer = std.json.Framer.with_options(std.json.FramerOptions { max_depth: DEEPEST })
+    match framer.feed_eof(text, true) {
+        .Value { span: .Chunk { from, to }, .. } => if std.json.skip_ws(text, to) == text.len() { .Some(Place { from, to }) } else { .None }
+        _ => .None
+    }
+}
+
+/// The end of the value that starts here. The text is known to be good.
+priv fn end_of(text: [u8], from: u64) -> u64 {
+    let at = from
+    let open: u64 = 0
+    while at < text.len() {
+        let c = text[at]
+        if c == '"' {
+            at = end_of_string(text, at)
+            if open == 0 { return at }
+            continue
+        }
+        if c == '{' || c == '[' { open += 1 }
+        else if c == '}' || c == ']' {
+            if open == 0 { return at }
+            open -= 1
+            if open == 0 { return at + 1 }
+        } else if open == 0 && (c == ',' || std.json.is_ws(c)) { return at }
+        at += 1
+    }
+    at
+}
+
+priv fn end_of_string(text: [u8], from: u64) -> u64 {
+    let at = from + 1
+    while at < text.len() && text[at] != '"' { at += if text[at] == '\\' { 2 } else { 1 } }
+    at + 1
+}
+
+pub fn members(text: [u8], object: Place) -> Vec<Member> {
+    let out: Vec<Member> = []
+    let at = std.json.skip_ws(text, object.from + 1)
+    while at < object.to && text[at] == '"' {
+        let end = end_of_string(text, at)
+        let name = text_at(text, Place { from: at, to: end })
+        // Past the colon.
+        let from = std.json.skip_ws(text, std.json.skip_ws(text, end) + 1)
+        let to = end_of(text, from)
+        out.push(Member { name, value: Place { from, to } })
+        at = after_comma(text, to)
+    }
+    out
+}
+
+pub fn elements(text: [u8], list: Place) -> Vec<Place> {
+    let out: Vec<Place> = []
+    let at = std.json.skip_ws(text, list.from + 1)
+    while at < list.to && text[at] != ']' {
+        let to = end_of(text, at)
+        out.push(Place { from: at, to })
+        at = after_comma(text, to)
+    }
+    out
+}
+
+priv fn after_comma(text: [u8], end: u64) -> u64 {
+    let at = std.json.skip_ws(text, end)
+    if at < text.len() && text[at] == ',' { std.json.skip_ws(text, at + 1) } else { at }
+}
+
+/// The string at a place. What is no character becomes U+FFFD, as in Go.
+pub fn text_at(text: [u8], p: Place) -> str {
+    let plain = std.bytes.Bytes.new()
+    let (at, end) = (p.from + 1, p.to - 1)
+    while at < end {
+        let stop = at
+        while stop < end && text[stop] != '\\' { stop += 1 }
+        plain.push_bytes(text[at..stop])
+        at = stop
+        if at >= end { break }
+        let .Some(e) = std.json.decode_escape_at(text, at, .Replace) else { break }
+        let _ = plain.push_scalar(e.cp)
+        at = e.next
+    }
+    std.text.from_utf8_lossy(plain.view_of())
+}
+
+pub fn is_null(text: [u8], p: Place) -> bool { text[p.from] == 'n' }
+
+/// What a value has to be.
+@derive(Copy, Eq)
+pub enum Kind { Text, Object, List, Any }
+
+pub struct Rule { pub name: str, pub kind: Kind = Kind.Text, pub required: bool = false }
+
+@derive(Eq, Show)
+pub struct Problem { pub at: str, pub message: str }
+
+priv fn is_a(text: [u8], p: Place, kind: Kind) -> bool {
+    match kind {
+        .Text => text[p.from] == '"'
+        .Object => text[p.from] == '{'
+        .List => text[p.from] == '['
+        .Any => true
+    }
+}
+
+pub fn expect(text: [u8], p: Place, kind: Kind, at: str, mut problems: Vec<Problem>) -> bool {
+    if is_a(text, p, kind) { return true }
+    let what = match kind { .Text => "string", .Object => "object", .List => "array", .Any => "value" }
+    problems.push(Problem { at: at.clone(), message: "expected $what" })
+    false
+}
+
+/// The members that the rules name, in their order. Names match without regard to case, and the last of a name counts.
+/// In a `closed` object no other member may be.
+pub fn read(text: [u8], object: Place, rules: [Rule], closed: bool, at: str, mut problems: Vec<Problem>) -> Vec<Option<Place>> {
+    let found: Vec<Option<Place>> = [.None for _ in 0..rules.len()]
+    for m in members(text, object) {
+        let known = false
+        for i in 0..rules.len() {
+            if std.bytes.eq_ignore_ascii_case(m.name, 0, m.name.len(), rules[i].name) {
+                known = true
+                // As in Go, a null changes nothing where a value may be left out.
+                if is_null(text, m.value) && !rules[i].required && rules[i].kind != Kind.Any { continue }
+                found[i] = .Some(m.value)
+            }
+        }
+        if !known && closed { problems.push(Problem { at: "$at.${m.name}", message: "unexpected property" }) }
+    }
+    for i in 0..rules.len() {
+        let r = rules[i]
+        if found[i] is .Some(p) {
+            if !expect(text, p, r.kind, "$at.${r.name}", mut problems) { found[i] = .None }
+        } else if r.required {
+            problems.push(Problem { at: at.clone(), message: "expected required property ${r.name} to be present" })
+        }
+    }
+    found
+}

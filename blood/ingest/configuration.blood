@@ -1,0 +1,71 @@
+/// Settings from the environment, under the names the Go server uses.
+namespace logres.ingest
+
+pub struct Settings {
+    pub port: u64 = 8080,
+    pub local: bool = false,
+    pub metrics_port: u64 = 9090,
+    /// Each has a database connection, and answers one request at a time.
+    pub tasks: u64 = 16,
+    /// Who makes the tokens, and whom they are for.
+    pub issuer: str = "http://localhost:8080",
+    pub most_payload: u64 = 1_048_576,
+    pub most_batch: u64 = 16_777_216,
+    /// Whether the data of an event has a row of its own.
+    pub payload_rows: bool = false,
+    /// How far back a deduplication id is looked for.
+    pub window_us: i64 = 86_400_000_000,
+}
+
+/// The largest request for one event: its data can be twice as long once it is escaped.
+pub fn Settings.most_single(s: Settings) -> u64 { 2 * s.most_payload + 65_536 }
+
+priv const LARGEST: u64 = 2_147_483_647
+priv const DAY_NS: u64 = 86_400_000_000_000
+
+pub fn read_settings() -> Settings needs { std.sys.Env } fails { logres.NotStarted } {
+    let bind = (logres.setting("FC_API_BIND") ?? "").trim().ascii_lower_str()
+    let s = Settings {
+        port: port("FC_API_PORT", 8080)?,
+        local: bind == "loopback" || bind == "localhost" || bind == "127.0.0.1",
+        metrics_port: port("FC_METRICS_PORT", 9090)?,
+        tasks: logres.positive("FC_INGEST_TASKS", 16)?,
+        most_payload: logres.positive("FC_PAYLOAD_INLINE_MAX_BYTES", 1_048_576)?,
+        most_batch: logres.positive("FC_INGEST_BATCH_MAX_BYTES", 16_777_216)?,
+        payload_rows: logres.is_on("FC_PAYLOAD_TABLE_WRITES", false)?,
+    }
+    if !bind.is_empty() && bind != "0.0.0.0" && !s.local {
+        fail logres.NotStarted { why: "LOGRES_API_BIND can only be loopback or 0.0.0.0 here" }
+    }
+    if s.tasks > 512 { fail logres.NotStarted { why: "LOGRES_INGEST_TASKS is more than 512" } }
+    if s.most_payload > LARGEST { fail logres.NotStarted { why: "LOGRES_PAYLOAD_INLINE_MAX_BYTES is too large" } }
+    if s.most_batch < 2 * s.most_payload || s.most_batch > LARGEST {
+        fail logres.NotStarted { why: "LOGRES_INGEST_BATCH_MAX_BYTES must be at least twice the largest payload, and below 2 GiB" }
+    }
+    if logres.first_setting(["FC_JWT_ISSUER", "FC_EXTERNAL_BASE_URL", "EXTERNAL_BASE_URL"]) is .Some(issuer) { s.issuer = issuer.clone() }
+    if logres.setting("FC_EVENT_DEDUPLICATION_WINDOW") is .Some(text) {
+        let ns = logres.duration_ns(text) ?? 0
+        if ns < 60_000_000_000 || ns > 30 * DAY_NS {
+            fail logres.NotStarted { why: "LOGRES_EVENT_DEDUPLICATION_WINDOW is not a time from 1m to 720h" }
+        }
+        s.window_us = (ns / 1000).to_i64()
+    }
+    refuse_what_is_missing(s)?
+    s
+}
+
+priv fn port(name: str, default: u64) -> u64 needs { std.sys.Env } fails { logres.NotStarted } {
+    let n = logres.positive(name, default)?
+    if n > 65535 { fail logres.NotStarted { why: "$name is not a port" } }
+    n
+}
+
+/// A setting that this server cannot honour stops it: to store events elsewhere than the rest looks for them would lose them.
+priv fn refuse_what_is_missing(s: Settings) needs { std.sys.Env } fails { logres.NotStarted } {
+    let store = (logres.setting("FC_MSG_STORE") ?? "").trim().ascii_lower_str()
+    if !store.is_empty() && store != "postgres" { fail logres.NotStarted { why: "LOGRES_MSG_STORE is $store: only postgres is there" } }
+    let least = (logres.setting("FC_PAYLOAD_OFFLOAD_MIN_BYTES") ?? "").trim().clone()
+    if s.payload_rows && logres.setting("FC_PAYLOAD_STORE") is .Some(_) && least != "0" {
+        fail logres.NotStarted { why: "LOGRES_PAYLOAD_STORE is set: this server keeps every payload in the database" }
+    }
+}

@@ -126,7 +126,7 @@ priv const CHECKS_AT_ONCE: u64 = 8
 
 /// Checks the domains that are not verified: whose they are, by a record that only the owner can make, and whether a provider
 /// may send from them.
-pub fn check_domains(g: Gates, s: Settings, mut ids: Ids)
+pub fn check_domains(g: Gates, s: Settings, mut ids: logres.Ids)
     needs { http.Client, logres.Connections, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log } fails { pg.Error } {
     let rows = logres.rows_of(logres.Statement.new(UNVERIFIED_DOMAINS))?
     if rows.is_empty() { return }
@@ -186,7 +186,7 @@ pub fn is_usable(providers: Vec<str>, known: str, said: Vec<(str, str)>) -> bool
     false
 }
 
-priv fn note_domain(g: Gates, s: Settings, row: logres.Row, f: Found, mut ids: Ids)
+priv fn note_domain(g: Gates, s: Settings, row: logres.Row, f: Found, mut ids: logres.Ids)
     needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { pg.Error } {
     let id = row.text(0)?
     let verified = (f.owned || row.flag(4)?) && is_usable(s.mail.providers, row.text_or_empty(5), f.said)

@@ -85,37 +85,6 @@ pub fn group_of(subscription: str, event_group: str) -> str {
     "sha256:${std.enc.hex_32(std.crypto.sha256(event_group))}:$subscription"
 }
 
-/// Makes ids that sort in the order in which they were made: milliseconds, a number that counts up, and a random rest.
-@derive(Copy, Eq, Show)
-pub struct Ids { priv ms: u64 = 0, priv number: u64 = 0 }
-
-/// `random` is 22 bits. The clock may stand still or go back; the ids do not.
-pub fn Ids.next(mut ids: Ids, now_ms: u64, random: u64) -> str {
-    let start = (random >> 10) & 0xFFF
-    if now_ms > ids.ms {
-        ids.ms = now_ms
-        ids.number = start
-    } else if ids.number < 0xFFF {
-        ids.number = ids.number + 1
-    } else {
-        ids.ms = ids.ms + 1
-        ids.number = start
-    }
-    id_text((ids.ms & 0x3FF_FFFF_FFFF) << 22 | ids.number << 10 | (random & 0x3FF))
-}
-
-priv const DIGITS: str = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-
-/// 13 digits of 5 bits.
-priv fn id_text(value: u64) -> str {
-    let out = ""
-    for i in 0..13 {
-        let d = (value >> ((12 - i) * 5)) & 0x1F
-        out.push(DIGITS[d..d + 1])
-    }
-    out
-}
-
 /// How long to wait after a turn, in milliseconds: not at all while there is a backlog.
 pub fn wait_after(done: Option<u64>, batch: u64) -> i64 {
     let .Some(n) = done else { return 5000 }

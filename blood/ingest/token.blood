@@ -1,0 +1,151 @@
+/// Who sends a request: a bearer token of the platform, and what it lets its holder do.
+namespace logres.ingest
+
+/// A token that is not taken, with a reason for the one who sent it.
+@derive(Eq, Show)
+pub struct Refused { pub why: str }
+
+pub struct Caller {
+    pub anchor: bool = false,
+    pub user: bool = false,
+    pub clients: Vec<str> = [],
+    pub all_applications: bool = false,
+    /// By id.
+    pub applications: Vec<str> = [],
+    pub roles: Vec<str> = [],
+    pub permissions: Vec<str> = [],
+}
+
+pub const WRITE: str = "platform:messaging:batch:events-write"
+
+/// The token of a request, or none when it brings no bearer token.
+pub fn bearer_of(header: Option<str>) -> Option<str> {
+    let .Some(h) = header else { return .None }
+    if h.len() <= 7 || !std.bytes.eq_ignore_ascii_case(h, 0, 7, "bearer ") { return .None }
+    let token = h[7..].trim().clone()
+    if token.is_empty() { .None } else { .Some(token) }
+}
+
+/// The caller that a token names at `now`, in seconds since 1970. `find` gives the keys with a `kid`, or all for "".
+pub fn caller_of(token: str, issuer: str, now: f64, keys: Vec<Key>) -> Caller fails { Refused } {
+    let claims = signed_claims(token, keys)?
+    let c = std.json.Cursor.new(claims)
+    let use_of = text(c, "token_use")
+    if use_of == "client_assertion" { fail Refused { why: "a client assertion is not a platform credential" } }
+    if has(c, "prp") { fail Refused { why: "a half finished sign-in is not a platform credential" } }
+    in_time(c, now)?
+    if text(c, "iss") != issuer { fail Refused { why: "the issuer is not accepted" } }
+    let audience = texts(c, "aud")
+    if !audience.is_empty() && !audience.contains(issuer) { fail Refused { why: "the audience is not accepted" } }
+    if text(c, "sub").is_empty() { fail Refused { why: "the token names nobody" } }
+    // A token from before `token_use` was there has an audience if it is one for the API.
+    if use_of != "api" && !(use_of.is_empty() && !audience.is_empty()) {
+        fail Refused { why: "this token cannot authorize API requests; obtain an API token via the client_credentials grant" }
+    }
+    let applications = texts(c, "applications")
+    Caller {
+        anchor: text(c, "tier") == "ANCHOR",
+        user: text(c, "type") == "USER",
+        clients: [first_part(p) for p in texts(c, "clients") if p != "*"],
+        all_applications: applications.contains("*") || (c.opt_bool("all_applications") ?? .None) == .Some(true),
+        applications: [first_part(p) for p in applications if p != "*"],
+        roles: texts(c, "roles"),
+        permissions: [p.clone() for p in text(c, "scope").split(" ") if !p.is_empty()],
+    }
+}
+
+/// The claims of a token that one of the keys signed.
+priv fn signed_claims(token: str, keys: Vec<Key>) -> str fails { Refused } {
+    let bad = Refused { why: "the token is malformed" }
+    let parts = token.split(".")
+    if parts.len() != 3 { fail bad }
+    let header = object(canonical(parts[0]) ?? fail bad) ?? fail bad
+    let claims = object(canonical(parts[1]) ?? fail bad) ?? fail bad
+    let signature = canonical(parts[2]) ?? fail bad
+    let h = std.json.Cursor.new(header)
+    if has(h, "crit") { fail bad }
+    let alg = text(h, "alg")
+    if alg == "ML-DSA-65" { fail Refused { why: "this server does not check ML-DSA-65 signatures" } }
+    if alg != "RS256" && alg != "EdDSA" { fail Refused { why: "the algorithm is not accepted" } }
+    let kid = text(h, "kid")
+    let signed = std.bytes.of_str("${parts[0]}.${parts[1]}")
+    for k in keys {
+        if !kid.is_empty() && k.kid() != kid { continue }
+        if alg == "RS256" && is_rsa_signed(k, signed, signature) || alg == "EdDSA" && is_ed25519_signed(k, signed, signature) { return claims }
+    }
+    fail Refused { why: "no key of the platform signed the token" }
+}
+
+priv fn is_rsa_signed(k: Key, signed: Vec<u8>, signature: Vec<u8>) -> bool {
+    let Key.Rsa { n, e, .. } = k else { return false }
+    (try tls.rsa_pkcs1_verify(n, e, .Sha256, std.crypto.sha256(signed), signature)) is .Ok(_)
+}
+
+priv fn is_ed25519_signed(k: Key, signed: Vec<u8>, signature: Vec<u8>) -> bool {
+    let Key.Ed25519 { key, .. } = k else { return false }
+    let fixed: [u8; 32] = [0; 32]
+    for i in 0..32u64 { fixed[i] = key[i] }
+    std.crypto.ed25519_verify_bytes(fixed, signed, signature) is .Valid
+}
+
+/// The bytes of base64url without padding. Another spelling of the same bytes is refused.
+priv fn canonical(part: str) -> Option<Vec<u8>> {
+    if part.is_empty() { return .None }
+    let bytes = (try std.enc.base64_decode_vec(part, .UrlNoPad)).ok()?
+    if std.enc.base64_str(bytes, .UrlNoPad) == part { .Some(bytes) } else { .None }
+}
+
+priv fn object(bytes: Vec<u8>) -> Option<str> {
+    let text = (try std.text.from_utf8_slice(bytes)).ok()?
+    let at = whole(text)?
+    if text.byte(at.from) == '{' { .Some(text) } else { .None }
+}
+
+/// A time that is there must be a number.
+priv fn in_time(c: std.json.Cursor, now: f64) fails { Refused } {
+    if has(c, "exp") {
+        let until = number(c, "exp") ?? fail Refused { why: "the token has no good exp" }
+        if now >= until { fail Refused { why: "the token has expired" } }
+    }
+    if has(c, "nbf") {
+        let from = number(c, "nbf") ?? fail Refused { why: "the token has no good nbf" }
+        if now < from { fail Refused { why: "the token is not valid yet" } }
+    }
+}
+
+priv fn has(c: std.json.Cursor, key: str) -> bool { (try c.get_field(key)) is .Ok(.Some(_)) }
+/// Empty for one that is no string.
+priv fn text(c: std.json.Cursor, key: str) -> str { (c.opt_str(key) ?? .None) ?? "" }
+priv fn number(c: std.json.Cursor, key: str) -> Option<f64> { c.opt_f64(key) ?? .None }
+/// The strings of a list, or a string on its own.
+priv fn texts(c: std.json.Cursor, key: str) -> Vec<str> {
+    let one = text(c, key)
+    if !one.is_empty() { return [one] }
+    let out: Vec<str> = []
+    let list = c.field(key) catch { _ => return out }
+    while (list.next_elem() catch { _ => return out }) is .Some(e) { if (try e.as_str()) is .Ok(s) { out.push(s) } }
+    out
+}
+
+/// Whether a permission covers `code`: it has as many parts, and each is the same or `*`.
+pub fn covers(permission: str, code: str) -> bool {
+    let (mine, asked) = (permission.split(":"), code.split(":"))
+    if mine.len() != asked.len() { return false }
+    for i in 0..mine.len() { if mine[i] != "*" && mine[i] != asked[i] { return false } }
+    true
+}
+
+pub fn Caller.may(c: Caller, code: str) -> bool { c.permissions.any { p => covers(p, code) } }
+
+pub const NO_CLIENT: str = "clientId is required: a client-scoped caller cannot write platform-scoped rows"
+
+/// The client that an event is stored for; none is the platform itself. `id` is empty when none was sent.
+pub fn Caller.client_for(c: Caller, id: str) -> Option<str> fails { Refused } {
+    if !id.trim().is_empty() {
+        if !c.anchor && !c.clients.contains(id) { fail Refused { why: "No access to client: $id" } }
+        return .Some(id.clone())
+    }
+    if c.anchor { return .None }
+    if c.clients.len() == 1 { return .Some(c.clients[0].clone()) }
+    fail Refused { why: NO_CLIENT }
+}

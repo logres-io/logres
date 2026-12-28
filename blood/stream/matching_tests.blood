@@ -52,7 +52,7 @@ test "an unknown mode is the default one" {
 
 test "ids are the ones that Go writes, and always go up" {
     // Made with the Go package tsid: FromLong(1790000000000<<22 | 0xABC<<10 | 0x155).
-    let ids = Ids {}
+    let ids = logres.Ids.new()
     assert ids.next(1_790_000_000_000, 0xABC << 10 | 0x155) == "6GC8M3C02NWAN"
     let clock: u64 = 1_790_000_000_000
     let last = ids.next(clock, 0)

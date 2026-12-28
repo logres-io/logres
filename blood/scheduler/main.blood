@@ -28,11 +28,11 @@ priv fn start() needs {
         let sqs = read_sqs()?
         // Private addresses: an SQS endpoint inside the network has one, and so does the container agent.
         let client = http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 128 }
-        provide { http.DnsLookup, http.Client.Reactor(client), logres.Connections.Live(move database, settings.db_connections), Store.Postgres, Broker.Sqs(move sqs) } {
+        provide { http.DnsLookup, http.Client.Reactor(client), logres.Connections.Live(move database, settings.db_connections, true), Store.Postgres, Broker.Sqs(move sqs) } {
             run_until_signal(settings, signer, election, key, signals)
         }
     } else {
-    provide { logres.Connections.Live(move database, settings.db_connections), Store.Postgres, Broker.Postgres } {
+    provide { logres.Connections.Live(move database, settings.db_connections, true), Store.Postgres, Broker.Postgres } {
         create_queue_tables() catch { e => fail logres.NotStarted { why: "cannot prepare the queue tables: ${logres.describe(e)}" } }
         run_until_signal(settings, signer, election, key, signals)
     }

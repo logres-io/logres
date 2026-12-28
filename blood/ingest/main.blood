@@ -1,0 +1,81 @@
+namespace logres.ingest
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks } {
+        provide { std.Log.Null, log.Stderr(log.Stderr.Config { format: .Json }) } {
+            let ended = try start()
+            if ended is .Err(e) {
+                std.Log.error("the ingest server stopped", [.Str("why", e.why)])
+                return 1
+            }
+        }
+    }
+    0
+}
+
+priv fn start() needs {
+    std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Signals, std.os.Libc,
+    std.tasks.Tasks, std.Log
+} fails { logres.NotStarted } {
+    let s = read_settings()?
+    let database = logres.read_database("logres-ingest-blood")?
+    let signals = std.sys.Signals.open([.Int, .Term]) catch { _ => fail logres.NotStarted { why: "cannot watch for signals" } }
+    defer { signals.close() ?? () }
+    let k = Kept.new()
+    defer k.release()
+    provide { logres.Connections.Live(move database, s.tasks + 1, false) } {
+        let keys = read_keys() catch { e => fail logres.NotStarted { why: "cannot read the signing keys: ${logres.describe(e)}" } }
+        if keys.is_empty() { std.Log.warn("there is no RS256 or EdDSA key in jwt_signing_keys yet: every token is refused until there is", []) }
+        let window = read_window() catch { e => fail logres.NotStarted { why: "cannot read the partitions: ${logres.describe(e)}" } }
+        Shared.with_mutex(k.held) { mut h =>
+            h.keys = keys.clone()
+            h.window = .Some(window.clone())
+        }
+        let listener = http.listen_on(if s.local { http.LOOPBACK } else { http.ANY_ADDR }, s.port.to_u16()) catch { e => fail logres.NotStarted { why: "cannot listen on port ${s.port}: $e" } }
+        defer std.sys.Net.close_quiet(move listener)
+        std.Log.info("the ingest server runs", [
+            .Uint("port", s.port), .Uint("tasks", s.tasks), .Uint("keys", keys.len()), .Bool("payload_rows", s.payload_rows), .Str("issuer", s.issuer),
+        ])
+        scope {
+            let work = fork { all_tasks(k, s, listener) }
+            while true { if (std.sys.Signals.wait(signals, .None) ?? .None) is .Some(_) { break } }
+            k.stopping.store(true, .SeqCst)
+            std.tasks.Task.join_ok(move work)
+        }
+    }
+    std.Log.info("the ingest server has stopped", [])
+}
+
+priv fn all_tasks(k: Kept, s: Settings, listener: std.os.Fd) needs {
+    logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log
+} {
+    let count = s.tasks + 2
+    std.tasks.for_n_unordered(logres.groups_of(count), logres.groups_of(count)) { group =>
+        let size = logres.size_of(count, group)
+        std.tasks.for_n_unordered(size, size) { i => match logres.number_of(group, i) {
+            0 => keep_reading(k)
+            1 => logres.serve_pages(s.metrics_port, k.stopping, |path: str| -> Option<str> {
+                if path == "/metrics" { .Some(metrics_text(k)) } else if path == "/health" { .Some("ok\n") } else { .None }
+            })
+            _ => serve(k, s, listener)
+        } }
+    }
+}
+
+priv fn serve(k: Kept, s: Settings, listener: std.os.Fd) needs {
+    logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log
+} {
+    // Each route has its own limit, which is looked at later; more than the larger one is not read at all.
+    let options = http.ServeOptions { config: http.Config { max_body: std.num.max(s.most_batch, s.most_single()) }, tick_ms: .Some(200), drain_ms: 5000 }
+    let why = ""
+    provide { Pages(k, s) } {
+        http.serve_on(listener, options, |_ms: u64| -> http.TickAction { if k.stopping.load(.SeqCst) { .Stop } else { .Continue } }) catch {
+            std.sys.IoError { kind, path } => why = std.text.show(std.sys.io(kind, path))
+            _ => why = "two routes conflict"
+        }
+    }
+    if !why.is_empty() {
+        std.Log.error("cannot serve; the server ends", [.Str("why", why)])
+        assert false
+    }
+}

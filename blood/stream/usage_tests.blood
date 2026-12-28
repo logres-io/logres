@@ -37,13 +37,13 @@ test "the event of a statement has the data that the Go server gives it" {
 }
 
 test "a time is read as Go writes it" {
-    assert duration_ns("10m") == .Some(600_000_000_000)
-    assert duration_ns("1h30m") == .Some(5_400_000_000_000)
-    assert duration_ns("250ms") == .Some(250_000_000)
-    assert duration_ns("5us") == .Some(5_000)
-    assert duration_ns(" 2s ") == .Some(2_000_000_000)
-    assert duration_ns("0") == .Some(0)
-    for bad in ["", "10", "m", "-5m", "10 m", "1.5h", "10x", "999999h", "99999999999999999999s"] { assert duration_ns(bad) == .None }
+    assert logres.duration_ns("10m") == .Some(600_000_000_000)
+    assert logres.duration_ns("1h30m") == .Some(5_400_000_000_000)
+    assert logres.duration_ns("250ms") == .Some(250_000_000)
+    assert logres.duration_ns("5us") == .Some(5_000)
+    assert logres.duration_ns(" 2s ") == .Some(2_000_000_000)
+    assert logres.duration_ns("0") == .Some(0)
+    for bad in ["", "10", "m", "-5m", "10 m", "1.5h", "10x", "999999h", "99999999999999999999s"] { assert logres.duration_ns(bad) == .None }
 }
 
 test "a subject names the kind of thing" {

@@ -1,0 +1,16 @@
+/// Takes events in over HTTP and stores them: `POST /api/events` and `POST /api/events/batch`.
+Package {
+    name: "logres.ingest"
+    version: "0.1.0"
+    entry: "logres.ingest.main"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio, .Tty]
+    // TCP keepalive on the database connections.
+    ffi: .Some { value: Ffi { symbols: ["setsockopt"] } }
+    deps: [
+        Dep { name: "logres.shared", source: .Path { path: "../shared" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "pg", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs, .Net] }
+        Dep { name: "log", source: .Blood, caps: [.Clock, .Env, .Fs, .Stdio] }
+    ]
+}

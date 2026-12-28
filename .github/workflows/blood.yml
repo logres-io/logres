@@ -12,9 +12,16 @@ on:
       - "internal/msgstore/wal/raft/**"
       - "cmd/logres/outbox*.go"
       - "internal/outbox/**"
+      - "internal/platform/auth/**"
+      - "internal/platform/event/**"
       - "internal/platform/mail/**"
       - "internal/platform/scheduler/**"
+      - "internal/platform/shared/auth/**"
+      - "internal/platform/shared/idtime/**"
+      - "internal/platform/shared/middleware/**"
+      - "internal/platform/shared/payloadstore/**"
       - "internal/platform/shared/platformsink/**"
+      - "internal/platform/shared/sdk/**"
       - "internal/platform/usage/**"
       - "internal/queue/postgres/**"
       - "internal/router/**"
@@ -76,9 +83,9 @@ jobs:
           blood test --timeout 120
       - name: Build the programs, and the Go ones to compare with
         run: |
-          for name in scheduler router outbox stream raft; do (cd blood && blood build "logres.$name.main" --release -o "build/$name"); done
+          for name in scheduler router outbox stream ingest raft; do (cd blood && blood build "logres.$name.main" --release -o "build/$name"); done
           mkdir -p /tmp/go
-          go build -o /tmp/go/ ./cmd/logres ./cmd/logres-server ./blood/compare ./blood/compare/router ./blood/compare/outbox ./blood/compare/stream ./blood/compare/mail ./blood/compare/raft/gonode
+          go build -o /tmp/go/ ./cmd/logres ./cmd/logres-server ./blood/compare ./blood/compare/router ./blood/compare/outbox ./blood/compare/stream ./blood/compare/mail ./blood/compare/ingest ./blood/compare/raft/gonode
       - name: The schedulers do the same, on PostgreSQL
         run: /tmp/go/compare -url "$DATABASE" -blood blood/build/scheduler
       - name: The schedulers do the same, on an SQS stand-in
@@ -100,6 +107,11 @@ jobs:
         run: |
           /tmp/go/mail -url "$DATABASE" -blood blood/build/stream -mode line &
           for mode in http smtp implicit; do /tmp/go/mail -url "$DATABASE" -blood blood/build/stream -mode "$mode"; done
+          wait $!
+      - name: The ingest servers answer and store the same
+        run: |
+          /tmp/go/ingest -url "$DATABASE" -go /tmp/go/logres-server -blood blood/build/ingest -payload-rows &
+          /tmp/go/ingest -url "$DATABASE" -go /tmp/go/logres-server -blood blood/build/ingest
           wait $!
       - name: Raft nodes of both keep what they confirmed while they are killed
         run: python3 blood/compare/raft/kill.py blood/build/raft /tmp/go/gonode blood/build/raft --seconds 25

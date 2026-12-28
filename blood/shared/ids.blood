@@ -1,0 +1,72 @@
+/// Ids that sort by time, and lengths of time as text.
+namespace logres
+
+/// Makes ids that sort in the order in which they were made: milliseconds, a number that counts up, and a random rest.
+@derive(Copy, Eq, Show)
+pub struct Ids { priv ms: u64 = 0, priv number: u64 = 0 }
+
+pub fn Ids.new() -> Ids { Ids {} }
+
+/// `random` is 22 bits. The clock may stand still or go back; the ids do not.
+pub fn Ids.next(mut ids: Ids, now_ms: u64, random: u64) -> str {
+    let start = (random >> 10) & 0xFFF
+    if now_ms > ids.ms {
+        ids.ms = now_ms
+        ids.number = start
+    } else if ids.number < 0xFFF {
+        ids.number = ids.number + 1
+    } else {
+        ids.ms = ids.ms + 1
+        ids.number = start
+    }
+    id_text((ids.ms & 0x3FF_FFFF_FFFF) << 22 | ids.number << 10 | (random & 0x3FF))
+}
+
+priv const DIGITS: str = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+/// 13 digits of 5 bits.
+priv fn id_text(value: u64) -> str {
+    let out = ""
+    for i in 0..13 {
+        let d = (value >> ((12 - i) * 5)) & 0x1F
+        out.push(DIGITS[d..d + 1])
+    }
+    out
+}
+
+priv struct Unit { name: str, ns: u64 }
+priv const UNITS: [Unit; 8] = [
+    // The longer of two names that begin the same is first.
+    Unit { name: "ns", ns: 1 }, Unit { name: "us", ns: 1_000 }, Unit { name: "µs", ns: 1_000 }, Unit { name: "μs", ns: 1_000 },
+    Unit { name: "ms", ns: 1_000_000 }, Unit { name: "s", ns: 1_000_000_000 }, Unit { name: "m", ns: 60_000_000_000 },
+    Unit { name: "h", ns: 3_600_000_000_000 },
+]
+/// A year: more is a mistake, and cannot overflow.
+priv const LONGEST_NS: u64 = 31_536_000_000_000_000
+
+/// A length of time as Go writes it, such as `10m` or `1h30m`, in nanoseconds. Only whole numbers, and nothing negative.
+pub fn duration_ns(text: str) -> Option<u64> {
+    let rest = text.trim().clone()
+    if rest == "0" { return .Some(0) }
+    if rest.is_empty() { return .None }
+    let all = 0u64
+    while !rest.is_empty() {
+        let n = 0u64
+        while n < rest.len() && rest.byte(n) >= '0' && rest.byte(n) <= '9' { n += 1 }
+        // So many digits are within the longest time in every unit but the shortest ones.
+        if n == 0 || n > 17 { return .None }
+        let count = (try std.num.parse_i64(rest[..n])).ok()?.to_u64()
+        rest = rest[n..].clone()
+        let ns = 0u64
+        for u in UNITS {
+            if ns == 0 && rest.starts_with(u.name) {
+                ns = u.ns
+                rest = rest[u.name.len()..].clone()
+            }
+        }
+        if ns == 0 || count > LONGEST_NS / ns { return .None }
+        all += count * ns
+        if all > LONGEST_NS { return .None }
+    }
+    .Some(all)
+}

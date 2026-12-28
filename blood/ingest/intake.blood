@@ -1,0 +1,207 @@
+/// From a request to the rows, and to its answer.
+namespace logres.ingest
+
+/// A request that is refused as a whole.
+pub struct Stopped { pub status: u16, pub code: str, pub message: str, pub problems: Vec<Problem> = [] }
+
+priv fn invalid(code: str, message: str) -> Stopped { Stopped { status: 400, code: code.clone(), message: message.clone() } }
+priv fn forbidden(message: str) -> Stopped { Stopped { status: 403, code: "FORBIDDEN", message: message.clone() } }
+
+/// The error's text can hold what was sent, so it goes to the log and not to the sender.
+priv fn failed(what: str, e: pg.Error) -> Stopped needs { std.Log } {
+    std.Log.error(what, [.Str("why", logres.describe(e))])
+    Stopped { status: 500, code: "REPO", message: what.clone() }
+}
+
+priv const NOT_ITS_APPLICATION: str = "event type belongs to an application this credential cannot ingest for"
+priv const TOO_FAR_AHEAD_US: i64 = 300_000_000
+
+/// Refuses who may not write. The permissions of a token without any are those of its roles.
+pub fn admit(mut c: Caller) needs { logres.Connections, std.sys.Net, std.sys.Poll, std.Log } fails { Stopped } {
+    if c.permissions.is_empty() && !c.roles.is_empty() {
+        // As in Go, one whose roles cannot be read has no permission.
+        let found = try permissions_of(c.roles)
+        if found is .Err(e) { std.Log.error("the roles of a token could not be read", [.Str("why", logres.describe(e))]) }
+        if move found is .Ok(list) { c.permissions = move list }
+    }
+    if !c.may(WRITE) { fail Stopped { status: 403, code: "PERMISSION_REQUIRED", message: "permission required: $WRITE" } }
+}
+
+/// Which of these applications the caller may write for.
+priv fn allowed(c: Caller, codes: Vec<str>) -> Vec<bool> needs { logres.Connections, std.sys.Net, std.sys.Poll, std.Log } fails { Stopped } {
+    if c.all_applications { return [true for _ in codes] }
+    let ids = ids_of(APPLICATIONS, codes) catch { e => fail failed("application find_by_code failed", e) }
+    let out: Vec<bool> = []
+    for id in ids { out.push(if id is .Some(known) { c.applications.contains(known) } else { false }) }
+    out
+}
+
+priv fn context_json(entries: Vec<(str, str)>) -> str {
+    let out = "["
+    for i in 0..entries.len() {
+        if i > 0 { out.push(",") }
+        out.push("{\"key\":${std.json.encode(entries[i].0)},\"value\":${std.json.encode(entries[i].1)}}")
+    }
+    out.push("]")
+    out
+}
+
+priv fn too_large(s: Settings, size: u64) -> str { "payloadstore: payload too large: $size bytes, the largest accepted is ${s.most_payload}" }
+
+priv fn new_id(k: Kept) -> str needs { std.sys.Clock, std.sys.Random } fails { Stopped } {
+    let b = std.sys.Random.bytes(3) catch { _ => fail Stopped { status: 500, code: "INTERNAL", message: "no random numbers" } }
+    let ms = std.num.max(std.sys.Clock.wall().ns, 0).to_u64() / 1_000_000
+    Shared.with_mutex(k.held) { mut h => h.ids.next(ms, b[0].to_u64() << 16 | b[1].to_u64() << 8 | b[2].to_u64()) }
+}
+
+/// An event with the time of its id when every table can hold that, and of its arrival otherwise.
+priv fn event_of(k: Kept, s: Settings, sent: Sent, data: str, client: Option<str>, now: i64, happened: i64) -> Event
+    needs { std.sys.Clock, std.sys.Random } fails { Stopped } {
+    let id = if sent.id.is_empty() { new_id(k)? } else { sent.id.clone() }
+    let created = now
+    if made_at(id) is .Some(at) {
+        let missed = Shared.with_mutex(k.held) { mut h => h.missed(at) }
+        if missed is .Some(why) { k.counts[why].add(1) } else { created = at }
+    } else { k.counts[NOT_TSID].add(1) }
+    Event {
+        id, spec: if sent.spec.is_empty() { "1.0" } else { sent.spec.clone() }, type: sent.type.clone(),
+        source: if sent.source.trim().is_empty() { UNKNOWN_SOURCE.clone() } else { sent.source.clone() }, subject: sent.subject.clone(),
+        time: happened, created, data: data.clone(), deduplication: sent.deduplication.clone(), client: client.clone(), group: sent.group.clone(),
+        correlation: sent.correlation.clone(), causation: sent.causation.clone(), context: context_json(sent.context),
+        payload: if s.payload_rows { new_id(k)? } else { "" },
+    }
+}
+
+priv const DIGITS: str = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+/// When an id was made, in microseconds since 1970, or none for one that says nothing about it.
+pub fn made_at(id: str) -> Option<i64> {
+    let from: u64 = 0
+    for i in 0..id.len() { if id.byte(i) == '_' { from = i + 1 } }
+    if id.len() - from != 13 { return .None }
+    let n: u64 = 0
+    for i in from..id.len() {
+        let c = id.byte(i)
+        if c >= 'a' && c <= 'z' { c -= 32 }
+        // Letters that look like a digit.
+        if c == 'O' { c = '0' } else if c == 'I' || c == 'L' { c = '1' }
+        let digit: u64 = 32
+        for d in 0..DIGITS.len() { if DIGITS.byte(d) == c { digit = d } }
+        if digit == 32 || (i == from && digit > 15) { return .None }
+        n = n << 5 | digit
+    }
+    .Some((n >> 22).to_i64() * 1000)
+}
+
+pub fn take_single(k: Kept, s: Settings, c: Caller, sent: Sent) -> str
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { Stopped } {
+    let data = sent.data.clone() ?? fail invalid("VALIDATION", "data is required")
+    let wrong = context_problem(sent.context)
+    if !wrong.is_empty() { fail invalid("VALIDATION", wrong) }
+    if !allowed(c, [application_of(sent.type)])?[0] { fail forbidden(NOT_ITS_APPLICATION) }
+    let first = if c.anchor || c.clients.is_empty() { "" } else { c.clients[0].clone() }
+    let client = c.client_for(if sent.client.trim().is_empty() { first } else { sent.client.clone() }) catch { e => fail forbidden(e.why) }
+    if data.len() > s.most_payload { fail invalid("PAYLOAD_TOO_LARGE", too_large(s, data.len())) }
+    let now = std.sys.Clock.wall().ns / 1000
+    let e = event_of(k, s, sent, data, client, now, now)?
+    let is_new = (store(k, s, [e.clone()]) catch { why => fail failed("insert failed", why) })[0]
+    if !is_new && !e.checked().is_empty() {
+        let other = stored_fact(s, e) catch { why => fail failed("find by deduplication id failed", why) }
+        if other is .Some(o) { e = o.clone() }
+    }
+    if is_new { k.counts[EVENTS].add(1) }
+    "{\"event\":${event_json(e)},\"dispatchJobCount\":0,\"isDuplicate\":${!is_new}}"
+}
+
+priv struct Told { id: str, wrong: str }
+
+/// Items that are wrong on their own are refused on their own; all others are stored, or none.
+pub fn take_batch(k: Kept, s: Settings, c: Caller, items: Vec<Sent>) -> str
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { Stopped } {
+    if items.len() > MOST_ITEMS { fail invalid("BATCH_TOO_LARGE", "max $MOST_ITEMS items per batch") }
+    let now = std.sys.Clock.wall().ns / 1000
+    let codes = distinct([application_of(i.type) for i in items])
+    let may = allowed(c, codes)?
+    let names = distinct([i.client_code.clone() for i in items if i.client.trim().is_empty() && !i.client_code.trim().is_empty()])
+    let named = ids_of(CLIENTS, names) catch { e => fail failed("client find_by_identifier failed", e) }
+    let results: Vec<Told> = []
+    let events: Vec<Event> = []
+    for i in items {
+        let wrong = if i.type.trim().is_empty() { "type is required" } else if i.data is .None { "data is required" } else { context_problem(i.context) }
+        let happened = now
+        if wrong.is_empty() && !may[codes.find_index { x => x == application_of(i.type) } ?? 0] { wrong = NOT_ITS_APPLICATION.clone() }
+        if wrong.is_empty() && !i.time.trim().is_empty() {
+            if instant(i.time.trim()) is .Some(at) { happened = at } else { wrong = "time must be an RFC 3339 timestamp (e.g. 2026-11-09T10:15:02.481Z)" }
+            if happened > now + TOO_FAR_AHEAD_US { wrong = "time is in the future (more than 5 minutes ahead of the platform's clock)" }
+        }
+        if !wrong.is_empty() {
+            results.push(Told { id: i.id.clone(), wrong })
+            continue
+        }
+        let client = client_of(c, i, names, named)?
+        let data = unwrapped(i.data.clone() ?? "")
+        let e = event_of(k, s, i, data, client, now, happened)?
+        if data.len() > s.most_payload { wrong = "PAYLOAD_TOO_LARGE: ${too_large(s, data.len())}" }
+        results.push(Told { id: e.id.clone(), wrong: wrong.clone() })
+        if wrong.is_empty() { events.push(e) }
+    }
+    if !events.is_empty() {
+        let new = store(k, s, events) catch { e => fail failed("insert batch failed", e) }
+        k.counts[EVENTS].add([n for n in new if n].len())
+    }
+    let out = "{\"results\":["
+    for i in 0..results.len() {
+        let r = results[i]
+        if i > 0 { out.push(",") }
+        out.push("{\"id\":${std.json.encode(r.id)},")
+        if r.wrong.is_empty() { out.push("\"status\":\"SUCCESS\"}") } else {
+            k.counts[REFUSED].add(1)
+            out.push("\"status\":\"BAD_REQUEST\",\"error\":${std.json.encode(r.wrong)}}")
+        }
+    }
+    out.push("]}")
+    out
+}
+
+/// The client that an item names by its id or by its code. One that the caller may not write for refuses the whole batch.
+priv fn client_of(c: Caller, i: Sent, names: Vec<str>, ids: Vec<Option<str>>) -> Option<str> fails { Stopped } {
+    if !i.client.trim().is_empty() || i.client_code.trim().is_empty() { return c.client_for(i.client) catch { e => fail forbidden(e.why) } }
+    let id = ids[names.find_index { n => n == i.client_code } ?? 0].clone()
+    // An event is a fact: from an anchor it is kept without the client that nobody knows.
+    if id is .None && c.anchor { return .None }
+    if id is .Some(known) && (c.anchor || c.clients.contains(known)) { return .Some(known.clone()) }
+    fail forbidden("No access to client: ${i.client_code}")
+}
+
+priv fn distinct(names: Vec<str>) -> Vec<str> {
+    let out = names.clone()
+    out.sort()
+    out.dedup()
+    out
+}
+
+/// Fixed at six digits, as every answer of the platform.
+pub fn instant_text(micros: i64) -> str {
+    let day: i64 = 86_400_000_000
+    let days = micros.div_floor(day)
+    let rest = micros - days * day
+    let d = std.time.format_date(std.time.civil_from_days(days))
+    let seconds = rest / 1_000_000
+    "${d}T${two(seconds / 3600)}:${two(seconds / 60 % 60)}:${two(seconds % 60)}.${"${rest % 1_000_000 + 1_000_000}"[1..]}Z"
+}
+
+priv fn two(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+pub fn event_json(e: Event) -> str {
+    let out = "{\"id\":${std.json.encode(e.id)},\"specVersion\":${std.json.encode(e.spec)},\"eventType\":${std.json.encode(e.type)},\"source\":${std.json.encode(e.source)}"
+    if !e.subject.is_empty() { out.push(",\"subject\":${std.json.encode(e.subject)}") }
+    out.push(",\"time\":\"${instant_text(e.time)}\",\"data\":${e.data}")
+    if e.group is .Some(v) { out.push(",\"messageGroup\":${std.json.encode(v)}") }
+    if e.correlation is .Some(v) { out.push(",\"correlationId\":${std.json.encode(v)}") }
+    if e.causation is .Some(v) { out.push(",\"causationId\":${std.json.encode(v)}") }
+    if !e.deduplication.is_empty() { out.push(",\"deduplicationId\":${std.json.encode(e.deduplication)}") }
+    if e.client is .Some(v) { out.push(",\"clientId\":${std.json.encode(v)}") }
+    if e.context != "[]" { out.push(",\"contextData\":${e.context}") }
+    out.push(",\"createdAt\":\"${instant_text(e.created)}\"}")
+    out
+}

@@ -1,0 +1,178 @@
+/// What every request needs from the database, read again in the background: the platform's keys, and which times the
+/// partitions hold.
+namespace logres.ingest
+
+@derive(Eq)
+pub enum Key { Rsa { kid: str, n: Vec<u8>, e: Vec<u8> }, Ed25519 { kid: str, key: Vec<u8> } }
+
+pub fn Key.kid(k: Key) -> str { match k { .Rsa { kid, .. } => kid.clone(), .Ed25519 { kid, .. } => kid.clone() } }
+
+/// From a time up to another, in microseconds. None is no limit.
+@derive(Copy, Eq, Show)
+pub struct Range { pub from: Option<i64>, pub to: Option<i64> }
+
+pub fn Range.holds(r: Range, at: i64) -> bool { at >= (r.from ?? at) && (r.to is .None || at < (r.to ?? at)) }
+
+/// For each partitioned table the times that it holds.
+pub struct Window { pub tables: Vec<Vec<Range>> }
+
+pub fn Window.holds(w: Window, at: i64) -> bool { w.tables.all { ranges => ranges.any { r => r.holds(at) } } }
+
+pub struct Held { pub keys: Vec<Key> = [], pub window: Option<Window> = .None, pub ids: logres.Ids = logres.Ids.new() }
+
+/// Why a row cannot have this time, as the number of a count, or none when it can.
+pub fn Held.missed(h: Held, at: i64) -> Option<u64> {
+    if h.window is .Some(w) { if w.holds(at) { .None } else { .Some(OUTSIDE_PARTITIONS) } } else { .Some(PARTITIONS_UNKNOWN) }
+}
+
+pub struct Kept {
+    pub held: Shared<Mutex<Held>>,
+    pub stopping: Atomic<bool>,
+    pub counts: Vec<logres.Cell>,
+    pub took: logres.Histogram,
+}
+
+pub const EVENTS: u64 = 0
+pub const REFUSED: u64 = 1
+pub const FAILED: u64 = 2
+pub const NOT_TSID: u64 = 3
+pub const OUTSIDE_PARTITIONS: u64 = 4
+pub const PARTITIONS_UNKNOWN: u64 = 5
+pub const COLLIDED: u64 = 6
+priv const COUNTS: [str; 7] = [
+    "fc_ingest_events_total", "fc_ingest_items_refused_total", "fc_ingest_requests_failed_total",
+    "fc_event_id_time_fallback_total{reason=\"not_tsid\"}", "fc_event_id_time_fallback_total{reason=\"outside_partitions\"}",
+    "fc_event_id_time_fallback_total{reason=\"partitions_unknown\"}", "fc_event_id_collision_total",
+]
+
+pub fn Kept.new() -> Kept {
+    Kept {
+        held: Shared.new_mutex<Held>(Held {}), stopping: Atomic.new<bool>(false), counts: [logres.Cell.new() for _ in 0..COUNTS.len()],
+        took: logres.Histogram.new([1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 1_000_000, 5_000_000]),
+    }
+}
+
+pub fn Kept.release(move k: Kept) {
+    let Kept { held, .. } = move k
+    Shared.release_mutex(move held)
+}
+
+pub fn metrics_text(k: Kept) -> str {
+    let out = ""
+    for i in 0..COUNTS.len() {
+        let name = first_name(COUNTS[i])
+        if i == 0 || first_name(COUNTS[i - 1]) != name { out.push("# TYPE $name counter\n") }
+        out.push("${COUNTS[i]} ${k.counts[i].get()}\n")
+    }
+    out.push("# TYPE fc_ingest_request_seconds histogram\n")
+    k.took.write("fc_ingest_request_seconds", "", mut out)
+    out
+}
+
+priv fn first_name(s: str) -> str { if (try s.split_once("{")) is .Ok(p) { p.before.clone() } else { s.clone() } }
+
+priv const READ_KEYS: str = "SELECT kid, alg, public_key FROM jwt_signing_keys WHERE status IN ('PENDING', 'ACTIVE', 'RETIRED') AND alg IN ('RS256', 'EdDSA') AND public_key IS NOT NULL ORDER BY alg, created_at"
+
+/// The bounds are read as PostgreSQL writes them, and cast back by it.
+priv const READ_WINDOW: str = r"SELECT c.relname, b.bound IS NULL, b.bound = 'DEFAULT',
+       substring(b.bound from 'FROM \(''([^'']*)''\)')::timestamptz,
+       substring(b.bound from 'TO \(''([^'']*)''\)')::timestamptz
+  FROM pg_class c
+  LEFT JOIN pg_inherits i ON i.inhparent = c.oid
+  LEFT JOIN LATERAL (SELECT pg_get_expr(ch.relpartbound, ch.oid) AS bound FROM pg_class ch WHERE ch.oid = i.inhrelid) b ON TRUE
+ WHERE c.relkind = 'p' AND c.relname = ANY($1) AND c.relnamespace = current_schema()::regnamespace"
+
+/// All the tables that a row with the event's time goes to: here, in the stream processor and in the scheduler.
+priv const TABLES: [str; 7] = [
+    "msg_events", "msg_payloads", "msg_events_read", "msg_event_search_keys", "msg_dispatch_jobs", "msg_dispatch_jobs_read", "msg_dispatch_job_search_keys",
+]
+
+pub fn read_keys() -> Vec<Key> needs { logres.Connections, std.sys.Net, std.sys.Poll, std.Log } fails { pg.Error } {
+    let out: Vec<Key> = []
+    for r in logres.rows_of(logres.Statement.new(READ_KEYS))? {
+        let kid = r.text(0)?
+        let der = der_of(r.text(2)?)
+        if der is .Some(bytes) && key_of(kid, r.text(1)?, bytes) is .Some(key) { out.push(key.clone()) } else {
+            std.Log.error("a signing key cannot be read; tokens that it signed are refused", [.Str("kid", kid)])
+        }
+    }
+    out
+}
+
+pub fn read_window() -> Window needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let names: Vec<str> = []
+    let tables: Vec<Vec<Range>> = []
+    for r in logres.rows_of(logres.Statement.new(READ_WINDOW).bind_texts([t.clone() for t in TABLES]))? {
+        let name = r.text(0)?
+        let at = names.find_index { n => n == name } ?? names.len()
+        if at == names.len() {
+            names.push(name)
+            tables.push([])
+        }
+        // A table that has no partition yet holds no time.
+        if r.flag(1)? { continue }
+        let range = Range { from: .None, to: .None }
+        if !r.flag(2)? {
+            if r.option(3) is .Some(_) { range.from = .Some(r.time(3)?) }
+            if r.option(4) is .Some(_) { range.to = .Some(r.time(4)?) }
+        }
+        tables[at].push(range)
+    }
+    Window { tables }
+}
+
+priv fn der_of(pem: str) -> Option<Vec<u8>> {
+    let body = ""
+    for line in pem.split("\n") { if !line.starts_with("-----") { body.push(line.trim()) } }
+    (try std.enc.base64_decode_vec(body, .Standard)).ok()
+}
+
+/// A public key as X.509 has it: which kind of key, and its bits.
+pub fn key_of(kid: str, alg: str, der: Vec<u8>) -> Option<Key> {
+    if alg == "EdDSA" {
+        // All that comes before the 32 bytes is the same for every key.
+        let head: [u8; 12] = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00]
+        if der.len() != 44 || !std.bytes.eq(der[0..12], head) { return .None }
+        return .Some(Key.Ed25519 { kid: kid.clone(), key: std.slice.to_vec(der[12..44]) })
+    }
+    let parts = (try rsa_parts(der)).ok()?
+    if !tls.rsa_key_ok(parts.0, parts.1) { return .None }
+    .Some(Key.Rsa { kid: kid.clone(), n: parts.0, e: parts.1 })
+}
+
+priv fn rsa_parts(der: Vec<u8>) -> (Vec<u8>, Vec<u8>) fails { tls.BadDer } {
+    let r = tls.DerReader.new(der)
+    let outer = r.enter(r.expect(der, 0x30)?)?
+    let _ = outer.expect(der, 0x30)?
+    let bits = tls.der_bits(der, outer.expect(der, 0x03)?)?
+    let inner = outer.over(bits.bytes)?
+    let numbers = inner.enter(inner.expect(der, 0x30)?)?
+    let n = tls.der_uint(der, numbers.expect(der, 0x02)?)?
+    let e = tls.der_uint(der, numbers.expect(der, 0x02)?)?
+    (bytes_at(der, n), bytes_at(der, e))
+}
+
+priv fn bytes_at(src: Vec<u8>, s: std.bytes.Span) -> Vec<u8> { std.slice.to_vec(src[s.off.to_u64()..s.off.to_u64() + s.len.to_u64()]) }
+
+/// Go reads the keys as often, and the partitions no more often than it.
+priv const EVERY_NS: u64 = 30_000_000_000
+
+pub fn keep_reading(k: Kept) needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    let next = std.sys.Clock.now() + EVERY_NS
+    while !k.stopping.load(.SeqCst) {
+        std.sys.Clock.sleep(std.time.millis(200))
+        if std.sys.Clock.now() < next { continue }
+        next = std.sys.Clock.now() + EVERY_NS
+        let keys = try read_keys()
+        match move keys {
+            .Ok(new) => Shared.with_mutex(k.held) { mut h => h.keys = new.clone() }
+            .Err(e) => std.Log.warn("the signing keys could not be read again", [.Str("why", logres.describe(e))])
+        }
+        let window = try read_window()
+        if window is .Err(e) {
+            std.Log.warn("the partitions could not be read; events get their time of arrival", [.Str("why", logres.describe(e))])
+        }
+        let known = window.ok()
+        Shared.with_mutex(k.held) { mut h => h.window = move known }
+    }
+}

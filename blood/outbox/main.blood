@@ -25,7 +25,7 @@ priv fn start() needs {
     // The platform can have a private address.
     provide {
         http.DnsLookup, http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true }),
-        logres.Connections.Live(source.clone(), WORKERS)
+        logres.Connections.Live(source.clone(), WORKERS, true)
     } {
         if !find_table(settings, signals)? { return }
         let name = table_name() catch { e => fail logres.NotStarted { why: "cannot find outbox_messages: ${logres.describe(e)}" } }

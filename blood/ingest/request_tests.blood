@@ -1,0 +1,61 @@
+namespace logres.ingest
+
+priv fn problems_of(text: str) -> str {
+    let r = try read_batch(text)
+    if r is .Err(e) { std.text.join(["${p.at}: ${p.message}" for p in e.problems], "; ") } else { "" }
+}
+
+test "a batch is read" {
+    let r = try read_batch("{\"items\":[{\"type\":\"a:b\",\"Data\":{\"x\":[1,\"}\"]},\"contextData\":[{\"key\":\"k\",\"value\":\"\\u00e9\\n\"}],\"id\":null},{\"type\":\"c\"}],\"more\":1}")
+    let .Ok(items) = r else { assert false; return }
+    assert items.len() == 2
+    assert items[0].type == "a:b"
+    assert items[0].data == .Some("{\"x\":[1,\"}\"]}")
+    assert items[0].context == [("k", "é\n")]
+    assert items[0].id == ""
+    assert items[1].data == .None
+}
+
+test "what is wrong with a batch" {
+    assert problems_of("") == "body: the body is not JSON"
+    assert problems_of("{\"items\":[]} x") == "body: the body is not JSON"
+    assert problems_of("[]") == "body: expected object"
+    assert problems_of("{}") == "body: expected required property items to be present"
+    assert problems_of("{\"items\":null}") == "body.items: expected array"
+    assert problems_of("{\"items\":[null,{\"type\":5,\"more\":1}]}") == "body.items[0]: expected object; body.items[1].more: unexpected property; body.items[1].type: expected string"
+    assert problems_of("{\"items\":[{\"contextData\":[{\"key\":\"a\"}]}]}") == "body.items[0].contextData[0]: expected required property value to be present"
+}
+
+test "a surrogate on its own is not a character" {
+    let text = "\"a\\ud800b\\ud83d\\ude00\""
+    assert text_at(text, Place { from: 0, to: text.len() }) == "a\u{fffd}b😀"
+}
+
+test "data that was encoded twice" {
+    assert unwrapped("\"{\\\"a\\\": 1}\"") == "{\"a\": 1}"
+    assert unwrapped("\" [1,2] \"") == "[1,2]"
+    assert unwrapped("\"{no\"") == "\"{no\""
+    assert unwrapped("\"\\\"{}\\\"\"") == "\"\\\"{}\\\"\""
+    assert unwrapped("\"text\"") == "\"text\""
+    assert unwrapped("{\"a\":1}") == "{\"a\":1}"
+}
+
+test "instants" {
+    assert instant("1970-01-01T00:00:00Z") == .Some(0)
+    assert instant("2026-11-09T10:15:02.481Z") == .Some(1_794_219_302_481_000)
+    assert instant("2026-11-09T12:15:02.4819999+02:00") == .Some(1_794_219_302_481_999)
+    assert instant("2026-11-09T1:15:02Z") == instant("2026-11-09T01:15:02Z")
+    assert instant("2000-02-29T00:00:00,5Z") == .Some(951_782_400_500_000)
+    assert instant("0001-01-01T00:00:00Z") == .Some(-62_135_596_800_000_000)
+    for bad in ["", "0000-01-01T00:00:00Z", "2026-11-09", "2026-11-09 10:15:02Z", "2026-11-09t10:15:02Z", "2026-13-09T10:15:02Z", "2026-02-29T10:15:02Z", "2026-11-09T24:00:00Z",
+        "2026-11-09T10:15:60Z", "2026-11-09T10:15:02", "2026-11-09T10:15:02.Z", "2026-11-09T10:15:02+25:00", "2026-11-09T10:15:02Zx"] { assert instant(bad) == .None }
+}
+
+test "limits of context data" {
+    assert context_problem([("k", "v") for _ in 0..50]) == ""
+    assert context_problem([("k", "v") for _ in 0..51]) == "contextData has 51 entries; at most 50 are allowed"
+    let long = ""
+    for _ in 0..100 { long.push("é") }
+    assert context_problem([(long.clone(), "v")]) == ""
+    assert context_problem([("${long}x", "v")]) == "contextData[0]: a key may have at most 100 characters and a value at most 1000"
+}

@@ -75,7 +75,7 @@ priv fn read_usage() -> UsageRules needs { std.sys.Env } fails { logres.NotStart
         if n >= 0 { r.grace = std.num.min(n, MOST_GRACE) }
     }
     if logres.setting("FC_USAGE_CLOSE_INTERVAL") is .Some(text) {
-        let ns = duration_ns(text) ?? fail logres.NotStarted { why: "LOGRES_USAGE_CLOSE_INTERVAL is not a time such as 10m" }
+        let ns = logres.duration_ns(text) ?? fail logres.NotStarted { why: "LOGRES_USAGE_CLOSE_INTERVAL is not a time such as 10m" }
         if ns > 0 { r.interval_ns = ns }
     }
     r
@@ -113,7 +113,7 @@ priv fn read_mail() -> MailRules needs { std.sys.Env } fails { logres.NotStarted
         fail logres.NotStarted { why: "LOGRES_MAIL_NAME_SERVER is not an address with a port" }
     }
     if logres.setting("FC_MAIL_SEND_INTERVAL") is .Some(text) {
-        let ns = duration_ns(text) ?? fail logres.NotStarted { why: "LOGRES_MAIL_SEND_INTERVAL is not a time such as 1s" }
+        let ns = logres.duration_ns(text) ?? fail logres.NotStarted { why: "LOGRES_MAIL_SEND_INTERVAL is not a time such as 1s" }
         if ns > 0 { r.interval_ms = std.num.max(ns / 1_000_000, 1).to_i64() }
     }
     if logres.setting("FC_MAIL_BODY_RETENTION_DAYS") is .Some(text) {

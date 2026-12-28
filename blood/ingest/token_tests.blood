@@ -1,0 +1,109 @@
+namespace logres.ingest
+
+/// A key pair from a fixed seed, and a token that it signs.
+priv const SEED: [u8; 32] = [7; 32]
+
+priv fn keys() -> Vec<Key> { [Key.Ed25519 { kid: "k1", key: std.slice.to_vec(std.crypto.ed25519_public(SEED)) }] }
+
+priv fn token(header: str, claims: str) -> str {
+    let signed = "${std.enc.base64_str(std.bytes.of_str(header), .UrlNoPad)}.${std.enc.base64_str(std.bytes.of_str(claims), .UrlNoPad)}"
+    "$signed.${std.enc.base64_str(std.crypto.ed25519_sign_bytes(SEED, std.bytes.of_str(signed)), .UrlNoPad)}"
+}
+
+priv const HEADER: str = "{\"alg\":\"EdDSA\",\"kid\":\"k1\"}"
+
+priv fn claims(more: str) -> str { "{\"iss\":\"i\",\"aud\":\"i\",\"sub\":\"p\",\"token_use\":\"api\",\"exp\":100$more}" }
+
+priv fn why(t: str, now: f64) -> str { match (try caller_of(t, "i", now, keys())) { .Ok(_) => "", .Err(e) => e.why } }
+
+test "a good token names its caller" {
+    let t = token(HEADER, claims(",\"tier\":\"PARTNER\",\"clients\":[\"c1:one\",\"*\",\"c2\"],\"applications\":[\"a1:shop\"],\"scope\":\"a:b  c:d\",\"roles\":[\"r\"]"))
+    let .Ok(c) = (try caller_of(t, "i", 99.5, keys())) else { assert false; return }
+    assert !c.anchor && !c.all_applications && !c.user
+    assert c.clients == ["c1", "c2"]
+    assert c.applications == ["a1"]
+    assert c.permissions == ["a:b", "c:d"]
+    assert c.roles == ["r"]
+}
+
+test "tokens that are refused" {
+    assert why(token(HEADER, claims("")), 100.0) == "the token has expired"
+    assert why(token(HEADER, claims(",\"nbf\":50")), 49.0) == "the token is not valid yet"
+    assert why(token(HEADER, claims(",\"prp\":\"x\"")), 1.0) == "a half finished sign-in is not a platform credential"
+    assert why(token("{\"alg\":\"none\"}", claims("")), 1.0) == "the algorithm is not accepted"
+    assert why(token("{\"alg\":\"RS256\",\"kid\":\"k1\"}", claims("")), 1.0) == "no key of the platform signed the token"
+    assert why(token("{\"alg\":\"EdDSA\",\"kid\":\"k2\"}", claims("")), 1.0) == "no key of the platform signed the token"
+    assert why(token(HEADER, "{\"iss\":\"i\",\"sub\":\"p\"}"), 1.0).starts_with("this token cannot authorize")
+    assert why(token(HEADER, "{\"iss\":\"i\",\"sub\":\"p\",\"aud\":[\"x\"],\"token_use\":\"api\"}"), 1.0) == "the audience is not accepted"
+    let good = token(HEADER, claims(""))
+    assert why(good, 1.0) == ""
+    assert why("$good=", 1.0) == "the token is malformed"
+    assert why("${good}A", 1.0) == "no key of the platform signed the token"
+    for bad in ["", ".", "..", "a.b.c", "a.b", "é.é.é"] { assert why(bad, 1.0) == "the token is malformed" }
+}
+
+test "the Authorization header" {
+    assert bearer_of(.Some("bearer  x ")) == .Some("x")
+    for none in ["", "Bearer", "Bearer ", "Basic x", "Bearéé x"] { assert bearer_of(.Some(none.clone())) == .None }
+}
+
+test "a permission with stars" {
+    assert covers("platform:*:*:*", WRITE)
+    assert covers(WRITE, WRITE)
+    assert !covers("platform:*", WRITE)
+    assert !covers("*", WRITE)
+    assert !covers("platform:messaging:batch:events-read", WRITE)
+}
+
+priv fn client(c: Caller, id: str) -> str { match (try c.client_for(id)) { .Ok(.Some(found)) => found.clone(), .Ok(.None) => "nobody", .Err(_) => "refused" } }
+
+test "the client that a caller writes for" {
+    let c = Caller { clients: ["c1"] }
+    assert client(c, "") == "c1"
+    assert client(c, "c1") == "c1"
+    assert client(c, "c2") == "refused"
+    assert client(Caller { clients: ["c1", "c2"] }, "") == "refused"
+    assert client(Caller {}, "") == "refused"
+    assert client(Caller { anchor: true }, " ") == "nobody"
+    assert client(Caller { anchor: true }, "c9") == "c9"
+}
+
+priv fn event(id: str, type: str, deduplication: str, client: Option<str>) -> Event {
+    Event { id: id.clone(), spec: "1.0", type: type.clone(), source: "s", subject: "", time: 0, created: 0, data: "1", deduplication: deduplication.clone(),
+        client: client.clone(), group: .None, correlation: .None, causation: .None, context: "[]" }
+}
+
+test "which deduplication ids are looked for" {
+    assert event("1", "a:b", "d", .None).checked() == "d"
+    for same in ["", " ", "1", "a:b-1"] { assert event("1", "a:b", same, .None).checked() == "" }
+}
+
+/// The numbers are those of the Go server's `lockKeys`.
+test "locks are in order and each is there once" {
+    let two = lock_numbers([event("1", "a:b", "d", .None), event("2", "a:c", "d", .None), event("3", "a:c", "d", .Some("c1")), event("4", "a:c", "", .None)])
+    assert two == [-7894322344179977134, -7401270821143051554]
+}
+
+test "the time in an id" {
+    assert made_at("0000000000000") == .Some(0)
+    assert made_at("evt_6HBR653980001") == made_at("6hbr65398ooo1")
+    for bad in ["", "order-1", "ZZZZZZZZZZZZZ", "6HBR65398000U", "6HBR6539800011"] { assert made_at(bad) == .None }
+}
+
+test "instants as text" {
+    assert instant_text(0) == "1970-01-01T00:00:00.000000Z"
+    assert instant_text(1_794_219_302_481_999) == "2026-11-09T10:15:02.481999Z"
+    assert instant_text(-1) == "1969-12-31T23:59:59.999999Z"
+}
+
+test "windows" {
+    let w = Window { tables: [[Range { from: .Some(10), to: .Some(20) }, Range { from: .Some(20), to: .Some(30) }], [Range { from: .None, to: .Some(25) }]] }
+    assert w.holds(10) && w.holds(24)
+    assert !w.holds(9) && !w.holds(25)
+    assert !(Window { tables: [[]] }).holds(5)
+}
+
+test "content types" {
+    for good in ["", "application/json", "Application/JSON; charset=utf-8", "application/problem+json"] { assert is_json(good) }
+    for bad in ["text/plain", "application/x-www-form-urlencoded"] { assert !is_json(bad) }
+}
