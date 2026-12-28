@@ -57,7 +57,7 @@ priv const FACTS: str = r"SELECT m.application_code, m.type_code, m.sender_code,
        OR (SELECT count(*) FROM mail_deliveries r WHERE r.application_id = $4::text AND r.client_id IS NOT DISTINCT FROM $5::text
            AND r.recipient_lower = $6::text AND r.counted_at >= $8::timestamptz - interval '24 hours') >= COALESCE(a.recipient_per_day, 100),
        (SELECT c.identifier FROM tnt_clients c WHERE c.id = $5::text),
-       (SELECT p.id FROM app_applications p WHERE p.code = 'platform')
+       (SELECT p.id FROM app_applications p WHERE p.code = 'platform'), m.reply_to, m.headers::text
   FROM mail_messages m
   JOIN mail_types t ON t.id = $3::text
   LEFT JOIN mail_app_settings a ON a.application_id = $4::text
@@ -94,12 +94,12 @@ WHERE type_id = $1 AND client_id = $2 AND counted_at >= $3::timestamptz AND coun
 priv const PAUSE_TYPE: str = r"INSERT INTO mail_pauses (id, application_id, client_id, type_id, reason, created_at)
 VALUES ($1, $2, $3, $4, 'SURGE', $5) ON CONFLICT DO NOTHING"
 
-/// The providers that know the domain of the application's sender. The client's own sender goes before the platform's.
-priv const SENDER: str = r"SELECT (SELECT string_agg(key, ',') FROM jsonb_each_text(d.provider_status) WHERE value = 'VERIFIED')
+/// The providers that know the domain of the application's sender, and who it is. The client's own sender goes before the platform's.
+priv const SENDER: str = r"SELECT (SELECT string_agg(key, ',') FROM jsonb_each_text(d.provider_status) WHERE value = 'VERIFIED'), s.local_part, s.display_name, d.domain
   FROM mail_senders s JOIN mail_domains d ON d.id = s.domain_id AND d.status = 'VERIFIED'
  WHERE s.application_id = $1 AND s.code = $2 AND (s.client_id IS NULL OR s.client_id = $3::text)
  ORDER BY s.client_id IS NULL LIMIT 1"
-priv const PLATFORM_SENDER: str = r"SELECT (SELECT string_agg(key, ',') FROM jsonb_each_text(d.provider_status) WHERE value = 'VERIFIED')
+priv const PLATFORM_SENDER: str = r"SELECT (SELECT string_agg(key, ',') FROM jsonb_each_text(d.provider_status) WHERE value = 'VERIFIED'), $2::text, NULL, d.domain
   FROM mail_domains d WHERE d.domain = $1 AND d.status = 'VERIFIED' AND d.client_id IS NULL"
 
 /// What counts usage holds this lock, so that the month it counts into is not closed meanwhile.
@@ -135,6 +135,23 @@ WHERE id = $1 AND created_at = $2::timestamptz"
 priv const SENT: str = r"UPDATE mail_deliveries SET status = 'SENT', provider = $4, provider_message_id = $5, sent_at = $3::timestamptz, lease_until = NULL,
     last_error = NULL, updated_at = $3::timestamptz
 WHERE id = $1 AND created_at = $2::timestamptz"
+priv const BOUNCED: str = r"UPDATE mail_deliveries SET status = 'BOUNCED', bounced_at = $3::timestamptz, bounce_permanent = true, provider = COALESCE(provider, $4),
+    lease_until = NULL, next_attempt_at = NULL, updated_at = $3::timestamptz
+WHERE id = $1 AND created_at = $2::timestamptz"
+/// The address gets no more mail for this client. $1 is the id, $2 the delivery, $3 when that was made, $4 the provider, $5 now.
+priv const SUPPRESS: str = r"INSERT INTO mail_suppressions (id, client_key, address_lower, reason, provider, delivery_id, created_at)
+SELECT $1, COALESCE(d.client_id, ''), d.recipient_lower, 'BOUNCE', $4, d.id, $5::timestamptz FROM mail_deliveries d WHERE d.id = $2 AND d.created_at = $3::timestamptz
+ON CONFLICT (client_key, address_lower) DO NOTHING"
+
+priv const UNVERIFIED_DOMAINS: str = r"SELECT id, domain, client_id, ownership_token, ownership_verified_at IS NOT NULL, provider_status::text
+FROM mail_domains WHERE status = 'PENDING' ORDER BY created_at LIMIT 100"
+/// $2 is what the providers said, $3 whether the record was found, $4 now. What was not asked or did not answer stays as it was.
+/// Nothing when it was verified or removed meanwhile.
+priv const CHECKED: str = r"UPDATE mail_domains SET provider_status = COALESCE(provider_status, '{}') || $2::jsonb,
+    ownership_verified_at = CASE WHEN $3::text = 'yes' THEN COALESCE(ownership_verified_at, $4::timestamptz) ELSE ownership_verified_at END,
+    status = $5::text, verified_at = CASE WHEN $5::text = 'VERIFIED' THEN COALESCE(verified_at, $4::timestamptz) ELSE verified_at END,
+    checked_at = $4::timestamptz, updated_at = $4::timestamptz
+WHERE id = $1 AND status = 'PENDING'"
 
 /// Items are known by these for seven days, so that one which comes twice is taken once.
 priv const PRUNE_ITEM_KEYS: str = r"DELETE FROM mail_ingest_keys

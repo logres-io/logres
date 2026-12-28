@@ -21,14 +21,14 @@ pub struct PlatformEvent {
 
 priv const ADD_EVENT: str = r"INSERT INTO msg_events
      (id, spec_version, type, source, subject, time, correlation_id, deduplication_id, message_group, context_data, created_at, client_id, audience_application_code, data)
- VALUES ($1, '1.0', $2, $3, $4, $5, NULLIF($6, ''), $7, $8, $9::jsonb, $5, $10, $11, $12::jsonb)"
+ VALUES ($1, '1.0', $2, $3, $4, $5, NULLIF($6, ''), $7, NULLIF($8, ''), $9::jsonb, $5, $10, $11, $12::jsonb)"
 /// The data has a row of its own, which an event only points to.
 priv const ADD_EVENT_AND_PAYLOAD: str = r"WITH p AS (
      INSERT INTO msg_payloads (id, created_at, data, size) VALUES ($13, $5, $12, octet_length($12))
  )
  INSERT INTO msg_events
      (id, spec_version, type, source, subject, time, correlation_id, deduplication_id, message_group, context_data, created_at, client_id, audience_application_code, payload_id)
- VALUES ($1, '1.0', $2, $3, $4, $5, NULLIF($6, ''), $7, $8, $9::jsonb, $5, $10, $11, $13)"
+ VALUES ($1, '1.0', $2, $3, $4, $5, NULLIF($6, ''), $7, NULLIF($8, ''), $9::jsonb, $5, $10, $11, $13)"
 priv const ADD_AUDIT: str = r"INSERT INTO aud_logs (id, entity_type, entity_id, operation, operation_json, performed_at)
  VALUES ($1, $2, $3, $4, $5::jsonb, $6)"
 

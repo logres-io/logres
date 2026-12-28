@@ -102,7 +102,9 @@ python3 blood/compare/raft/kill.py blood/build/raft /tmp/gonode blood/build/raft
 `compare/` runs the Go and the Blood scheduler on two copies of one database, and compares every message, the order in
 every group and every job row. `compare/router/` does so with the routers, against a target that fails now and then, and
 `compare/outbox/` with the outbox pollers, against such a platform. `compare/stream/` lets the stream processors work while
-events arrive and jobs change and replays are requested and old partitions wait to be dropped, and kills the Blood one again and again on a third copy. They drop and make databases (`cmp_*`) on the server they are given:
+events arrive and jobs change and replays are requested and old partitions wait to be dropped, and kills the Blood one again and again on a third copy.
+`compare/mail/` gives both mail senders stand-ins for SendGrid, SES and a name server, and compares what these were asked and what
+is stored; it also signs every SES request again with the AWS SDK. They drop and make databases (`cmp_*`) on the server they are given:
 
 ```sh
 go run ./blood/compare -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/scheduler
@@ -111,6 +113,7 @@ go run ./blood/compare/router -url postgres://postgres:pw@127.0.0.1:5432/postgre
 go build -o /tmp/logres ./cmd/logres
 go run ./blood/compare/outbox -url postgres://postgres:pw@127.0.0.1:5432/postgres -go /tmp/logres -blood blood/build/outbox
 go run ./blood/compare/stream -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/stream
+go run ./blood/compare/mail -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/stream
 ```
 
 Add `-sqs http://127.0.0.1:9324` to the first to publish to an SQS stand-in, such as ElasticMQ, and compare what is on
@@ -170,9 +173,17 @@ It takes the settings `LOGRES_STREAM_*` and the same leader lock in Redis.
 - A mail that cannot be decided is logged and tried again, and the others go on. In Go it ends the pass.
 - `LOGRES_MAIL_*` that cannot be read stops the start; Go then takes the default. No more than 64 mails are sent at once.
 
-Not there yet: the mail providers `sendgrid`, `ses` and `smtp`, and the checks of domains that are not verified. It knows only
-`log`, which writes mail to the log and is for `LOGRES_MAIL_ENVIRONMENT=non-production`; with another provider it does not start.
-So it cannot take the place of the Go server where mail is sent. Do not run both on one database without the lock in Redis: two
+- SES is asked again, up to three times, only when it answers that it is too busy or has an error. The AWS SDK of the Go server
+  also asks again when the connection breaks, and then a mail may go out twice.
+- The AWS keys for SES are looked for at the start, which fails without them.
+- The record that proves whose a domain is is looked up over UDP, at the servers in `/etc/resolv.conf` or at
+  `LOGRES_MAIL_NAME_SERVER` (an address with a port). An answer of more than 1232 bytes is not taken, and the domain stays unverified.
+- Up to 8 domains are checked at the same time, and one that was verified or removed meanwhile is left as it is.
+
+The mail providers were tested with stand-ins for SendGrid and SES, not yet with the real ones.
+
+Not there yet: the mail provider `smtp`; with it, it does not start. What providers report later (delivered, bounced, complained)
+is taken by the Go server, as is all that is asked over HTTP. Do not run both on one database without the lock in Redis: two
 fan-outs at the same time break the order.
 
 ## The Raft log

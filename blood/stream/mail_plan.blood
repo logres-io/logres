@@ -17,6 +17,28 @@ pub struct MailRules {
     pub surge_least: i64 = 200,
     pub surge_factor: i64 = 10,
     pub body_days: i64 = 7,
+    pub accounts: Accounts = Accounts {},
+}
+
+/// What the providers are reached with. Only those that are named have it.
+pub struct Accounts {
+    pub sendgrid_key: str = "",
+    pub sendgrid_url: str = "https://api.sendgrid.com",
+    pub ses_zone: str = "",
+    pub ses_set: str = "",
+    pub ses_url: str = "",
+    pub aws: logres.AwsSource = .Fixed { keys: logres.AwsKeys { id: "", secret: "" } },
+    /// Asked for the record that proves whose a domain is, in place of those in /etc/resolv.conf.
+    pub name_server: str = "",
+}
+
+pub const PROVIDERS: [str; 3] = ["sendgrid", "ses", "log"]
+
+/// The host of a URL, with its port when it has one.
+pub fn host_of(url: str) -> Option<str> {
+    let .Ok(p) = (try url.split_once("://")) else { return .None }
+    let host = if (try p.after.split_once("/")) is .Ok(q) { q.before.clone() } else { p.after.clone() }
+    if host.is_empty() || (p.before != "https" && p.before != "http") { .None } else { .Some(host) }
 }
 
 pub const SECOND: i64 = 1_000_000
@@ -113,6 +135,8 @@ pub struct Told {
     pub reference: str,
     pub client_code: str,
     pub recipient: str,
+    /// Whether the address will never work.
+    pub permanent: bool = false,
     /// Why it was dropped, or empty.
     pub reason: str,
 }
@@ -123,6 +147,7 @@ pub fn told_json(t: Told) -> str {
     if !t.reference.is_empty() { texts.push(member("reference", t.reference)) }
     if !t.client_code.is_empty() { texts.push(member("clientCode", t.client_code)) }
     texts.push(member("recipient", t.recipient))
+    if t.permanent { texts.push("\"permanent\":true") }
     if !t.reason.is_empty() { texts.push(member("reason", t.reason)) }
     "{${std.text.join(texts, ",")}}"
 }

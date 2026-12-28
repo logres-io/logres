@@ -1,0 +1,216 @@
+/// Gives mail to the providers, and asks them and the name servers about domains.
+namespace logres.stream
+
+/// What became of a mail with all the providers that could be tried.
+pub enum Handed { Sent { provider: str, id: str }, Refused(str), Failed(str) }
+
+/// The first provider that takes it ends the search, and so does one that refuses the recipient.
+pub fn hand_over(g: Gates, s: Settings, l: Letter) -> Handed needs { http.Client, std.sys.Clock, std.sys.Random, std.Log } {
+    let why = "NO_PROVIDER"
+    for p in l.providers {
+        let began = std.sys.Clock.now()
+        let given = give(g, s, p, l)
+        for i in 0..PROVIDERS.len() { if PROVIDERS[i] == p { g.answered[i].add(std.sys.Clock.now() - began) } }
+        g.tally.add("fc_mail_provider_sends_total{provider=\"$p\",result=\"${given.kind()}\"}")
+        let code = match given {
+            .Sent(id) => return .Sent { provider: p.clone(), id: id.clone() }
+            .Refused(_) => return .Refused(p.clone())
+            .Transient(code) => code.clone()
+            .Unusable(code) => code.clone()
+        }
+        why = "SEND_FAILED $code"
+        std.Log.warn("a mail provider failed; the next is tried", [.Str("provider", p), .Str("delivery_id", l.id), .Str("kind", given.kind()), .Str("code", code)])
+    }
+    .Failed(why)
+}
+
+priv fn give(g: Gates, s: Settings, provider: str, l: Letter) -> Given needs { http.Client, std.sys.Clock, std.sys.Random, std.Log } {
+    match provider {
+        "sendgrid" => give_sendgrid(s.mail.accounts, l)
+        "ses" => give_ses(g, s.mail.accounts, l)
+        _ => {
+            std.Log.info("a mail is not sent, only logged", [
+                .Str("delivery_id", l.id), .Str("message_id", l.message), .Str("recipient", l.to), .Str("subject", l.subject), .Str("text", l.text),
+                .Uint("html_bytes", l.html.len()),
+            ])
+            .Sent("log-${l.id}")
+        }
+    }
+}
+
+priv const PATIENCE: http.ClientTimeout = http.ClientTimeout { connect_ms: 10_000, headers_ms: 30_000, total_ms: 30_000, idle_ms: 30_000 }
+
+priv fn give_sendgrid(a: Accounts, l: Letter) -> Given needs { http.Client } {
+    if l.to.is_empty() || l.from.address.is_empty() || (l.text.is_empty() && l.html.is_empty()) { return .Unusable("SENDGRID_INVALID_MESSAGE") }
+    let answer = try ask_sendgrid(a, http.ClientRequest.post("${a.sendgrid_url}/v3/mail/send").with_json_body(sendgrid_body(l)))
+    match answer {
+        .Ok(r) => sendgrid_answer(r.status, r.header("X-Message-Id") ?? "", r.bytes())
+        .Err(_) => .Transient("SENDGRID_TRANSPORT")
+    }
+}
+
+priv fn ask_sendgrid(a: Accounts, move r: http.ClientRequest) -> http.ClientResponse needs { http.Client } fails { logres.Failure } {
+    let ready = (move r).with_bearer(a.sendgrid_key) catch { _ => fail logres.Failure { why: "the SendGrid key cannot be sent in a header" } }
+    let asked = (move ready).with_header("Accept", "application/json") catch { _ => fail logres.Failure { why: "a header cannot be sent" } }
+    // The error is not repeated, for it has the URL in it.
+    http.Client.execute((move asked).with_timeout(PATIENCE)) catch { _ => fail logres.Failure { why: "SendGrid did not answer" } }
+}
+
+/// How often SES is asked again when it is too busy.
+priv const TRIES: i64 = 3
+
+priv fn give_ses(g: Gates, a: Accounts, l: Letter) -> Given needs { http.Client, std.sys.Clock, std.sys.Random } {
+    if l.to.is_empty() { return .Unusable("SES_INVALID_MESSAGE") }
+    let random = std.sys.Random.bytes(30) catch { _ => return .Transient("SES_ERROR") }
+    let raw = mime_text(l, std.enc.hex_str(random)) catch { _ => return .Unusable("MAIL_MIME_INVALID") }
+    let body = ses_body(l, raw, a.ses_set)
+    let last: Given = .Transient("SES_TRANSPORT")
+    for n in 1..TRIES + 1 {
+        let answer = try ask_ses(g, a, "POST", "/v2/email/outbound-emails", body)
+        // Without an answer it may have been sent, so it is not sent again at once.
+        let .Ok(r) = answer else { return .Transient("SES_TRANSPORT") }
+        if r.status >= 200 && r.status < 300 {
+            let id = if (try std.json.Value.parse_bytes(r.bytes())) is .Ok(v) { logres.text_member(v, "MessageId") } else { "" }
+            return .Sent(id)
+        }
+        let (kind, message) = ses_error(r.header("X-Amzn-ErrorType") ?? "", r.bytes())
+        last = if kind.is_empty() && r.status >= 500 { .Transient("SES_SERVER_ERROR") } else { ses_answer(kind, message, l.from.address) }
+        if !(last == .Transient("SES_THROTTLED") || last == .Transient("SES_SERVER_ERROR")) || n == TRIES { break }
+        std.sys.Clock.sleep(std.time.millis(200 * n * n))
+    }
+    last
+}
+
+priv fn ask_ses(g: Gates, a: Accounts, method: str, path: str, body: str) -> http.ClientResponse needs { http.Client, std.sys.Clock } fails { logres.Failure } {
+    let now = std.sys.Clock.wall().ns
+    let keys = logres.current_keys(a.aws, g.aws_keys, now)?
+    let call = logres.AwsCall { service: "ses", zone: a.ses_zone.clone(), host: host_of(a.ses_url) ?? "", method: method.clone(), path: path.clone(), body: body.clone() }
+    let url = "${a.ses_url}$path"
+    let r = if method == "GET" { http.ClientRequest.get(url) } else { http.ClientRequest.post(url).with_bytes_body(std.slice.to_vec<u8>(body)) }
+    for h in logres.sign_call(call, keys, now) { r = r.with_header(h.0, h.1) catch { _ => fail logres.Failure { why: "the AWS keys cannot be sent in a header" } } }
+    http.Client.execute(r.with_timeout(PATIENCE)) catch { _ => fail logres.Failure { why: "SES did not answer" } }
+}
+
+/// What a provider says of a domain: VERIFIED, PENDING or FAILED.
+priv fn domain_status(g: Gates, a: Accounts, provider: str, domain: str) -> str needs { http.Client, std.sys.Clock } fails { logres.Failure } {
+    match provider {
+        "sendgrid" => sendgrid_status(a, domain)?
+        "ses" => {
+            let r = ask_ses(g, a, "GET", "/v2/email/identities/$domain", "")?
+            if r.status >= 200 && r.status < 300 { return ses_domain(r.bytes()) }
+            let (kind, _) = ses_error(r.header("X-Amzn-ErrorType") ?? "", r.bytes())
+            if kind == "NotFoundException" { return "PENDING" }
+            fail logres.Failure { why: "SES answered ${r.status} $kind" }
+        }
+        _ => "VERIFIED"
+    }
+}
+
+priv fn sendgrid_status(a: Accounts, domain: str) -> str needs { http.Client } fails { logres.Failure } {
+    let found = ask_sendgrid(a, http.ClientRequest.get("${a.sendgrid_url}/v3/whitelabel/domains?domain=$domain"))?
+    if found.status == 404 { return "PENDING" }
+    if found.status < 200 || found.status >= 300 { fail logres.Failure { why: "SendGrid answered ${found.status}" } }
+    let .Some(id) = sendgrid_domain(found.bytes(), domain) else { return "PENDING" }
+    let checked = ask_sendgrid(a, http.ClientRequest.post("${a.sendgrid_url}/v3/whitelabel/domains/$id/validate"))?
+    if checked.status < 200 || checked.status >= 300 { fail logres.Failure { why: "SendGrid answered ${checked.status}" } }
+    let v = std.json.Value.parse_bytes(checked.bytes()) catch { _ => fail logres.Failure { why: "SendGrid's answer is not JSON" } }
+    if std.json.Value.get_view(v, "valid") is .Some(yes) { if yes.as_bool() ?? false { return "VERIFIED" } }
+    "PENDING"
+}
+
+/// What was found out about a domain. Only the providers that answered are in `said`.
+priv struct Found { owned: bool, said: Vec<(str, str)> }
+
+priv const CHECKS_AT_ONCE: u64 = 8
+
+/// Checks the domains that are not verified: whose they are, by a record that only the owner can make, and whether a provider
+/// may send from them.
+pub fn check_domains(g: Gates, s: Settings, mut ids: Ids)
+    needs { http.Client, logres.Connections, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log } fails { pg.Error } {
+    let rows = logres.rows_of(logres.Statement.new(UNVERIFIED_DOMAINS))?
+    if rows.is_empty() { return }
+    let servers: Vec<std.sys.SocketAddr> = []
+    if (try std.sys.SocketAddr.parse(s.mail.accounts.name_server)) is .Ok(own) {
+        servers.push(own)
+    } else {
+        servers = name_servers(std.sys.Fs.read_text("/etc/resolv.conf") ?? "")
+    }
+    let all: Shared<Mutex<std.Map<u64, Found>>> = Shared.new_mutex<std.Map<u64, Found>>(std.Map.new<u64, Found>())
+    std.tasks.for_n_unordered(rows.len(), CHECKS_AT_ONCE) { i =>
+        let one = find_out(g, s, servers, rows[i].text_or_empty(1), rows[i].text_or_empty(3))
+        Shared.with_mutex(all) { mut m => m.insert(i, one.clone()) }
+    }
+    let found = Shared.with_mutex(all) { mut m => std.mem.replace(mut m, std.Map.new<u64, Found>()) }
+    Shared.release_mutex(move all)
+    for i in 0..rows.len() {
+        if !g.lease.is_held() { return }
+        let .Some(f) = found.get_cloned(i) else { continue }
+        let noted = try note_domain(g, s, rows[i], f, mut ids)
+        if noted is .Err(e) {
+            if logres.is_connection_error(e) { fail e.clone() }
+            g.errors[MAIL].add(1)
+            std.Log.warn("the check of a domain could not be stored", [.Str("domain", rows[i].text_or_empty(0)), .Str("why", logres.describe(e))])
+        }
+    }
+}
+
+priv fn find_out(g: Gates, s: Settings, servers: Vec<std.sys.SocketAddr>, domain: str, token: str) -> Found
+    needs { http.Client, std.sys.Net, std.sys.Clock, std.sys.Random, std.Log } {
+    let out = Found { owned: false, said: [] }
+    let texts = try look_up_texts(servers, "_flowcatalyst.$domain")
+    match texts {
+        .Ok(all) => { for t in all { if t.trim() == "flowcatalyst-mail-verification=$token" { out.owned = true } } }
+        .Err(e) => std.Log.warn("the record of a domain could not be looked up", [.Str("domain", domain), .Str("why", e.why)])
+    }
+    for p in s.mail.providers {
+        let said = try domain_status(g, s.mail.accounts, p, domain)
+        match said {
+            .Ok(status) => out.said.push((p.clone(), status.clone()))
+            // What was known of it stays.
+            .Err(e) => std.Log.warn("a provider did not tell of a domain", [.Str("provider", p), .Str("domain", domain), .Str("why", e.why)])
+        }
+    }
+    g.good[MAIL].set(std.sys.Clock.now())
+    out
+}
+
+/// Whether one of the providers that are used here may send from the domain. `known` is what was stored before.
+pub fn is_usable(providers: Vec<str>, known: str, said: Vec<(str, str)>) -> bool {
+    let before = try std.json.Value.parse(known)
+    for p in providers {
+        let status = if before is .Ok(v) { logres.text_member(v, p) } else { "" }
+        for one in said { if one.0 == p { status = one.1.clone() } }
+        if status == "VERIFIED" { return true }
+    }
+    false
+}
+
+priv fn note_domain(g: Gates, s: Settings, row: logres.Row, f: Found, mut ids: Ids)
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { pg.Error } {
+    let id = row.text(0)?
+    let verified = (f.owned || row.flag(4)?) && is_usable(s.mail.providers, row.text_or_empty(5), f.said)
+    let status = if verified { "VERIFIED" } else { "PENDING" }
+    let said: Vec<str> = [member(x.0, x.1) for x in f.said]
+    let texts: Vec<str> = [member("domainId", id), member("domain", row.text(1)?)]
+    if row.option(2) is .Some(client) { texts.push(member("clientId", client)) }
+    texts.push(member("status", status))
+    let correlation = std.Uuid.v4() catch { _ => fail failed("no random numbers") }
+    let now = now_micros()
+    let event = PlatformEvent {
+        id: next_id(mut ids)?, type: "platform:mail:domain:${if verified { "verified" } else { "checked" }}", source: "platform:mail",
+        subject: "platform.mail-domain.$id", entity: id.clone(), group: "", correlation: "$correlation", data: "{${std.text.join(texts, ",")}}", at: now,
+    }
+    let payload: Option<str> = if s.payload_rows { .Some(next_id(mut ids)?) } else { .None }
+    let audit = audit_statement(event, "aud_${next_id(mut ids)?}", "CheckDomainCommand", "{${member("domainId", id)}}")
+    let update = logres.Statement.new(CHECKED).bind(id).bind("{${std.text.join(said, ",")}}").bind(if f.owned { "yes" } else { "no" }).bind_time(now).bind(status)
+    let conn = logres.begin()?
+    let done = try store_check(mut conn, update, event_statement(event, payload), audit)
+    let _ = settle(move conn, done, g.lease.is_held())?
+}
+
+priv fn store_check(mut conn: pg.Conn, update: logres.Statement, event: logres.Statement, audit: logres.Statement) -> u64 needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let n = logres.run_on(mut conn, update)?.1
+    if n == 0 { return 0 }
+    let _ = logres.run_on(mut conn, event)?
+    logres.run_on(mut conn, audit)?.1
+}

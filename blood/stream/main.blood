@@ -14,7 +14,7 @@ pub fn main() -> u8 {
 }
 
 priv fn start() needs {
-    std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Signals, std.os.Libc,
+    std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Signals, std.os.Libc,
     std.tasks.Tasks, std.Log
 } fails { logres.NotStarted } {
     let settings = read_settings()?
@@ -23,7 +23,9 @@ priv fn start() needs {
     let signals = std.sys.Signals.open([.Int, .Term]) catch { _ => fail logres.NotStarted { why: "cannot watch for signals" } }
     defer close_signals(move signals)
     let gates = Gates.new(std.sys.Clock.now())
-    provide { logres.Connections.Live(move database, WORK.len() + (if settings.batches[MAIL] > 0 { settings.mail.at_once + 1 } else { 0 })) } {
+    // The container agent that gives the AWS keys has a private address.
+    provide { http.DnsLookup, http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 64 }),
+        logres.Connections.Live(move database, WORK.len() + (if settings.batches[MAIL] > 0 { settings.mail.at_once + 1 } else { 0 })) } {
         std.Log.info("the stream processor runs", [
             .Uint("events", settings.batches[EVENTS]), .Uint("dispatch_jobs", settings.batches[JOBS]), .Uint("fan_out", settings.batches[FAN_OUT]),
             .Bool("partitions", settings.batches[PARTITIONS] > 0), .Bool("mail", settings.batches[MAIL] > 0),
@@ -52,7 +54,7 @@ priv fn wait_for_signal(w: std.sys.SignalWatcher) needs { std.sys.Signals } {
 }
 
 priv fn all_tasks(g: Gates, s: Settings, e: logres.Election) needs {
-    logres.Connections, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks, std.Log
+    http.Client, logres.Connections, std.sys.Fs, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks, std.Log
 } {
     let n = WORK.len() + 3
     std.tasks.for_n_unordered(n, n) { i => match i {

@@ -1,0 +1,151 @@
+/// Asks a name server for the texts of a name. Blood itself only looks up addresses.
+namespace logres.stream
+
+/// What fits into one packet everywhere. A longer answer is not taken.
+priv const MOST_ANSWER: u64 = 1232
+priv const TEXTS: u16 = 16
+priv const WAIT_NS: u64 = 5_000_000_000
+
+/// The question for the texts of a name (RFC 1035), or None for a name that cannot be one.
+pub fn text_query(id: u16, name: str) -> Option<Vec<u8>> {
+    let out: Vec<u8> = []
+    put16(mut out, id)
+    // Recursion is wanted; one question, and one record that says how much we take.
+    for n in [0x0100u16, 1, 0, 0, 1] { put16(mut out, n) }
+    let length = 1u64
+    for label in name.split(".") {
+        if label.is_empty() || label.len() > 63 { return .None }
+        length += label.len() + 1
+        out.push(label.len().to_u8())
+        let bytes: [u8] = label
+        for i in 0..bytes.len() { out.push(bytes[i]) }
+    }
+    if length > 255 { return .None }
+    out.push(0)
+    put16(mut out, TEXTS)
+    put16(mut out, 1)
+    out.push(0)
+    for n in [41u16, MOST_ANSWER.to_u16(), 0, 0, 0] { put16(mut out, n) }
+    .Some(out)
+}
+priv fn put16(mut out: Vec<u8>, n: u16) {
+    out.push((n >> 8).to_u8())
+    out.push((n & 0xFF).to_u8())
+}
+
+priv fn get16(b: [u8], at: u64) -> u64 fails { logres.Failure } {
+    if at + 2 > b.len() { fail cut_off() }
+    b[at].to_u64() << 8 | b[at + 1].to_u64()
+}
+priv fn cut_off() -> logres.Failure { logres.Failure { why: "the name server's answer is cut off" } }
+
+/// Where the name that begins at `at` ends.
+priv fn after_name(b: [u8], at: u64) -> u64 fails { logres.Failure } {
+    let i = at
+    while i < b.len() {
+        let n = b[i].to_u64()
+        if n == 0 { return i + 1 }
+        // It goes on elsewhere, but here it ends.
+        if n >= 0xC0 { return i + 2 }
+        i += n + 1
+    }
+    fail cut_off()
+}
+
+/// Whether it answers this question at all: anyone can send a packet.
+pub fn answers(b: [u8], query: [u8]) -> bool {
+    if b.len() < 12 || b[0] != query[0] || b[1] != query[1] || b[2] < 0x80 { return false }
+    // All of the question after the numbers, up to the record at its end, is repeated. Case may differ.
+    let end = query.len() - 11
+    if b.len() < end { return false }
+    for i in 12..end { if lower(b[i]) != lower(query[i]) { return false } }
+    true
+}
+priv fn lower(b: u8) -> u8 { if b >= 'A' && b <= 'Z' { b + 32 } else { b } }
+
+/// The texts in an answer. A name that is not there has none.
+pub fn texts_in(b: [u8]) -> Vec<str> fails { logres.Failure } {
+    let flags = get16(b, 2)?
+    if flags & 0x0200 != 0 { fail logres.Failure { why: "the name server's answer is too long" } }
+    let code = flags & 15
+    let out: Vec<str> = []
+    if code == 3 { return out }
+    if code != 0 { fail logres.Failure { why: "the name server answered with error $code" } }
+    let at = 12u64
+    for _ in 0..get16(b, 4)? { at = after_name(b, at)? + 4 }
+    for _ in 0..get16(b, 6)? {
+        at = after_name(b, at)?
+        let kind = get16(b, at)?
+        let length = get16(b, at + 8)?
+        at += 10
+        let end = at + length
+        if end > b.len() { fail cut_off() }
+        // One text is in pieces of at most 255 bytes.
+        if kind == TEXTS.to_u64() {
+            let text = std.bytes.Bytes.new()
+            let i = at
+            while i < end {
+                let n = b[i].to_u64()
+                if i + 1 + n > end { fail cut_off() }
+                text.push_bytes(b[i + 1..i + 1 + n])
+                i += n + 1
+            }
+            // What is not UTF-8 is not ours.
+            if (try text.to_str()) is .Ok(t) { out.push(t.clone()) }
+        }
+        at = end
+    }
+    out
+}
+
+/// The name servers in a file like /etc/resolv.conf.
+pub fn name_servers(file: str) -> Vec<std.sys.SocketAddr> {
+    let out: Vec<std.sys.SocketAddr> = []
+    for line in file.split("\n") {
+        let words: Vec<str> = [w.clone() for w in line.replace("\t", " ").split(" ") if !w.is_empty()]
+        if words.len() < 2 || words[0] != "nameserver" { continue }
+        if (try std.sys.SocketAddr.parse_ip(words[1], 53)) is .Ok(a) { out.push(a) }
+    }
+    if out.is_empty() { out.push(std.sys.SocketAddr.localhost(53)) }
+    out
+}
+
+/// Asks each server until one answers, twice at most.
+pub fn look_up_texts(servers: Vec<std.sys.SocketAddr>, name: str) -> Vec<str>
+    needs { std.sys.Net, std.sys.Clock, std.sys.Random } fails { logres.Failure } {
+    let why = "no name server"
+    for _ in 0..2 {
+        for server in servers {
+            // Hard to guess, as is the port that it is asked from.
+            let r = std.sys.Random.bytes(2) catch { _ => fail logres.Failure { why: "no random numbers" } }
+            let .Some(query) = text_query(r[0].to_u16() << 8 | r[1].to_u16(), name) else { fail logres.Failure { why: "it is not a name" } }
+            let found = try ask(server, query)
+            match found {
+                .Ok(texts) => return texts.clone()
+                .Err(e) => { why = e.why.clone() }
+            }
+        }
+    }
+    fail logres.Failure { why }
+}
+
+priv fn ask(server: std.sys.SocketAddr, query: Vec<u8>) -> Vec<str> needs { std.sys.Net, std.sys.Clock } fails { logres.Failure } {
+    // Only what this server sends arrives here.
+    let fd = std.sys.dial_udp(server) catch { _ => fail logres.Failure { why: "cannot reach the name server" } }
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.set_nonblocking(fd, true) catch { _ => fail logres.Failure { why: "cannot reach the name server" } }
+    std.sys.Net.send(fd, query) catch { _ => fail logres.Failure { why: "cannot reach the name server" } }
+    let until = std.sys.Clock.now() + WAIT_NS
+    while std.sys.Clock.now() < until {
+        let got = std.bytes.Bytes.with_capacity(MOST_ANSWER)
+        let read = try std.sys.Net.recv_upto(fd, mut got, MOST_ANSWER)
+        match read {
+            .Ok(_) => { if answers(got.view_of(), query) { return texts_in(got.view_of())? } }
+            .Err(e) => {
+                if !(e.kind is .WouldBlock) { fail logres.Failure { why: "the name server does not answer" } }
+                std.sys.Clock.sleep(std.time.millis(5))
+            }
+        }
+    }
+    fail logres.Failure { why: "the name server did not answer in time" }
+}

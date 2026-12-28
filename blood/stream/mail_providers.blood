@@ -1,0 +1,192 @@
+/// What SendGrid and Amazon SES are asked, and what their answers mean. No I/O.
+namespace logres.stream
+
+/// What became of a mail that was given to a provider. No code or text here has an address in it.
+@derive(Eq, Show)
+pub enum Given {
+    /// The provider's id of it.
+    Sent(str),
+    /// It may work later. Another provider is tried at once.
+    Transient(str),
+    /// This provider cannot send it, but another one may.
+    Unusable(str),
+    /// It does not want this recipient, for good. No other provider is tried.
+    Refused(str),
+}
+
+pub fn Given.kind(g: Given) -> str {
+    match g { .Sent(_) => "sent", .Transient(_) => "transient", .Unusable(_) => "unusable", .Refused(_) => "refused" }
+}
+
+/// The name that the application gave the recipient in its lists.
+priv fn name_of(l: Letter) -> str {
+    let address = l.to.ascii_lower_str()
+    for list in [l.to_list.clone(), l.cc_list.clone()] {
+        for a in list { if a.address.ascii_lower_str() == address { return a.name.clone() } }
+    }
+    ""
+}
+
+priv fn put_address(mut w: std.json.Writer, address: str, name: str) {
+    w.field_str("email", address)
+    if !name.is_empty() { w.field_str("name", name) }
+}
+
+/// It goes to the recipient alone, and no link and no opening is followed.
+pub fn sendgrid_body(l: Letter) -> str {
+    let w = std.json.Writer.new()
+    w.object { mut o =>
+        o.field_array("personalizations") { mut a =>
+            a.object { mut p =>
+                p.field_array("to") { mut t => t.object { mut x => put_address(mut x, l.to, name_of(l)) } }
+                p.field_object("custom_args") { mut c =>
+                    c.field_str("fc_delivery_id", l.id)
+                    c.field_str("fc_message_id", l.message)
+                }
+            }
+        }
+        o.field_object("from") { mut x => put_address(mut x, l.from.address, l.from.name) }
+        if !l.reply_to.is_empty() { o.field_object("reply_to") { mut x => put_address(mut x, l.reply_to, "") } }
+        o.field_str("subject", l.subject)
+        o.field_array("content") { mut a =>
+            for part in [("text/plain", l.text.clone()), ("text/html", l.html.clone())] {
+                if part.1.is_empty() { continue }
+                a.object { mut x =>
+                    x.field_str("type", part.0)
+                    x.field_str("value", part.1)
+                }
+            }
+        }
+        o.field_object("tracking_settings") { mut t =>
+            t.field_object("click_tracking") { mut c =>
+                c.field_bool("enable", false)
+                c.field_bool("enable_text", false)
+            }
+            t.field_object("open_tracking") { mut c => c.field_bool("enable", false) }
+        }
+    }
+    w.finish()
+}
+
+pub fn sendgrid_answer(status: u16, id: str, body: [u8]) -> Given {
+    let code = "SENDGRID_$status"
+    if status >= 200 && status < 300 { return .Sent(id.clone()) }
+    if status == 400 && names_recipient(body) { return .Refused(code) }
+    if status == 429 || status >= 500 || status < 400 { .Transient(code) } else { .Unusable(code) }
+}
+
+/// Whether an error is about the address that it goes to, as `personalizations.0.to.0.email`. `reply_to` is ours.
+priv fn names_recipient(body: [u8]) -> bool {
+    let .Ok(v) = (try std.json.Value.parse_bytes(body)) else { return false }
+    let .Some(errors) = std.json.Value.get_view(v, "errors") else { return false }
+    for i in 0..errors.len() {
+        let .Some(e) = std.json.Value.at_view(errors, i) else { continue }
+        for part in logres.text_member(e, "field").replace("[", ".").replace("]", ".").split(".") { if part == "to" { return true } }
+    }
+    false
+}
+
+/// `raw` is the mail as text.
+pub fn ses_body(l: Letter, raw: str, configuration_set: str) -> str {
+    let w = std.json.Writer.new()
+    w.object { mut o =>
+        o.field_object("Content") { mut c => c.field_object("Raw") { mut r => r.field_str("Data", std.enc.base64_str(raw, .Standard)) } }
+        o.field_object("Destination") { mut d => d.field_array("ToAddresses") { mut a => a.str(l.to) } }
+        o.field_str("FromEmailAddress", l.from.address)
+        if !configuration_set.is_empty() { o.field_str("ConfigurationSetName", configuration_set) }
+        o.field_array("EmailTags") { mut a =>
+            for t in [("fc_delivery_id", l.id.clone()), ("fc_message_id", l.message.clone())] {
+                let value = tag_value(t.1)
+                if value.is_empty() { continue }
+                a.object { mut x =>
+                    x.field_str("Name", t.0)
+                    x.field_str("Value", value)
+                }
+            }
+        }
+    }
+    w.finish()
+}
+
+/// SES takes only these characters, and 256 of them.
+priv fn tag_value(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let bytes: [u8] = text
+    for i in 0..std.num.min(bytes.len(), 256) {
+        let b = bytes[i]
+        let good = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b == '-'
+        out.push_byte(if good { b } else { '_' })
+    }
+    out.to_str() ?? ""
+}
+
+/// The name of an error of SES, from its header or its body, without what stands around it.
+pub fn ses_error(header: str, body: [u8]) -> (str, str) {
+    let parsed = try std.json.Value.parse_bytes(body)
+    let kind = header.clone()
+    let message = ""
+    if parsed is .Ok(v) {
+        for name in ["code", "__type"] { if kind.is_empty() { kind = logres.text_member(v, name) } }
+        for name in ["message", "Message"] { if message.is_empty() { message = logres.text_member(v, name) } }
+    }
+    if (try kind.rsplit_once("#")) is .Ok(p) { kind = p.after.clone() }
+    if (try kind.split_once(":")) is .Ok(p) { kind = p.before.clone() }
+    (kind.trim().clone(), message)
+}
+
+pub fn ses_answer(kind: str, message: str, from: str) -> Given {
+    match kind {
+        "MessageRejected" => {
+            // One that names the sender is about its domain, and not about the recipient.
+            if !from.is_empty() && message.ascii_lower_str().contains(from.ascii_lower_str()) { .Unusable("SES_SENDER_REJECTED") } else { .Refused("SES_MESSAGE_REJECTED") }
+        }
+        "MailFromDomainNotVerifiedException" => .Unusable("SES_MAIL_FROM_NOT_VERIFIED")
+        "MailFromDomainNotVerified" => .Unusable("SES_MAIL_FROM_NOT_VERIFIED")
+        "AccountSuspendedException" => .Unusable("SES_ACCOUNT_SUSPENDED")
+        "SendingPausedException" => .Unusable("SES_SENDING_PAUSED")
+        "AccountSendingPausedException" => .Unusable("SES_SENDING_PAUSED")
+        "UnrecognizedClientException" => .Unusable("SES_ACCESS_DENIED")
+        "InvalidClientTokenId" => .Unusable("SES_ACCESS_DENIED")
+        "SignatureDoesNotMatch" => .Unusable("SES_ACCESS_DENIED")
+        "MissingAuthenticationToken" => .Unusable("SES_ACCESS_DENIED")
+        "NotFoundException" => .Unusable("SES_IDENTITY_NOT_FOUND")
+        "BadRequestException" => .Unusable("SES_BAD_REQUEST")
+        "TooManyRequestsException" => .Transient("SES_THROTTLED")
+        "LimitExceededException" => .Transient("SES_THROTTLED")
+        "InternalServiceErrorException" => .Transient("SES_SERVER_ERROR")
+        _ => {
+            if kind.starts_with("AccessDenied") { return .Unusable("SES_ACCESS_DENIED") }
+            if kind.starts_with("Throttl") { .Transient("SES_THROTTLED") } else { .Transient("SES_ERROR") }
+        }
+    }
+}
+
+/// What SES says of a domain.
+pub fn ses_domain(body: [u8]) -> str {
+    let .Ok(v) = (try std.json.Value.parse_bytes(body)) else { return "PENDING" }
+    if std.json.Value.get_view(v, "VerifiedForSendingStatus") is .Some(yes) { if yes.as_bool() ?? false { return "VERIFIED" } }
+    if std.json.Value.get_view(v, "DkimAttributes") is .Some(d) { if logres.text_member(d, "Status") == "FAILED" { return "FAILED" } }
+    "PENDING"
+}
+
+/// The number that SendGrid knows a domain by, in its answer to the question for that domain.
+pub fn sendgrid_domain(body: [u8], domain: str) -> Option<i64> {
+    let .Ok(v) = (try std.json.Value.parse_bytes(body)) else { return .None }
+    for i in 0..v.len() {
+        let .Some(d) = std.json.Value.at_view(v, i) else { continue }
+        if logres.text_member(d, "domain").ascii_lower_str() != domain.ascii_lower_str() { continue }
+        if std.json.Value.get_view(d, "id") is .Some(id) { return id.as_i64() }
+    }
+    .None
+}
+
+/// The lists of a message as the application wrote them, as `{"to": [{"address", "name"}], "cc": []}`.
+pub fn addresses(headers: str, list: str) -> Vec<Address> {
+    let out: Vec<Address> = []
+    let .Ok(v) = (try std.json.Value.parse(headers)) else { return out }
+    let .Some(all) = std.json.Value.get_view(v, list) else { return out }
+    for i in 0..all.len() {
+        if std.json.Value.at_view(all, i) is .Some(a) { out.push(Address { address: logres.text_member(a, "address"), name: logres.text_member(a, "name") }) }
+    }
+    out
+}

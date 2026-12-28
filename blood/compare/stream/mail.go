@@ -126,11 +126,12 @@ var mailSQL = []string{
 	   INSERT INTO mail_limits (id, level, client_id, application_id, subdomain, type_id, per_hour, per_day, per_month, action, created_at, updated_at)
 	   SELECT 'mlm_' || nextval('cmp_place'), level, 'clt_m_' || client, CASE WHEN level <> 'CLIENT' THEN 'app_shop' END, CASE WHEN level = 'SUBDOMAIN' THEN k END,
 	          CASE WHEN level = 'TYPE' THEN 'mty_' || k END, hour, day, month, action, now(), now() $$`,
-	// Senders: of the application, of a client, on a domain that is not verified, and on one that another provider knows.
+	// Senders: of the application, of a client, and on domains that only another provider knows. Domains that are not verified
+	// are in compare/mail, where both check them.
 	`INSERT INTO mail_domains (id, domain, client_id, ownership_token, status, provider_status, created_at, updated_at) VALUES
 	   ('mdm_ours', 'mail.ok.test', NULL, 't', 'VERIFIED', '{"log": "VERIFIED", "ses": "PENDING"}', now(), now()),
 	   ('mdm_client', 'client.test', 'clt_m_sender', 't', 'VERIFIED', '{"log": "VERIFIED"}', now(), now()),
-	   ('mdm_waits', 'waits.test', NULL, 't', 'PENDING', '{"log": "PENDING"}', now(), now()),
+	   ('mdm_waits', 'waits.test', NULL, 't', 'VERIFIED', '{"log": "PENDING"}', now(), now()),
 	   ('mdm_other', 'other.test', NULL, 't', 'VERIFIED', '{"ses": "VERIFIED", "log": "PENDING"}', now(), now())`,
 	`INSERT INTO mail_senders (id, application_id, client_id, code, local_part, domain_id, created_at, updated_at) VALUES
 	   ('msn_1', 'app_shop', NULL, 'news', 'news', 'mdm_ours', now(), now()), ('msn_2', 'app_shop', 'clt_m_sender', 'news', 'news', 'mdm_client', now(), now()),

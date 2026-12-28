@@ -51,24 +51,29 @@ pub fn AwsKeys.is_fresh(k: AwsKeys, now: i64) -> bool {
     if k.expires is .Some(at) { now < at - 300_000_000_000 } else { true }
 }
 
-/// What is signed and sent: always a POST of JSON to `/`.
-pub struct AwsCall { pub service: str, pub zone: str, pub host: str, pub target: str, pub body: str }
+/// What is signed and sent. With a `target` it is a POST to `/` (SQS); without one the method and the path say what is wanted (SES).
+pub struct AwsCall { pub service: str, pub zone: str, pub host: str, pub target: str = "", pub method: str = "POST", pub path: str = "/", pub body: str }
 
 /// The headers that a call needs, the signature among them. `now` is wall time in nanoseconds.
 pub fn sign_call(call: AwsCall, keys: AwsKeys, now: i64) -> Vec<(str, str)> {
-    let json = "application/x-amz-json-1.0"
+    let kind: Vec<(str, str)> = []
+    if !call.target.is_empty() {
+        kind.push(("Content-Type", "application/x-amz-json-1.0"))
+        kind.push(("X-Amz-Target", call.target.clone()))
+    } else if !call.body.is_empty() {
+        kind.push(("Content-Type", "application/json"))
+    }
     let signed = aws.sign_v4(aws.SigV4Request {
-        method: "POST", service: call.service.clone(), aws_region: call.zone.clone(), host: call.host.clone(), path: "/",
+        method: call.method.clone(), service: call.service.clone(), aws_region: call.zone.clone(), host: call.host.clone(), path: call.path.clone(),
         payload_sha256: aws.sha256_hex(call.body), amz_date: aws.format_amz_date((now / 1_000_000_000).to_u64()),
-        extra_headers: [("Content-Type", json.clone()), ("X-Amz-Target", call.target.clone())],
+        extra_headers: kind.clone(),
     }, aws.Credentials { access_key_id: keys.id.clone(), secret_access_key: keys.secret.clone(), session_token: keys.token.clone() })
     let out: Vec<(str, str)> = [
-        ("Content-Type", json),
         ("X-Amz-Date", signed.x_amz_date.clone()),
         ("X-Amz-Content-Sha256", signed.x_amz_content_sha256.clone()),
-        ("X-Amz-Target", call.target.clone()),
         ("Authorization", signed.authorization.clone()),
     ]
+    for h in kind { out.push(h.clone()) }
     if !keys.token.is_empty() { out.push(("X-Amz-Security-Token", keys.token.clone())) }
     out
 }

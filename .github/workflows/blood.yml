@@ -78,7 +78,7 @@ jobs:
         run: |
           for name in scheduler router outbox stream raft; do (cd blood && blood build "logres.$name.main" --release -o "build/$name"); done
           mkdir -p /tmp/go
-          go build -o /tmp/go/ ./cmd/logres ./cmd/logres-server ./blood/compare ./blood/compare/router ./blood/compare/outbox ./blood/compare/stream ./blood/compare/raft/gonode
+          go build -o /tmp/go/ ./cmd/logres ./cmd/logres-server ./blood/compare ./blood/compare/router ./blood/compare/outbox ./blood/compare/stream ./blood/compare/mail ./blood/compare/raft/gonode
       - name: The schedulers do the same, on PostgreSQL
         run: /tmp/go/compare -url "$DATABASE" -blood blood/build/scheduler
       - name: The schedulers do the same, on an SQS stand-in
@@ -96,5 +96,7 @@ jobs:
         run: |
           /tmp/go/stream -url "$DATABASE" -blood blood/build/stream -go-connections 4
           /tmp/go/stream -url "$DATABASE" -blood blood/build/stream -go-connections 4 -payload-rows -no-catch-all
+      - name: The mail senders ask the providers and the name server the same
+        run: /tmp/go/mail -url "$DATABASE" -blood blood/build/stream
       - name: Raft nodes of both keep what they confirmed while they are killed
         run: python3 blood/compare/raft/kill.py blood/build/raft /tmp/go/gonode blood/build/raft --seconds 25

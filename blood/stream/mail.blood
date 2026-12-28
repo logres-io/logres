@@ -23,13 +23,22 @@ pub struct Letter {
     subject: str, text: str, html: str,
     providers: Vec<str>,
     event_id: str, payload_id: str,
+    from: Address = Address { address: "" },
+    /// The domain that it is sent from.
+    domain: str = "",
+    reply_to: str = "",
+    /// Everyone it goes to, as the application wrote them.
+    to_list: Vec<Address> = [],
+    cc_list: Vec<Address> = [],
+    /// When it was given out, in microseconds.
+    at: i64 = 0,
 }
 
 priv enum Decision { Done, Send(Letter) }
 
 /// One pass over the mail that is due, while this process leads.
 pub fn mail_pass(g: Gates, s: Settings, mut ids: Ids) -> Mailed
-    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log } fails { pg.Error } {
+    needs { http.Client, logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log } fails { pg.Error } {
     let now = now_micros()
     let _ = logres.changed_by(logres.Statement.new(FREE_LEASES).bind_time(now))?
     if !logres.rows_of(logres.Statement.new(ANY_PAUSE))?.is_empty() {
@@ -97,7 +106,8 @@ priv fn decide(mut conn: pg.Conn, g: Gates, s: Settings, id: str, created_at: i6
         id: d.id.clone(), created_at: d.created_at, attempts: d.attempts + 1, message: d.message.clone(), application_code: f.text(0)?,
         type_code: f.text(1)?, reference: f.text_or_empty(6), correlation: f.text(7)?, client: d.client.clone(), client_code: f.text_or_empty(15),
         recipient: d.recipient.clone(), to: d.recipient.clone(), sandboxed: false, subject: f.text(3)?, text: f.text_or_empty(4),
-        html: f.text_or_empty(5), providers: [], event_id: next_id(mut ids)?, payload_id: next_id(mut ids)?,
+        html: f.text_or_empty(5), providers: [], event_id: next_id(mut ids)?, payload_id: next_id(mut ids)?, reply_to: f.text_or_empty(17),
+        to_list: addresses(f.text_or_empty(18), "to"), cc_list: addresses(f.text_or_empty(18), "cc"), at: now,
     }
     if now >= d.expires_at { return drop(mut conn, g, s, letter, "EXPIRED", now)? }
     let look_again = std.num.min(now + HOUR, d.expires_at)
@@ -120,12 +130,14 @@ priv fn decide(mut conn: pg.Conn, g: Gates, s: Settings, id: str, created_at: i6
         letter.to = s.mail.catch_all.clone()
         letter.sandboxed = true
     }
-    let .Some(verified) = sender_of(mut conn, s, d, f.option(2) ?? "default")? else {
+    let .Some(sender) = sender_of(mut conn, s, d, f.option(2) ?? "default", letter.application_code)? else {
         // The operator may still verify the domain.
         return logres.run_on(mut conn, logres.Statement.new(RETRY).bind(d.id).bind_time(d.created_at).bind_time(now)
             .bind_time(now + backoff(d.attempts + 1)).bind("SENDER_UNVERIFIED"))?.1
     }
-    letter.providers = usable(s.mail.providers, verified)
+    letter.providers = usable(s.mail.providers, sender.verified)
+    letter.from = sender.from.clone()
+    letter.domain = sender.domain.clone()
     // The bodies were removed for their age, so nothing is left to send.
     if f.option(4) is .None && f.option(5) is .None { return drop(mut conn, g, s, letter, "EXPIRED", now)? }
     if d.client is .Some(client) && !d.counted && !letter.sandboxed {
@@ -193,13 +205,18 @@ priv fn sent_between(mut conn: pg.Conn, type: str, client: str, from: i64, until
     rows[0].int(0)?
 }
 
-/// The providers that know the sender's domain, or None when there is no sender with a verified domain.
-priv fn sender_of(mut conn: pg.Conn, s: Settings, d: Delivery, code: str) -> Option<str> needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
+priv struct From { from: Address, domain: str, verified: str }
+priv fn from_row(r: logres.Row) -> From fails { pg.Error } {
+    From { from: Address { address: "${r.text(1)?}@${r.text(3)?}", name: r.text_or_empty(2) }, domain: r.text(3)?, verified: r.text_or_empty(0) }
+}
+
+/// Who it is from and the providers that know the domain, or None when there is no sender with a verified domain.
+priv fn sender_of(mut conn: pg.Conn, s: Settings, d: Delivery, code: str, application: str) -> Option<From> needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
     let own = logres.run_on(mut conn, logres.Statement.new(SENDER).bind(d.application).bind(code).bind_option(d.client))?.0
-    if !own.is_empty() { return .Some(own[0].text_or_empty(0)) }
+    if !own.is_empty() { return .Some(from_row(own[0])?) }
     if code != "default" || s.mail.domain.is_empty() { return .None }
-    let ours = logres.run_on(mut conn, logres.Statement.new(PLATFORM_SENDER).bind(s.mail.domain))?.0
-    if ours.is_empty() { .None } else { .Some(ours[0].text_or_empty(0)) }
+    let ours = logres.run_on(mut conn, logres.Statement.new(PLATFORM_SENDER).bind(s.mail.domain).bind(application))?.0
+    if ours.is_empty() { .None } else { .Some(from_row(ours[0])?) }
 }
 
 priv fn hold(mut conn: pg.Conn, d: Delivery, until: i64, why: str, now: i64) -> u64 needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
@@ -215,7 +232,7 @@ priv fn drop(mut conn: pg.Conn, g: Gates, s: Settings, l: Letter, reason: str, n
 priv fn tell(mut conn: pg.Conn, g: Gates, s: Settings, l: Letter, outcome: str, reason: str, now: i64) -> u64 needs { std.sys.Net, std.sys.Poll } fails { pg.Error } {
     let data = told_json(Told {
         message: l.message.clone(), type: l.type_code.clone(), reference: l.reference.clone(), client_code: l.client_code.clone(),
-        recipient: l.recipient.clone(), reason: reason.clone(),
+        recipient: l.recipient.clone(), permanent: outcome == "bounced", reason: reason.clone(),
     })
     let event = PlatformEvent {
         id: l.event_id.clone(), type: "platform:mail:delivery:$outcome", source: "platform:mail", subject: "platform.mail.delivery.${l.id}",
@@ -229,8 +246,8 @@ priv fn tell(mut conn: pg.Conn, g: Gates, s: Settings, l: Letter, outcome: str, 
 }
 
 /// Sends one mail, and writes down what became of it. The lead does not matter here: it is sent, and that must be known.
-priv fn send_one(g: Gates, s: Settings, l: Letter) needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
-    let sent = hand_over(g, l)
+priv fn send_one(g: Gates, s: Settings, l: Letter) needs { http.Client, logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+    let sent = hand_over(g, s, l)
     let noted = try note(g, s, l, sent)
     if noted is .Err(e) {
         g.errors[MAIL].add(1)
@@ -239,39 +256,35 @@ priv fn send_one(g: Gates, s: Settings, l: Letter) needs { logres.Connections, s
     g.good[MAIL].set(std.sys.Clock.now())
 }
 
-priv struct Sent { provider: str, id: str }
-
-priv fn hand_over(g: Gates, l: Letter) -> Option<Sent> needs { std.Log } {
-    // `log` is the only one so far, and it cannot fail.
-    if l.providers.is_empty() { return .None }
-    std.Log.info("a mail is not sent, only logged", [
-        .Str("delivery_id", l.id), .Str("message_id", l.message), .Str("recipient", l.to), .Str("subject", l.subject), .Str("text", l.text),
-        .Uint("html_bytes", l.html.len()),
-    ])
-    g.tally.add("fc_mail_provider_sends_total{provider=\"log\",result=\"sent\"}")
-    .Some(Sent { provider: "log", id: "log-${l.id}" })
-}
-
-priv fn note(g: Gates, s: Settings, l: Letter, sent: Option<Sent>)
+priv fn note(g: Gates, s: Settings, l: Letter, sent: Handed)
     needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { pg.Error } {
     let conn = logres.begin()?
     let done = try note_on(mut conn, g, s, l, sent)
     let _ = settle(move conn, done, true)?
 }
 
-priv fn note_on(mut conn: pg.Conn, g: Gates, s: Settings, l: Letter, sent: Option<Sent>) -> u64
+priv fn note_on(mut conn: pg.Conn, g: Gates, s: Settings, l: Letter, sent: Handed) -> u64
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { pg.Error } {
     let rows = logres.run_on(mut conn, logres.Statement.new(LOCK_DELIVERY).bind(l.id).bind_time(l.created_at))?.0
     // Its lease was over, and another pass took it.
     if rows.is_empty() || rows[0].text(10)? != "SENDING" { return 0 }
     let now = now_micros()
     if l.sandboxed { return drop(mut conn, g, s, l, "SANDBOXED", now)? }
-    let .Some(by) = sent else {
-        return logres.run_on(mut conn, logres.Statement.new(RETRY).bind(l.id).bind_time(l.created_at).bind_time(now)
-            .bind_time(now + backoff(l.attempts)).bind("NO_PROVIDER"))?.1
+    match sent {
+        .Failed(why) => logres.run_on(mut conn, logres.Statement.new(RETRY).bind(l.id).bind_time(l.created_at).bind_time(now)
+            .bind_time(now + backoff(l.attempts)).bind(why))?.1
+        .Refused(provider) => {
+            let _ = logres.run_on(mut conn, logres.Statement.new(BOUNCED).bind(l.id).bind_time(l.created_at).bind_time(now).bind(provider))?
+            // As good as a new id: only one delivery puts an address there, and it does so once.
+            let _ = logres.run_on(mut conn, logres.Statement.new(SUPPRESS).bind("msp_${l.payload_id}").bind(l.id).bind_time(l.created_at).bind(provider).bind_time(now))?
+            tell(mut conn, g, s, l, "bounced", "", now)?
+        }
+        .Sent { provider, id } => {
+            let its: Option<str> = if id.is_empty() { .None } else { .Some(id.clone()) }
+            let _ = logres.run_on(mut conn, logres.Statement.new(SENT).bind(l.id).bind_time(l.created_at).bind_time(now).bind(provider).bind_option(its))?
+            tell(mut conn, g, s, l, "sent", "", now)?
+        }
     }
-    let _ = logres.run_on(mut conn, logres.Statement.new(SENT).bind(l.id).bind_time(l.created_at).bind_time(now).bind(by.provider).bind(by.id))?
-    tell(mut conn, g, s, l, "sent", "", now)?
 }
 
 /// Once an hour: what is kept only for a while goes.

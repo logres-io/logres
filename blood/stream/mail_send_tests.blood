@@ -1,0 +1,230 @@
+/// Tests of what is sent to mail providers and name servers. What a mail looks like was made by the Go server's code.
+namespace logres.stream
+
+priv fn letter() -> Letter {
+    Letter {
+        id: "mdl_1", created_at: 0, attempts: 1, message: "0ABC", application_code: "shop", type_code: "a:b:c:d", reference: "", correlation: "",
+        client: .None, client_code: "", recipient: "zoe@example.com", to: "zoe@example.com", sandboxed: false, subject: "Hi", text: "x", html: "",
+        providers: [], event_id: "", payload_id: "", from: Address { address: "news@mail.example.com", name: "Zoë, Ltd." }, domain: "mail.example.com",
+        reply_to: "help@example.com", to_list: [Address { address: "zoe@example.com" }], cc_list: [], at: 1_798_000_000_123_456,
+    }
+}
+priv fn times(text: str, n: u64) -> str {
+    let out = ""
+    for _ in 0..n { out.push(text) }
+    out
+}
+
+priv const BOTH_BODIES: [str; 39] = [
+    "From: =?utf-8?b?Wm/DqywgTHRkLg==?= <news@mail.example.com>",
+    "Reply-To: <help@example.com>",
+    "To: \"Zoe \\\"Z\\\" Q\" <zoe@example.com>, <\"a..b\"@example.com>,",
+    " =?utf-8?q?B=C3=B8_=C3=85se?= <bo@example.com>",
+    "Cc: =?utf-8?b?w6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6ku?=",
+    " =?utf-8?b?w6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6ku?=",
+    " =?utf-8?b?w6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6kuw6ku?= <c@example.com>",
+    "Subject: =?utf-8?q?Gr=C3=BC=C3=9Fe_an_alle=3F_Gr=C3=BC=C3=9Fe_an_alle=3F_Gr=C3=BC?=",
+    " =?utf-8?q?=C3=9Fe_an_alle=3F_Gr=C3=BC=C3=9Fe_an_alle=3F_Gr=C3=BC=C3=9Fe_a?=",
+    " =?utf-8?q?n_alle=3F_Gr=C3=BC=C3=9Fe_an_alle=3F_Gr=C3=BC=C3=9Fe_an_alle=3F?=",
+    " =?utf-8?q?_Gr=C3=BC=C3=9Fe_an_alle=3F_?=",
+    "Date: Wed, 23 Dec 2026 04:26:40 +0000",
+    "Message-ID: <mdl_1.0ABC@mail.example.com>",
+    "MIME-Version: 1.0",
+    "Content-Type: multipart/alternative;",
+    " boundary=BOUNDARY",
+    "",
+    "--BOUNDARY",
+    "Content-Transfer-Encoding: quoted-printable",
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    "Hello =3D =C3=A9=20",
+    "end =09",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy=",
+    "=20",
+    "=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=",
+    "=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9=",
+    "=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9",
+    "--BOUNDARY",
+    "Content-Transfer-Encoding: quoted-printable",
+    "Content-Type: text/html; charset=utf-8",
+    "",
+    "<p>",
+    ".",
+    "</p>",
+    "",
+    "--BOUNDARY--",
+    "",
+]
+priv const ONE_BODY: [str; 13] = [
+    "From: <news@mail.example.com>",
+    "To: <zoe@example.com>",
+    "Subject: =?utf-8?q?wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww?=",
+    " =?utf-8?q?wwwwwwwwwwwwwwwww_and=5Fmore?=",
+    "Date: Wed, 23 Dec 2026 04:26:40 +0000",
+    "Message-ID: <mdl_1.0ABC@mail.example.com>",
+    "MIME-Version: 1.0",
+    "Content-Type: text/html; charset=utf-8",
+    "Content-Transfer-Encoding: quoted-printable",
+    "",
+    "<b>word word word word word word word word word word word word word word wo=",
+    "rd word word word word word word word word word word word word word word wo=",
+    "rd word word word word word word word word word word=20",
+]
+priv const PLAIN: [str; 12] = [
+    "From: =?utf-8?b?Wm/DqywgTHRkLg==?= <news@mail.example.com>",
+    "Reply-To: <help@example.com>",
+    "To: <zoe@example.com>",
+    "Subject: Your order 1234 was sent and it will arrive on Monday  or on Tuesday",
+    " if it does not",
+    "Date: Wed, 23 Dec 2026 04:26:40 +0000",
+    "Message-ID: <mdl_1.0ABC@mail.example.com>",
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=utf-8",
+    "Content-Transfer-Encoding: quoted-printable",
+    "",
+    "x",
+]
+
+/// As long as a real one, for lines are folded by their length.
+priv fn lines_of(l: Letter) -> Vec<str> {
+    let boundary = times("0a", 30)
+    [x.replace(boundary, "BOUNDARY") for x in (mime_text(l, boundary) catch { e => return [e.why.clone()] }).split("\r\n")]
+}
+priv fn check_lines(got: Vec<str>, want: [str]) fails { logres.Failure } {
+    for i in 0..std.num.min(got.len(), want.len()) { if got[i] != want[i] { fail logres.Failure { why: "${got[i]} in place of ${want[i]}" } } }
+    assert got.len() == want.len()
+}
+
+test "a mail with two bodies and names that are not plain is written as the Go server does" {
+    let l = letter()
+    l.to_list = [Address { address: "zoe@example.com", name: "Zoe \"Z\" Q" }, Address { address: "a..b@example.com" }, Address { address: "bo@example.com", name: "Bø Åse" }]
+    l.cc_list = [Address { address: "c@example.com", name: times("é.", 40) }]
+    l.subject = times("Grüße an alle? ", 8)
+    l.text = "Hello = é \nend \t\r\n${times("x", 75)}\n${times("y", 74)} \n${times("é", 30)}"
+    l.html = "<p>\n.\n</p>\n"
+    check_lines(lines_of(l), BOTH_BODIES)?
+}
+
+test "a mail with one body and a long word in its subject is written as the Go server does" {
+    let l = letter()
+    l.from.name = ""
+    l.reply_to = ""
+    l.subject = "${times("w", 80)} and_more"
+    l.text = ""
+    l.html = "<b>${times("word ", 40)}"
+    check_lines(lines_of(l), ONE_BODY)?
+}
+
+test "a long subject is folded, but not before an empty word" {
+    let l = letter()
+    l.subject = "Your order 1234 was sent and it will arrive on Monday  or on Tuesday if it does not"
+    check_lines(lines_of(l), PLAIN)?
+}
+
+test "no value can add a header" {
+    for i in 0..5 {
+        let l = letter()
+        let bad = "x\r\nBcc: other@example.com"
+        if i == 0 { l.subject = bad.clone() }
+        if i == 1 { l.from.name = bad.clone() }
+        if i == 2 { l.reply_to = bad.clone() }
+        if i == 3 { l.to_list[0].name = bad.clone() }
+        if i == 4 { l.cc_list = [Address { address: "c@example.com\n" }] }
+        assert lines_of(l) == ["an end of line in a header"]
+    }
+}
+
+test "SendGrid gets the recipient alone, with the name from the lists" {
+    let l = letter()
+    l.to = "Zoe@example.com"
+    l.cc_list = [Address { address: "zoe@example.com", name: "Not this one" }]
+    l.to_list[0].name = "Zoe"
+    l.html = "<p>"
+    assert sendgrid_body(l) == r#"{"personalizations":[{"to":[{"email":"Zoe@example.com","name":"Zoe"}],"custom_args":{"fc_delivery_id":"mdl_1","fc_message_id":"0ABC"}}],"from":{"email":"news@mail.example.com","name":"Zoë, Ltd."},"reply_to":{"email":"help@example.com"},"subject":"Hi","content":[{"type":"text/plain","value":"x"},{"type":"text/html","value":"<p>"}],"tracking_settings":{"click_tracking":{"enable":false,"enable_text":false},"open_tracking":{"enable":false}}}"#
+}
+
+priv fn of_field(field: str) -> str { "{\"errors\":[{\"message\":\"m\",\"field\":null},{\"message\":\"m\",\"field\":\"$field\"}]}" }
+
+test "only an error about the recipient ends a mail at SendGrid" {
+    assert sendgrid_answer(202, "id-1", "") == .Sent("id-1")
+    assert sendgrid_answer(400, "", of_field("personalizations.0.to.0.email")) == .Refused("SENDGRID_400")
+    assert sendgrid_answer(400, "", of_field("personalizations[0].to[0].email")) == .Refused("SENDGRID_400")
+    assert sendgrid_answer(400, "", of_field("reply_to.email")) == .Unusable("SENDGRID_400")
+    assert sendgrid_answer(400, "", "no json") == .Unusable("SENDGRID_400")
+    for status in [401u16, 403, 404, 413] { assert sendgrid_answer(status, "", "").kind() == "unusable" }
+    for status in [302u16, 429, 500, 503] { assert sendgrid_answer(status, "", "").kind() == "transient" }
+}
+
+test "an error of SES has its name in the header or in the body" {
+    assert ses_error("NotFoundException:http://internal.amazon.com/", "{}") == ("NotFoundException", "")
+    assert ses_error("", "{\"__type\":\"com.amazonaws.sesv2#MessageRejected\",\"message\":\"no\"}") == ("MessageRejected", "no")
+    assert ses_error("", "<html>") == ("", "")
+}
+
+test "SES refuses the recipient only when it does not name the sender" {
+    assert ses_answer("MessageRejected", "Address is on the suppression list", "news@a.test") == .Refused("SES_MESSAGE_REJECTED")
+    assert ses_answer("MessageRejected", "Email address is not verified: News@A.test", "news@a.test") == .Unusable("SES_SENDER_REJECTED")
+    assert ses_answer("AccessDeniedException", "", "") == .Unusable("SES_ACCESS_DENIED")
+    assert ses_answer("ThrottlingException", "", "") == .Transient("SES_THROTTLED")
+    assert ses_answer("SomethingNew", "", "") == .Transient("SES_ERROR")
+}
+
+test "a domain may be used when a provider that is used here knows it" {
+    assert ses_domain("{\"VerifiedForSendingStatus\":true}") == "VERIFIED"
+    assert ses_domain("{\"VerifiedForSendingStatus\":false,\"DkimAttributes\":{\"Status\":\"FAILED\"}}") == "FAILED"
+    assert ses_domain("{}") == "PENDING"
+    assert sendgrid_domain("[{\"id\":7,\"domain\":\"b.test\"},{\"id\":8,\"domain\":\"A.test\"}]", "a.test") == .Some(8)
+    assert sendgrid_domain("[]", "a.test") is .None
+    let old = "{\"ses\":\"VERIFIED\",\"log\":\"VERIFIED\"}"
+    assert is_usable(["ses"], old, [])
+    assert !is_usable(["ses"], old, [("ses", "FAILED")])
+    assert !is_usable(["sendgrid"], old, [])
+    assert is_usable(["sendgrid", "ses"], "", [("sendgrid", "PENDING"), ("ses", "VERIFIED")])
+}
+
+priv fn unhex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+test "a question to a name server, and its answers" {
+    assert text_query(1, "a..test") is .None && text_query(1, times("a", 64)) is .None
+    let q = text_query(0x1234, "_a.test") ?? []
+    assert std.enc.hex_str(q) == "123401000001000000000001025f610474657374000010000100002904d0000000000000"
+    // An alias comes first; one text is in two pieces.
+    let good = unhex("123481800001000300000000025f4104746573740000100001c00c000500010000003c00040162c00fc00c001000010000003c000d0568656c6c6f0620776f726c64c00c001000010000003c000403763d31")
+    assert answers(good, q)
+    assert texts_in(good)? == ["hello world", "v=1"]
+    // Another question, or another number.
+    assert !answers(good, text_query(0x1234, "_b.test") ?? [])
+    assert !answers(good, text_query(0x1235, "_a.test") ?? [])
+    assert !answers(q, q)
+    assert texts_in(unhex("123481830001000000000000025f4104746573740000100001"))? == []
+    for bad in ["123481820001000000000000025f4104746573740000100001", "123483800001000000000000025f4104746573740000100001"] { assert (try texts_in(unhex(bad))) is .Err(_) }
+    // Cut off anywhere, it is refused and does not end the program.
+    for n in 0..good.len() { assert (try texts_in(good.view_of()[..n])) is .Err(_) }
+}
+
+test "name servers are read from the file of the system" {
+    let found = name_servers("# x\nsearch a.test\nnameserver 10.0.0.2\nnameserver\tfd00::1\noptions ndots:5\n")
+    assert [a.text() for a in found] == ["10.0.0.2:53", "[fd00::1]:53"]
+    assert [a.text() for a in name_servers("")] == ["127.0.0.1:53"]
+}
+
+test "a provider is not taken without what it needs" {
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("LOGRES_MAIL_PROVIDERS", "sendgrid, ses")
+        assert (try read_mail()) is .Err(_)
+        std.sys.Env.Test.set("LOGRES_MAIL_SENDGRID_API_KEY", "key")
+        assert (try read_mail()) is .Err(_)
+        std.sys.Env.Test.set("LOGRES_MAIL_SES_REGION", "eu-west-1")
+        assert (try read_mail()) is .Err(_)
+        std.sys.Env.Test.set("AWS_ACCESS_KEY_ID", "id")
+        std.sys.Env.Test.set("AWS_SECRET_ACCESS_KEY", "secret")
+        let m = read_mail()?
+        assert m.providers == ["sendgrid", "ses"]
+        assert m.accounts.sendgrid_url == "https://api.sendgrid.com" && m.accounts.ses_url == "https://email.eu-west-1.amazonaws.com"
+        std.sys.Env.Test.set("LOGRES_MAIL_SENDGRID_BASE_URL", "http://localhost:81/")
+        assert read_mail()?.accounts.sendgrid_url == "http://localhost:81"
+        std.sys.Env.Test.set("LOGRES_MAIL_SENDGRID_BASE_URL", "localhost")
+        assert (try read_mail()) is .Err(_)
+    }
+}

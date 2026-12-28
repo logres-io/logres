@@ -1,0 +1,263 @@
+/// A mail as text for those that send it as it is (RFC 5322), byte for byte as the Go server writes it. No I/O.
+namespace logres.stream
+
+pub struct Address { pub address: str, pub name: str = "" }
+
+/// Where a line of a header is folded.
+priv const MOST_IN_LINE: u64 = 78
+/// A word that is encoded has no more than this between its marks.
+priv const MOST_ENCODED: u64 = 63
+
+/// Why a mail cannot be written. It names what is wrong, never the text, which could be an address.
+pub struct Unwritable { pub why: str }
+
+/// `boundary` is new for each mail and stands between its two bodies.
+pub fn mime_text(l: Letter, boundary: str) -> str fails { Unwritable } {
+    check_letter(l)?
+    let out = std.bytes.Bytes.new()
+    header(mut out, "From", address_text(l.from))
+    if !l.reply_to.is_empty() { header(mut out, "Reply-To", address_text(Address { address: l.reply_to.clone() })) }
+    if !l.to_list.is_empty() { header(mut out, "To", list_text(l.to_list)) }
+    if !l.cc_list.is_empty() { header(mut out, "Cc", list_text(l.cc_list)) }
+    header(mut out, "Subject", subject_text(l.subject))
+    header(mut out, "Date", when_text(l.at))
+    header(mut out, "Message-ID", "<${l.id}.${l.message}@${l.domain}>")
+    header(mut out, "MIME-Version", "1.0")
+    if !l.text.is_empty() && !l.html.is_empty() {
+        header(mut out, "Content-Type", "multipart/alternative; boundary=$boundary")
+        out.push_str("\r\n--$boundary")
+        for part in [("text/plain", l.text.clone()), ("text/html", l.html.clone())] {
+            out.push_str("\r\nContent-Transfer-Encoding: quoted-printable\r\nContent-Type: ${part.0}; charset=utf-8\r\n\r\n")
+            quoted_printable(part.1, mut out)
+            out.push_str("\r\n--$boundary")
+        }
+        out.push_str("--\r\n")
+    } else {
+        let (kind, body) = if l.text.is_empty() { ("text/html", l.html.clone()) } else { ("text/plain", l.text.clone()) }
+        header(mut out, "Content-Type", "$kind; charset=utf-8")
+        header(mut out, "Content-Transfer-Encoding", "quoted-printable")
+        out.push_str("\r\n")
+        quoted_printable(body, mut out)
+    }
+    out.to_str() catch { _ => fail Unwritable { why: "it is not UTF-8" } }
+}
+
+priv fn check_letter(l: Letter) fails { Unwritable } {
+    if l.text.is_empty() && l.html.is_empty() { fail Unwritable { why: "no body" } }
+    if l.from.address.is_empty() { fail Unwritable { why: "no sender" } }
+    let texts: Vec<str> = [l.from.address.clone(), l.from.name.clone(), l.reply_to.clone(), l.subject.clone(), l.id.clone(), l.message.clone(), l.domain.clone()]
+    for list in [l.to_list.clone(), l.cc_list.clone()] {
+        for a in list {
+            if a.address.is_empty() { fail Unwritable { why: "an address in a list is empty" } }
+            texts.push(a.address.clone())
+            texts.push(a.name.clone())
+        }
+    }
+    // With an end of line in it a value could add headers.
+    for t in texts { if t.contains("\r") || t.contains("\n") { fail Unwritable { why: "an end of line in a header" } } }
+}
+
+priv fn header(mut out: std.bytes.Bytes, name: str, value: str) {
+    out.push_str("$name:")
+    let length = name.len() + 1
+    let first = true
+    for word in value.split(" ") {
+        // Not before an empty word: a line of only spaces is not allowed.
+        if !first && !word.is_empty() && length + 1 + word.len() > MOST_IN_LINE {
+            out.push_str("\r\n")
+            length = 0
+        }
+        first = false
+        out.push_str(" $word")
+        length += 1 + word.len()
+    }
+    out.push_str("\r\n")
+}
+
+priv fn list_text(list: Vec<Address>) -> str {
+    let texts: Vec<str> = [address_text(a) for a in list]
+    std.text.join(texts, ", ")
+}
+
+pub fn address_text(a: Address) -> str {
+    let (local, domain) = if (try a.address.rsplit_once("@")) is .Ok(p) { (p.before.clone(), p.after.clone()) } else { (a.address.clone(), "") }
+    let place = "<${if needs_quotes(local) { quoted(local) } else { local.clone() }}@$domain>"
+    if a.name.is_empty() { return place }
+    let plain = true
+    let special = false
+    let bytes: [u8] = a.name
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if (b < ' ' && b != '\t') || b > '~' { plain = false }
+        if is_special(b) { special = true }
+    }
+    if plain { return "${quoted(a.name)} $place" }
+    // The other encoding would leave these as they are, which is not allowed in a name.
+    "${if special { base64_words(a.name) } else { q_words(a.name) }} $place"
+}
+
+priv fn is_special(b: u8) -> bool {
+    (b >= '"' && b <= ')') || b == ',' || b == '.' || b == ':' || b == ';' || b == '<' || b == '>' || b == '@' || b == '[' || b == ']'
+        || b == '^' || b == '`' || (b >= '{' && b <= '~')
+}
+
+/// Whether what is before the @ has more in it than words with single dots between them.
+priv fn needs_quotes(local: str) -> bool {
+    let bytes: [u8] = local
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if b == '.' {
+            if i == 0 || bytes[i - 1] == '.' || i + 1 == bytes.len() { return true }
+            continue
+        }
+        if b <= ' ' || b == 127 || b == '(' || b == ')' || b == '<' || b == '>' || b == '[' || b == ']' || b == ':' || b == ';' || b == '@'
+            || b == '\\' || b == ',' || b == '"' { return true }
+    }
+    false
+}
+
+priv fn quoted(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let bytes: [u8] = text
+    out.push_byte('"')
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if (b < ' ' && b != '\t') || b == 127 { continue }
+        if b == '"' || b == '\\' { out.push_byte('\\') }
+        out.push_byte(b)
+    }
+    out.push_byte('"')
+    out.to_str() ?? ""
+}
+
+pub fn subject_text(s: str) -> str {
+    let bytes: [u8] = s
+    let word = 0u64
+    let longest = 0u64
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if (b < ' ' && b != '\t') || b > '~' { return q_words(s) }
+        word = if b == ' ' || b == '\t' { 0 } else { word + 1 }
+        longest = std.num.max(longest, word)
+    }
+    // A word that is too long to fold is cut into encoded ones.
+    if longest > MOST_IN_LINE - 9 { cut_words(s) } else { s.clone() }
+}
+
+priv fn cut_words(s: str) -> str {
+    let bytes: [u8] = s
+    let words: Vec<str> = []
+    let word = ""
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        let safe = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '!' || b == '*' || b == '+' || b == '-' || b == '/'
+        let one = if b == ' ' { "_" } else if safe { s[i..i + 1].clone() } else { hex(b) }
+        if word.len() + one.len() > MOST_ENCODED {
+            words.push("=?utf-8?q?$word?=")
+            word = ""
+        }
+        word.push(one)
+    }
+    if !word.is_empty() { words.push("=?utf-8?q?$word?=") }
+    std.text.join(words, " ")
+}
+
+/// How many bytes the character has that begins with `b`.
+priv fn width(b: u8) -> u64 { if b < 0x80 { 1 } else if b < 0xE0 { 2 } else if b < 0xF0 { 3 } else { 4 } }
+
+priv fn q_words(s: str) -> str {
+    let bytes: [u8] = s
+    let out = "=?utf-8?q?"
+    let length = 0u64
+    let i = 0u64
+    while i < bytes.len() {
+        let b = bytes[i]
+        let n = width(b)
+        let one = ""
+        if b == ' ' {
+            one = "_"
+        } else if b > ' ' && b <= '~' && b != '=' && b != '?' && b != '_' {
+            one = s[i..i + 1]
+        } else {
+            for k in i..i + n { one.push(hex(bytes[k])) }
+        }
+        // A character is never cut in two.
+        if length + one.len() > MOST_ENCODED {
+            out.push("?= =?utf-8?q?")
+            length = 0
+        }
+        out.push(one)
+        length += one.len()
+        i += n
+    }
+    "$out?="
+}
+
+priv fn base64_words(s: str) -> str {
+    let bytes: [u8] = s
+    let out = "=?utf-8?b?"
+    let from = 0u64
+    let i = 0u64
+    while i < bytes.len() {
+        let n = width(bytes[i])
+        // 45 bytes are 60 characters.
+        if i + n - from > 45 {
+            out.push("${std.enc.base64_str(bytes[from..i], .Standard)}?= =?utf-8?b?")
+            from = i
+        }
+        i += n
+    }
+    "$out${std.enc.base64_str(bytes[from..], .Standard)}?="
+}
+
+priv fn hex(b: u8) -> str {
+    let digits = "0123456789ABCDEF"
+    let high = (b >> 4).to_u64()
+    let low = (b & 15).to_u64()
+    "=${digits[high..high + 1]}${digits[low..low + 1]}"
+}
+
+/// Lines of at most 76 characters that end in CRLF, however they ended.
+pub fn quoted_printable(text: str, mut out: std.bytes.Bytes) {
+    let bytes: [u8] = text
+    let column = 0u64
+    let i = 0u64
+    while i < bytes.len() {
+        let b = bytes[i]
+        i += 1
+        if b == '\n' || b == '\r' {
+            if b == '\r' && i < bytes.len() && bytes[i] == '\n' { i += 1 }
+            end_line(mut out, column)
+            out.push_str("\r\n")
+            column = 0
+            continue
+        }
+        let plain = (b >= ' ' && b <= '~' && b != '=') || b == '\t'
+        if column + (if plain { 1 } else { 3 }) > 75 {
+            out.push_str("=\r\n")
+            column = 0
+        }
+        if plain { out.push_byte(b) } else { out.push_str(hex(b)) }
+        column += if plain { 1 } else { 3 }
+    }
+    end_line(mut out, column)
+}
+
+/// A space at the end of a line could be lost on the way.
+priv fn end_line(mut out: std.bytes.Bytes, column: u64) {
+    if column == 0 { return }
+    let last = out.byte(out.len() - 1)
+    if last != ' ' && last != '\t' { return }
+    out.truncate(out.len() - 1)
+    if column + 2 > 75 { out.push_str("=\r\n") }
+    out.push_str(hex(last))
+}
+
+/// `at` is in microseconds since 1970.
+pub fn when_text(at: i64) -> str {
+    let t = std.time.utc(std.time.Timestamp { ns: at * 1000 })
+    let clock = std.time.format_time(std.time.utc(std.time.Timestamp { ns: at / 1_000_000 * 1_000_000_000 }).time)
+    let d = std.time.format_date(t.date)
+    let day = std.time.weekday_short(std.time.weekday(t.date))
+    "$day, ${d[8..10]} ${std.time.month_short(t.date.month)} ${d[..4]} ${clock[..8]} +0000"
+}

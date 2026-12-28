@@ -99,9 +99,17 @@ priv fn read_mail() -> MailRules needs { std.sys.Env } fails { logres.NotStarted
     }
     for name in words("FC_MAIL_PROVIDERS") {
         if r.providers.contains(name) { fail logres.NotStarted { why: "LOGRES_MAIL_PROVIDERS names $name twice" } }
-        if name != "log" { fail logres.NotStarted { why: "the mail provider $name is not there: only log is" } }
-        if !r.sandbox { fail logres.NotStarted { why: "the mail provider log is only for LOGRES_MAIL_ENVIRONMENT=non-production" } }
+        match name {
+            "sendgrid" => read_sendgrid(mut r.accounts)?
+            "ses" => read_ses(mut r.accounts)?
+            "log" => { if !r.sandbox { fail logres.NotStarted { why: "the mail provider log is only for LOGRES_MAIL_ENVIRONMENT=non-production" } } }
+            _ => fail logres.NotStarted { why: "the mail provider $name is not there: sendgrid, ses and log are" }
+        }
         r.providers.push(name.clone())
+    }
+    r.accounts.name_server = trimmed("FC_MAIL_NAME_SERVER")
+    if !r.accounts.name_server.is_empty() && (try std.sys.SocketAddr.parse(r.accounts.name_server)) is .Err(_) {
+        fail logres.NotStarted { why: "LOGRES_MAIL_NAME_SERVER is not an address with a port" }
     }
     if logres.setting("FC_MAIL_SEND_INTERVAL") is .Some(text) {
         let ns = duration_ns(text) ?? fail logres.NotStarted { why: "LOGRES_MAIL_SEND_INTERVAL is not a time such as 1s" }
@@ -114,6 +122,29 @@ priv fn read_mail() -> MailRules needs { std.sys.Env } fails { logres.NotStarted
         if n >= 0 { r.body_days = n }
     }
     r
+}
+
+priv fn trimmed(name: str) -> str needs { std.sys.Env } { (logres.setting(name) ?? "").trim().clone() }
+
+priv fn read_sendgrid(mut a: Accounts) needs { std.sys.Env } fails { logres.NotStarted } {
+    a.sendgrid_key = trimmed("FC_MAIL_SENDGRID_API_KEY")
+    if a.sendgrid_key.is_empty() { fail logres.NotStarted { why: "sendgrid is named without LOGRES_MAIL_SENDGRID_API_KEY" } }
+    let url = trimmed("FC_MAIL_SENDGRID_BASE_URL")
+    let end = url.len()
+    while end > 0 && url.byte(end - 1) == '/' { end -= 1 }
+    if end == 0 { return }
+    if host_of(url) is .None { fail logres.NotStarted { why: "LOGRES_MAIL_SENDGRID_BASE_URL is not a URL" } }
+    a.sendgrid_url = url[..end].clone()
+}
+
+priv fn read_ses(mut a: Accounts) needs { std.sys.Env } fails { logres.NotStarted } {
+    a.ses_zone = trimmed("FC_MAIL_SES_REGION")
+    if a.ses_zone.is_empty() { fail logres.NotStarted { why: "ses is named without LOGRES_MAIL_SES_REGION" } }
+    a.ses_set = trimmed("FC_MAIL_SES_CONFIGURATION_SET")
+    // Only a test sets another endpoint.
+    a.ses_url = logres.first_setting(["AWS_ENDPOINT_URL_SESV2", "AWS_ENDPOINT_URL"]) ?? "https://email.${a.ses_zone}.amazonaws.com"
+    if host_of(a.ses_url) is .None { fail logres.NotStarted { why: "AWS_ENDPOINT_URL_SESV2 is not a URL" } }
+    a.aws = logres.read_aws_source()?
 }
 
 /// Words with commas between them, in lower case.
