@@ -194,8 +194,8 @@ type IngestResult struct {
 	Inserted int
 	// Refused is, in the order of the events given, why an event was not
 	// stored: nil for one that was stored or dropped as a duplicate.
-	// Only the payload table's writes refuse an event
-	// (FC_PAYLOAD_TABLE_WRITES): an error wrapping payloadstore.ErrTooLarge
+	// ErrNotStorable (permanent) when PostgreSQL cannot keep its data. The
+	// payload table's writes (FC_PAYLOAD_TABLE_WRITES) refuse with an error wrapping payloadstore.ErrTooLarge
 	// or payloadstore.ErrNotText (permanent) or
 	// payloadstore.ErrStoreUnavailable (retryable).
 	Refused []error
@@ -247,7 +247,19 @@ type IngestResult struct {
 //     and the rest are stored. An event with no data is given the data "{}",
 //     as the legacy shape stores it, so what its subscribers receive does not
 //     change.
+//
+// An event whose data PostgreSQL cannot keep (ErrNotStorable) is refused on
+// its own and the others are stored. The caller checks the other fields
+// (Event.Problem).
 func (r *Repository) Ingest(ctx context.Context, events []Event) (IngestResult, error) {
+	res, err := r.ingest(ctx, events)
+	if err != nil && r.store == nil && isDataException(err) {
+		return r.ingestStorable(ctx, events, err)
+	}
+	return res, err
+}
+
+func (r *Repository) ingest(ctx context.Context, events []Event) (IngestResult, error) {
 	p, err := r.PrepareIngest(ctx, events)
 	if err != nil {
 		return IngestResult{Refused: make([]error, len(events))}, err

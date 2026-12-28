@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -100,6 +101,9 @@ func (s *State) emit(ctx context.Context, in *apicommon.In[fncontrol.EmitRequest
 	s.Events.StampCreatedAt(ctx, evs) // one rule for every event
 	*ev = evs[0]
 	if _, err := s.Events.InsertBatch(ctx, evs); err != nil {
+		if errors.Is(err, event.ErrNotStorable) {
+			return nil, usecase.Validation("VALIDATION", err.Error())
+		}
 		// The payload table refused the data (FC_PAYLOAD_TABLE_WRITES).
 		if pe := sdk.PayloadError(err); pe != nil {
 			return nil, pe

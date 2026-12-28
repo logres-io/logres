@@ -6,7 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"reflect"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -294,7 +297,8 @@ func (r *Repository) storedData(ctx context.Context, id string, legacy, payloadI
 
 // sameJSON reports whether two event data documents are the same: the same
 // bytes, or the same JSON value (the legacy shape stores data as JSONB, which
-// reorders keys and drops whitespace). Numbers compare by their text.
+// reorders keys, drops whitespace and writes 1e3 as 1000). Numbers compare by
+// their value, exactly.
 func sameJSON(a, b []byte) bool {
 	if bytes.Equal(a, b) {
 		return true
@@ -304,6 +308,52 @@ func sameJSON(a, b []byte) bool {
 	return okA && okB && reflect.DeepEqual(va, vb)
 }
 
+// plainNumbers replaces every number in v by its value written in one way.
+func plainNumbers(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		return plainNumber(x.String())
+	case []any:
+		for i := range x {
+			x[i] = plainNumbers(x[i])
+		}
+	case map[string]any:
+		for k := range x {
+			x[k] = plainNumbers(x[k])
+		}
+	}
+	return v
+}
+
+// number is a JSON number's value: digits × 10^exp, with no zero at either end
+// of the digits. A type of its own, so that no string equals it. The exponent
+// is never expanded: 1e999999999 is a few bytes to whoever sends it.
+type number struct {
+	negative bool
+	digits   string
+	exp      int64
+}
+
+func plainNumber(s string) any {
+	mantissa, exponent, _ := strings.Cut(strings.ToLower(s), "e")
+	var exp int64
+	if exponent != "" {
+		var err error
+		if exp, err = strconv.ParseInt(exponent, 10, 64); err != nil || exp > math.MaxInt32 || exp < math.MinInt32 {
+			return json.Number(s) // no table holds it: only its text can match
+		}
+	}
+	mantissa, negative := strings.CutPrefix(mantissa, "-")
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits := strings.TrimLeft(whole+fraction, "0")
+	if digits == "" {
+		return number{} // -0 is 0
+	}
+	exp -= int64(len(fraction))
+	trimmed := strings.TrimRight(digits, "0")
+	return number{negative, trimmed, exp + int64(len(digits)-len(trimmed))}
+}
+
 func decodeJSON(b []byte) (any, bool) {
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.UseNumber()
@@ -311,5 +361,5 @@ func decodeJSON(b []byte) (any, bool) {
 	if err := d.Decode(&v); err != nil {
 		return nil, false
 	}
-	return v, true
+	return plainNumbers(v), true
 }

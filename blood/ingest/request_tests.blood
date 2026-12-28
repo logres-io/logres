@@ -22,7 +22,7 @@ test "what is wrong with a batch" {
     assert problems_of("[]") == "body: expected object"
     assert problems_of("{}") == "body: expected required property items to be present"
     assert problems_of("{\"items\":null}") == "body.items: expected array"
-    assert problems_of("{\"items\":[null,{\"type\":5,\"more\":1}]}") == "body.items[0]: expected object; body.items[1].more: unexpected property; body.items[1].type: expected string"
+    assert problems_of("{\"items\":[null,{\"type\":5,\"more\":1}]}") == "body.items[0]: expected object; body.items[1].type: expected string"
     assert problems_of("{\"items\":[{\"contextData\":[{\"key\":\"a\"}]}]}") == "body.items[0].contextData[0]: expected required property value to be present"
 }
 
@@ -58,4 +58,13 @@ test "limits of context data" {
     for _ in 0..100 { long.push("é") }
     assert context_problem([(long.clone(), "v")]) == ""
     assert context_problem([("${long}x", "v")]) == "contextData[0]: a key may have at most 100 characters and a value at most 1000"
+}
+
+test "the names of older SDKs" {
+    let .Ok(sent) = (try read_batch(std.bytes.of_str("{\"items\":[{\"event_type\":\"a:b\",\"message_group\":\"g\",\"messageGroup\":null,\"client_id\":\"c1\",\"clientId\":\"c2\",\"spec_version\":\"2\",\"specVersion\":\"\",\"context_data\":[{\"key\":\"k\"}],\"data\":1}]}"))) else { assert false; return }
+    assert sent[0].type == "a:b"
+    assert sent[0].group == .Some("g")
+    assert sent[0].client == "c2"
+    assert sent[0].spec == "2"
+    assert sent[0].context == [("k", "")]
 }

@@ -4,6 +4,8 @@ package api
 import (
 	"encoding/json"
 
+	"github.com/danielgtaylor/huma/v2"
+
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/event"
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
@@ -295,6 +297,15 @@ type BatchEventItem struct {
 	// Absent: the ingest time, as before. It never moves createdAt (the id's
 	// time for a TSID id, else the ingest time).
 	Time *string `json:"time,omitempty" doc:"When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. It does not set createdAt, which is the id's time for a TSID id and the ingest time otherwise."`
+}
+
+// TransformSchema lets an item carry members the schema does not name, as
+// httpcompat.RelaxRequestBodies does for the top level of a body: the
+// snake_case keys UnmarshalJSON reads are not in it, and one item with an
+// unknown key must not have its whole batch refused.
+func (BatchEventItem) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
+	s.AdditionalProperties = true
+	return s
 }
 
 // UnmarshalJSON accepts both the camelCase API keys and the snake_case SDK

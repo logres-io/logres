@@ -31,6 +31,50 @@ pub fn Event.checked(e: Event) -> str {
     if d.trim().is_empty() || d == e.id || d == "${e.type}-${e.id}" { "" } else { d.clone() }
 }
 
+priv fn too_long(text: str, most: u64) -> bool {
+    if text.len() <= most { return false }
+    // PostgreSQL cuts off spaces beyond the width, and counts characters.
+    let end = text.len()
+    while end > 0 && text.byte(end - 1) == ' ' { end -= 1 }
+    let count: u64 = 0
+    for i in 0..end { if text.byte(i) < 0x80 || text.byte(i) >= 0xC0 { count += 1 } }
+    count > most
+}
+
+/// Why no table can hold the event, or empty. One such event would fail all that are stored with it. The data is not looked at.
+pub fn Event.problem(e: Event) -> str {
+    let columns: Vec<(str, str, u64)> = [
+        ("id", e.id.clone(), 13), ("specVersion", e.spec.clone(), 20), ("type", e.type.clone(), 200), ("source", e.source.clone(), 500),
+        ("subject", e.subject.clone(), 500), ("deduplicationId", e.deduplication.clone(), 200), ("clientId", (e.client ?? "").clone(), 17),
+        ("messageGroup", (e.group ?? "").clone(), 200), ("correlationId", (e.correlation ?? "").clone(), 100), ("causationId", (e.causation ?? "").clone(), 100),
+    ]
+    for (name, value, most) in columns {
+        if value.contains("\0") { return "$name contains a NUL character" }
+        if too_long(value, most) { return "$name may have at most $most characters" }
+    }
+    // Each is a column of the table that the list of events reads.
+    let parts = e.type.split(":")
+    for i in 0..std.num.min(parts.len(), 3) {
+        if too_long(parts[i], 100) { return "each part of type may have at most 100 characters" }
+    }
+    ""
+}
+
+/// Whether PostgreSQL refused a value, which sending it again does not change.
+pub fn is_data_error(e: pg.Error) -> bool { if e is .Server(s) { s.code.starts_with("22") } else { false } }
+
+priv const UNSTORABLE: str = "SELECT COALESCE((SELECT i.message FROM pg_input_error_info(t.doc, 'jsonb') i), '') FROM unnest($1::text[]) WITH ORDINALITY AS t(doc, n) ORDER BY t.n"
+
+/// For each event why its data cannot be stored, or empty.
+pub fn unstorable(events: Vec<Event>) -> Vec<str> needs { logres.Connections, std.sys.Net, std.sys.Poll } fails { pg.Error } {
+    let out: Vec<str> = []
+    for r in logres.rows_of(logres.Statement.new(UNSTORABLE).bind_texts([e.data.clone() for e in events]))? {
+        let why = r.text(0)?
+        out.push(if why.is_empty() { why } else { "the data cannot be stored: $why" })
+    }
+    out
+}
+
 /// What became of an event.
 @derive(Copy, Eq, Show)
 pub enum Outcome { Stored, SameFact, Met }
@@ -143,10 +187,12 @@ priv fn send(events: Vec<Event>, since: i64) -> Vec<Outcome> needs { logres.Conn
 
 /// For each event that met a row: whether there is one with its id and time; whether that is the same event; whether its data
 /// is out of reach; and, when there is none, whether its deduplication id met the same fact. The data is compared as
-/// PostgreSQL keeps it.
+/// PostgreSQL keeps it, numbers by their value.
 priv const LOOK: str = r"SELECT e.id IS NOT NULL,
        COALESCE(e.type = t.type AND COALESCE(e.client_id, '') = t.client
-         AND CASE WHEN p.data = t.data THEN true ELSE COALESCE(e.data, p.data::jsonb)::text = t.data::jsonb::text END, false),
+         AND CASE WHEN p.data = t.data THEN true
+              WHEN NOT pg_input_is_valid(t.data, 'jsonb') OR NOT COALESCE(pg_input_is_valid(p.data, 'jsonb'), true) THEN false
+              ELSE COALESCE(e.data, p.data::jsonb) = t.data::jsonb END, false),
        COALESCE(e.payload_id IS NOT NULL AND p.data IS NULL, false),
        e.id IS NULL AND t.fact <> '' AND EXISTS (SELECT 1 FROM msg_events x WHERE x.deduplication_id = t.fact AND x.created_at = t.at
          AND COALESCE(x.client_id, '') = t.client AND split_part(x.type, ':', 1) = split_part(t.type, ':', 1))

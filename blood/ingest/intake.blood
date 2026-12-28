@@ -101,10 +101,15 @@ pub fn take_single(k: Kept, s: Settings, c: Caller, sent: Sent) -> str
     if !allowed(c, [application_of(sent.type)])?[0] { fail forbidden(NOT_ITS_APPLICATION) }
     let first = if c.anchor || c.clients.is_empty() { "" } else { c.clients[0].clone() }
     let client = c.client_for(if sent.client.trim().is_empty() { first } else { sent.client.clone() }) catch { e => fail forbidden(e.why) }
-    if data.len() > s.most_payload { fail invalid("PAYLOAD_TOO_LARGE", too_large(s, data.len())) }
     let now = std.sys.Clock.wall().ns / 1000
     let e = event_of(k, s, sent, data, client, now, now)?
-    let is_new = (store(k, s, [e.clone()]) catch { why => fail failed("insert failed", why) })[0]
+    let unfit = e.problem()
+    if unfit.is_empty() && context_has_nul(sent.context) is .Some(n) { unfit = "contextData[$n] contains a NUL character" }
+    if !unfit.is_empty() { fail invalid("VALIDATION", unfit) }
+    if data.len() > s.most_payload { fail invalid("PAYLOAD_TOO_LARGE", too_large(s, data.len())) }
+    let (new, refused) = store_each(k, s, [e.clone()], "insert failed")?
+    if !refused[0].is_empty() { fail invalid("VALIDATION", refused[0]) }
+    let is_new = new == 1
     if !is_new && !e.checked().is_empty() {
         let other = stored_fact(s, e) catch { why => fail failed("find by deduplication id failed", why) }
         if other is .Some(o) { e = o.clone() }
@@ -113,7 +118,28 @@ pub fn take_single(k: Kept, s: Settings, c: Caller, sent: Sent) -> str
     "{\"event\":${event_json(e)},\"dispatchJobCount\":0,\"isDuplicate\":${!is_new}}"
 }
 
+priv fn context_has_nul(entries: Vec<(str, str)>) -> Option<u64> { entries.find_index { e => e.0.contains("\0") || e.1.contains("\0") } }
+
 priv struct Told { id: str, wrong: str }
+
+/// Stores what can be stored: for each event whether it is new, or why its data cannot be. PostgreSQL is asked only after it
+/// refused them together.
+priv fn store_each(k: Kept, s: Settings, events: Vec<Event>, what: str) -> (u64, Vec<str>)
+    needs { logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } fails { Stopped } {
+    let first = try store(k, s, events)
+    match move first {
+        .Ok(new) => ([n for n in new if n].len(), ["" for _ in events])
+        .Err(e) => {
+            if !is_data_error(e) { fail failed(what, e) }
+            let why = unstorable(events) catch { _ => fail failed(what, e) }
+            let rest = [events[i].clone() for i in 0..events.len() if why[i].is_empty()]
+            if rest.len() == events.len() { fail failed(what, e) }
+            if rest.is_empty() { return (0, why) }
+            let new = store(k, s, rest) catch { again => fail failed(what, again) }
+            ([n for n in new if n].len(), why)
+        }
+    }
+}
 
 /// Items that are wrong on their own are refused on their own; all others are stored, or none.
 pub fn take_batch(k: Kept, s: Settings, c: Caller, items: Vec<Sent>) -> str
@@ -126,6 +152,7 @@ pub fn take_batch(k: Kept, s: Settings, c: Caller, items: Vec<Sent>) -> str
     let named = ids_of(CLIENTS, names) catch { e => fail failed("client find_by_identifier failed", e) }
     let results: Vec<Told> = []
     let events: Vec<Event> = []
+    let slots: Vec<u64> = []
     for i in items {
         let wrong = if i.type.trim().is_empty() { "type is required" } else if i.data is .None { "data is required" } else { context_problem(i.context) }
         let happened = now
@@ -141,13 +168,19 @@ pub fn take_batch(k: Kept, s: Settings, c: Caller, items: Vec<Sent>) -> str
         let client = client_of(c, i, names, named)?
         let data = unwrapped(i.data.clone() ?? "")
         let e = event_of(k, s, i, data, client, now, happened)?
-        if data.len() > s.most_payload { wrong = "PAYLOAD_TOO_LARGE: ${too_large(s, data.len())}" }
+        wrong = e.problem()
+        if wrong.is_empty() && context_has_nul(i.context) is .Some(n) { wrong = "contextData[$n] contains a NUL character" }
+        if wrong.is_empty() && data.len() > s.most_payload { wrong = "PAYLOAD_TOO_LARGE: ${too_large(s, data.len())}" }
         results.push(Told { id: e.id.clone(), wrong: wrong.clone() })
-        if wrong.is_empty() { events.push(e) }
+        if wrong.is_empty() {
+            events.push(e)
+            slots.push(results.len() - 1)
+        }
     }
     if !events.is_empty() {
-        let new = store(k, s, events) catch { e => fail failed("insert batch failed", e) }
-        k.counts[EVENTS].add([n for n in new if n].len())
+        let (new, refused) = store_each(k, s, events, "insert batch failed")?
+        k.counts[EVENTS].add(new)
+        for j in 0..slots.len() { results[slots[j]].wrong = refused[j].clone() }
     }
     let out = "{\"results\":["
     for i in 0..results.len() {

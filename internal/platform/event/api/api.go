@@ -3,6 +3,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -165,6 +166,9 @@ func (s *State) create(ctx context.Context, in *apicommon.In[CreateEventRequest]
 		ev.Context = append(ev.Context, event.ContextEntry{Key: c.Key, Value: c.Value})
 	}
 
+	if msg := ev.Problem(); msg != "" {
+		return nil, httperror.BadRequest("VALIDATION", msg)
+	}
 	// The largest payload holds whether or not the payload table is written
 	// (400 PAYLOAD_TOO_LARGE): the request cap is twice it.
 	if err := s.Repo.Payloads().CheckSize(len(ev.Data)); err != nil {
@@ -199,6 +203,9 @@ func (s *State) create(ctx context.Context, in *apicommon.In[CreateEventRequest]
 	}
 	inserted, err := s.Repo.InsertBatch(ctx, []event.Event{*ev})
 	if err != nil {
+		if errors.Is(err, event.ErrNotStorable) {
+			return nil, httperror.BadRequest("VALIDATION", err.Error())
+		}
 		// The payload table refused the data (FC_PAYLOAD_TABLE_WRITES): 400
 		// PAYLOAD_TOO_LARGE / PAYLOAD_NOT_TEXT, 503 PAYLOAD_STORE_UNAVAILABLE.
 		if pe := sdk.PayloadError(err); pe != nil {
@@ -308,6 +315,10 @@ func (s *State) batchIngest(ctx context.Context, in *apicommon.In[BatchRequest])
 		for _, c := range it.Context {
 			ev.Context = append(ev.Context, event.ContextEntry{Key: c.Key, Value: c.Value})
 		}
+		if msg := ev.Problem(); msg != "" {
+			results[i] = BatchResultItem{ID: ev.ID, Status: "BAD_REQUEST", Error: msg}
+			continue
+		}
 		// The largest payload holds whether or not the payload table is
 		// written: the batch cap lets a request carry many payloads, never one
 		// larger than the deployment accepts (BAD_REQUEST PAYLOAD_TOO_LARGE in
@@ -390,7 +401,13 @@ func (s *State) batchIngest(ctx context.Context, in *apicommon.In[BatchRequest])
 	// docs/payload-offload-design.md, sections 7 and 8): BAD_REQUEST
 	// PAYLOAD_TOO_LARGE or PAYLOAD_NOT_TEXT for good, INTERNAL_ERROR
 	// PAYLOAD_STORE_UNAVAILABLE to be sent again.
+	//
+	// Also refused for good: data PostgreSQL cannot keep (event.ErrNotStorable).
 	for j := range durableEvents {
+		if errors.Is(refused[j], event.ErrNotStorable) {
+			results[durableSlots[j]] = BatchResultItem{ID: durableEvents[j].ID, Status: "BAD_REQUEST", Error: refused[j].Error()}
+			continue
+		}
 		if refused[j] != nil {
 			status, msg := sdk.PayloadItemResult(refused[j])
 			results[durableSlots[j]] = BatchResultItem{ID: durableEvents[j].ID, Status: status, Error: msg}

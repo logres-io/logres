@@ -208,9 +208,14 @@ func cases(m mint, now time.Time) []request {
 		`{"type":"shop:new:a:b","event_type":"shop:old:a:b","specVersion":"","spec_version":"0.8","source":"cmp","subject":"old2","data":1,"correlationId":"","correlation_id":"c","contextData":[],"context_data":[{"key":"k","value":"v"}]}`,
 		`{"type":"","event_type":"shop:old:a:b","subject":"old3","data":1,"contextData":null,"context_data":[{"key":"k","value":"v"}],"clientId":null,"client_id":"clt_two"}`,
 		`{"TYPE":"shop:big:a:b","subject":"old4","data":1}`, `{"type":"shop:big:a:b","Subject":"old5","data":1,"Data":2}`, `{"type":"shop:twice:a:b","subject":"old6","data":1,"type":"shop:last:a:b"}`, `{"type":"shop:unknown:a","subject":"old7","data":1,"more":{"a":[1]}}`,
+		`{"event_type":"shop:old:a:b","subject":"old8","spec_version":"1.1","deduplication_id":"old-d","message_group":"g","correlation_id":"c","causation_id":"ca","context_data":[{"key":"k","value":"v"},{"key":"k","more":1}],"data":1}`,
+		`{"event_type":"shop:old:a:b","type":"","messageGroup":"new","message_group":"old","contextData":[],"context_data":[{"key":"k","value":"v"}],"subject":"old9","data":1}`,
 	} {
 		add("other names "+t, batch, anchor, items(t))
 	}
+	add("some that cannot be stored", batch, anchor, items(item(`"data":1`), item(`"data":{"a":"\u0000"}`), item(`"data":"\ud800"`), item(`"subject":"\u0000"`), item(`"contextData":[{"key":"k","value":"\u0000"}]`),
+		item(`"type":"shop:`+strings.Repeat("é", 101)+`:b:c"`), item(`"type":"shop:a:b:`+strings.Repeat("é", 150)+`"`), item(`"clientId":"`+strings.Repeat("c", 18)+`"`), item(`"id":"X            "`), item(`"data":2`)))
+	add("one that cannot be stored", one, anchor, event(`"data":{"a":"\u0000"}`))
 	for _, t := range []string{
 		`"specVersion":5`, `"source":null`, `"source":" "`, `"source":" x "`, `"subject":null`, `"data":null`, `"data":false`, `"data":0`, `"data":""`, `"data":"text"`, `"data":"{\"a\": 1}"`, `"data":" [1,2] "`, `"data":"{no"`, `"data":"\"{}\""`, `"data":"\u007b\u007d"`, `"data":"{\"a\":\"\\u0000\"}"`,
 		`"data":[1, 2.50, 1e3 ,"é\u00e9<>&"]`, `"data":{"b":1,"a":{"z":null},"b":2}`, `"data":12345678901234567890.123`, `"data":"\ud800"`,
@@ -246,6 +251,9 @@ func cases(m mint, now time.Time) []request {
 	add("the data in another order", batch, anchor, items(`{"type":"shop:a:b:c","subject":"order","id":`+id(time.Minute, 2)+`,"data":{"a":1,"b":[1.0,"x"]}}`))
 	add("the data in another order, again", batch, anchor, items(`{"type":"shop:a:b:c","subject":"order","id":`+id(time.Minute, 2)+`,"data":{ "b":[1.0,"\u0078"], "a":1}}`))
 	add("another number", batch, anchor, items(`{"type":"shop:a:b:c","subject":"order","id":`+id(time.Minute, 2)+`,"data":{"a":1,"b":[1,"x"]}}`))
+	for range 2 {
+		add("a number with an exponent", batch, anchor, items(`{"type":"shop:a:b:c","subject":"exponent","id":`+id(time.Minute, 14)+`,"data":{"a":1e3}}`))
+	}
 	add("two under one id", batch, anchor, items(item(`"id":`+id(time.Minute, 3)), item(`"id":`+id(time.Minute, 3))))
 	add("one with an id", one, anchor, `{"eventType":"shop:a:b:c","source":"cmp","subject":"single","data":{"a":1},"id":`+id(time.Minute, 4)+`,"messageGroup":"g","correlationId":"","contextData":[{"key":"a","value":"<b>"}]}`)
 	add("one with an id again", one, anchor, `{"eventType":"shop:a:b:c","source":"cmp","subject":"single","data":{"a":1},"id":`+id(time.Minute, 4)+`,"messageGroup":"g","correlationId":"","contextData":[{"key":"a","value":"<b>"}]}`)

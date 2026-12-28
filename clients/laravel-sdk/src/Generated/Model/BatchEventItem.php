@@ -2,8 +2,11 @@
 
 namespace Logres\Generated\Model;
 
-class BatchEventItem
+use Logres\Generated\Runtime\AdditionalAndPatternProperties;
+use Logres\Generated\Runtime\AdditionalPropertiesInterface;
+class BatchEventItem implements AdditionalPropertiesInterface
 {
+    use AdditionalAndPatternProperties;
     /**
      * @var string|null
      */
@@ -68,6 +71,10 @@ class BatchEventItem
      * @var string|null
      */
     public ?string $type;
+    public function definedProperties(): array
+    {
+        return ['causationId' => 'causationId', 'clientCode' => 'clientCode', 'clientId' => 'clientId', 'contextData' => 'contextData', 'correlationId' => 'correlationId', 'data' => 'data', 'deduplicationId' => 'deduplicationId', 'id' => 'id', 'messageGroup' => 'messageGroup', 'source' => 'source', 'specVersion' => 'specVersion', 'subject' => 'subject', 'time' => 'time', 'type' => 'type'];
+    }
     public function isInitialized($property): bool
     {
         return array_key_exists($property, get_object_vars($this));

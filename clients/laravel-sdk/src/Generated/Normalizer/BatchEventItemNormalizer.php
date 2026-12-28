@@ -42,21 +42,27 @@ class BatchEventItemNormalizer implements DenormalizerInterface, NormalizerInter
         }
         if (\array_key_exists('causationId', $data) && $data['causationId'] !== null) {
             $object->causationId = $data['causationId'];
+            unset($data['causationId']);
         }
         elseif (\array_key_exists('causationId', $data)) {
             $object->causationId = null;
+            unset($data['causationId']);
         }
         if (\array_key_exists('clientCode', $data) && $data['clientCode'] !== null) {
             $object->clientCode = $data['clientCode'];
+            unset($data['clientCode']);
         }
         elseif (\array_key_exists('clientCode', $data)) {
             $object->clientCode = null;
+            unset($data['clientCode']);
         }
         if (\array_key_exists('clientId', $data) && $data['clientId'] !== null) {
             $object->clientId = $data['clientId'];
+            unset($data['clientId']);
         }
         elseif (\array_key_exists('clientId', $data)) {
             $object->clientId = null;
+            unset($data['clientId']);
         }
         if (\array_key_exists('contextData', $data) && $data['contextData'] !== null) {
             $values = [];
@@ -64,69 +70,96 @@ class BatchEventItemNormalizer implements DenormalizerInterface, NormalizerInter
                 $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\ContextEntryDTO::class, 'json', $context);
             }
             $object->contextData = $values;
+            unset($data['contextData']);
         }
         elseif (\array_key_exists('contextData', $data)) {
             $object->contextData = null;
+            unset($data['contextData']);
         }
         if (\array_key_exists('correlationId', $data) && $data['correlationId'] !== null) {
             $object->correlationId = $data['correlationId'];
+            unset($data['correlationId']);
         }
         elseif (\array_key_exists('correlationId', $data)) {
             $object->correlationId = null;
+            unset($data['correlationId']);
         }
         if (\array_key_exists('data', $data) && $data['data'] !== null) {
             $object->data = $data['data'];
+            unset($data['data']);
         }
         elseif (\array_key_exists('data', $data)) {
             $object->data = null;
+            unset($data['data']);
         }
         if (\array_key_exists('deduplicationId', $data) && $data['deduplicationId'] !== null) {
             $object->deduplicationId = $data['deduplicationId'];
+            unset($data['deduplicationId']);
         }
         elseif (\array_key_exists('deduplicationId', $data)) {
             $object->deduplicationId = null;
+            unset($data['deduplicationId']);
         }
         if (\array_key_exists('id', $data) && $data['id'] !== null) {
             $object->id = $data['id'];
+            unset($data['id']);
         }
         elseif (\array_key_exists('id', $data)) {
             $object->id = null;
+            unset($data['id']);
         }
         if (\array_key_exists('messageGroup', $data) && $data['messageGroup'] !== null) {
             $object->messageGroup = $data['messageGroup'];
+            unset($data['messageGroup']);
         }
         elseif (\array_key_exists('messageGroup', $data)) {
             $object->messageGroup = null;
+            unset($data['messageGroup']);
         }
         if (\array_key_exists('source', $data) && $data['source'] !== null) {
             $object->source = $data['source'];
+            unset($data['source']);
         }
         elseif (\array_key_exists('source', $data)) {
             $object->source = null;
+            unset($data['source']);
         }
         if (\array_key_exists('specVersion', $data) && $data['specVersion'] !== null) {
             $object->specVersion = $data['specVersion'];
+            unset($data['specVersion']);
         }
         elseif (\array_key_exists('specVersion', $data)) {
             $object->specVersion = null;
+            unset($data['specVersion']);
         }
         if (\array_key_exists('subject', $data) && $data['subject'] !== null) {
             $object->subject = $data['subject'];
+            unset($data['subject']);
         }
         elseif (\array_key_exists('subject', $data)) {
             $object->subject = null;
+            unset($data['subject']);
         }
         if (\array_key_exists('time', $data) && $data['time'] !== null) {
             $object->time = $data['time'];
+            unset($data['time']);
         }
         elseif (\array_key_exists('time', $data)) {
             $object->time = null;
+            unset($data['time']);
         }
         if (\array_key_exists('type', $data) && $data['type'] !== null) {
             $object->type = $data['type'];
+            unset($data['type']);
         }
         elseif (\array_key_exists('type', $data)) {
             $object->type = null;
+            unset($data['type']);
+        }
+        foreach ($data as $key => $value_1) {
+            if (preg_match('/.*/', (string) $key)) {
+                $object[$key] = $value_1;
+            }
         }
         return $object;
     }
@@ -179,6 +212,11 @@ class BatchEventItemNormalizer implements DenormalizerInterface, NormalizerInter
         }
         if (array_key_exists('type', get_object_vars($data)) && null !== ($data->type ?? null)) {
             $dataArray['type'] = $data->type;
+        }
+        foreach ($data->additionalPropertyEntries() as $key => $value_1) {
+            if (preg_match('/.*/', (string) $key)) {
+                $dataArray[$key] = $value_1;
+            }
         }
         return $dataArray;
     }

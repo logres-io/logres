@@ -241,5 +241,3 @@ running cluster; TLS between the members; the message store that uses the log in
   the task that took its connection, and waits when that is busy with another's request.
 - A body that is not UTF-8 is refused. Go puts U+FFFD where the bad bytes are.
 - Details of a refused request name the place and what is wrong, not the value. A body over the larger limit gets a 413 without details.
-- An event that is sent again under its id is the same one also when its data has a number such as `1e3`. Go, when it keeps
-  data in the event's row, compares it with what PostgreSQL made of it, `1000`, and stores it twice.

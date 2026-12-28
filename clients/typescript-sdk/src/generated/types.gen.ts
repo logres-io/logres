@@ -802,6 +802,7 @@ export type BatchEventItem = {
      */
     time?: string;
     type?: string;
+    [key: string]: unknown | string | Array<ContextEntryDto> | undefined;
 };
 
 export type BatchRequest = {

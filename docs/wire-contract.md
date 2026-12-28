@@ -437,6 +437,12 @@ aliases (`BatchEventItem.UnmarshalJSON`), pinned by
 `internal/platform/event/api/go_sdk_wire_shapes_pg_test.go`. Do not drop the
 aliases while such rows can exist.
 
+A batch item may carry members the schema does not name (the aliases are not in it); unknown ones are
+ignored. An item that no table can hold is answered `BAD_REQUEST` in its own slot, and the others are
+stored: a field over its column's width or with a NUL character, one of the first three parts of the
+type over 100 characters, or data PostgreSQL cannot keep as JSONB (`\u0000`, half a surrogate pair).
+`POST /api/events` answers 400 `VALIDATION` for the same.
+
 ## SDK ingest: client and source
 
 Owner rulings 2026-10-12 (`docs/platform-bug-fixes.md` F14;

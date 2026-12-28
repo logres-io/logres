@@ -40,14 +40,33 @@ priv fn rules_of(single: bool) -> Vec<Rule> {
     for name in ["id", "specVersion", "source", "subject", "deduplicationId", "clientId", "messageGroup", "correlationId", "causationId"] {
         out.push(Rule { name: name.clone() })
     }
-    if !single { for name in ["clientCode", "time"] { out.push(Rule { name: name.clone() }) } }
+    if !single {
+        for name in ["clientCode", "time"] { out.push(Rule { name: name.clone() }) }
+        // As the outboxes of older SDKs write them, in the order of the names above.
+        for name in ["event_type", "spec_version", "deduplication_id", "client_id", "message_group", "correlation_id", "causation_id", "client_code"] {
+            out.push(Rule { name: name.clone() })
+        }
+        out.push(Rule { name: "context_data", kind: Kind.List })
+    }
     out
 }
 
 priv fn read_sent(text: [u8], at: Place, single: bool, path: str, rules: [Rule], mut problems: Vec<Problem>) -> Sent {
-    let found = read(text, at, rules, !single, path, mut problems)
+    let found = read(text, at, rules, false, path, mut problems)
+    // The older name counts where the other says nothing.
+    let older = false
+    if !single {
+        let texts: Vec<(u64, u64)> = [(TYPE, 14), (4, 15), (7, 16)]
+        for (name, old) in texts { if text_or_empty(text, found, name).is_empty() { found[name] = found[old].clone() } }
+        let others: Vec<(u64, u64)> = [(8, 17), (9, 18), (10, 19), (11, 20), (12, 21)]
+        for (name, old) in others { if found[name] is .None { found[name] = found[old].clone() } }
+        if found[CONTEXT] is .None {
+            found[CONTEXT] = found[22].clone()
+            older = true
+        }
+    }
     let s = Sent {
-        type: if found[TYPE] is .Some(p) { text_at(text, p) } else { "" },
+        type: text_or_empty(text, found, TYPE),
         id: text_or_empty(text, found, 3), spec: text_or_empty(text, found, 4), source: text_or_empty(text, found, 5), subject: text_or_empty(text, found, 6),
         deduplication: text_or_empty(text, found, 7), client: text_or_empty(text, found, 8), group: text_or_none(text, found, 9), correlation: text_or_none(text, found, 10), causation: text_or_none(text, found, 11),
         client_code: if single { "" } else { text_or_empty(text, found, 12) },
@@ -57,7 +76,12 @@ priv fn read_sent(text: [u8], at: Place, single: bool, path: str, rules: [Rule],
     if found[CONTEXT] is .Some(p) {
         let entries = elements(text, p)
         for i in 0..entries.len() {
-            let here = "$path.contextData[$i]"
+            let here = "$path.${if older { "context_data" } else { "contextData" }}[$i]"
+            if older {
+                let e = read(text, entries[i], [Rule { name: "key" }, Rule { name: "value" }], false, here, mut problems)
+                s.context.push((text_or_empty(text, e, 0), text_or_empty(text, e, 1)))
+                continue
+            }
             if !expect(text, entries[i], Kind.Object, here, mut problems) { continue }
             let e = read(text, entries[i], [Rule { name: "key", required: true }, Rule { name: "value", required: true }], true, here, mut problems)
             if e[0] is .Some(key) && e[1] is .Some(value) { s.context.push((text_at(text, key), text_at(text, value))) }
