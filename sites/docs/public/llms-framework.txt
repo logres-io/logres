@@ -373,6 +373,9 @@ Choose the language that best fits your team and service:
 
 See [Framework status](/framework/status/) for the capability-by-capability matrix.
 
+There is also an experimental port to [Blood](/framework/blood/), a pre-alpha language whose compiler enforces
+that a use case touches no database. It is for evaluation, not for production.
+
 The choice is not permanent. Because Go, Java, TypeScript and Rust write the same rows, ids and framework tables,
 a service in one language can take over another's database without a data migration, and replicas in
 different languages share locks safely while you move.
@@ -2069,7 +2072,7 @@ directory and runs no `git` command. It prints the [next steps](#running-it-loca
 
 | Flag | Meaning |
 |---|---|
-| `--lang` | `go` (default), `java`, `ts` or `rust` |
+| `--lang` | `go` (default), `java`, `ts`, `rust`, or the experimental [`blood`](/framework/blood/getting-started/) |
 | `--module` | The Go module path, required for Go. Its first element is a domain |
 | `--group` | The Maven `groupId` and Java package prefix. Optional; defaults to `com.example.<app>` |
 | `--app` | The application code on the platform (`[a-z][a-z0-9-]*`); for Rust the Cargo package, for TypeScript the package name |
@@ -2520,6 +2523,10 @@ and the server-rendered `examples/orders-demo-ui`) and runs on both Bun (`Bun.se
 `runCluster`), isolated background workers (`runIsolatedWorker` / `BackgroundWorker`) and a bounded
 `CpuWorkerPool` (`createCpuPool`) for CPU-bound offload.
 
+**Experimental:** there is a port to the pre-alpha language Blood, without numbered releases. Do not use it in
+production. [Seroni on Blood](/framework/blood/) says what works, and its
+[known gaps](/framework/blood/known-gaps-reference/) what does not.
+
 **Experimental:** TypeScript applications can also be compiled to a native binary with
 [Perry](https://perryts.com), on the Node adapters with `node:http`. This is for evaluation, not a
 supported target: with Perry 0.5.1665, one application with JSON routes, validation, health checks,
@@ -2830,6 +2837,9 @@ spelling of each call.
 | `flowcatalyst-application-layout` | where a change goes in a service made by [`seroni new`](/framework/new-service/); a second aggregate |
 | `flowcatalyst-admin-pages` | the admin area of a server-rendered application: mounting the framework's admin pages, adding the application's own section |
 | `flowcatalyst-ingestion` | bringing external data into the platform as dispatch jobs or platform events: defining an ingestion, choosing its source kind, binding its settings and secrets |
+
+A service in [Blood](/framework/blood/) gets one skill instead of these, `seroni-blood`, which covers all the tasks for that
+language.
 
 A skill does not repeat the page for its capability. It gives the decision and the rules, and links
 to the page for the detail.
@@ -45246,6 +45256,1099 @@ Everything platform-side ran against the framework's test stand-in for the platf
 describes a particular platform deployment. It was not run with a second replica: the lock-gated loop
 and the sweep's lock were tested in one process, with a lock held by the test standing in for the other
 replica. The browser tests run only in Chromium.
+
+---
+
+## Seroni on Blood
+Source: https://docs.logres.io/framework/blood/
+> The experimental port of Seroni to the Blood language: what it is, what already works, how it differs from Go, Java, TypeScript and Rust, and when to try it.
+
+:::caution[Experimental]
+Blood is a pre-alpha language, and this port is an experiment on it (Blood 0.0.25). Do not run it in
+production. For a service people depend on, choose Go, Java, TypeScript or Rust.
+:::
+
+[Blood](https://blood-lang.org) is a compiled language in which a function says in its signature what it may
+reach: the network, the clock, the database. Seroni runs on it with the same rules as in the other languages.
+A change to business data is validated, authorised and decided by your code, then committed with its event and
+its audit record in one transaction.
+
+That fits the framework's main idea well. In Blood a use case **cannot** reach the database or the clock, and the
+compiler enforces it. For example, this is the decision to close a work order:
+
+```blood title="work_orders.blood" {5-7}
+fn execute(
+    cmd: Self, cx: seroni.Context, record: WorkOrder,
+) -> seroni.data.Decision fails { seroni.Error } {
+    if record.status == "CLOSED" { return .NoChange }
+    .Commit(seroni.data.Plan.new(said(CLOSED, record))
+        .update("WorkOrder", cmd.id, cx.client,
+            change(record, cx.client, "CLOSED", false)))
+}
+```
+
+It returns a plan: the event and the statement to run. The framework runs them, so you can test the rule without a
+database.
+
+## Where to start
+
+| You want to | Read |
+|---|---|
+| Create a service and run it | [Start a service in Blood](/framework/blood/getting-started/) |
+| Write a command and its rules | [Use cases in Blood](/framework/blood/use-cases/) |
+| Add routes, permissions and limits | [HTTP in Blood](/framework/blood/http/) |
+| Receive events, run jobs and workflows | [The platform from Blood](/framework/blood/platform/) |
+| Render pages | [Pages in Blood](/framework/blood/pages/) |
+| Store files, secrets, settings and personal data | [Data and settings in Blood](/framework/blood/data/) |
+| Know what is missing | [Known gaps](/framework/blood/known-gaps-reference/) |
+
+The other pages of this guide explain each capability in depth. Their code tabs have no Blood, but the ideas, the
+tables and the settings are the same.
+
+## What works today
+
+Every package lives in the `blood/` folder of the [Seroni repository](https://github.com/logres-io/seroni).
+
+| Area | Built |
+|---|---|
+| Foundation | Settings from the environment and `.env` files, request context, health checks, metrics, traces |
+| Data | [Use cases](/framework/core/write-path/), the outbox, migrations, checked SQL, [locks](/framework/core/locks/), [partitioned tables](/framework/core/partitions/), PostgreSQL and Redis |
+| Web | Routes with OpenAPI, sign-in and sessions, [field workers](/framework/web/field-workers/), rate limits, idempotency keys, CORS, compression, [calls to other services](/framework/web/http-client/), [MCP tools](/framework/web/mcp-tools/) |
+| Platform | Signed deliveries, scheduled jobs, `sync`, [push](/framework/web/push/), mail, metering, [workflows](/framework/core/workflows/), [process managers](/framework/core/process-managers/), [long-running operations](/framework/core/long-running-operations/), [client lifecycle](/framework/core/client-lifecycle/) |
+| Pages | The server-rendered kit, themes, texts in several languages, live updates, operators' pages for workflows and platform configuration |
+| Protection | [Encrypted personal data](/framework/core/data-protection/), [client secrets](/framework/core/secrets/), [signed files](/framework/core/file-signing/), links to documents in mails |
+
+The port reads the same [conformance tests](/framework/conformance/) as the other languages and writes the same
+database tables. A service in Blood can share locks and rate-limit budgets with one in Go.
+
+## How it differs from the other languages
+
+| In Blood | What it means for you |
+|---|---|
+| A use case is pure | `load` returns statements and `execute` returns a plan. Only the runner touches the database. `execute` cannot read anything more |
+| What a function needs is in its signature | Code that makes an id says `needs { seroni.Ids }`, and a test provides ids that it knows |
+| A package has only the powers you grant it | `package.blood` lists them, so a package that starts to use the network needs your approval |
+| A body's rules are its type | The attributes on its fields make the OpenAPI schema and check the request |
+| A panic ends the process | Nothing can catch one. Check what a caller sent before you index or add, and run more than one instance |
+| Tokens are signed with RS256 only | The platform must sign this application's tokens with RS256, because Blood has no ML-DSA yet |
+
+## When to try it
+
+Use it to evaluate the language, for an internal tool that may stop, or to see how Seroni's rules look when a
+compiler enforces them. Do not use it where an outage or a lost request matters: the language still changes between
+versions, and its cryptography and TLS have not been audited.
+
+There are no numbered releases of the Blood packages yet. A project names one commit of the Seroni repository, and
+[moves to a newer one](/framework/blood/getting-started/#move-to-a-newer-seroni) when you decide.
+
+---
+
+## Start a service in Blood
+Source: https://docs.logres.io/framework/blood/getting-started/
+> Create a Seroni service in Blood with seroni new, check it, run it against a Logres platform on your machine, and move it to a newer Seroni.
+
+:::caution[Experimental]
+Blood is a pre-alpha, and so is this port. Do not run the service in production.
+:::
+
+`seroni new` writes a small service that already works: one kind of record with three use cases, a review that the
+platform delivers later, sign-in, roles, an OpenAPI document, tests and CI.
+
+```sh
+go run seroni.logres.io/go/fwcli/cmd/seroni@latest new ~/src/work-orders \
+  --lang blood --app work-orders \
+  --title "Work Orders" --aggregate work-order --plural work-orders
+cd ~/src/work-orders
+make check
+```
+
+`make check` compiles the service and runs its tests, as CI does. Use `fwcli` v0.22.5 or later: its Blood skill and
+the Seroni commit it pins belong together.
+
+## What you need
+
+| Tool | For |
+|---|---|
+| [Blood](https://blood-lang.org) 0.0.25 | The version that `package.blood` names |
+| Clang 19 or newer, on Linux | Blood builds with it. The `ci.yml` in the project shows the packages for Debian |
+| Go | Only to run `seroni new` |
+| Docker | `make check` starts a PostgreSQL 18 for the tests. Or set `SERONI_TEST_DATABASE_URL` to one you have |
+| [`logres`](/start/install-logres/) | To run the service against a platform on your machine |
+
+## Run it on your machine
+
+A service in Blood always runs with a platform, which signs people in and delivers the events. For example:
+
+```sh
+logres start
+logres init --framework --code work-orders --name "Work Orders" \
+  --app-url http://localhost:8092
+make run
+```
+
+`logres init --framework` creates the application, its service account, its login client and its database. It writes
+their settings to `.env.local`, which git ignores. Then, in a second terminal:
+
+```sh
+make sync     # once: event types, roles and the connection
+make relay    # keeps running: takes events and jobs from the outbox
+```
+
+Without `make relay` nothing reaches the platform on your machine, so look there first when a delivery does not come.
+
+Sign in at `http://localhost:8092/auth/login`. The user needs the role `work-orders:viewer` or `work-orders:editor`.
+`http://localhost:8092/api/work-orders` then lists the work orders.
+
+## What is in the project
+
+| File | What it holds |
+|---|---|
+| `work_orders.blood` | The record, its commands and rules, its SQL and its migration |
+| `api.blood` | The routes, and the handler of the review |
+| `definitions.blood` | The roles, event types and connection that `sync` sends to the platform |
+| `main.blood` | The settings, the start-up, and the commands `serve`, `openapi` and `sync` |
+| `work_orders_tests.blood`, `service_tests.blood` | The rules without a database, and the API on PostgreSQL |
+| `package.blood`, `package.lock` | The packages, and what each may do |
+| `AGENTS.md`, `.agents/skills`, `.claude/skills` | The rules for a coding agent, with the [Blood skill](/framework/coding-agents/) |
+
+## Settings
+
+A setting is declared with its description and its default. For example, the one that says when a review is due:
+
+```blood title="main.blood"
+seroni.config.Declared {
+    module: "work-orders",
+    setting: seroni.config.duration(
+        "work-orders.review-after",
+        "How long after a work order was opened its review is due.",
+    ).or(.Duration(259200000000000)),
+},
+```
+
+The environment variable is `WORK_ORDERS_REVIEW_AFTER`, for example `3d`. The service reads all settings when it starts and
+reports everything that is wrong at once. It reads `.env` and `.env.local` only when `APP_ENV` is `local` or `test`;
+a deployment sets environment variables. `.env.example` lists every setting. The
+[configuration guide](/framework/core/config/) has the rules.
+
+## What a package may do
+
+Each dependency names a commit and its **capabilities**: what the package may use. For example:
+
+```blood title="package.blood"
+Dep {
+    name: "seroni.data",
+    source: .Git {
+        url: "https://github.com/logres-io/seroni.git",
+        rev: "cc2cefa7b7f49200755a514f8175dc8b6cc3e38c",
+        path: "blood/data",
+    },
+    caps: [.Clock, .Fs, .Net, .Random],
+}
+```
+
+A package that needs more than this does not compile. What the packages behind it may do is in `grants`. Read a new
+grant before you accept it.
+
+## Move to a newer Seroni
+
+Put the newer commit in every line of `package.blood`, and use the same one for all of Seroni's packages. Then:
+
+```sh
+make lock     # says which grants are missing, a few at a time
+make check
+go run seroni.logres.io/go/fwcli/cmd/seroni@latest skills update
+```
+
+The last command updates the skill for coding agents, which can name things that an older commit does not have.
+
+## Deploy a trial
+
+Build one binary with `make build`. The environment sets the same names as `.env` and `.env.local`, with
+`HTTP_PUBLIC=true` in a container. For example, each deployment runs:
+
+```sh
+./bin/work-orders sync --dry-run    # shows what would be sent
+./bin/work-orders sync
+./bin/work-orders
+```
+
+The platform must sign this application's tokens with RS256. Point the load balancer at `/health/ready`, and what
+restarts the process at `/health/live`.
+
+---
+
+## Use cases in Blood
+Source: https://docs.logres.io/framework/blood/use-cases/
+> Write a command in Blood: its checks, what it loads, the plan it returns with the event, the job and the audit record, how it runs, and how to test it without a database.
+
+A **use case** is one business operation, such as closing a work order. Every change to business data is one, so that
+the change, its event and its audit record are committed together or not at all. The
+[write path](/framework/core/write-path/) explains the idea. This page shows it in Blood.
+
+## A command
+
+A command is a struct with the data of the request. For example, the command that closes a work order says its name,
+who may run it, and what to load:
+
+```blood title="work_orders.blood" {8,11}
+pub struct CloseWorkOrder { pub id: str }
+impl seroni.data.Command for CloseWorkOrder {
+    fn name(cmd: Self) -> str { "close-work-order" }
+    fn validate(cmd: Self) fails { seroni.Error } {}
+    fn authorize(
+        cmd: Self, cx: seroni.Context,
+    ) fails { seroni.Error } {
+        cx.require(MANAGE)?
+    }
+    fn load(cmd: Self, cx: seroni.Context) -> Vec<seroni.data.Statement> {
+        [find(cmd.id, cx.client)]
+    }
+    fn audit_data(cmd: Self) -> Option<str> { .None }
+}
+```
+
+`load` returns statements and does not run them. The framework runs them in the transaction and gives the rows to
+`loaded`, which turns them into your record.
+
+A command that only the platform's deliveries may run asks `cx.require_service()?` instead of a permission.
+
+## The decision
+
+`execute` gets the loaded record and returns a `Decision`: `.NoChange`, or `.Commit` with a plan. For example, opening a
+work order inserts a row, reports an event and asks for a review three days later:
+
+```blood title="work_orders.blood" {8-14}
+fn execute(
+    cmd: Self, cx: seroni.Context, record: (),
+) -> seroni.data.Decision fails { seroni.Error } {
+    let s = WorkOrder {
+        id: cmd.id.clone(), version: 1, title: cmd.title.trim(),
+        status: "OPEN", flagged: false,
+    }
+    // A durable timer: the platform keeps it, so it also comes when this
+    // service was restarted meanwhile.
+    let review = seroni.data.DispatchJob.new(
+        REVIEW, cmd.review_target, ReviewDue { workOrderId: cmd.id.clone() },
+    )
+    review.scheduled_for = .Some(cmd.review_at)
+    review.connection_code = .Some("self")
+    .Commit(seroni.data.Plan.new(said(OPENED, s))
+        .insert("WorkOrder", s.id, cx.client,
+            seroni.data.Statement.new(
+                r"INSERT INTO work_orders
+                    (id, client_id, version, title, status, flagged)
+                    VALUES ($1, $2, 1, $3, $4, false)",
+            )
+                .bind(s.id).bind(cx.client).bind(s.title).bind(s.status))
+        .dispatch(review))
+}
+```
+
+A plan always starts with an event. It can carry more than rows and jobs:
+
+| Add to the plan | To |
+|---|---|
+| `.insert`, `.update` | Change a record, with its audit row |
+| `.dispatch(job)` | Send a dispatch job, now or at `scheduled_for` |
+| `.mail(message)` | Send a mail with the change |
+| `.push(push)` | Tell open pages that something changed |
+| `.step(step)` | Start a workflow or a long run, or record usage |
+
+:::tip
+When there is nothing to do, return `.NoChange`, not an error. The platform may deliver an event twice, and an error
+would make it try again.
+:::
+
+## Rules for the SQL
+
+Every statement names the client, and every update names the version that was read:
+
+```blood title="work_orders.blood" {7}
+priv fn change(
+    s: WorkOrder, client: str, status: str, flagged: bool,
+) -> seroni.data.Statement {
+    seroni.data.Statement.new(
+        r"UPDATE work_orders
+            SET version = version + 1, status = $1, flagged = $2
+            WHERE id = $3 AND client_id = $4 AND version = $5",
+    )
+        .bind(status).bind(flagged).bind(s.id).bind(client).bind(s.version)
+}
+```
+
+So one client can never reach another's rows, and two people who edit at once cannot overwrite each other.
+
+## Run it
+
+The caller makes the id of a new record, so running the command again cannot make a second one. For example, in a route:
+
+```blood title="api.blood" {4}
+let id = call.param("id")?
+let _ = seroni.data.run<WorkOrder, CloseWorkOrder>(
+    mut lease.conn, cx, CloseWorkOrder { id: id.clone() },
+    seroni.data.ConflictPolicy.retry(TRIES, 20),
+)?
+```
+
+The last argument says what happens when somebody else changed the record first. `retry(3, 20)` runs the use case again on
+what is there now, at most three times. `fail_fast()` gives the caller the conflict.
+
+## Test the rules without a database
+
+Because a use case only returns data, a test calls it directly. For example:
+
+```blood title="work_orders_tests.blood"
+test "closing guards the version, and a closed one stays as it is" {
+    let cmd = work_orders.CloseWorkOrder { id: "itm_1" }
+    let .Commit(plan) = seroni.data.UseCase.execute(
+        cmd, editor(), an_item("OPEN"),
+    )? else { assert false; return }
+    assert plan.writes[0].statement.params[4] == .Some("3")
+    assert seroni.data.UseCase.execute(
+        cmd, editor(), an_item("CLOSED"),
+    )? is .NoChange
+}
+```
+
+## Have PostgreSQL check the SQL
+
+One test gives every statement in the project to PostgreSQL, which checks it against the migrated tables and runs none:
+
+```blood title="service_tests.blood"
+let read = seroni.data.check_sql(mut lease.conn, ".")?
+for p in read.problems { std.sys.Stdio.eprintln(p) }
+```
+
+`problems` names each table, column and type that is not there, with file and line. Write a statement as one text in
+`Statement.new(..)`, so that the check can read it. A statement put together at run time is listed in `unread` and needs a
+test that runs it. The check does not know which type your code reads a column as: `row.i64(1)?` on a text column fails
+only when it runs.
+
+## Migrations
+
+A migration is a value with a file name and its SQL. The service applies new ones when it starts, unless
+`DATABASE_INSTANCES_MAIN_MIGRATE` is `false`. Never change one that ran somewhere; add the next one. For example, the start
+of the first:
+
+```sql title="V0001__create_work_orders.sql"
+CREATE TABLE work_orders (
+    id         text        PRIMARY KEY,
+    client_id  text        NOT NULL,
+    version    bigint      NOT NULL,
+    title      text        NOT NULL,
+    status     text        NOT NULL CHECK (status IN ('OPEN', 'CLOSED'))
+);
+```
+
+---
+
+## HTTP in Blood
+Source: https://docs.logres.io/framework/blood/http/
+> Routes in Blood with permissions, checked bodies and an OpenAPI document, the handler, sign-in and sessions, limits, idempotency keys, calls to other services and health checks.
+
+A route says its address, who may call it, what it takes and what it answers. From that one description Seroni checks
+the request and writes the OpenAPI document, so the two cannot drift apart.
+
+## Routes
+
+Routes of one domain form a group. For example, the API of the work orders:
+
+```blood title="api.blood" {2,11,14}
+fn routes() -> Vec<seroni.http.Route> {
+    let all = seroni.http.group("/api/work-orders", .Permission(READ))
+        .tag("work-orders")
+    let one = all.group("/{id}")
+        .error(404, "WORK_ORDER_NOT_FOUND", "there is no such work order")
+    [
+        all.get("listWorkOrders", "")
+            .describe("List work orders, the newest first")
+            .query(seroni.http.int32("limit").or("100"))
+            .answers(200, seroni.http.model<WorkOrderList>()),
+        all.post("openWorkOrder", "", .Permission(MANAGE))
+            .describe("Open a work order")
+            .takes(seroni.http.model<NewWorkOrder>())
+            .answers(201, seroni.http.model<WorkOrderView>()).once(),
+        one.get("getWorkOrder", "").describe("Read a work order")
+            .answers(200, seroni.http.model<WorkOrderView>()),
+        one.post("closeWorkOrder", "/close", .Permission(MANAGE))
+            .describe("Close a work order")
+            .answers(200, seroni.http.model<WorkOrderView>()),
+    ]
+}
+```
+
+A read takes the group's permission. A write must name its own, or it does not compile. A route that answers `204` ends
+with `.answers_nothing()`.
+
+After a change of a route run `make openapi` and commit `web/openapi.json`; a test compares the two.
+
+## The body and its rules
+
+The rules are attributes on the fields. For example, a title that is needed and has at most 200 characters:
+
+```blood title="api.blood"
+@derive(std.Json, seroni.http.Described)
+priv struct NewWorkOrder {
+    @seroni.http.Described(not_blank: true, max_length: 200) title: str = ""
+}
+```
+
+Give a required field a default. A missing title is then refused by its rule, with its name in the answer. Without a default
+the caller only learns that the JSON is wrong (`INVALID_JSON`).
+
+## The handler
+
+One function handles the routes of an API. It takes the client from the caller, never from the request. For example,
+opening a work order:
+
+```blood title="api.blood"
+"openWorkOrder" => {
+    let body: NewWorkOrder = call.json()?
+    let id = seroni.new_id("itm")
+    let due = std.time.Timestamp {
+        ns: std.sys.Clock.wall().ns + review.after_ns,
+    }
+    let _ = seroni.data.run<(), OpenWorkOrder>(
+        mut lease.conn, cx,
+        OpenWorkOrder {
+            id: id.clone(), title: body.title.clone(),
+            review_at: due, review_target: review.target.clone(),
+        },
+        seroni.data.ConflictPolicy.fail_fast(),
+    )?
+    http.Response.json(201, view_of(read(mut lease.conn, id, cx)?))
+        .with_header("Location", "/api/work-orders/$id")
+}
+```
+
+A failure becomes the same error answer as in the other languages, with a code and a message.
+
+## Who is calling
+
+| Caller | How |
+|---|---|
+| A person in a browser | `seroni.auth.WithSignIn` adds the [sign-in](/framework/web/sessions-and-login/). Sessions are kept in PostgreSQL, in memory, or in the cookie |
+| A program with a token | The platform's access tokens, signed with RS256 |
+| A field worker | `seroni.auth.WithFieldWorkers`, with a [device-bound token](/framework/web/field-workers/) |
+
+What a role may do is written once and used by both the sign-in and `sync`. For example:
+
+```blood title="definitions.blood"
+fn grants() -> Map<str, Vec<str>> {
+    let table: Map<str, Vec<str>> = Map.new()
+    table.insert("work-orders:viewer", [READ])
+    table.insert("work-orders:editor", [READ, MANAGE])
+    table
+}
+```
+
+A bearer token names permissions only when its caller asked for them, by name or with `scope=*`. `ByRole(grants())` adds what
+the caller's roles give, so other tokens work too.
+
+A cookie session cannot be revoked, because nothing is kept on the server. Use the database store when that matters.
+
+## Limits
+
+`.rate(..)` limits how often a route may be called, and `.once()` makes a write safe to repeat with an
+`Idempotency-Key`. For example, placing an order:
+
+```blood title="orders/api.blood" {6-10}
+orders.post("placeOrder", "", .Permission(PLACE)).describe("Place an order")
+    .takes(seroni.http.model<NewOrder>())
+    .answers(201, seroni.http.model<OrderView>())
+    .error(429, "QUOTA_EXCEEDED",
+        "the client has placed as many orders as it may in this window")
+    .rate(seroni.http.Limit {
+        name: "place-order",
+        policy: seroni.http.per_minute(300).with_burst(50),
+        by: .Client,
+    }).once(),
+```
+
+With several instances provide `seroni.redis.Limits`, or each instance counts for itself. `http.workers` handlers run at
+once. So that slow work does not take them all, limit how many of its requests run at the same time:
+
+```blood title="orders/export.blood"
+seroni.http.AtOnce {
+    name: "exports", most: 2, routes: ["exportOrders"],
+    each: .Some(seroni.http.Each { by: .Client, most: 1 }),
+}
+```
+
+What is too much is answered at once with `503 OVERLOADED`, or `429 CONCURRENCY_LIMITED` for a caller who has their share.
+
+## Calling another service
+
+Name the service once at the start, with its address, its time limit and its login. Then call it by name. For example, asking
+a courier where a parcel is:
+
+```blood title="orders/courier.blood"
+let parcel = seroni.httpclient.receive<AtCourier>(
+    cx, "courier",
+    seroni.httpclient.get("/parcels/{id}").param("id", id),
+) catch { e => {
+    if e.why is .Status { status: 404, .. } {
+        fail seroni.not_found(
+            "PARCEL_UNKNOWN", "the courier does not have this parcel yet",
+        )
+    }
+    fail e.refused()
+} }
+```
+
+Reads are sent up to three times when the service does not answer. A `POST` is repeated only when it has an
+`idempotency_key`. After many failures a circuit breaker stops the calls for a while. Give the database connection back
+before you call: the answer can take seconds.
+
+## Health and metrics
+
+You write no health route. The server answers `/health/live` and `/health/ready`, and you say what to check. For example:
+
+```blood title="main.blood"
+provide {
+    seroni.Health.Unchecked,
+    seroni.data.DatabaseCheck(pool),
+    seroni.logres.PlatformCheck,
+    seroni.logres.OutboxCheck(
+        pool, seroni.logres.settings.stale_ms_of(values),
+    ),
+}
+```
+
+An outage of the platform makes the service `DEGRADED`, not unready. Set `HTTP_METRICS_ENABLED=true` for `/metrics`; the
+names are those of the other languages, so one dashboard serves all. Traces go to an OpenTelemetry collector with
+`TRACING_EXPORTER=otlp`, which a new project does not set up yet: the orders example shows how.
+
+---
+
+## The platform from Blood
+Source: https://docs.logres.io/framework/blood/platform/
+> What a Blood service does with the Logres platform: the definitions it syncs, deliveries that run once, scheduled jobs, workflows, long-running operations, push, mail and clients.
+
+The [Logres platform](/framework/logres-platform/) signs people in, delivers events and jobs, and wakes workflows. A Blood
+service tells the platform what it is with `sync`, and receives signed deliveries from it.
+
+## What the platform must know
+
+One value holds the service's roles, event types and connections. For example:
+
+```blood title="definitions.blood" {7-17}
+fn definitions() -> seroni.logres.Definitions {
+    seroni.logres.Definitions {
+        roles: [
+            role("viewer", "Viewer", "Reads work orders"),
+            role("editor", "Editor", "Opens and closes work orders"),
+        ],
+        event_types: [
+            seroni.logres.EventTypeDef {
+                code: OPENED, name: "Work order opened",
+            },
+            seroni.logres.EventTypeDef {
+                code: CLOSED, name: "Work order closed",
+            },
+            seroni.logres.EventTypeDef {
+                code: FLAGGED, name: "Work order flagged",
+            },
+        ],
+        connections: [
+            seroni.logres.ConnectionDef { code: "self", name: "Work Orders" },
+        ],
+    }
+}
+```
+
+Run `sync` at every deployment. The platform refuses an event whose type it does not know. `sync` deletes nothing there.
+Subscriptions, scheduled jobs, mail types, meters and process diagrams go in the same value.
+
+## Receiving events and jobs
+
+A layer of `seroni.logres.Handlers` names what it takes and handles one delivery at a time. The framework has checked the
+signature already. For example, the review of a work order:
+
+```blood title="api.blood" {6-10,14}
+let due: ReviewDue = d.json()?
+let lease = seroni.data.take(pool) catch { e =>
+    fail seroni.internal("DATABASE", "$e")
+}
+defer seroni.data.give(pool, move lease)
+let ran = try seroni.logres.run_once<WorkOrder, FlagWorkOrder>(
+    mut lease.conn, "flag-work-order", d, cx,
+    FlagWorkOrder { id: due.workOrderId.clone() },
+    seroni.data.ConflictPolicy.retry(TRIES, 20),
+)
+match ran {
+    .Ok(_) => .Done
+    // It will not be there next time either.
+    .Err(e) if e.kind == .NotFound => fail seroni.logres.reject(e.message)
+    .Err(e) => fail e.clone()
+}
+```
+
+`run_once` records the delivery in the transaction of its work, because the platform may send it more than once.
+
+| Answer | What the platform does |
+|---|---|
+| `.Done` | Finishes the job |
+| `.Later` | Sends it again later |
+| `fail seroni.logres.reject(..)` | Stops: it can never succeed |
+| Any other failure | Tries again |
+
+A handler has 25 seconds (`logres.receivers.dispatch-timeout`). After that every wait for the database or another service
+fails. A long loop asks `std.tasks.scope_cancelled()`.
+
+## Scheduled jobs
+
+Declare the job in the definitions and handle it in a layer of `seroni.logres.JobHandlers`. For example, a nightly
+summary:
+
+```blood title="orders/definitions.blood"
+seroni.logres.ScheduledJobDef {
+    code: SUMMARY, name: "Orders summary",
+    crons: ["0 0 3 * * *"], tracks_completion: true,
+}
+```
+
+Add `WithJobs`, and start the server with `serve_with_jobs`. The service answers the platform at once and runs the job under
+a lock, so two instances do not run it together. A firing waits in memory: if the process is killed first, it does not run.
+
+## Workflows
+
+Use a [workflow](/framework/core/workflows/) for work that waits for people, other services or days. Its states are data, and
+its progress is in your database. For example, an order that waits two days for its parcel:
+
+```blood title="orders/chase.blood" {3,5}
+states: [
+    seroni.workflow.State {
+        name: "await-parcel", stage: "parcel", kind: .Wait,
+        label: "Waiting for the parcel",
+        terminal: true, timeout_to: "report-late",
+    },
+    seroni.workflow.State {
+        name: "report-late", stage: "late",
+        label: "Report the late order", terminal: true,
+    },
+],
+```
+
+A layer of `seroni.workflow.States` says what each state does. This one waits for news of the parcel:
+
+```blood title="orders/chase.blood"
+fn wait(
+    s: seroni.workflow.Step,
+) -> seroni.workflow.Wait fails { seroni.workflow.Failed, seroni.Error } {
+    let chased = s.json<Chase>()?
+    seroni.workflow.wait_for("parcel:${chased.orderId}")
+        .within(TWO_DAYS_MS, "report-late")
+}
+```
+
+A use case starts a run or answers a wait with `.step(..)` on its plan, so both happen in its transaction. The service
+refuses to start when a state cannot be reached or leads nowhere. Operators follow and repair runs at `/admin/workflows`.
+
+For a flow over the events of several systems use a [process manager](/framework/core/process-managers/): the orders example
+has one in `delivery.blood`.
+
+## Long-running operations
+
+Use one when a person starts work that takes longer than a request, such as an export. The route starts it and answers `202`
+with the address of the run. For example:
+
+```blood title="orders/api.blood" {6}
+let run = seroni.longrun.new_run()
+let _ = seroni.data.run<(), ArchiveOrders>(
+    mut lease.conn, cx, ArchiveOrders { run: run.clone() },
+    seroni.data.ConflictPolicy.fail_fast(),
+)?
+seroni.longrun.accepted(runs, mut lease.conn, cx, run)?
+```
+
+The work goes in steps of about a second. Each step ends with `go_on(checkpoint, done, total)`, `done(result)` or
+`stop(code, message)`. A step may run twice, so write only through its transaction, and give files a name that
+follows from the run and the step.
+
+## Push and mail
+
+A plan can tell open pages that something changed, and send a mail. For example, a push that says which order changed:
+
+```blood title="orders/order.blood"
+seroni.data.Push.new(
+    "orders:order:$id", "order.updated",
+    OrderChanged { orderId: id.clone(), version },
+)
+```
+
+Send what changed, not the record: whoever may listen to the topic sees it. Each topic needs a rule in the definitions.
+[Push](/framework/web/push/) explains topics and tickets.
+
+A mail names its type, which the definitions declare too:
+
+```blood title="orders/order.blood"
+seroni.mail.Message {
+    kind: CONFIRMATION,
+    to: [seroni.mail.Address { address: email.clone() }],
+    subject: "Your order ${cmd.id}",
+    text: "Thank you, ${cmd.customer}. We have your order for ${cmd.quantity}.",
+    reference: .Some("order:${cmd.id}"),
+}
+```
+
+With `MAIL_DRIVER=platform`, the default outside `local` and `test`, the mail is stored with the change and none is lost. An
+administrator must first give the application a sender on the platform.
+
+## Clients that arrive and leave
+
+Logres decides which clients a service serves. With `seroni.clients` in place, requests and deliveries for a suspended client
+are held back without a check in your code. What your service does when a client arrives, leaves or asks for its data is a
+**hook**. A new project does not have this yet; `clients.blood` in the orders example shows it. Add it before a client can
+leave. [Client lifecycle](/framework/core/client-lifecycle/) has the rules, including the export and the purge.
+
+## Tools for AI agents
+
+Routes that you choose become tools that an agent can call over MCP. For example:
+
+```blood title="orders/tools.blood"
+seroni.mcp.tool("getOrder", "get_order",
+    "Read one order by its id: customer, quantity and status."),
+```
+
+A tool that changes something ends with `.writes()` or `.destructive()`. A call runs the route itself, with its permission and
+its limits. The endpoint is off until `MCP_ENABLED=true`. See [MCP tools](/framework/web/mcp-tools/).
+
+---
+
+## Pages in Blood
+Source: https://docs.logres.io/framework/blood/pages/
+> Server-rendered pages in Blood with Seroni's component kit: a page, live updates, forms and dialogs, a theme for each client, and texts in several languages.
+
+A Blood service can render its own pages with the same component kit, style sheet and icons as the
+[server-rendered UI](/framework/ui/server-rendered/) in Go. The [component gallery](/framework/ui/components/) shows how
+the components look. A new project has an API and no pages; the orders example has both.
+
+## A page
+
+A page is built from components into `seroni.kit.Html`, which escapes every text. For example, part of the page of an order:
+
+```blood title="orders/order_page.blood" {1,6}
+h.page_header_with(
+    "Order ${o.id}", "${o.quantity} for ${o.customer}", actions,
+)
+if may_cancel && o.status == "PLACED" {
+    h.confirm(seroni.kit.Confirm {
+        id: "cancel-order", action: "/orders/${o.id}/page/cancel",
+        title: "Cancel this order?",
+        message: "The parcel will not be sent. This cannot be undone.",
+        confirm: "Cancel the order", tone: .Danger,
+    })
+}
+h.raw("<p role=\"status\">")
+h.badge(seroni.kit.Badge { look: look_of(o.status) }, seroni.kit.text(o.status))
+h.raw("</p>")
+```
+
+The route answers with `site.answer(call, title, content)`. That is a whole document, or only the content when an open page
+asked for it. Never pass a value to `raw`: it is for your own markup.
+
+## A page that stays current
+
+Put a listener into the page. When a push arrives on one of its topics, the page asks its route again, with all its checks:
+
+```blood title="orders/order_page.blood"
+h.safe(site.listener(
+    "order-live", "/orders/${o.id}/page", topics, "/api/push/ticket",
+)?)
+```
+
+While the push gateway cannot be reached the page asks every 15 seconds. For a page that nothing pushes to, mark the answer
+with `seroni.http.go_on(answer, every_ms)`: the route is then asked again on the same connection, and no worker waits
+meanwhile.
+
+## What is around a page
+
+A layer of `seroni.pages.Frame` adds the navigation, the user menu and the theme. For example, a link that only shows for
+people who may open it:
+
+```blood title="orders/around.blood"
+if cx.may(READ) {
+    nav[0].items.push(seroni.kit.NavItem {
+        label: seroni.i18n.word("app.orders"),
+        href: "/desk/orders", icon: "list",
+    })
+}
+```
+
+This only hides the link. The route checks the permission itself.
+
+## Forms
+
+A route that a page's form posts to needs `.forms()`. All other routes take only JSON from a signed-in browser, because any
+site can send a form:
+
+```blood title="orders/api.blood"
+seroni.http.post("cancelOnPage", "/orders/{id}/page/cancel", .Permission(CANCEL))
+    .forms(),
+```
+
+Read it with `call.form()?`. Check the values again on the server: the browser's checks are only a help. Answer with a
+redirect (`303`), or with the changes to the open page. `desk.blood` in the orders example has a list with search and filters,
+a dialog and its error messages, and works without a script too.
+
+## Colours
+
+Set colours with the tokens of the [theme](/framework/ui/ui-kit/), for the application or for each client. For example, a
+client's own main colour, for light and dark pages:
+
+```blood title="orders/colours.blood"
+seroni.kit.ClientTheme {
+    root: [("--primary", c.light.clone())],
+    dark: [("--primary", c.dark.clone())],
+}
+```
+
+Do not write a style sheet that overrides the kit's classes.
+
+## Texts in several languages
+
+Every text on a page is a key with a value in each language. For example:
+
+```blood title="orders/desk.blood"
+seroni.i18n.word("app.shown", [("count", "$shown")])
+```
+
+The catalog has the text, with its plural forms:
+
+```json title="English catalog"
+{ "app.shown": { "one": "{count} order", "other": "{count} orders" } }
+```
+
+The reader's language is chosen when the page is sent, so a word is not its text yet: do not cut, measure or log one. The
+kit has its own labels in English and Afrikaans. See [languages](/framework/ui/i18n/).
+
+## Pages for operators
+
+| Page | Shows | Add |
+|---|---|---|
+| `/admin/workflows` | Runs of workflows, with retry, cancel and answers to a wait | `seroni.logres.workflows.WithAdminPages` |
+| `/admin/platform-config` | The application's configuration and secrets on the platform | `seroni.logres.secrets.WithAdminPages` |
+
+For example, in `main.blood`:
+
+```blood title="orders/main.blood"
+seroni.logres.secrets.WithAdmin("orders"),
+seroni.logres.secrets.WithAdminPages("orders", site),
+```
+
+Each needs permissions of its own, which you give to a role. A secret is shown as `***`; reading it needs the permission
+`reveal` and is logged. Flags, partitions and clients have an API for operators and no pages yet.
+
+---
+
+## Data and settings in Blood
+Source: https://docs.logres.io/framework/blood/data/
+> Client settings, feature flags, files, client secrets, encrypted personal data, locks, exact money and tables that only grow, in Blood.
+
+Beside the records of your use cases, a service has files, settings, secrets and data about people. Each has its own place,
+with the same tables and formats as in the other languages.
+
+## Where a value belongs
+
+| The value is | Use |
+|---|---|
+| The same for the whole deployment | A [setting of the service](/framework/blood/getting-started/#settings) |
+| Different for each client, and changed by people | A [client setting](#client-settings) |
+| A switch that operators change while the service runs | A [feature flag](#feature-flags) |
+| A client's password or key | A [secret](#secrets-of-clients) |
+| A name, phone number or other personal data | A [protected field](#data-about-people) |
+| A file | An [object store](#files) |
+
+## Client settings
+
+A setting is a type with a key, a default and a rule. For example, the colours of a client's pages:
+
+```blood title="orders/colours.blood"
+pub struct Look {}
+impl seroni.settings.Setting<seroni.kit.ClientTheme> for Look {
+    fn key(s: Self) -> str { "orders.look" }
+    fn standard(s: Self) -> seroni.kit.ClientTheme {
+        seroni.kit.ClientTheme {}
+    }
+    fn problem(s: Self, value: seroni.kit.ClientTheme) -> Option<str> {
+        match try value.check() {
+            .Ok(_) => .None, .Err(e) => .Some(e.why.clone()),
+        }
+    }
+}
+```
+
+Read it with `seroni.settings.read(pool, cx.client, Look {})?`. Changing it is a use case of your own, because only you know
+who may do it. See [client settings](/framework/core/client-settings/).
+
+## Feature flags
+
+Declare a flag in a function, with the value that holds when nothing can be read. For example:
+
+```blood title="orders/main.blood"
+pub fn photos_wanted() -> seroni.flags.Flag {
+    seroni.flags.toggle("orders.parcel-photos", true)
+        .about("Photos of parcels can be added to orders.")
+        .for_clients_to_manage().expose()
+}
+```
+
+Ask it with the caller's context:
+
+```blood title="orders/api.blood"
+if !seroni.flags.on(cx, photos_wanted()) {
+    fail seroni.business_rule(
+        "PHOTOS_OFF", "photos of parcels are switched off for this client",
+    )
+}
+```
+
+Flags are kept in PostgreSQL, in Redis or on the platform: choose one. A flag is not a permission, so check that as well. See
+[feature flags](/framework/core/feature-flags/).
+
+## Files
+
+Files go into an object store: Amazon S3, or memory and a folder for tests and your own machine. Check the caller, then sign a
+link, and the browser sends or fetches the file itself. For example, a link to upload a photo:
+
+```blood title="orders/api.blood" {4-6}
+let link = seroni.objectstore.Objects.write_url(
+    photo_key(o),
+    seroni.objectstore.Upload {
+        size: body.size.to_u64(),
+        content_type: body.contentType.clone(),
+        seconds: 300,
+    },
+) catch { e => fail e.error() }
+```
+
+The upload must have exactly that size and type. **A signed link is a credential**: keep it short, and never log or store it.
+Large files are read and written in pieces with `Reading` and `Writing`. AWS keys are found where the AWS tools look for them:
+the environment, a profile, or the role of the container or machine.
+
+## Secrets of clients
+
+Store a reference to a client's credential, never the value, and read the value when you need it with
+`seroni.secrets.need(cx.client, reference)`. The secret stores are environment variables, files and the platform's encrypted
+configuration. A value is kept in memory for five minutes. A reference cannot name a client, so it never reaches
+another client's secret. See [client secrets](/framework/core/secrets/).
+
+## Data about people
+
+A protected field is encrypted with a key of its client. For example, the phone number for a delivery:
+
+```blood title="orders/phone.blood"
+impl seroni.protect.Field for Phone {
+    fn label(_f: Self) -> str { "order.phone" }
+    /// `+27 82 555 0101` and `+27825550101` are one number.
+    fn normal(_f: Self, value: str) -> str { value.replace(" ", "") }
+}
+```
+
+Seal the value before the use case, so that no command, event or audit record ever holds it:
+
+```blood title="orders/phone.blood"
+let sealed = seroni.protect.seal(cx, Phone {}, phone) catch { e =>
+    fail e.error()
+}
+let index = seroni.protect.index(cx, Phone {}, phone) catch { e =>
+    fail e.error()
+}
+```
+
+`sealed` is what you store. `index` is a second column, with which you find the row by the exact value. Do both before you take
+a database connection: the key may have to come from the platform.
+
+Destroying a client's key makes all its protected values unreadable for good, in backups too. See
+[data protection](/framework/core/data-protection/).
+
+## Tables that only grow
+
+Cut a log or a history into partitions from its first migration, because `DELETE` on such a table costs as much as writing did.
+You say how long rows are kept, and whether they go to an object store first:
+
+| Retention | Old rows |
+|---|---|
+| `.KeepForever` | Stay |
+| `.DropAfterDays(days)` | Are deleted for good |
+| `.ArchiveThenDropAfterDays(days, store)` | Are written to the store as compressed JSON lines, read back and compared, then dropped |
+
+An archive is cut into objects of about 16 MiB. Nothing reads it back into the table. See
+[partitioned tables](/framework/core/partitions/).
+
+## Money, locks and usage
+
+| You need | Use |
+|---|---|
+| Money, weights and quantities | `seroni.measure`: exact values that round only where you say. Never use an `f64`. See [money and units](/framework/core/money-and-units/) |
+| One instance at a time | `seroni.locks.Locks.take(..)`, in PostgreSQL or Redis. See [locks](/framework/core/locks/) |
+| At most N at once over all instances | `seroni.locks.take_slot(..)` |
+| To count what a client uses | A `seroni.metering.Meter`, recorded on the plan of the use case |
+| An export that others can verify | `seroni.filesign`. See [signed files](/framework/core/file-signing/) |
+| A document for somebody without an account | `seroni.doclinks`: a link in a mail, stored with the mail |
+
+For example, a use case that counts each order for the bill adds this to its plan:
+
+```blood title="orders/order.blood"
+.step(seroni.metering.record(orders_placed(), 1, cmd.id))
+```
+
+---
+
+## Known gaps of Seroni on Blood
+Source: https://docs.logres.io/framework/blood/known-gaps-reference/
+> What the Blood port of Seroni cannot do yet, what behaves differently from the other languages, and how it is tested.
+
+This is the state with Blood 0.0.25. The [README of the port](https://github.com/logres-io/seroni/blob/main/blood/README.md)
+has the details, and changes with the code.
+
+## Read these before you try it
+
+| Gap | What to do |
+|---|---|
+| A panic ends the process: an overflow, an index out of bounds or a failed `requires`. The other languages answer `500` and go on | Check input first, and run more than one instance |
+| Blood's cryptography and TLS have not been audited | Do not use it for a service that people depend on |
+| No ML-DSA-65 signatures | Have the platform sign this application's tokens with RS256 |
+| TLS 1.3 only, and IPv4 only for outgoing calls | Check that each server you call supports both. A mail server or collector must speak TLS 1.3 |
+| There is no way to run without the platform (`LOGRES_ENABLED=false`) | Run `logres` on your machine |
+| No numbered releases | Name one commit for every package |
+
+## HTTP
+
+| Gap | Effect |
+|---|---|
+| A handler cannot see the caller's address | A limit by address reads `X-Forwarded-For`. Set `AUTH_PROXIES` for the sign-in. Without a proxy all callers share one budget |
+| A request over a rate limit never waits for its turn | It is refused at once |
+| A malformed `%` in a path, or a body over 1 MiB on a route without its own limit | Refused by Blood itself with a plain `400` or `413`, without the error envelope |
+| JSON names are said twice | Do not rename a field with `std.Json(rename: ..)`: the OpenAPI document keeps its own name |
+| No Brotli | Pages are compressed with gzip |
+
+## Data and files
+
+| Gap | Effect |
+|---|---|
+| PostgreSQL finishes a statement that nobody waits for any more | Set `client_connection_check_interval` or `statement_timeout` for the role |
+| A use case that joins another's transaction cannot send mail with `smtp` | Use `MAIL_DRIVER=platform` |
+| Files are signed with Ed25519 only | The policies `hybrid` and `pq` accept no file |
+| Links to the memory and folder stores hold the whole file in memory | At most 64 MiB there. Links to S3 have no such limit |
+| The S3 store was tested with RustFS and LocalStack | Not yet with Amazon S3 |
+| AWS profiles that use SSO, another role or a command are refused | Put the keys into the environment with `aws configure export-credentials` |
+
+## Platform
+
+| Gap | Effect |
+|---|---|
+| A state of a workflow or a step of a long run that panics ends the process | The platform sends it again, so one that always panics does so each time |
+| A scheduled job waits in memory after it was answered | It does not run when the process is killed first |
+| A push holds at most 16,384 bytes | `PUSH_MAX_DATA_BYTES` is ignored, with a warning |
+| Decisions of process managers need Logres 0.57.3 or later | Earlier versions sign them differently, and the service answers `401` |
+
+## How it is tested
+
+The port runs the same [conformance tests](/framework/conformance/) as Go, Java, TypeScript and Rust, on every change. Where a
+case cannot apply, such as a file signed with ML-DSA, the README says so beside the test. Its orders example is also started as a
+whole against a stand-in platform, with a sign-in, deliveries and refused requests.
 
 ---
 

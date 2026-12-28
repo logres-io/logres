@@ -66,6 +66,10 @@ and the server-rendered `examples/orders-demo-ui`) and runs on both Bun (`Bun.se
 `runCluster`), isolated background workers (`runIsolatedWorker` / `BackgroundWorker`) and a bounded
 `CpuWorkerPool` (`createCpuPool`) for CPU-bound offload.
 
+**Experimental:** there is a port to the pre-alpha language Blood, without numbered releases. Do not use it in
+production. [Seroni on Blood](/framework/blood/) says what works, and its
+[known gaps](/framework/blood/known-gaps-reference/) what does not.
+
 **Experimental:** TypeScript applications can also be compiled to a native binary with
 [Perry](https://perryts.com), on the Node adapters with `node:http`. This is for evaluation, not a
 supported target: with Perry 0.5.1665, one application with JSON routes, validation, health checks,

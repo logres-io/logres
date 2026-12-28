@@ -46,6 +46,10 @@ The framework pages use the same `lang` key (Go, Java, TypeScript, Rust), so the
 
 On a framework page the reader chooses the language once, in the header, or by clicking a tab in any code block; the choice applies to every block on every page. A block whose tabs all open with a code block is drawn as **code tabs**: the language strip is the top of the code frame. A block whose tabs open with text hides its strip, so the section reads as one language. Write code tabs (see [Code first](#code-first)). Either way, do not write "select the Java tab" on a framework page, and keep prose outside the tabs true for all supported languages. Do not list supported languages (e.g. "in Go and Java" or "in Go, Java and Rust") in shared prose or intros; the reader has already selected a language in the header.
 
+Blood is experimental and has no tabs: its pages are in `src/content/docs/framework/blood/`. Take their samples from the
+starter of `seroni new --lang blood` or from `blood/examples/orders`, and compile them as you show them. A `title` that begins
+with `orders/` names a file of that example.
+
 For a section or aside that applies only to one language (or a subset of languages), wrap it in `<LangOnly lang="TypeScript">` (or a space-separated list such as `<LangOnly lang="Go Rust">`) so readers viewing another language do not see it in the page or table of contents.
 
 ### Cloud tabs

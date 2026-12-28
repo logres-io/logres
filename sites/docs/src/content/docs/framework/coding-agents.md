@@ -68,6 +68,9 @@ spelling of each call.
 | `flowcatalyst-admin-pages` | the admin area of a server-rendered application: mounting the framework's admin pages, adding the application's own section |
 | `flowcatalyst-ingestion` | bringing external data into the platform as dispatch jobs or platform events: defining an ingestion, choosing its source kind, binding its settings and secrets |
 
+A service in [Blood](/framework/blood/) gets one skill instead of these, `seroni-blood`, which covers all the tasks for that
+language.
+
 A skill does not repeat the page for its capability. It gives the decision and the rules, and links
 to the page for the detail.
 

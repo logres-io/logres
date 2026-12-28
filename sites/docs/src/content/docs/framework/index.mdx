@@ -395,6 +395,9 @@ Choose the language that best fits your team and service:
 
 See [Framework status](/framework/status/) for the capability-by-capability matrix.
 
+There is also an experimental port to [Blood](/framework/blood/), a pre-alpha language whose compiler enforces
+that a use case touches no database. It is for evaluation, not for production.
+
 The choice is not permanent. Because Go, Java, TypeScript and Rust write the same rows, ids and framework tables,
 a service in one language can take over another's database without a data migration, and replicas in
 different languages share locks safely while you move.

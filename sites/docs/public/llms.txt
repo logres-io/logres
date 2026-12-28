@@ -292,6 +292,14 @@
 - [Build, BOM and publishing](https://docs.logres.io/framework/specs/build/): Normative contract: build, BOM and publishing.
 - [The Go build](https://docs.logres.io/framework/specs/go-build/): Normative contract: the Go build.
 - [The Rust build](https://docs.logres.io/framework/specs/rust-build/): Normative contract: the Rust build.
+- [Seroni on Blood](https://docs.logres.io/framework/blood/): The experimental port of Seroni to the Blood language: what it is, what already works, how it differs from Go, Java, TypeScript and Rust, and when to try it.
+- [Start a service in Blood](https://docs.logres.io/framework/blood/getting-started/): Create a Seroni service in Blood with seroni new, check it, run it against a Logres platform on your machine, and move it to a newer Seroni.
+- [Use cases in Blood](https://docs.logres.io/framework/blood/use-cases/): Write a command in Blood: its checks, what it loads, the plan it returns with the event, the job and the audit record, how it runs, and how to test it without a database.
+- [HTTP in Blood](https://docs.logres.io/framework/blood/http/): Routes in Blood with permissions, checked bodies and an OpenAPI document, the handler, sign-in and sessions, limits, idempotency keys, calls to other services and health checks.
+- [The platform from Blood](https://docs.logres.io/framework/blood/platform/): What a Blood service does with the Logres platform: the definitions it syncs, deliveries that run once, scheduled jobs, workflows, long-running operations, push, mail and clients.
+- [Pages in Blood](https://docs.logres.io/framework/blood/pages/): Server-rendered pages in Blood with Seroni's component kit: a page, live updates, forms and dialogs, a theme for each client, and texts in several languages.
+- [Data and settings in Blood](https://docs.logres.io/framework/blood/data/): Client settings, feature flags, files, client secrets, encrypted personal data, locks, exact money and tables that only grow, in Blood.
+- [Known gaps of Seroni on Blood](https://docs.logres.io/framework/blood/known-gaps-reference/): What the Blood port of Seroni cannot do yet, what behaves differently from the other languages, and how it is tested.
 - [Conformance](https://docs.logres.io/framework/conformance/): How the Go, Java, TypeScript and Rust frameworks are kept behaving the same: shared test files of inputs and expected outputs that every implementation's tests read. What that lets a team do (move a service between languages, run mixed replicas), what is covered and where it stops.
 
 ## Reference

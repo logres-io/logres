@@ -80,6 +80,8 @@ export default defineConfig({
 				// "n collapsed lines" bar, so a complete example still reads as its key lines.
 				plugins: [pluginCollapsibleSections()],
 				themes: ['night-owl'],
+				// There is no grammar for Blood yet, and Rust's is close.
+				shiki: { langAlias: { blood: 'rust' } },
 				useStarlightUiThemeColors: false,
 				styleOverrides: {
 					borderRadius: '0.625rem',

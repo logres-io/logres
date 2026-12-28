@@ -37,7 +37,7 @@ const DIR = join(root, 'src/content/docs/framework');
 const SKIP = [/^specs\//, /^reference\//, /-reference\.mdx?$/, /^(status|coding-agents|conformance|benchmarks|principles|logres-platform)\.mdx?$/, /^ui\/components\.mdx?$/];
 
 // Pages that introduce a whole area: they lead with code but are mostly a map of other pages.
-const OVERVIEW = [/^index\.mdx?$/, /^ui\/overview\.mdx?$/];
+const OVERVIEW = [/^index\.mdx?$/, /^ui\/overview\.mdx?$/, /^blood\/index\.mdx?$/];
 
 const rel = (f) => f.slice(DIR.length + 1);
 
