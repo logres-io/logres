@@ -38,7 +38,7 @@ priv enum Decision { Done, Send(Letter) }
 
 /// One pass over the mail that is due, while this process leads.
 pub fn mail_pass(g: Gates, s: Settings, mut ids: Ids) -> Mailed
-    needs { http.Client, logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log } fails { pg.Error } {
+    needs { http.Client, logres.Connections, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log } fails { pg.Error } {
     let now = now_micros()
     let _ = logres.changed_by(logres.Statement.new(FREE_LEASES).bind_time(now))?
     if !logres.rows_of(logres.Statement.new(ANY_PAUSE))?.is_empty() {
@@ -246,7 +246,7 @@ priv fn tell(mut conn: pg.Conn, g: Gates, s: Settings, l: Letter, outcome: str, 
 }
 
 /// Sends one mail, and writes down what became of it. The lead does not matter here: it is sent, and that must be known.
-priv fn send_one(g: Gates, s: Settings, l: Letter) needs { http.Client, logres.Connections, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
+priv fn send_one(g: Gates, s: Settings, l: Letter) needs { http.Client, logres.Connections, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
     let sent = hand_over(g, s, l)
     let noted = try note(g, s, l, sent)
     if noted is .Err(e) {

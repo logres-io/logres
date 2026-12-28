@@ -97,6 +97,9 @@ jobs:
           /tmp/go/stream -url "$DATABASE" -blood blood/build/stream -go-connections 4
           /tmp/go/stream -url "$DATABASE" -blood blood/build/stream -go-connections 4 -payload-rows -no-catch-all
       - name: The mail senders ask the providers and the name server the same
-        run: /tmp/go/mail -url "$DATABASE" -blood blood/build/stream
+        run: |
+          /tmp/go/mail -url "$DATABASE" -blood blood/build/stream -mode line &
+          for mode in http smtp implicit; do /tmp/go/mail -url "$DATABASE" -blood blood/build/stream -mode "$mode"; done
+          wait $!
       - name: Raft nodes of both keep what they confirmed while they are killed
         run: python3 blood/compare/raft/kill.py blood/build/raft /tmp/go/gonode blood/build/raft --seconds 25

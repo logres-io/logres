@@ -103,8 +103,8 @@ python3 blood/compare/raft/kill.py blood/build/raft /tmp/gonode blood/build/raft
 every group and every job row. `compare/router/` does so with the routers, against a target that fails now and then, and
 `compare/outbox/` with the outbox pollers, against such a platform. `compare/stream/` lets the stream processors work while
 events arrive and jobs change and replays are requested and old partitions wait to be dropped, and kills the Blood one again and again on a third copy.
-`compare/mail/` gives both mail senders stand-ins for SendGrid, SES and a name server, and compares what these were asked and what
-is stored; it also signs every SES request again with the AWS SDK. They drop and make databases (`cmp_*`) on the server they are given:
+`compare/mail/` gives both mail senders stand-ins for SendGrid, SES, an SMTP server (`-mode smtp`, `implicit`, and `line`, where
+every conversation goes wrong in another way) and a name server, and compares what these were asked and what is stored; it also signs every SES request again with the AWS SDK. They drop and make databases (`cmp_*`) on the server they are given:
 
 ```sh
 go run ./blood/compare -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/scheduler
@@ -180,10 +180,14 @@ It takes the settings `LOGRES_STREAM_*` and the same leader lock in Redis.
   `LOGRES_MAIL_NAME_SERVER` (an address with a port). An answer of more than 1232 bytes is not taken, and the domain stays unverified.
 - Up to 8 domains are checked at the same time, and one that was verified or removed meanwhile is left as it is.
 
-The mail providers were tested with stand-ins for SendGrid and SES, not yet with the real ones.
+- SMTP goes over TLS 1.3 only, which is all that Blood has. The Go server also takes 1.2. With a server that has only that, a mail
+  fails with `SMTP_TLS` and is tried again.
+- `LOGRES_MAIL_SMTP_CA_FILE` names a file with the authorities (PEM) whose word is taken for the certificate of the SMTP server, in
+  place of those of the system. The Go server does not have it.
 
-Not there yet: the mail provider `smtp`; with it, it does not start. What providers report later (delivered, bounced, complained)
-is taken by the Go server, as is all that is asked over HTTP. Do not run both on one database without the lock in Redis: two
+The mail providers were tested with stand-ins for SendGrid, SES and an SMTP server, not yet with real ones.
+
+What providers report later (delivered, bounced, complained) is taken by the Go server, as is all that is asked over HTTP. Do not run both on one database without the lock in Redis: two
 fan-outs at the same time break the order.
 
 ## The Raft log

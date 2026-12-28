@@ -1,0 +1,270 @@
+/// Gives a mail to an SMTP server, over TLS only: one conversation for each mail, as the Go server has it.
+namespace logres.stream
+
+/// The whole conversation, with the connecting.
+priv const PATIENCE_NS: u64 = 30_000_000_000
+/// How long the answer to a goodbye is waited for. The mail is accepted by then.
+priv const GOODBYE_NS: u64 = 2_000_000_000
+/// An answer longer than this is not one.
+priv const MOST_REPLY: u64 = 65_536
+
+/// Ends the conversation, with what it means for the mail.
+pub struct Stopped { pub given: Given }
+
+/// One answer of the server. `more` are its lines after the first, without the number.
+pub struct SmtpReply { pub code: u64, pub more: Vec<str> = [] }
+
+/// Takes the first whole answer out of `buffer`, or None when the rest has not come yet.
+pub fn take_reply(mut buffer: std.bytes.Bytes) -> Option<SmtpReply> fails { std.Malformed } {
+    let begun: Option<u64> = .None
+    let more: Vec<str> = []
+    let at = 0u64
+    let used = 0u64
+    let bytes = buffer.view_of()
+    for i in 0..bytes.len() {
+        if bytes[i] != '\n' { continue }
+        let line = bytes[at..if i > at && bytes[i - 1] == '\r' { i - 1 } else { i }]
+        at = i + 1
+        let code = code_of(line)
+        let own = begun is .None || code == begun
+        if begun is .None {
+            if code is .None { fail std.Malformed { at: 0 } }
+            begun = code
+        } else {
+            // Whatever stands between the first line and the last belongs to the answer.
+            more.push(text_of(if own { line[4..] } else { line }))
+        }
+        if own && line[3] == ' ' {
+            used = at
+            break
+        }
+    }
+    if used == 0 { return .None }
+    buffer.consume(used)
+    .Some(SmtpReply { code: begun ?? 0, more })
+}
+
+priv fn text_of(bytes: [u8]) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_bytes(bytes)
+    b.into_str_lossy()
+}
+
+/// The number that a line begins with, with a space or a dash after it.
+priv fn code_of(line: [u8]) -> Option<u64> {
+    if line.len() < 4 || (line[3] != ' ' && line[3] != '-') { return .None }
+    let n = 0u64
+    for i in 0..3 {
+        if line[i] < '0' || line[i] > '9' { return .None }
+        n = n * 10 + (line[i] - '0').to_u64()
+    }
+    if n < 100 { .None } else { .Some(n) }
+}
+
+/// Whether the server said that it can do something. AUTH has words after it.
+pub fn offers(hello: SmtpReply, what: str) -> bool {
+    for line in hello.more { if line == what || line.starts_with("$what ") { return true } }
+    false
+}
+
+/// What an answer means that is not the one that was asked for. `last_word`: it is about this recipient or this mail.
+pub fn smtp_answer(code: u64, last_word: bool) -> Given {
+    let text = "SMTP_$code"
+    // These are about how we sign in, wherever they come.
+    if code == 530 || code == 534 || code == 535 { return .Unusable(text) }
+    if code < 500 { return .Transient(text) }
+    if last_word { .Refused(text) } else { .Unusable(text) }
+}
+
+/// A mail as it goes over the line: a dot more where a line begins with one, and a line with a dot at the end.
+pub fn dotted(raw: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(raw.len() + 16)
+    let bytes: [u8] = raw
+    let begins = true
+    for i in 0..bytes.len() {
+        if begins && bytes[i] == '.' { out.push_byte('.') }
+        out.push_byte(bytes[i])
+        begins = bytes[i] == '\n'
+    }
+    if !begins { out.push_str("\r\n") }
+    out.push_str(".\r\n")
+    out.to_str() ?? ""
+}
+
+pub fn give_smtp(g: Gates, a: Accounts, l: Letter) -> Given needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    for x in [l.to.clone(), l.from.address.clone()] { if x.contains("\r") || x.contains("\n") { return .Unusable("SMTP_INVALID_ADDRESS") } }
+    if l.to.is_empty() { return .Unusable("SMTP_INVALID_ADDRESS") }
+    let random = std.sys.Random.bytes(30) catch { _ => return .Transient("SMTP_ERROR") }
+    let raw = mime_text(l, std.enc.hex_str(random)) catch { _ => return .Unusable("MAIL_MIME_INVALID") }
+    let until = std.sys.Clock.now() + PATIENCE_NS
+    let done = try converse(g, a, l, raw, until)
+    match done {
+        // The server's own number of it is not told apart from its other words.
+        .Ok(_) => .Sent("${l.id}.${l.message}@${l.domain}")
+        .Err(e) => e.given.clone()
+    }
+}
+
+priv fn converse(g: Gates, a: Accounts, l: Letter, raw: str, until: u64) needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Stopped } {
+    let fd = dial(a, until)?
+    if !a.smtp_implicit {
+        let asked = try ask_for_tls(fd, until)
+        if asked is .Err(e) {
+            std.sys.Net.close_quiet(move fd)
+            fail Stopped { given: e.given.clone() }
+        }
+    }
+    let socket = secure(g, a, move fd, until)?
+    defer socket.close_before(until)
+    let buffer = std.bytes.Bytes.new()
+    if a.smtp_implicit { let _ = expect(mut socket, mut buffer, 220, false, until)? }
+    let hello = greet(mut socket, mut buffer, a.smtp_implicit, until) catch { e => {
+        // Only now does it show when the server did not like our side of the handshake.
+        let lost = !a.smtp_implicit && (e.given == .Transient("SMTP_CONNECTION") || e.given == .Transient("SMTP_TIMEOUT"))
+        fail if lost { Stopped { given: .Transient("SMTP_TLS") } } else { Stopped { given: e.given.clone() } }
+    } }
+    if !a.smtp_user.is_empty() {
+        if !offers(hello, "AUTH") { fail Stopped { given: .Unusable("SMTP_NO_AUTH") } }
+        say(mut socket, "AUTH PLAIN ${std.enc.base64_str("\0${a.smtp_user}\0${a.smtp_password}", .Standard)}\r\n", until)?
+        let r = hear(mut socket, mut buffer, until)?
+        // It wants to know more than there is to tell.
+        if r.code == 334 { fail Stopped { given: .Transient("SMTP_CONNECTION") } }
+        if r.code != 235 { fail Stopped { given: smtp_answer(r.code, false) } }
+    }
+    let extra = "${if offers(hello, "8BITMIME") { " BODY=8BITMIME" } else { "" }}${if offers(hello, "SMTPUTF8") { " SMTPUTF8" } else { "" }}"
+    say(mut socket, "MAIL FROM:<${l.from.address}>$extra\r\n", until)?
+    let _ = expect(mut socket, mut buffer, 250, false, until)?
+    say(mut socket, "RCPT TO:<${l.to}>\r\n", until)?
+    let r = hear(mut socket, mut buffer, until)?
+    if r.code / 10 != 25 { fail Stopped { given: smtp_answer(r.code, true) } }
+    say(mut socket, "DATA\r\n", until)?
+    let _ = expect(mut socket, mut buffer, 354, true, until)?
+    say(mut socket, dotted(raw), until)?
+    let _ = expect(mut socket, mut buffer, 250, true, until)?
+    // It is accepted, whatever comes of the goodbye.
+    if (try say(mut socket, "QUIT\r\n", until)) is .Ok(_) { let _ = try hear(mut socket, mut buffer, std.num.min(until, std.sys.Clock.now() + GOODBYE_NS)) }
+}
+
+priv fn dial(a: Accounts, until: u64) -> std.os.Fd needs { std.sys.Net, std.sys.Dns, std.sys.Clock } fails { Stopped } {
+    let names: Vec<str> = if (try std.sys.IpAddr.parse(a.smtp_host)) is .Ok(_) { [a.smtp_host.clone()] } else {
+        std.sys.Dns.resolve(a.smtp_host) catch { _ => fail Stopped { given: .Transient("SMTP_DIAL") } }
+    }
+    for i in 0..names.len() {
+        let .Ok(address) = (try std.sys.SocketAddr.parse_ip(names[i], a.smtp_port)) else { continue }
+        let now = std.sys.Clock.now()
+        if now >= until { break }
+        // Each address gets its share of the time that is left.
+        let share = ((until - now) / (names.len() - i)).to_i64()
+        let made = try std.sys.Net.connect(address, .Some(std.os.Timespec { sec: share / 1_000_000_000, nsec: share % 1_000_000_000 }))
+        if move made is .Ok(fd) {
+            if (try std.sys.Net.set_nonblocking(fd, true)) is .Ok(_) { return move fd }
+            std.sys.Net.close_quiet(move fd)
+        }
+    }
+    fail Stopped { given: .Transient("SMTP_DIAL") }
+}
+
+/// What is said before the line is safe: nothing about the mail and no password.
+priv fn ask_for_tls(fd: std.os.Fd, until: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Stopped } {
+    let buffer = std.bytes.Bytes.new()
+    let first = hear_open(fd, mut buffer, until)?
+    if first.code != 220 { fail Stopped { given: smtp_answer(first.code, false) } }
+    say_open(fd, "EHLO localhost\r\n")?
+    let hello = hear_open(fd, mut buffer, until)?
+    if hello.code != 250 {
+        // The old greeting is taken, but such a server has no TLS.
+        say_open(fd, "HELO localhost\r\n")?
+        let old = hear_open(fd, mut buffer, until)?
+        if old.code != 250 { fail Stopped { given: smtp_answer(old.code, false) } }
+        fail Stopped { given: .Unusable("SMTP_NO_STARTTLS") }
+    }
+    if !offers(hello, "STARTTLS") { fail Stopped { given: .Unusable("SMTP_NO_STARTTLS") } }
+    say_open(fd, "STARTTLS\r\n")?
+    let ready = hear_open(fd, mut buffer, until)?
+    if ready.code != 220 { fail Stopped { given: smtp_answer(ready.code, false) } }
+    // What came after it on the open line is not looked at: anyone could have put it there.
+}
+
+priv fn say_open(fd: std.os.Fd, text: str) needs { std.sys.Net } fails { Stopped } {
+    std.sys.Net.send(fd, text) catch { e => fail Stopped { given: lost(e.kind) } }
+}
+
+priv fn hear_open(fd: std.os.Fd, mut buffer: std.bytes.Bytes, until: u64) -> SmtpReply needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Stopped } {
+    while std.sys.Clock.now() < until {
+        if next_reply(mut buffer)? is .Some(r) { return r }
+        let now = std.num.min(std.sys.Clock.now(), until)
+        let _ = logres.wait_readable(fd, (until - now) / 1_000_000 + 1) catch { e => fail Stopped { given: lost(e.kind) } }
+        let read = try std.sys.Net.recv_upto(fd, mut buffer, 4096)
+        match read {
+            .Ok(n) => { if n == 0 { fail Stopped { given: .Transient("SMTP_CONNECTION") } } }
+            .Err(e) => { if !(e.kind is .WouldBlock) { fail Stopped { given: lost(e.kind) } } }
+        }
+    }
+    fail Stopped { given: .Transient("SMTP_TIMEOUT") }
+}
+
+priv fn next_reply(mut buffer: std.bytes.Bytes) -> Option<SmtpReply> fails { Stopped } {
+    let found = take_reply(mut buffer) catch { _ => fail Stopped { given: .Transient("SMTP_CONNECTION") } }
+    if found is .None && buffer.len() > MOST_REPLY { fail Stopped { given: .Transient("SMTP_CONNECTION") } }
+    found
+}
+
+priv fn lost(kind: std.sys.IoKind) -> Given { .Transient(if kind is .TimedOut { "SMTP_TIMEOUT" } else { "SMTP_CONNECTION" }) }
+
+/// Turns the line into a safe one, to a server whose certificate is for its name.
+priv fn secure(g: Gates, a: Accounts, move fd: std.os.Fd, until: u64) -> http.Socket needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Stopped } {
+    let name = try tls.ServerName.parse(a.smtp_host)
+    let seed = try std.sys.Random.bytes(32)
+    if name is .Ok(n) && seed is .Ok(random) {
+        let key = [0u8; 32]
+        for i in 0..32 { key[i] = random[i] }
+        let client = tls.Client.from_shared(n.clone(), g.roots.share(), [], [])
+        let begun = tls.io.Handshake.from_client_manual(client, move fd, key, std.sys.Clock.wall())
+        client.close()
+        return http.Socket.handshake(move begun, until) catch {
+            tls.Error.Cert { .. } => fail Stopped { given: .Unusable("SMTP_TLS_CERTIFICATE") }
+            _ => fail Stopped { given: .Transient("SMTP_TLS") }
+        }
+    }
+    std.sys.Net.close_quiet(move fd)
+    fail Stopped { given: .Transient("SMTP_TLS") }
+}
+
+priv fn greet(mut s: http.Socket, mut buffer: std.bytes.Bytes, old_too: bool, until: u64) -> SmtpReply needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Stopped } {
+    say(mut s, "EHLO localhost\r\n", until)?
+    let r = hear(mut s, mut buffer, until)?
+    if r.code == 250 { return r }
+    if !old_too { fail Stopped { given: smtp_answer(r.code, false) } }
+    // The old greeting, after which nothing is offered.
+    say(mut s, "HELO localhost\r\n", until)?
+    SmtpReply { code: expect(mut s, mut buffer, 250, false, until)?.code }
+}
+
+priv fn say(mut s: http.Socket, text: str, until: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Stopped } {
+    s.write_all(text, until) catch {
+        std.sys.IoError { kind, .. } => fail Stopped { given: lost(kind) }
+        _ => fail Stopped { given: .Transient("SMTP_CONNECTION") }
+    }
+    s.flush(until) catch {
+        std.sys.IoError { kind, .. } => fail Stopped { given: lost(kind) }
+        _ => fail Stopped { given: .Transient("SMTP_CONNECTION") }
+    }
+}
+
+priv fn hear(mut s: http.Socket, mut buffer: std.bytes.Bytes, until: u64) -> SmtpReply needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Stopped } {
+    while std.sys.Clock.now() < until {
+        if next_reply(mut buffer)? is .Some(r) { return r }
+        let n = s.read(mut buffer, 4096, until) catch {
+            std.sys.IoError { kind, .. } => fail Stopped { given: lost(kind) }
+            _ => fail Stopped { given: .Transient("SMTP_CONNECTION") }
+        }
+        if n == 0 { fail Stopped { given: .Transient("SMTP_CONNECTION") } }
+    }
+    fail Stopped { given: .Transient("SMTP_TIMEOUT") }
+}
+
+priv fn expect(mut s: http.Socket, mut buffer: std.bytes.Bytes, code: u64, last_word: bool, until: u64) -> SmtpReply needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { Stopped } {
+    let r = hear(mut s, mut buffer, until)?
+    if r.code != code { fail Stopped { given: smtp_answer(r.code, last_word) } }
+    r
+}

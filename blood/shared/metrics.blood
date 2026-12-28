@@ -88,7 +88,8 @@ priv fn answer(conn: std.os.Fd, page: |str| -> Option<str> from {}) needs { std.
     std.sys.Net.send(conn, "HTTP/1.1 $status\r\nContent-Type: text/plain; version=0.0.4; charset=utf-8\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body")?
 }
 
-priv fn wait_readable(fd: std.os.Fd, ms: u64) -> bool needs { std.sys.Poll } fails { std.sys.IoError } {
+/// Whether something can be read within `ms`.
+pub fn wait_readable(fd: std.os.Fd, ms: u64) -> bool needs { std.sys.Poll } fails { std.sys.IoError } {
     let p = std.sys.Poll.open()?
     defer { std.sys.Poll.close(mut p) ?? () }
     std.sys.Poll.register_fd(mut p, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?

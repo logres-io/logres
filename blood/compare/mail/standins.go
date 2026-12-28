@@ -36,6 +36,9 @@ const (
 type standIns struct {
 	sendgrid, ses *httptest.Server
 	dns           net.PacketConn
+	smtp          net.Listener
+	certs         *certificates
+	implicit      bool
 
 	mu    sync.Mutex
 	asked map[string]int
@@ -60,6 +63,9 @@ func (s *standIns) close() {
 	s.sendgrid.Close()
 	s.ses.Close()
 	_ = s.dns.Close()
+	if s.smtp != nil {
+		_ = s.smtp.Close()
+	}
 }
 
 func (s *standIns) note(format string, a ...any) {

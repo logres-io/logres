@@ -71,7 +71,7 @@ test "a backlog is worked off without a pause" {
 }
 
 test "every kind of work is in the metrics" {
-    let g = Gates.new(5)
+    let g = Gates.new(5, tls.TrustStore.new())
     g.done[FAN_OUT].add(7)
     let text = metrics_text(g, true)
     assert text.contains("fc_stream_rows_total{work=\"event_fan_out\"} 7\n") && text.contains("fc_stream_leader 1\n")

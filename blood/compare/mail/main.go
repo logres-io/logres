@@ -1,7 +1,10 @@
 // Command mail lets the Go and the Blood mail sender work on the same mail, each with stand-ins for SendGrid, Amazon SES and
-// a name server, and compares what the stand-ins were asked and what is in the database at the end.
+// a name server or an SMTP server, and compares what the stand-ins were asked and what is in the database at the end.
 //
 //	go run ./blood/compare/mail -url postgres://postgres:pw@127.0.0.1:5432/postgres -blood blood/build/stream
+//
+// With -mode smtp or implicit the mail goes to the SMTP server, and with -mode line that server does something else wrong in
+// each conversation, before it hears of the mail.
 //
 // It drops and makes databases named cmp_mail_* on the server it is given.
 package main
@@ -10,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -19,8 +23,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -30,6 +36,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
@@ -46,6 +53,7 @@ import (
 func main() {
 	server := flag.String("url", "", "a PostgreSQL server to make the databases on")
 	binary := flag.String("blood", "blood/build/stream", "the Blood stream processor")
+	mode := flag.String("mode", "http", "http (SendGrid and SES), smtp, implicit or line")
 	flag.Parse()
 	if *server == "" {
 		flag.Usage()
@@ -53,7 +61,7 @@ func main() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if err := run(ctx, *server, *binary); err != nil {
+	if err := run(ctx, *server, *binary, *mode); err != nil {
 		cancel()
 		log.Fatal(err) //nolint:gocritic // cancel was called
 	}
@@ -66,51 +74,94 @@ func sha256Hex(b []byte) string {
 
 type side struct {
 	name, dsn string
+	mode      string
 	standIns  *standIns
 	metrics   []string
-	err       error
 }
 
-func run(ctx context.Context, server, binary string) error {
+// pair is Go and Blood at the same work. does is what the SMTP server does wrong, one thing in each conversation.
+type pair struct {
+	does  []string
+	sides []*side
+}
+
+func run(ctx context.Context, server, binary, mode string) error {
+	dir, err := os.MkdirTemp("", "cmp_mail")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	certs, err := makeCertificates(dir)
+	if err != nil {
+		return err
+	}
+	does := [][]string{nil}
+	if mode == "line" {
+		does = lineCases
+	}
+	prefix := "cmp_mail_" + mode + "_"
 	admin, err := pgx.Connect(ctx, server)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = admin.Close(context.WithoutCancel(ctx)) }()
-	seed, err := makeDatabase(ctx, admin, server, "cmp_mail_seed", "template1")
+	seed, err := makeDatabase(ctx, admin, server, prefix+"seed", "template1")
 	if err != nil {
 		return err
 	}
-	if err := prepare(ctx, seed); err != nil {
+	if err := prepare(ctx, seed, mode == "line"); err != nil {
 		return err
 	}
-	sides := []*side{{name: "go"}, {name: "blood"}}
-	done := make(chan struct{})
-	for _, s := range sides {
-		if s.dsn, err = makeDatabase(ctx, admin, server, "cmp_mail_"+s.name, "cmp_mail_seed"); err != nil {
-			return err
-		}
-		if s.standIns, err = startStandIns(); err != nil {
-			return err
-		}
-		defer s.standIns.close()
-	}
-	for _, s := range sides {
-		go func() {
-			if s.name == "go" {
-				s.err = s.runGo(ctx)
-			} else {
-				s.err = s.runBlood(ctx, binary)
+	var pairs []*pair
+	for i, d := range does {
+		p := &pair{does: d, sides: []*side{{name: "go", mode: mode}, {name: "blood", mode: mode}}}
+		for _, s := range p.sides {
+			if s.dsn, err = makeDatabase(ctx, admin, server, fmt.Sprintf("%s%s_%d", prefix, s.name, i), prefix+"seed"); err != nil {
+				return err
 			}
-			done <- struct{}{}
-		}()
+			if s.standIns, err = startStandIns(); err != nil {
+				return err
+			}
+			defer s.standIns.close()
+			if mode != "http" {
+				if err := s.standIns.startSMTP(certs, mode == "implicit" || len(d) > 0 && strings.HasPrefix(d[0], "implicit-"), d); err != nil {
+					return err
+				}
+				if err := addMails(ctx, s.dsn, len(d)); err != nil {
+					return err
+				}
+			}
+		}
+		pairs = append(pairs, p)
 	}
-	<-done
-	<-done
-	if err := errors.Join(sides[0].err, sides[1].err); err != nil {
+	var work errgroup.Group
+	for _, p := range pairs {
+		for _, s := range p.sides {
+			work.Go(func() error {
+				var err error
+				if s.name == "go" {
+					err = s.runGo(ctx)
+				} else {
+					err = s.runBlood(ctx, binary)
+				}
+				if err != nil {
+					return fmt.Errorf("%v: %w", p.does, err)
+				}
+				return nil
+			})
+		}
+	}
+	if err := work.Wait(); err != nil {
 		return err
 	}
-	return compare(ctx, sides[0], sides[1])
+	var bad error
+	for _, p := range pairs {
+		if len(p.does) > 0 {
+			fmt.Printf("== %s\n", strings.Join(p.does, " "))
+		}
+		bad = errors.Join(bad, compare(ctx, p.sides[0], p.sides[1]))
+	}
+	return bad
 }
 
 func makeDatabase(ctx context.Context, admin *pgx.Conn, server, name, template string) (string, error) {
@@ -127,12 +178,17 @@ func makeDatabase(ctx context.Context, admin *pgx.Conn, server, name, template s
 	return u.String(), nil
 }
 
-// The address says what the stand-ins answer: SendGrid looks at its first word and SES at its last.
+// The address says what the stand-ins answer: SendGrid looks at its first word, and SES and the SMTP server at its last.
 var addresses = []string{
 	"zoe@ok.test", "noid@ok.test", "to400@ok.test", "reply400.fine@ok.test", "s401.fine@ok.test", "s413.fine@ok.test", "s429.fine@ok.test", "s500.fine@ok.test", "cut.fine@ok.test",
 	"s500.reject@ok.test", "s500.from@ok.test", "s500.denied@ok.test", "s500.badrequest@ok.test", "s500.paused@ok.test", "s500.throttled@ok.test", "s500.busy@ok.test",
 	"s500.five@ok.test", "s500.odd@ok.test", "s500.cut@ok.test",
+	"x.rcpt550@ok.test", "x.rcpt451@ok.test", "x.rcpt535@ok.test", "x.rcpt251@ok.test", "x.rcptcut@ok.test", "x.data554@ok.test", "x.data451@ok.test", "x.data250@ok.test",
+	"x.end554@ok.test", "x.end451@ok.test", "x.end530@ok.test", "x.endcut@ok.test", "x.quitcut@ok.test", "ünï@ok.test",
 }
+
+// seedMails is how many of the statements come before the mails.
+const seedMails = 9
 
 var seedSQL = []string{
 	`INSERT INTO app_applications (id, code, name, type) VALUES ('app_platform', 'platform', 'Platform', 'APPLICATION'), ('app_shop', 'shop', 'Shop', 'APPLICATION'), ('app_bare', 'bare', 'Bare', 'APPLICATION') ON CONFLICT DO NOTHING`,
@@ -142,10 +198,10 @@ var seedSQL = []string{
 	`INSERT INTO mail_types (id, code, application_id, application_code, subdomain, aggregate, message_name, name, declared_repeat_window_seconds, essential, meter_id)
 	 VALUES ('mty_t', 'shop:orders:mail:t', 'app_shop', 'shop', 'orders', 'mail', 't', 'T', 0, false, 'mtr_m')`,
 	`INSERT INTO mail_domains (id, domain, client_id, ownership_token, status, provider_status, created_at, updated_at) VALUES
-	   ('mdm_both', 'both.test', NULL, 't', 'VERIFIED', '{"sendgrid": "VERIFIED", "ses": "VERIFIED"}', now(), now()),
-	   ('mdm_ses', 'ses.test', NULL, 't', 'VERIFIED', '{"sendgrid": "PENDING", "ses": "VERIFIED"}', now(), now()),
+	   ('mdm_both', 'both.test', NULL, 't', 'VERIFIED', '{"sendgrid": "VERIFIED", "ses": "VERIFIED", "smtp": "VERIFIED"}', now(), now()),
+	   ('mdm_ses', 'ses.test', NULL, 't', 'VERIFIED', '{"sendgrid": "PENDING", "ses": "VERIFIED", "smtp": "VERIFIED"}', now(), now()),
 	   ('mdm_none', 'none.test', NULL, 't', 'VERIFIED', '{"smtp": "VERIFIED"}', now(), now()),
-	   ('mdm_ours', 'ours.test', NULL, 't', 'VERIFIED', '{"sendgrid": "VERIFIED"}', now(), now())`,
+	   ('mdm_ours', 'ours.test', NULL, 't', 'VERIFIED', '{"sendgrid": "VERIFIED", "smtp": "VERIFIED"}', now(), now())`,
 	// Domains to check. The name says what the stand-ins answer.
 	`INSERT INTO mail_domains (id, domain, client_id, ownership_token, status, provider_status, ownership_verified_at, created_at, updated_at)
 	 SELECT 'mdm_' || n, d, CASE WHEN n % 2 = 0 THEN 'clt_one' END, 'token-' || d, 'PENDING', s::jsonb, CASE WHEN owned THEN '2026-01-02'::timestamptz END, now() + n * interval '1 second', now()
@@ -188,7 +244,18 @@ var seedSQL = []string{
 	        cmp_mail('header@ok.test', 'ses', NULL, E'bad\r\nBcc: z@ok.test', 'x', NULL, NULL, NULL), cmp_mail('header2@ok.test', 'ses', NULL, 's', 'x', NULL, '{"to": [{"address": ""}]}', NULL)`,
 }
 
-func prepare(ctx context.Context, dsn string) error {
+// addMails adds n plain mails, each to someone else: few may go to one address.
+func addMails(ctx context.Context, dsn string, n int) error {
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	_, err = conn.Exec(ctx, `SELECT cmp_mail('zoe' || n || '@ok.test', NULL, NULL, 's', 'x', NULL, NULL, NULL) FROM generate_series(1, $1::int) n`, n)
+	return err
+}
+
+func prepare(ctx context.Context, dsn string, noMails bool) error {
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		return err
@@ -197,7 +264,11 @@ func prepare(ctx context.Context, dsn string) error {
 	if err := migrate.Run(ctx, pool); err != nil {
 		return err
 	}
-	for _, sql := range seedSQL {
+	statements := seedSQL
+	if noMails {
+		statements = seedSQL[:seedMails]
+	}
+	for _, sql := range statements {
 		var args []any
 		if strings.Contains(sql, "$1::text[]") {
 			args = append(args, addresses)
@@ -245,6 +316,30 @@ func (c clientCodes) ClientCode(ctx context.Context, tx pgx.Tx, id string) (stri
 	return found.Identifier, nil
 }
 
+// smtpHost is a name in one mode and an address in the others.
+func (s *side) smtpHost() string {
+	if s.mode == "smtp" {
+		return "localhost"
+	}
+	return "127.0.0.1"
+}
+
+// smtpAccount is empty when nobody signs in.
+func (s *side) smtpAccount() (string, string) {
+	if s.mode == "implicit" {
+		return "", ""
+	}
+	return smtpUser, smtpPassword
+}
+
+// atOnce is how many mails are sent at the same time. One by one, the conversations go wrong in the same order.
+func (s *side) atOnce() string {
+	if s.mode == "line" {
+		return "1"
+	}
+	return "16"
+}
+
 // runGo makes what internal/server/mail.go makes, with the stand-ins.
 func (s *side) runGo(ctx context.Context) error {
 	pool, err := pgxpool.New(ctx, s.dsn)
@@ -263,13 +358,27 @@ func (s *side) runGo(ctx context.Context) error {
 		return err
 	}
 	providers := []provider.Provider{sg, ses}
+	if s.mode != "http" {
+		c := provider.SMTPConfig{Host: s.smtpHost(), Port: s.standIns.smtpPort(), TLSConfig: &tls.Config{RootCAs: s.standIns.certs.pool, MinVersion: tls.VersionTLS12}}
+		c.Username, c.Password = s.smtpAccount()
+		if s.standIns.implicit {
+			c.TLS = provider.SMTPImplicit
+		}
+		relay, err := provider.NewSMTP(c)
+		if err != nil {
+			return err
+		}
+		providers = []provider.Provider{relay}
+	}
 	sink := platformsink.New()
 	repo := mail.NewRepository(pool)
 	uow := usecasepgx.New(pool, sink)
 	checker := mailops.DomainChecker{Providers: providers, LookupTXT: s.standIns.resolver().LookupTXT}
 	sender := &mail.Sender{
 		Pool: pool, Providers: providers, Ledger: usage.NewLedger(pool, 5), Events: sink, Clients: clientCodes{client.NewRepository(pool)},
-		Config:                mail.LoadConfig(func(name string) string { return map[string]string{"FC_MAIL_PLATFORM_DOMAIN": "ours.test"}[name] }),
+		Config: mail.LoadConfig(func(name string) string {
+			return map[string]string{"FC_MAIL_PLATFORM_DOMAIN": "ours.test", "FC_MAIL_SEND_CONCURRENCY": s.atOnce()}[name]
+		}),
 		PlatformApplicationID: func(context.Context, pgx.Tx) (string, error) { return "app_platform", nil },
 		CheckDomains: func(ctx context.Context) {
 			ids, err := repo.Queries().MailDomainsUnverified(ctx)
@@ -336,6 +445,15 @@ func (s *side) runBlood(ctx context.Context, binary string) error {
 		// Only mail is done, and nothing looks at the events.
 		"LOGRES_STREAM_FAN_OUT_ENABLED=false", "LOGRES_STREAM_EVENTS_ENABLED=false", "LOGRES_STREAM_DISPATCH_JOBS_ENABLED=false", "LOGRES_STREAM_PARTITION_MANAGER_ENABLED=false",
 	}
+	if s.mode != "http" {
+		user, password := s.smtpAccount()
+		kind := "StartTLS"
+		if s.standIns.implicit {
+			kind = "implicit"
+		}
+		cmd.Env = append(cmd.Env, "LOGRES_MAIL_PROVIDERS=smtp", "LOGRES_MAIL_SMTP_HOST="+s.smtpHost(), "LOGRES_MAIL_SMTP_PORT="+strconv.Itoa(s.standIns.smtpPort()),
+			"LOGRES_MAIL_SMTP_USERNAME="+user, "LOGRES_MAIL_SMTP_PASSWORD="+password, "LOGRES_MAIL_SMTP_TLS="+kind, "LOGRES_MAIL_SMTP_CA_FILE="+s.standIns.certs.file, "LOGRES_MAIL_SEND_CONCURRENCY="+s.atOnce())
+	}
 	cmd.Stderr = &logs
 	if err := cmd.Start(); err != nil {
 		return err
@@ -377,7 +495,7 @@ func (s *side) runBlood(ctx context.Context, binary string) error {
 		return fmt.Errorf("blood: %w\n%s", err, logs.String())
 	}
 	// Neither a key nor what is about a recipient is for the log.
-	for _, secret := range []string{awsSecret, awsToken, sgKey, "@ok.test"} {
+	for _, secret := range []string{awsSecret, awsToken, sgKey, smtpPassword, "@ok.test"} {
 		if strings.Contains(logs.String(), secret) {
 			return fmt.Errorf("blood: %q is in the log\n%s", secret, logs.String())
 		}
@@ -410,7 +528,7 @@ func compare(ctx context.Context, want, got *side) error {
 		slices.Sort(s.metrics)
 	}
 	tell := func(name string, a, b []string) {
-		if len(a) > 0 && slices.Equal(a, b) {
+		if (len(a) > 0 || want.mode == "line") && slices.Equal(a, b) {
 			fmt.Printf("same  %-26s %d rows\n", name, len(a))
 			return
 		}
@@ -432,7 +550,9 @@ func compare(ctx context.Context, want, got *side) error {
 		}
 	}
 	tell("requests", want.standIns.requests(), got.standIns.requests())
-	tell("metrics", want.metrics, got.metrics)
+	if want.mode != "line" { // Go has one set of numbers for all of them
+		tell("metrics", want.metrics, got.metrics)
+	}
 	for _, c := range comparisons {
 		var rows [2][]string
 		for i, s := range []*side{want, got} {

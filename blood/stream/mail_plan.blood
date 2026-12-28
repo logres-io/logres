@@ -28,11 +28,20 @@ pub struct Accounts {
     pub ses_set: str = "",
     pub ses_url: str = "",
     pub aws: logres.AwsSource = .Fixed { keys: logres.AwsKeys { id: "", secret: "" } },
+    pub smtp_host: str = "",
+    pub smtp_port: u16 = 587,
+    /// Without a name it does not sign in.
+    pub smtp_user: str = "",
+    pub smtp_password: str = "",
+    /// The line is safe from its first byte, and not only after STARTTLS.
+    pub smtp_implicit: bool = false,
+    /// Authorities whose word is taken for its certificate, in place of those of the system.
+    pub smtp_ca_file: str = "",
     /// Asked for the record that proves whose a domain is, in place of those in /etc/resolv.conf.
     pub name_server: str = "",
 }
 
-pub const PROVIDERS: [str; 3] = ["sendgrid", "ses", "log"]
+pub const PROVIDERS: [str; 4] = ["sendgrid", "ses", "smtp", "log"]
 
 /// The host of a URL, with its port when it has one.
 pub fn host_of(url: str) -> Option<str> {

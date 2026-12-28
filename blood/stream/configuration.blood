@@ -102,8 +102,9 @@ priv fn read_mail() -> MailRules needs { std.sys.Env } fails { logres.NotStarted
         match name {
             "sendgrid" => read_sendgrid(mut r.accounts)?
             "ses" => read_ses(mut r.accounts)?
+            "smtp" => read_smtp(mut r.accounts)?
             "log" => { if !r.sandbox { fail logres.NotStarted { why: "the mail provider log is only for LOGRES_MAIL_ENVIRONMENT=non-production" } } }
-            _ => fail logres.NotStarted { why: "the mail provider $name is not there: sendgrid, ses and log are" }
+            _ => fail logres.NotStarted { why: "the mail provider $name is not there: sendgrid, ses, smtp and log are" }
         }
         r.providers.push(name.clone())
     }
@@ -145,6 +146,26 @@ priv fn read_ses(mut a: Accounts) needs { std.sys.Env } fails { logres.NotStarte
     a.ses_url = logres.first_setting(["AWS_ENDPOINT_URL_SESV2", "AWS_ENDPOINT_URL"]) ?? "https://email.${a.ses_zone}.amazonaws.com"
     if host_of(a.ses_url) is .None { fail logres.NotStarted { why: "AWS_ENDPOINT_URL_SESV2 is not a URL" } }
     a.aws = logres.read_aws_source()?
+}
+
+priv fn read_smtp(mut a: Accounts) needs { std.sys.Env } fails { logres.NotStarted } {
+    a.smtp_host = trimmed("FC_MAIL_SMTP_HOST")
+    if a.smtp_host.is_empty() { fail logres.NotStarted { why: "smtp is named without LOGRES_MAIL_SMTP_HOST" } }
+    let port = trimmed("FC_MAIL_SMTP_PORT")
+    if !port.is_empty() {
+        let n = std.num.parse_u64(port) catch { _ => fail logres.NotStarted { why: "LOGRES_MAIL_SMTP_PORT is not a number" } }
+        if n > 65535 { fail logres.NotStarted { why: "LOGRES_MAIL_SMTP_PORT is not a port" } }
+        if n > 0 { a.smtp_port = n.to_u16() }
+    }
+    a.smtp_user = trimmed("FC_MAIL_SMTP_USERNAME")
+    a.smtp_password = trimmed("FC_MAIL_SMTP_PASSWORD")
+    a.smtp_ca_file = trimmed("FC_MAIL_SMTP_CA_FILE")
+    match trimmed("FC_MAIL_SMTP_TLS").ascii_lower_str() {
+        "" => ()
+        "starttls" => ()
+        "implicit" => a.smtp_implicit = true
+        _ => fail logres.NotStarted { why: "LOGRES_MAIL_SMTP_TLS is neither starttls nor implicit" }
+    }
 }
 
 /// Words with commas between them, in lower case.

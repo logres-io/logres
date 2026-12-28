@@ -228,3 +228,67 @@ test "a provider is not taken without what it needs" {
         assert (try read_mail()) is .Err(_)
     }
 }
+
+priv fn buffer_of(text: str) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_str(text)
+    b
+}
+
+test "answers of an SMTP server" {
+    let b = buffer_of("250-mail.test\r\n250-STARTTLS\r\n250-AUTH PLAIN LOGIN\r\n250 8BITMIME\r\n220 go\r\n")
+    let .Some(hello) = take_reply(mut b)? else { fail std.Malformed { at: 1 } }
+    assert hello.code == 250
+    assert hello.more == ["STARTTLS", "AUTH PLAIN LOGIN", "8BITMIME"]
+    assert offers(hello, "AUTH") && offers(hello, "STARTTLS") && !offers(hello, "START") && !offers(hello, "SMTPUTF8")
+    // What the first line says is a name, and nothing that is offered.
+    assert !offers(hello, "mail.test")
+    let .Some(next) = take_reply(mut b)? else { fail std.Malformed { at: 2 } }
+    assert next.code == 220 && next.more.is_empty() && b.len() == 0
+    // Lines without the number, or with another one, are inside of it.
+    let odd = buffer_of("550-no\nwhy\n551 x\n550 end\n")
+    let .Some(refused) = take_reply(mut odd)? else { fail std.Malformed { at: 3 } }
+    assert refused.code == 550
+    assert refused.more == ["why", "551 x", "end"]
+    // Cut off anywhere, nothing is taken.
+    let text = "250-a\r\n250 b\r\n"
+    for n in 0..text.len() {
+        let part = buffer_of(text[..n])
+        assert take_reply(mut part)? is .None
+        assert part.len() == n
+    }
+    for bad in ["hello\r\n", "25\r\n", "250\r\n", "099 x\r\n", "2x0 x\r\n", "\r\n"] {
+        let b = buffer_of(bad)
+        assert (try take_reply(mut b)) is .Err(_)
+    }
+}
+
+test "what an answer of an SMTP server means" {
+    assert smtp_answer(550, true) == .Refused("SMTP_550") && smtp_answer(550, false) == .Unusable("SMTP_550")
+    for code in [530u64, 534, 535] { assert smtp_answer(code, true) == .Unusable("SMTP_$code") }
+    assert smtp_answer(451, true) == .Transient("SMTP_451") && smtp_answer(251, false) == .Transient("SMTP_251")
+}
+
+test "dots at the beginning of a line are doubled" {
+    assert dotted(".a\r\n..\r\nb.\r\n") == "..a\r\n...\r\nb.\r\n.\r\n"
+    assert dotted("a") == "a\r\n.\r\n"
+}
+
+test "smtp is not taken without a server, and only with TLS" {
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("LOGRES_MAIL_PROVIDERS", "smtp")
+        assert (try read_mail()) is .Err(_)
+        std.sys.Env.Test.set("LOGRES_MAIL_SMTP_HOST", " relay.test ")
+        let m = read_mail()?
+        assert m.accounts.smtp_host == "relay.test" && m.accounts.smtp_port == 587 && !m.accounts.smtp_implicit
+        std.sys.Env.Test.set("LOGRES_MAIL_SMTP_TLS", "Implicit")
+        std.sys.Env.Test.set("LOGRES_MAIL_SMTP_PORT", "465")
+        let i = read_mail()?
+        assert i.accounts.smtp_implicit && i.accounts.smtp_port == 465
+        std.sys.Env.Test.set("LOGRES_MAIL_SMTP_PORT", "65536")
+        assert (try read_mail()) is .Err(_)
+        std.sys.Env.Test.set("LOGRES_MAIL_SMTP_PORT", "")
+        std.sys.Env.Test.set("LOGRES_MAIL_SMTP_TLS", "none")
+        assert (try read_mail()) is .Err(_)
+    }
+}

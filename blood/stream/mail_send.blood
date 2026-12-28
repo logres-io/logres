@@ -5,7 +5,7 @@ namespace logres.stream
 pub enum Handed { Sent { provider: str, id: str }, Refused(str), Failed(str) }
 
 /// The first provider that takes it ends the search, and so does one that refuses the recipient.
-pub fn hand_over(g: Gates, s: Settings, l: Letter) -> Handed needs { http.Client, std.sys.Clock, std.sys.Random, std.Log } {
+pub fn hand_over(g: Gates, s: Settings, l: Letter) -> Handed needs { http.Client, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
     let why = "NO_PROVIDER"
     for p in l.providers {
         let began = std.sys.Clock.now()
@@ -24,10 +24,11 @@ pub fn hand_over(g: Gates, s: Settings, l: Letter) -> Handed needs { http.Client
     .Failed(why)
 }
 
-priv fn give(g: Gates, s: Settings, provider: str, l: Letter) -> Given needs { http.Client, std.sys.Clock, std.sys.Random, std.Log } {
+priv fn give(g: Gates, s: Settings, provider: str, l: Letter) -> Given needs { http.Client, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } {
     match provider {
         "sendgrid" => give_sendgrid(s.mail.accounts, l)
         "ses" => give_ses(g, s.mail.accounts, l)
+        "smtp" => give_smtp(g, s.mail.accounts, l)
         _ => {
             std.Log.info("a mail is not sent, only logged", [
                 .Str("delivery_id", l.id), .Str("message_id", l.message), .Str("recipient", l.to), .Str("subject", l.subject), .Str("text", l.text),
