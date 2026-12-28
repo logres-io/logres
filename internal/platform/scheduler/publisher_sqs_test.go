@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	sqstypes "github.com/aws/aws-sdk-go-v2/service/sqs/types"
 
@@ -49,7 +50,7 @@ func (f *fakeSQS) SendMessageBatch(_ context.Context, in *sqs.SendMessageBatchIn
 	out := &sqs.SendMessageBatchOutput{}
 	for _, e := range in.Entries {
 		if f.failIDs[*e.Id] {
-			out.Failed = append(out.Failed, sqstypes.BatchResultErrorEntry{Id: e.Id})
+			out.Failed = append(out.Failed, sqstypes.BatchResultErrorEntry{Id: e.Id, Code: aws.String("InvalidParameterValue"), Message: aws.String("no such group")})
 			continue
 		}
 		out.Successful = append(out.Successful, sqstypes.SendMessageBatchResultEntry{Id: e.Id})
@@ -283,6 +284,12 @@ func TestSQSPublish_RevertsOnlyTheFailedEntries(t *testing.T) {
 	}
 	if len(unpublished) != 1 || unpublished[0] != "j2" {
 		t.Errorf("unpublished = %v, want exactly the rejected job", unpublished)
+	}
+	// The reason is all that an operator has to go by.
+	for _, want := range []string{"1 of 3", "j2", "InvalidParameterValue", "no such group"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %q, want it to say %q", err, want)
+		}
 	}
 }
 
