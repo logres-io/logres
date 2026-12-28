@@ -22,6 +22,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/idtime"
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 	"github.com/logres-io/logres/internal/platform/shared/repocommon"
+	"github.com/logres-io/logres/internal/platform/shared/storable"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
 	"github.com/logres-io/logres/internal/tsid"
 )
@@ -897,8 +898,8 @@ func (r *Repository) WritesPayloadTable() bool { return r.payloads.TableWrites()
 func (r *Repository) MaxPayloadBytes() int { return r.payloads.MaxPayloadBytes() }
 
 // PreparePayloads readies the payload of each job for the payload table, when
-// it is written (WritesPayloadTable; otherwise nothing is done and every
-// error is nil): each job with a payload gets a NewPayload, prepared by the
+// it is written (WritesPayloadTable; otherwise it only refuses a payload with
+// a NUL byte, which no column holds): each job with a payload gets a NewPayload, prepared by the
 // payload service under the job's created_at (set to now when it has none)
 // for the job's client, offloaded above the threshold. A job with no payload
 // gets none and is written with neither payload nor payload_id, as before.
@@ -915,6 +916,11 @@ func (r *Repository) MaxPayloadBytes() int { return r.payloads.MaxPayloadBytes()
 func (r *Repository) PreparePayloads(ctx context.Context, jobs []DispatchJob) []error {
 	errs := make([]error, len(jobs))
 	if !r.WritesPayloadTable() {
+		for i := range jobs {
+			if storable.HasNUL(storable.Deref(jobs[i].Payload)) {
+				errs[i] = fmt.Errorf("dispatch job %s payload: %w: contains a NUL byte", jobs[i].ID, payloadstore.ErrNotText)
+			}
+		}
 		return errs
 	}
 	now := time.Now().UTC()

@@ -4,11 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
-	"unicode/utf8"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/logres-io/logres/internal/platform/shared/storable"
 )
 
 // ErrNotStorable is why Ingest refuses an event whose data PostgreSQL cannot
@@ -16,104 +13,63 @@ import (
 // permanent: the same event is refused again.
 var ErrNotStorable = errors.New("the data cannot be stored")
 
-// maxTypeSegment is the widest application, subdomain and aggregate (the first
-// three segments of the type) msg_events_read holds. A longer one would be
-// stored, and then stop the projection of every event.
-const maxTypeSegment = 100
-
 // Problem says why no table can hold the event's fields, or "". A caller that
 // stores several events checks each, because one that PostgreSQL refuses fails
 // the statement batch they are all in. The data is not looked at (Ingest).
 func (e *Event) Problem() string {
-	columns := []struct {
-		name  string
-		value string
-		most  int
-	}{
-		{"id", e.ID, 13},
-		{"specVersion", e.SpecVersion, 20},
-		{"type", e.Type, 200},
-		{"source", e.Source, 500},
-		{"subject", e.Subject, 500},
-		{"deduplicationId", e.DeduplicationID, 200},
-		{"clientId", deref(e.ClientID), 17},
-		{"messageGroup", deref(e.MessageGroup), 200},
-		{"correlationId", deref(e.CorrelationID), 100},
-		{"causationId", deref(e.CausationID), 100},
+	if p := storable.Problem(
+		storable.Text{Name: "id", Value: e.ID, Most: 13},
+		storable.Text{Name: "specVersion", Value: e.SpecVersion, Most: 20},
+		storable.Text{Name: "type", Value: e.Type, Most: 200},
+		storable.Text{Name: "source", Value: e.Source, Most: 500},
+		storable.Text{Name: "subject", Value: e.Subject, Most: 500},
+		storable.Text{Name: "deduplicationId", Value: e.DeduplicationID, Most: 200},
+		storable.Text{Name: "clientId", Value: deref(e.ClientID), Most: 17},
+		storable.Text{Name: "messageGroup", Value: deref(e.MessageGroup), Most: 200},
+		storable.Text{Name: "correlationId", Value: deref(e.CorrelationID), Most: 100},
+		storable.Text{Name: "causationId", Value: deref(e.CausationID), Most: 100},
+	); p != "" {
+		return p
 	}
-	for _, c := range columns {
-		if strings.ContainsRune(c.value, 0) {
-			return c.name + " contains a NUL character"
-		}
-		if tooLong(c.value, c.most) {
-			return fmt.Sprintf("%s may have at most %d characters", c.name, c.most)
-		}
-	}
-	for i, segment := range strings.SplitN(e.Type, ":", 4) {
-		if i < 3 && tooLong(segment, maxTypeSegment) {
-			return fmt.Sprintf("each part of type may have at most %d characters", maxTypeSegment)
-		}
+	if p := storable.CodeProblem("type", e.Type); p != "" {
+		return p
 	}
 	for i, c := range e.Context {
-		if strings.ContainsRune(c.Key, 0) || strings.ContainsRune(c.Value, 0) {
+		if storable.HasNUL(c.Key) || storable.HasNUL(c.Value) {
 			return fmt.Sprintf("contextData[%d] contains a NUL character", i)
 		}
 	}
 	return ""
 }
 
-// tooLong counts characters, as PostgreSQL does, which cuts off spaces beyond
-// the width of a column.
-func tooLong(s string, most int) bool {
-	return len(s) > most && utf8.RuneCountInString(strings.TrimRight(s, " ")) > most
-}
-
-// isDataException reports whether PostgreSQL refused a value (SQLSTATE class
-// 22), which sending the same again does not change.
-func isDataException(err error) bool {
-	var pe *pgconn.PgError
-	return errors.As(err, &pe) && strings.HasPrefix(pe.Code, "22")
-}
-
-// notStorable asks PostgreSQL which events' data it cannot keep as JSONB: per
-// event nil or an error wrapping ErrNotStorable. It runs only after an insert
-// was refused, so it costs an ordinary batch nothing.
-func (r *Repository) notStorable(ctx context.Context, events []Event) (refused []error, found bool, err error) {
+// NotStorable is, after an insert of events failed with cause, per event nil
+// or an error wrapping ErrNotStorable. It is nil when no event's data is to
+// blame. The insert stored nothing (a batch is one transaction), so the caller
+// may store the others.
+func (r *Repository) NotStorable(ctx context.Context, events []Event, cause error) []error {
+	if cause == nil || r.store != nil {
+		return nil
+	}
 	docs := make([]string, len(events))
 	for i := range events {
 		docs[i] = string(eventData(events[i].Data))
 	}
-	rows, err := r.pool.Query(ctx, `
-		SELECT t.n::int - 1, i.message
-		  FROM unnest($1::text[]) WITH ORDINALITY AS t(doc, n), pg_input_error_info(t.doc, 'jsonb') i
-		 WHERE i.message IS NOT NULL`, docs)
-	if err != nil {
-		return nil, false, err
-	}
-	refused = make([]error, len(events))
-	var (
-		n   int
-		why string
-	)
-	_, err = pgx.ForEachRow(rows, []any{&n, &why}, func() error {
-		refused[n] = fmt.Errorf("%w: %s", ErrNotStorable, why)
-		found = true
+	why := storable.NotJSONB(ctx, r.pool, cause, docs)
+	if why == nil {
 		return nil
-	})
-	return refused, found, err
+	}
+	refused := make([]error, len(events))
+	for i, w := range why {
+		if w != "" {
+			refused[i] = fmt.Errorf("%w: %s", ErrNotStorable, w)
+		}
+	}
+	return refused
 }
 
-// ingestStorable is Ingest after an insert of the batch was refused with
-// cause: the events whose data cannot be stored are refused, the others
-// stored. Nothing of the first attempt was: a batch is one transaction.
-func (r *Repository) ingestStorable(ctx context.Context, events []Event, cause error) (IngestResult, error) {
-	res := IngestResult{Refused: make([]error, len(events))}
-	refused, found, err := r.notStorable(ctx, events)
-	if err != nil || !found {
-		// Before PostgreSQL 16 it cannot be asked; and what it refused may
-		// not have been the data.
-		return res, cause
-	}
+// ingestOthers is Ingest of the events that are not refused.
+func (r *Repository) ingestOthers(ctx context.Context, events []Event, refused []error) (IngestResult, error) {
+	res := IngestResult{Refused: refused}
 	var rest []Event
 	var at []int
 	for i := range events {
@@ -121,7 +77,6 @@ func (r *Repository) ingestStorable(ctx context.Context, events []Event, cause e
 			rest, at = append(rest, events[i]), append(at, i)
 		}
 	}
-	res.Refused = refused
 	if len(rest) == 0 {
 		return res, nil
 	}

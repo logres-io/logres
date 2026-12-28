@@ -87,6 +87,7 @@ func (s *AuditBatchState) batchIngest(w http.ResponseWriter, r *http.Request) {
 
 	results := make([]BatchResultItem, 0, len(body.Items))
 	logs := make([]*audit.Log, 0, len(body.Items))
+	at := make([]int, 0, len(body.Items)) // logs[k] is item at[k]
 
 	// Per-request memo maps for code → id resolution (nil value = known
 	// missing), so a 100-item batch does one SELECT per DISTINCT code
@@ -192,14 +193,34 @@ func (s *AuditBatchState) batchIngest(w http.ResponseWriter, r *http.Request) {
 			ClientID:      clientID,
 			PerformedAt:   performedAt,
 		}
-		logs = append(logs, log)
+		if p := log.Problem(); p != "" {
+			results = append(results, BatchResultItem{Status: ItemStatusBadRequest, Error: p})
+			continue
+		}
+		logs, at = append(logs, log), append(at, i)
 		results = append(results, BatchResultItem{ID: log.ID, Status: "SUCCESS"})
 	}
 
 	// One pipelined batch insert (single round trip, all-or-nothing) —
 	// previously each row was its own auto-committed Exec, so a mid-batch
 	// failure left earlier rows committed while the caller saw a 500.
-	if err := s.Repo.InsertBatch(r.Context(), logs); err != nil {
+	err := s.Repo.InsertBatch(r.Context(), logs)
+	if err != nil {
+		// Entries whose operationData cannot be stored are refused, and the
+		// others inserted: the first attempt stored none.
+		if why := s.Repo.NotStorable(r.Context(), logs, err); why != nil {
+			rest := make([]*audit.Log, 0, len(logs))
+			for k, l := range logs {
+				if why[k] == "" {
+					rest = append(rest, l)
+					continue
+				}
+				results[at[k]] = BatchResultItem{Status: ItemStatusBadRequest, Error: "operationData cannot be stored: " + why[k]}
+			}
+			err = s.Repo.InsertBatch(r.Context(), rest)
+		}
+	}
+	if err != nil {
 		httperror.Write(w, usecase.Internal("REPO", "insert audit logs failed", err))
 		return
 	}

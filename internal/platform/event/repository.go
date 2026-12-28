@@ -253,8 +253,8 @@ type IngestResult struct {
 // (Event.Problem).
 func (r *Repository) Ingest(ctx context.Context, events []Event) (IngestResult, error) {
 	res, err := r.ingest(ctx, events)
-	if err != nil && r.store == nil && isDataException(err) {
-		return r.ingestStorable(ctx, events, err)
+	if refused := r.NotStorable(ctx, events, err); refused != nil {
+		return r.ingestOthers(ctx, events, refused)
 	}
 	return res, err
 }

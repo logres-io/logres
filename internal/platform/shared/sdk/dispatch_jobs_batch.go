@@ -34,6 +34,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/dispatchqueue"
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/platform/shared/storable"
 	"github.com/logres-io/logres/internal/platform/subscription"
 	"github.com/logres-io/logres/internal/tsid"
 )
@@ -363,7 +364,23 @@ func jobInstant(field string, v *string) (*time.Time, error) {
 // dispatch job on the platform's own behalf (the function runner's dispatch
 // capability): the same defaults and the same validation as the SDK ingest
 // routes, so a job persists identically whichever way it was created.
-func NewJobFromItem(it BatchItem) (dispatchjob.DispatchJob, error) { return jobFromItem(it) }
+//
+// A job no table can hold is refused too (400 VALIDATION).
+func NewJobFromItem(it BatchItem) (dispatchjob.DispatchJob, error) {
+	j, err := jobFromItem(it)
+	if err != nil {
+		return j, err
+	}
+	return j, jobProblem(&j)
+}
+
+// jobProblem is 400 VALIDATION for a job no table can hold, else nil.
+func jobProblem(j *dispatchjob.DispatchJob) error {
+	if p := j.Problem(); p != "" {
+		return httperror.BadRequest("VALIDATION", p)
+	}
+	return nil
+}
 
 func (s *DispatchJobsBatchState) batchIngest(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
@@ -405,6 +422,12 @@ func (s *DispatchJobsBatchState) batchIngest(w http.ResponseWriter, r *http.Requ
 			// partially commit.
 			httperror.Write(w, err)
 			return
+		}
+		// A job no table can hold is that item's refusal: in the insert it
+		// would fail them all, each time they are sent.
+		if p := j.Problem(); p != "" {
+			results[idx] = BatchResultItem{ID: storable.Deref(it.ID), Status: ItemStatusBadRequest, Error: p}
+			continue
 		}
 		// Tenant guard: SDK service accounts can only ingest for clients
 		// they have access to; a clientCode resolves (ResolveJobClient for

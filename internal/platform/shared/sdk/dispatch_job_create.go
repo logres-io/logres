@@ -180,6 +180,10 @@ func (s *DispatchJobsBatchState) createOne(w http.ResponseWriter, r *http.Reques
 		j.RetryStrategy = retry
 	}
 	j.Metadata = metadataFromMap(req.Metadata)
+	if err := jobProblem(&j); err != nil {
+		httperror.Write(w, err)
+		return
+	}
 
 	// Application confinement (application-scoped callers only).
 	msg, err := s.checkJobApplication(r.Context(), ac, NewAppScope(s.Apps), map[string]string{}, &j)

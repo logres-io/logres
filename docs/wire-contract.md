@@ -478,6 +478,8 @@ the rest of the batch lands:
 - No `clientCode`: no client (unchanged).
 - An `applicationCode` naming no application: `BAD_REQUEST`
   "Application not found: <applicationCode>".
+- An `entityType`, `entityId`, `operation` or `principalId` over 100 characters or with a NUL
+  character, or `operationData` PostgreSQL cannot keep as JSONB: `BAD_REQUEST`.
 - `SKIPPED` is no longer answered. Before 2026-11-18 an unknown client code
   (from any caller), an unreachable client and an unknown application were
   each `SKIPPED` and not stored, and the outbox processor cleared a `SKIPPED`
@@ -528,7 +530,10 @@ caller reaches:
   that item alone is `BAD_REQUEST` with the error `CONNECTION_DISABLED: <message>` and the
   other items are stored. A `PAUSED` connection's job is created and waits.
 
-Any other refusal rejects the whole batch.
+An item that no table can hold is `BAD_REQUEST` in its own slot too: a field over its column's width
+or with a NUL character, or one of the first three parts of the code over 100 characters. A payload
+with a NUL character is `PAYLOAD_NOT_TEXT`. `POST /api/dispatch-jobs` answers 400 for the same. Any
+other refusal rejects the whole batch.
 
 **Dispatch-job idempotency** (`idempotencyKey` on a batch item and on
 `POST /api/dispatch-jobs`, 2026-11-05; migration 099,

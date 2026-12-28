@@ -14,7 +14,7 @@ import (
 // How an ingest route answers a payload the payload service would not store
 // (docs/payload-offload-design.md, sections 7 and 8): PAYLOAD_TOO_LARGE
 // whether or not the payload table is written (FC_PAYLOAD_TABLE_WRITES), the
-// others only while it is. The error codes start the
+// others only while it is, but for a NUL byte. The error codes start the
 // per-item error of a batch route and are the code of a single route's error.
 const (
 	// PayloadTooLargeCode: the payload is larger than the largest accepted.

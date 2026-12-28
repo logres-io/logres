@@ -64,7 +64,9 @@ func (s *State) createEvents(ctx context.Context, in *createJobsInput, i *ingest
 				if rec.ExternalID != nil {
 					ev.DeduplicationID = eventDedupID(i.ID, *rec.ExternalID)
 				}
-				events, at = append(events, *ev), append(at, n)
+				if problem = ev.Problem(); problem == "" {
+					events, at = append(events, *ev), append(at, n)
+				}
 			}
 		}
 		if problem != "" {
@@ -75,16 +77,23 @@ func (s *State) createEvents(ctx context.Context, in *createJobsInput, i *ingest
 	// created_at from each (minted) id, as on POST /api/events/batch: one rule
 	// for every event.
 	s.Events.StampCreatedAt(ctx, events)
-	prepared, err := s.Events.PrepareIngest(ctx, events)
-	if err != nil {
-		return nil, usecase.Internal("REPO", "insert events failed", err)
+	prepared, res, err := s.insertEvents(ctx, i, in.RuntimeID, events)
+	if refused := s.Events.NotStorable(ctx, events, err); refused != nil {
+		// Records whose data cannot be stored are refused, and the others
+		// inserted, again under the lease: the first attempt stored none.
+		var rest []event.Event
+		var restAt []int
+		for k := range events {
+			if refused[k] != nil {
+				why := refused[k].Error()
+				results[at[k]].Error = &why
+				continue
+			}
+			rest, restAt = append(rest, events[k]), append(restAt, at[k])
+		}
+		events, at = rest, restAt
+		prepared, res, err = s.insertEvents(ctx, i, in.RuntimeID, events)
 	}
-	var res event.IngestResult
-	err = s.Repo.WithRuntimeLease(ctx, i, in.RuntimeID, s.now(), func(ctx context.Context, tx pgx.Tx) error {
-		var err error
-		res, err = prepared.Insert(ctx, tx)
-		return err
-	})
 	if err != nil {
 		if usecase.AsError(err) != nil {
 			return nil, err // LEASE_NOT_HELD, CLIENT_NOT_ACTIVE
@@ -142,6 +151,22 @@ func (s *State) createEvents(ctx context.Context, in *createJobsInput, i *ingest
 		}
 	}
 	return &apicommon.Out[CreateJobsResponse]{Body: CreateJobsResponse{Kind: ingestion.TargetEvent, Created: created, Results: results}}, nil
+}
+
+// insertEvents prepares events and inserts them while the runtime holds the
+// ingestion's lease. An error means none was stored.
+func (s *State) insertEvents(ctx context.Context, i *ingestion.Ingestion, runtimeID string, events []event.Event) (*event.PreparedIngest, event.IngestResult, error) {
+	var res event.IngestResult
+	prepared, err := s.Events.PrepareIngest(ctx, events)
+	if err != nil {
+		return nil, res, err
+	}
+	err = s.Repo.WithRuntimeLease(ctx, i, runtimeID, s.now(), func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		res, err = prepared.Insert(ctx, tx)
+		return err
+	})
+	return prepared, res, err
 }
 
 // eventData is the data of the event a record becomes: the record itself when
