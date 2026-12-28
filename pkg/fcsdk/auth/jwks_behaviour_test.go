@@ -284,13 +284,15 @@ func TestJwksCacheFetchFailureAndRotation(t *testing.T) {
 	_, err = v.Validate(ctx, idp.mint(t, priv, nil))
 	require.NoError(t, err)
 
-	// The key set is cached: no new JWKS request for the next validations.
-	hits := idp.jwksHits.Load()
-	for range 3 {
+	// The key set is cached: validations make no request. The fetch of the
+	// registration may still be on its way (or have been merged with another),
+	// so the limit is on all of them: that one, the first Validate's and the
+	// refresh.
+	for range 10 {
 		_, err = v.Validate(ctx, idp.mint(t, priv, nil))
 		require.NoError(t, err)
 	}
-	assert.Equal(t, hits, idp.jwksHits.Load(), "cached key set must not be re-fetched within the refresh interval")
+	assert.LessOrEqual(t, idp.jwksHits.Load(), int32(3), "cached key set must not be re-fetched within the refresh interval")
 
 	// An outage after a successful fetch keeps serving the cached keys.
 	idp.jwksFails.Store(true)
